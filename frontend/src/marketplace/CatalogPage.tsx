@@ -104,8 +104,11 @@ export function CatalogPage({ route }: { route: { name: string; params: Record<s
   // the results instead of replacing them. An empty question has nothing to
   // search, so the button is disabled like the fill door's.
   const [searching, setSearching] = useState(false);
-  const searchBusy = useBusy(searching);
+  const searchBusy = useBusy(searching, 100, { quiet: true });
   const emptyQuery = q.trim() === '';
+  // The wait's failure is the load's own error line; the button names it so
+  // a refused search holds the face blocked (spec 030).
+  const searchFailed = load.kind === 'error' ? load.message : (load.kind === 'ready' ? load.error ?? false : false);
 
   useEffect(() => { setQ(committedQ); }, [committedQ]);
 
@@ -217,7 +220,7 @@ export function CatalogPage({ route }: { route: { name: string; params: Record<s
           />
         </div>
         <Button tone="primary" type="submit" disabled={searching || emptyQuery}
-                pending={searchBusy} pendingLabel="Searching…">
+                pending={searchBusy} pendingLabel="Searching…" failed={searchFailed}>
           Search
         </Button>
       </form>

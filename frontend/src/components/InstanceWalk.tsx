@@ -154,7 +154,9 @@ export default function InstanceWalk({
   const [busy, setBusy] = useState(false);
   const [action, setAction] = useState<WalkAction>(null);
   // The shared 100 ms gate, so a fast request never flashes a busy label.
-  const busyShown = useBusy(busy);
+  // The pressed control carries the face (its failure holds blocked), so
+  // the gate stays quiet and each wait holds one activity (spec 030).
+  const busyShown = useBusy(busy, 100, { quiet: true });
   const [error, setError] = useState('');
   // A request that answers after the reader closed the sheet reports its
   // outcome on the page they returned to (spec 027, F5).
@@ -375,6 +377,7 @@ export default function InstanceWalk({
               onClick={() => void runOpen({ kind: 'pick' })}
               disabled={busy}
               pending={busyShown && action === 'pick'}
+                  failed={error}
               pendingLabel="Opening..."
             >
               Open a workbook
@@ -402,6 +405,7 @@ export default function InstanceWalk({
                     onClick={() => void runOpen({ kind: 'stage', path: typedPath.trim() })}
                     disabled={busy || typedPath.trim() === ''}
                     pending={busyShown && action === 'stage'}
+                  failed={error}
                     pendingLabel="Opening..."
                   >
                     Use this path
@@ -425,6 +429,7 @@ export default function InstanceWalk({
                     }}
                     disabled={busy || fileToUpload === null}
                     pending={busyShown && action === 'upload'}
+                  failed={error}
                     pendingLabel="Uploading..."
                   >
                     Upload this file
@@ -495,6 +500,7 @@ export default function InstanceWalk({
                     onClick={() => void runAcceptOutside()}
                     disabled={busy}
                     pending={busyShown && action === 'accept'}
+                  failed={error}
                     pendingLabel="Accepting..."
                   >
                     Use it anyway

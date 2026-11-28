@@ -141,12 +141,14 @@ const POLICY_HELP = "Only whoever manages this desk's plugin policy can change t
  * Purge data, matching the Installed row.
  */
 function PluginActions({
-  detail, installed, busy, busyShown, cannotRun = false, onInstall, onUpdate, onConsent, onAction, onPurge, onRevert, onUninstall,
+  detail, installed, busy, busyShown, actionFailed = false, cannotRun = false, onInstall, onUpdate, onConsent, onAction, onPurge, onRevert, onUninstall,
 }: {
   detail: MarketDetail;
   installed: InstalledSummary | null;
   busy: string;
   busyShown: boolean;
+  /** The failure line a refused action leaves on the page or its sheet. */
+  actionFailed?: string | false;
   cannotRun?: boolean;
   onInstall: () => void;
   onUpdate: () => void;
@@ -199,7 +201,7 @@ function PluginActions({
         <>
           <Button tone="primary" disabled={anyBusy} onClick={onConsent}>Review permission change</Button>
           <Button tone="secondary" disabled={anyBusy} onClick={onRevert}
-                  pending={pendingFor('decline')} pendingLabel="Declining…">
+                  pending={pendingFor('decline')} pendingLabel="Declining…" failed={actionFailed}>
             Decline update
           </Button>
         </>
@@ -213,12 +215,14 @@ function PluginActions({
       <Button tone="secondary" disabled={anyBusy}
               onClick={() => onAction(installed.enabled ? 'disable' : 'enable')}
               pending={pendingFor(installed.enabled ? 'disable' : 'enable')}
-              pendingLabel={installed.enabled ? 'Disabling…' : 'Enabling…'}>
+              pendingLabel={installed.enabled ? 'Disabling…' : 'Enabling…'}
+              failed={actionFailed}>
         {installed.enabled ? 'Disable' : 'Enable'}
       </Button>
       {!cannotRun && (
         <Button tone="secondary" disabled={anyBusy} onClick={() => onAction('retest')}
-                pending={pendingFor('retest')} pendingLabel="Re-testing…">
+                pending={pendingFor('retest')} pendingLabel="Re-testing…"
+                mood="reading" failed={actionFailed}>
           Re-test
         </Button>
       )}
@@ -373,7 +377,8 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
   // The action key that is in flight ('' when idle), so the control that
   // started the work names it and the rest wait disabled.
   const [busy, setBusy] = useState('');
-  const busyShown = useBusy(busy !== '');
+  // The pressed controls carry the face themselves; the gate stays quiet (spec 030).
+  const busyShown = useBusy(busy !== '', 100, { quiet: true });
   const [sheetError, setSheetError] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -705,6 +710,7 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
       installed={installed}
       busy={busy}
       busyShown={busyShown}
+      actionFailed={error || sheetError || false}
       cannotRun={cannotRun}
       onInstall={openInstall}
       onUpdate={openUpdate}
@@ -929,7 +935,7 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
           {installed && <Button tone="secondary" disabled={busy !== ''}
                                onClick={() => lifecycle('retest', 'validate')}
                                pending={busyShown && busy === 'validate'}
-                               pendingLabel="Re-testing…">
+                               pendingLabel="Re-testing…" mood="reading" failed={error}>
             Re-run validator
           </Button>}
         </div>
@@ -1057,6 +1063,7 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
               <Button tone="primary" disabled={busy !== ''}
                       pending={busyShown && (busy === 'rollback' || busy === 'uninstall')}
                       pendingLabel={confirmAction.action === 'rollback' ? 'Rolling back…' : 'Uninstalling…'}
+                      failed={confirmError}
                       onClick={() => void confirmDialogAction()}>
                 {confirmAction.action === 'rollback' ? 'Roll back' : 'Uninstall'}
               </Button>

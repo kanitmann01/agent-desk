@@ -68,7 +68,9 @@ interface SkillsCardProps {
  */
 export default function SkillsCard({ skills, title, busy, busyId = null, onRun }: SkillsCardProps) {
   // Nothing shows under 100 ms; the row that started the run carries it.
-  const pendingShown = useBusy(busy);
+  // The run's face story is the answer area's phase, so this gate stays
+  // quiet and only extends that wait (spec 030).
+  const pendingShown = useBusy(busy, 100, { quiet: true });
   return (
     <WidgetCard
       title={title ?? 'Your skills'}

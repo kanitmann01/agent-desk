@@ -53,9 +53,11 @@ export default function SetupStrip({ setup, onDismiss, onRefetch, onExpired, wor
   const firstOpen = steps.find((step) => !step.done)?.id;
   // Nothing shows under 100 ms; the control that started each wait says
   // so on itself, and the strip names the phase in one line.
-  const sampleShown = useBusy(sampleBusy);
-  const pickShown = useBusy(workbook.busy && workbook.busyKind === 'pick');
-  const connectShown = useBusy(workbook.busy && workbook.busyKind === 'connect');
+  // The strip's phase lines carry the face, so the gates stay quiet and
+  // each wait holds one activity (spec 030).
+  const sampleShown = useBusy(sampleBusy, 100, { quiet: true });
+  const pickShown = useBusy(workbook.busy && workbook.busyKind === 'pick', 100, { quiet: true });
+  const connectShown = useBusy(workbook.busy && workbook.busyKind === 'connect', 100, { quiet: true });
   const workbookPhase = workbook.busyKind === 'pick'
     ? 'Opening the file dialog'
     : 'Connecting the workbook';
@@ -162,10 +164,11 @@ export default function SetupStrip({ setup, onDismiss, onRefetch, onExpired, wor
           active
           text={setup.sample ? 'Hiding the sample data' : 'Turning on the sample data'}
           phaseKey={setup.sample ? 'hide' : 'show'}
+          failed={sampleNote}
         />
       ) : null}
       {workbook.busy ? (
-        <PhaseLine active text={workbookPhase} phaseKey={workbook.busyKind ?? ''} />
+        <PhaseLine active text={workbookPhase} phaseKey={workbook.busyKind ?? ''} mood="reading" failed={workbook.note} />
       ) : null}
       {sampleNote ? <p className="alert" role="status">{sampleNote}</p> : null}
       {workbook.note ? <p className="alert" role="status">{workbook.note}</p> : null}

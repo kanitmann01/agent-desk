@@ -135,11 +135,13 @@ export default function AdminPage() {
   const [importError, setImportError] = useState('');
   const [importing, setImporting] = useState(false);
   const [applying, setApplying] = useState(false);
-  // The 100 ms gate for every control that starts work on this page.
-  const busyShown = useBusy(busy !== null);
-  const retryBusy = useBusy(loading);
-  const importShown = useBusy(importing);
-  const applyShown = useBusy(applying);
+  // The 100 ms gate for every control that starts work on this page. The
+  // pressed controls carry the face themselves, so the gates stay quiet and
+  // each wait holds one activity (spec 030).
+  const busyShown = useBusy(busy !== null, 100, { quiet: true });
+  const retryBusy = useBusy(loading, 100, { quiet: true });
+  const importShown = useBusy(importing, 100, { quiet: true });
+  const applyShown = useBusy(applying, 100, { quiet: true });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -354,7 +356,7 @@ export default function AdminPage() {
         <section className="mkt-error-panel" role="alert">
           <h2>The admin snapshot could not be loaded</h2>
           <p>{error}</p>
-          <Button disabled={loading} pending={retryBusy} pendingLabel="Trying again…"
+          <Button disabled={loading} pending={retryBusy} pendingLabel="Trying again…" failed={error}
                   onClick={() => void load()}>
             Try again
           </Button>
@@ -471,7 +473,7 @@ export default function AdminPage() {
                 )}
                 <div className="mkt-actions">
                   <Button tone="primary" onClick={() => void confirmImport()} disabled={applying}
-                          pending={applyShown} pendingLabel="Applying…">
+                          pending={applyShown} pendingLabel="Applying…" failed={importError}>
                     Apply signed policy
                   </Button>
                 </div>
@@ -493,7 +495,7 @@ export default function AdminPage() {
                       onClick={() => void setKill(pluginId, false)}
                       disabled={busy !== null}
                       pending={busyShown && busyIs(pluginId, 'restore')}
-                      pendingLabel="Restoring…"
+                      pendingLabel="Restoring…" failed={actionError}
                     >
                       Restore {pluginId}
                     </Button>

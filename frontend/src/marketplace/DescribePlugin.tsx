@@ -61,8 +61,9 @@ export default function DescribePlugin() {
   const empty = description.trim() === '';
   const formRef = useRef<HTMLFormElement>(null);
   // The probe is the first wait: the door disables at once and says it is
-  // checking only after 100 ms, so a fast answer never flashes.
-  const probeBusy = useBusy(probing);
+  // checking only after 100 ms, so a fast answer never flashes. The dialog
+  // takeover owns the face while it is open, so the probe stays quiet (spec 030).
+  const probeBusy = useBusy(probing, 100, { quiet: true });
 
   /**
    * Ask whether a fill is possible, then open the dialog or submit the form.
@@ -129,7 +130,7 @@ export default function DescribePlugin() {
       <form ref={formRef} method="post" action="/wizard/start" className="mkt-describe"
             onSubmit={onClick}>
         <Button tone="secondary" type="submit" disabled={probing}
-                pending={probeBusy} pendingLabel="Checking the AI connection…">
+                pending={probeBusy} pendingLabel="Checking the AI connection…" quiet>
           Describe a plugin in plain English
         </Button>
       </form>

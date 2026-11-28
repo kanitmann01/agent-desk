@@ -9,7 +9,6 @@ import Dashboard from './dashboard/Dashboard';
 import DashboardSkeleton from './dashboard/DashboardSkeleton';
 import MarketplaceApp from './marketplace/MarketplaceApp';
 import Button from './components/Button';
-import { FaceProvider } from './face/FaceProvider';
 
 // The centered card every non-dashboard state shares. Loading is a polite
 // status; a failure is an alert so the recovery is announced.
@@ -228,9 +227,8 @@ export default function App() {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
-  return (
-    <FaceProvider>
-      {isMarketplacePath(pathname) ? <MarketplaceApp /> : <DashboardApp />}
-    </FaceProvider>
-  );
+  // No face provider here (spec 030): the face store is module-level in the
+  // shared chunk, so the app root mounts bare and every root on the page
+  // shares one registry.
+  return isMarketplacePath(pathname) ? <MarketplaceApp /> : <DashboardApp />;
 }

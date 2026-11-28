@@ -10,7 +10,8 @@ import CommandBar from '../components/CommandBar';
 import Dashboard from '../dashboard/Dashboard';
 import PluginCardView from '../dashboard/PluginCardView';
 import Rail from '../dashboard/Rail';
-import { FaceProvider, useFaceState, type ResolvedFaceState } from '../face/FaceProvider';
+import { useFaceState, type ResolvedFaceState } from '../face/FaceProvider';
+import { listFaceActivities, resetFaceStore } from '../face/store';
 import FaceSlot from '../face/FaceSlot';
 import { DONE_DURATION_MS } from '../face/moods';
 import { AGENT_NAME } from '../face/name';
@@ -111,6 +112,7 @@ function getRailFace(): HTMLElement | null {
 
 afterEach(() => {
   cleanup();
+  resetFaceStore();
   vi.unstubAllGlobals();
   vi.useRealTimers();
   localStorage.removeItem('agentdesk.railCollapsed');
@@ -118,11 +120,7 @@ afterEach(() => {
 
 describe('rail brand placement and collapsed layout', () => {
   it(`places FaceSlot inside .brand before ${AGENT_NAME} and excludes .phone-bar`, () => {
-    render(
-      <FaceProvider trackPointer={false}>
-        <Rail inboxWaiting={0} />
-      </FaceProvider>,
-    );
+    render(<Rail inboxWaiting={0} />);
 
     const brand = document.querySelector('.rail .brand') as HTMLElement;
     expect(brand).not.toBeNull();
@@ -142,11 +140,9 @@ describe('rail brand placement and collapsed layout', () => {
   it('keeps the rail face visible when collapsed and adjusts .rail-collapsed .brand padding', async () => {
     const user = userEvent.setup();
     render(
-      <FaceProvider trackPointer={false}>
-        <div className="app">
-          <Rail inboxWaiting={0} />
-        </div>
-      </FaceProvider>,
+      <div className="app">
+        <Rail inboxWaiting={0} />
+      </div>,
     );
 
     await user.click(screen.getByRole('button', { name: 'Collapse navigation' }));
@@ -158,7 +154,7 @@ describe('rail brand placement and collapsed layout', () => {
     expect(indexCss).toContain('.rail-collapsed .brand b,.rail-collapsed .brand-name{display:none}');
   });
 
-  it('wraps App in FaceProvider so the dashboard renders the rail face on load', async () => {
+  it('mounts with no provider: the dashboard renders the rail face from the shared store', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(BASE_DATA)));
     render(<App />);
     await screen.findByRole('navigation', { name: 'Main' });
@@ -174,11 +170,11 @@ describe('CommandBar listening and gaze tracking', () => {
     let rect = { left: 100, top: 200, width: 400, height: 40 };
 
     const { rerender, unmount } = render(
-      <FaceProvider trackPointer={false}>
+      <>
         <FaceSlot slot="rail" />
         <StateObserver onState={(s) => { stateRef.current = s; }} />
         <CommandBar busy={false} onAsk={vi.fn(async () => true)} />
-      </FaceProvider>,
+      </>,
     );
 
     const field = screen.getByLabelText('Research question') as HTMLTextAreaElement;
@@ -219,10 +215,10 @@ describe('CommandBar listening and gaze tracking', () => {
     expect(getRailFace()).toHaveAttribute('data-mood', 'listening');
     expect(stateRef.current?.lookTarget).toEqual({ x: 350, y: 260 });
     rerender(
-      <FaceProvider trackPointer={false}>
+      <>
         <FaceSlot slot="rail" />
         <StateObserver onState={(s) => { stateRef.current = s; }} />
-      </FaceProvider>,
+      </>,
     );
     expect(getRailFace()).toHaveAttribute('data-mood', 'idle');
     expect(stateRef.current?.lookTarget).toBeNull();
@@ -247,9 +243,7 @@ describe('Dashboard waits, inbox waiting, poll errors, and priority', () => {
 
     const waitingData: DashboardData = { ...BASE_DATA, inbox: { waiting: 3 } };
     render(
-      <FaceProvider trackPointer={false}>
-        <Dashboard data={waitingData} onRefetch={NOOP_REFETCH} onExpired={NOOP} />
-      </FaceProvider>,
+      <Dashboard data={waitingData} onRefetch={NOOP_REFETCH} onExpired={NOOP} />
     );
 
     const face = getRailFace()!;
@@ -261,13 +255,23 @@ describe('Dashboard waits, inbox waiting, poll errors, and priority', () => {
     fireEvent.focus(field);
     expect(face).toHaveAttribute('data-mood', 'waiting');
 
-    // Starting ask() promotes request thinking above waiting.
+    // Starting ask() promotes request thinking above waiting, once the wait
+    // has lasted the tenth of a second and not before.
     fireEvent.change(field, { target: { value: 'Who booked Q4?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Research' }));
+    expect(face).toHaveAttribute('data-mood', 'waiting');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
     expect(face).toHaveAttribute('data-mood', 'thinking');
+    // One ask, one activity: the primitives of this wait hold one claim.
+    expect(listFaceActivities().filter((a) => a.mood === 'thinking')).toHaveLength(1);
 
     await act(async () => {
       gate.resolve(jsonResponse({ status: 'ok', summary: 'Meridian booked Q4.', sources: [] }));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
     });
     expect(face).toHaveAttribute('data-mood', 'done');
 
@@ -278,24 +282,28 @@ describe('Dashboard waits, inbox waiting, poll errors, and priority', () => {
   });
 
   it('drives blocked while answerError is shown after a degraded or failed ask', async () => {
+    vi.useFakeTimers();
     const gate = deferred<Response>();
     vi.stubGlobal('fetch', vi.fn(() => gate.promise));
 
     render(
-      <FaceProvider trackPointer={false}>
-        <Dashboard data={BASE_DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />
-      </FaceProvider>,
+      <Dashboard data={BASE_DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />
     );
 
     const field = screen.getByLabelText('Research question');
     fireEvent.change(field, { target: { value: 'What failed?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Research' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
     expect(getRailFace()).toHaveAttribute('data-mood', 'thinking');
 
     await act(async () => {
       gate.resolve(jsonResponse({ status: 'degraded', cause: 'No AI key is saved.' }));
     });
+    // The failure line holds the face blocked with its text until cleared.
     expect(getRailFace()).toHaveAttribute('data-mood', 'blocked');
+    expect(getRailFace()).toHaveAttribute('title', `${AGENT_NAME}: No AI key is saved.`);
   });
 
   it('drives thinking -> done for runSkill success and blocked for runSkill failure', async () => {
@@ -315,16 +323,22 @@ describe('Dashboard waits, inbox waiting, poll errors, and priority', () => {
     );
 
     render(
-      <FaceProvider trackPointer={false}>
-        <Dashboard data={BASE_DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />
-      </FaceProvider>,
+      <Dashboard data={BASE_DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Run Monday numbers' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
     expect(getRailFace()).toHaveAttribute('data-mood', 'thinking');
+    // One saved ask, one activity (spec 030).
+    expect(listFaceActivities().filter((a) => a.mood === 'thinking')).toHaveLength(1);
 
     await act(async () => {
       okGate.resolve(jsonResponse({ status: 'ok', summary: 'Monday numbers ready.' }));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
     });
     expect(getRailFace()).toHaveAttribute('data-mood', 'done');
 
@@ -333,8 +347,11 @@ describe('Dashboard waits, inbox waiting, poll errors, and priority', () => {
     });
     expect(getRailFace()).toHaveAttribute('data-mood', 'idle');
 
-    // Second run fails -> blocked.
+    // Second run fails -> blocked with its cause.
     fireEvent.click(screen.getByRole('button', { name: 'Run Monday numbers' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
     expect(getRailFace()).toHaveAttribute('data-mood', 'thinking');
 
     await act(async () => {
@@ -346,14 +363,12 @@ describe('Dashboard waits, inbox waiting, poll errors, and priority', () => {
   it('reports blocked when pollNote is non-empty and clears when poll recovers', () => {
     const waitingData: DashboardData = { ...BASE_DATA, inbox: { waiting: 2 } };
     const { rerender } = render(
-      <FaceProvider trackPointer={false}>
-        <Dashboard
-          data={waitingData}
-          onRefetch={NOOP_REFETCH}
-          onExpired={NOOP}
-          pollNote="The desk could not be reached just now."
-        />
-      </FaceProvider>,
+      <Dashboard
+        data={waitingData}
+        onRefetch={NOOP_REFETCH}
+        onExpired={NOOP}
+        pollNote="The desk could not be reached just now."
+      />
     );
 
     // blocked outranks inbox waiting.
@@ -361,9 +376,7 @@ describe('Dashboard waits, inbox waiting, poll errors, and priority', () => {
     expect(getRailFace()).toHaveAttribute('title', `${AGENT_NAME}: The desk could not be reached`);
 
     rerender(
-      <FaceProvider trackPointer={false}>
-        <Dashboard data={waitingData} onRefetch={NOOP_REFETCH} onExpired={NOOP} pollNote="" />
-      </FaceProvider>,
+      <Dashboard data={waitingData} onRefetch={NOOP_REFETCH} onExpired={NOOP} pollNote="" />
     );
     expect(getRailFace()).toHaveAttribute('data-mood', 'waiting');
   });
@@ -388,17 +401,22 @@ describe('PluginCardView PressOffer and retest face transitions', () => {
     );
 
     render(
-      <FaceProvider trackPointer={false}>
+      <>
         <FaceSlot slot="rail" />
         <PluginCardView card={DIGEST_CARD} onRefetch={NOOP_REFETCH} onExpired={NOOP} />
-      </FaceProvider>,
+      </>,
     );
 
     expect(getRailFace()).toHaveAttribute('data-mood', 'idle');
 
-    // Draft reply -> thinking -> done.
+    // Draft reply -> thinking after the gate -> done. One press, one activity.
     fireEvent.click(screen.getByRole('button', { name: 'Draft the reply' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
     expect(getRailFace()).toHaveAttribute('data-mood', 'thinking');
+    expect(getRailFace()).toHaveAttribute('title', `${AGENT_NAME}: Drafting the reply`);
+    expect(listFaceActivities().filter((a) => a.mood === 'thinking')).toHaveLength(1);
 
     await act(async () => {
       draftGate.resolve(
@@ -410,6 +428,9 @@ describe('PluginCardView PressOffer and retest face transitions', () => {
         }),
       );
     });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
     expect(getRailFace()).toHaveAttribute('data-mood', 'done');
 
     await act(async () => {
@@ -417,13 +438,24 @@ describe('PluginCardView PressOffer and retest face transitions', () => {
     });
     expect(getRailFace()).toHaveAttribute('data-mood', 'idle');
 
-    // Stage reply -> thinking -> done.
+    // Stage reply -> thinking once its two gates (the dim gate and the
+    // button's own) have passed, -> done. One press, one activity.
     fireEvent.click(screen.getByRole('button', { name: 'Stage as a reply card' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
     expect(getRailFace()).toHaveAttribute('data-mood', 'thinking');
+    expect(listFaceActivities().filter((a) => a.mood === 'thinking')).toHaveLength(1);
 
     await act(async () => {
       stageGate.resolve(jsonResponse({ staged: true, cardId: 'card-42' }));
     });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
     expect(getRailFace()).toHaveAttribute('data-mood', 'done');
 
     await act(async () => {
@@ -431,14 +463,18 @@ describe('PluginCardView PressOffer and retest face transitions', () => {
     });
     expect(getRailFace()).toHaveAttribute('data-mood', 'idle');
 
-    // Refusal on next draft -> blocked.
+    // Refusal on next draft -> thinking, then blocked with the refusal.
     fireEvent.click(screen.getByRole('button', { name: 'Draft the reply' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
     expect(getRailFace()).toHaveAttribute('data-mood', 'thinking');
 
     await act(async () => {
       refusalGate.resolve(jsonResponse({ error: 'Model calls are off.' }, 409));
     });
     expect(getRailFace()).toHaveAttribute('data-mood', 'blocked');
+    expect(getRailFace()).toHaveAttribute('title', `${AGENT_NAME}: Model calls are off.`);
   });
 
   it('drives reading -> done on retest success and blocked on retest failure', async () => {
@@ -456,18 +492,27 @@ describe('PluginCardView PressOffer and retest face transitions', () => {
     );
 
     render(
-      <FaceProvider trackPointer={false}>
+      <>
         <FaceSlot slot="rail" />
         <PluginCardView card={STALE_PLUGIN_CARD} onRefetch={NOOP_REFETCH} onExpired={NOOP} />
-      </FaceProvider>,
+      </>,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Widget options, CRM Sync' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Re-test now' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
     expect(getRailFace()).toHaveAttribute('data-mood', 'reading');
+    expect(getRailFace()).toHaveAttribute('title', `${AGENT_NAME}: Re-testing the data source`);
+    // One re-test, one activity (spec 030).
+    expect(listFaceActivities().filter((a) => a.mood === 'reading')).toHaveLength(1);
 
     await act(async () => {
       okGate.resolve(jsonResponse({ status: 'ok' }));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
     });
     expect(getRailFace()).toHaveAttribute('data-mood', 'done');
 
@@ -476,14 +521,18 @@ describe('PluginCardView PressOffer and retest face transitions', () => {
     });
     expect(getRailFace()).toHaveAttribute('data-mood', 'idle');
 
-    // Second retest fails -> blocked.
+    // Second retest fails -> blocked with the note.
     fireEvent.click(screen.getByRole('button', { name: 'Widget options, CRM Sync' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Re-test now' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
     expect(getRailFace()).toHaveAttribute('data-mood', 'reading');
 
     await act(async () => {
       failGate.resolve(jsonResponse({ error: 'Failed' }, 500));
     });
     expect(getRailFace()).toHaveAttribute('data-mood', 'blocked');
+    expect(getRailFace()).toHaveAttribute('title', `${AGENT_NAME}: The re-test did not run; try again in a moment.`);
   });
 });
