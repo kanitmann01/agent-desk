@@ -14,6 +14,10 @@ from nexuusbot.settings import SettingsStore
 # says (spec §8): sending mail, deleting user data, and installing or
 # uninstalling a plugin. Enforced here, not at the call sites.
 ASK_FIRST = frozenset({"mail.send", "data.delete", "plugin.uninstall", "plugin.install"})
+# plugin.create is deliberately NOT ask-first (spec 034): a self-authored
+# plugin stands behind its own switch, the shared validator, pilot mode and
+# an undoable ledger entry, the same exception skill.create has. Do not
+# "fix" it into this set without revisiting that spec.
 
 
 def may_act(settings: SettingsStore, action: str) -> bool:
