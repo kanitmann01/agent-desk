@@ -13,7 +13,8 @@ the fix round touched. Parent pack:
 | --- | --- |
 | Walked application source | this branch `docs/audit-5-rewalk`, cut from main at the PR #396 merge `1e88c5aa` |
 | Instrument head at walk time | `6360038f` (the two instrument fixes; `layout_audit.py` unchanged from main) |
-| Pending, matrix, feedback walk head | `6360038f`, the branch head at walk time |
+| Walked head (pending and feedback) | the main-sync merge `87e29f16`: `1e88c5aa` + `6360038f` + the PR #398 sync |
+| Matrix head | `69a90981`, the pre-sync head (see the matrix record's head note) |
 | Audited worktree | `D:/20-projects/Personal Agents/.worktrees/a5-rewalk` |
 
 The two instrument fixes on this branch touch only
@@ -22,6 +23,17 @@ The two instrument fixes on this branch touch only
 pending walk and the layout matrix run `tools/layout_audit.py`, which this
 branch does not change, so their numbers are main's numbers measured by
 main's instrument.
+
+Main moved while this branch was out: PR #398 (spec 031-2, the
+presentations module and its tests) merged after the branch was cut. The
+branch main-synced origin/main (`87e29f16`, disjoint files, no content
+added on either side) and the pending and feedback walks were re-run on
+the synced head; both printed the identical METRIC lines to their
+pre-sync runs and the per-control verdict diff changed zero rows, so the
+sync moved nothing the walks measure. The touched-pages matrix keeps its
+pre-sync run: PR #398 touches none of its selected pages, and the synced
+pending pass re-measured every one of those pages with zero verdict
+changes (the matrix record's head note carries the reasoning).
 
 ## Isolation
 
@@ -60,13 +72,16 @@ UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH="$LOCALAPPDATA/ms-playwright" \
 uv run --no-project --with playwright --with keyring --with cryptography \
 python tools/layout_audit.py --pending-audit --conditions fresh,plugins,full \
   --widths 1280 --themes unkey --no-stress --fail-on none --jobs 3 \
-  --out "D:/20-projects/Personal Agents/.scratch/a5-rewalk/walks/pending"
+  --out "D:/20-projects/Personal Agents/.scratch/a5-rewalk/walks/pending-synced"
 ```
 
 METRIC and verdict table: `records/pending-metric.txt`,
 `records/pending-verdicts.txt`. Comparison against audit-4 and against the
 post-PR-370 re-runs: see the table in the PR body and
-`records/pending-run-record.txt`.
+`records/pending-run-record.txt`. The same command ran once before the
+main-sync with `--out .../walks/pending` (head `6360038f`) and printed the
+identical METRIC line; both runs' artifacts stay in the scratch walks
+folder.
 
 ### 3. Feedback walk
 
@@ -78,8 +93,14 @@ cd "D:/20-projects/Personal Agents/.worktrees/a5-rewalk" && \
 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH="$LOCALAPPDATA/ms-playwright" \
 uv run --no-project --with playwright --with keyring --with cryptography \
 python tools/feedback_walkthrough.py \
-  --out "D:/20-projects/Personal Agents/.scratch/a5-rewalk/walks/feedback"
+  --out "D:/20-projects/Personal Agents/.scratch/a5-rewalk/walks/feedback-synced"
 ```
+
+METRIC, verdicts and photograph list: `records/feedback-metric.txt`,
+`records/feedback-verdicts.txt`, `records/feedback-photographs.txt`.
+Photographs themselves: `photographs/` (three per action, seven actions,
+from the synced-head run). The same command ran once before the main-sync
+with `--out .../walks/feedback` and printed the identical METRIC line.
 
 METRIC, verdicts and photograph list: `records/feedback-metric.txt`,
 `records/feedback-verdicts.txt`, `records/feedback-photographs.txt`.

@@ -1,44 +1,37 @@
-FEEDBACK WALK VERDICTS (audit-5 re-walk)
-Source: manifest.json, 20261128-135951; counts: met=7 not met=0 absent=0; verdict pass
+FEEDBACK WALK VERDICTS (audit-5 re-walk, walked head: merge 87e29f16)
+Source: manifest.json, feedback-synced/20261128-142439; counts: met=7 not met=0 absent=0; verdict pass
 
 dashboard-research: met
-  title: Dashboard command bar: Research
   early: busy=True pending=True shaped_wire=True phase='Asking your AI for a sourced summary'
   late:  busy=True pending=True slow=True
   result: ok=True busy=False idle=False pending=False answer_paragraphs=1
   photographs: early, late, result (all present)
 dashboard-explain: met
-  title: Dashboard hero chart: Explain this range
   early: busy=True pending=True shaped_wire=True phase='Explaining this range'
   late:  busy=True pending=True slow=True
   result: ok=True busy=False idle=True pending=False answer_paragraphs=2
   photographs: early, late, result (all present)
 dashboard-reply: met
-  title: Dashboard reading: Draft a reply
   early: busy=True pending=True shaped_wire=True phase='Drafting the reply'
   late:  busy=True pending=True slow=True
   result: ok=True busy=False idle=True pending=False answer_paragraphs=4
   photographs: early, late, result (all present)
 assistant-ask: met
-  title: Assistant: Ask
   early: busy=True pending=True shaped_wire=True phase='Asking your AI...'
   late:  busy=True pending=True slow=True
   result: ok=True busy=False idle=True pending=False answer_paragraphs=1
   photographs: early, late, result (all present)
 agents-presentation: met
-  title: Agents: Run Presentation
   early: busy=True pending=True shaped_wire=True phase='Building your deck. This takes about a minute.'
   late:  busy=True pending=True slow=True
   result: ok=True busy=False idle=True pending=False answer_paragraphs=1
   photographs: early, late, result (all present)
 wizard-describe: met
-  title: Wizard: describe a plugin
   early: busy=True pending=True shaped_wire=True phase="Choosing your plugin's card and chart..."
   late:  busy=True pending=True slow=True
   result: ok=True busy=False idle=True pending=False answer_paragraphs=2
   photographs: early, late, result (all present)
 inbox-draft: met
-  title: Inbox waiting card: Draft a reply
   early: busy=True pending=True shaped_wire=True phase='Drafting the reply...'
   late:  busy=True pending=True slow=True
   result: ok=True busy=False idle=True pending=False answer_paragraphs=2

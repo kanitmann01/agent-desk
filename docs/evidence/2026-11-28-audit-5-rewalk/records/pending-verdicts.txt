@@ -1,5 +1,5 @@
-PENDING WALK VERDICT TABLE (audit-5 re-walk, head 1e88c5aa)
-Source: pending.json, 20261128-134456
+PENDING WALK VERDICT TABLE (audit-5 re-walk, walked head: merge 87e29f16)
+Source: pending.json, pending-synced/20261128-141231
 controls=1266
 skipped=282
 native-dialog=13
@@ -18,7 +18,7 @@ Dead rows (all three are the same-query repeat expectation, PR 370's empty-searc
   full    marketplace-search Search (request_started=false, no signature change at 1500 ms)
 
 Silent rows (the 15 documented expected-feedback rows; byte-identical to the 2026-11-28
-re-run on 0c0f4da8 and same classes as the audit-4 AFTER pass: themes, dismissed setup,
+re-run on 0c0f4da8 and the same classes as the audit-4 AFTER pass: themes, dismissed setup,
 menus, dialog controls):
   fresh   dashboard Coforge theme
   fresh   dashboard Momentuum blue theme
@@ -47,4 +47,4 @@ no widget overflow trigger on this dashboard), 0 failed. Calendar pages did not 
 the approved exit-3 exception was not needed.
 Findings: 96 (94 tiny-type, 2 runtime console errors on /marketplace/admin in fresh and
 plugins), 18 root-cause groups: the same 96/18 shape as every AFTER run since b396694.
-Photographs: 1255 PNGs, counted and listed only, not reviewed.
+Photographs: counted and listed only, not reviewed.

@@ -1,5 +1,8 @@
-PENDING WALK METRIC (audit-5 re-walk, head 1e88c5aa branch docs/audit-5-rewalk)
-OUT D:/20-projects/Personal Agents/.scratch/a5-rewalk/walks/pending/20261128-134456
+PENDING WALK METRIC (audit-5 re-walk, walked head: merge 87e29f16 = PR 396 merge
+1e88c5aa + the PR 398 main-sync; instrument commits 6360038f)
+OUT D:/20-projects/Personal Agents/.scratch/a5-rewalk/walks/pending-synced/20261128-141231
 METRIC findings=96 groups=18 pages=129 skipped=1 box-changed=3 dead=3
 SKIPPED 1 overlay state(s) listed in summary
 Exit code: 0
+Note: the pre-sync walk (20261128-134456, head 6360038f, before the PR 398 main-sync)
+printed the identical METRIC line and a per-control verdict diff of zero rows.

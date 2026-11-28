@@ -1,5 +1,5 @@
-FEEDBACK WALK PHOTOGRAPHS (21 of 21 planned; PNG signature checked; committed copies)
-Run folder: D:/20-projects/Personal Agents/.scratch/a5-rewalk/walks/feedback/20261128-135951
+FEEDBACK WALK PHOTOGRAPHS (21 of 21 planned; PNG signature checked; committed copies;
+run: feedback-synced/20261128-142439, walked head merge 87e29f16)
 
 agents-presentation-early.png
 agents-presentation-late.png

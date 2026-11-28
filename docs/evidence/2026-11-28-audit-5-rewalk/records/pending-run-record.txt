@@ -1,21 +1,21 @@
 PENDING RUN RECORD (audit-5 re-walk)
-Scope: pending pass only. Readiness, layout matrix (except the touched-pages matrix that
-follows as its own pass), feedback, face and slow were not run in this command.
-Branch: docs/audit-5-rewalk, head 1e88c5aa (main at the PR 396 merge) plus the two
-instrument-only commits this branch adds (tools/feedback_walkthrough.py verdict and
-reply fixture, tools/layout_fixtures/reply-digest/, their tests). layout_audit.py is
-unchanged on this branch, so the pending numbers are main's numbers measured by main's
-instrument.
-Idle: no other walk, test, gate or build ran during the command; the only earlier
-instrument run was the single-action fixture verification, finished before this started.
-Start 2026-11-28T18:44:56Z, end 2026-11-28T18:56:58Z, duration 722s; summary.md elapsed 721.0s.
-Exit code: 0. No COVERAGE INCOMPLETE. New timestamped OUT folder:
-  D:/20-projects/Personal Agents/.scratch/a5-rewalk/walks/pending/20261128-134456
+Scope: pending pass only. The layout matrix for the touched pages, the fixture
+verification and the feedback walk ran as their own commands; readiness, face and slow
+were not run.
+Branch: docs/audit-5-rewalk. The walked head is the main-sync merge 87e29f16: main at the
+PR 396 merge (1e88c5aa) plus this branch's two instrument-only commits (6360038f) plus
+the PR 398 main-sync (spec 031-2, the presentations module and its tests, disjoint files
+from everything this branch changes). layout_audit.py is unchanged on this branch, so the
+pending numbers are main's numbers measured by main's instrument.
+Idle: no other walk, test, gate or build ran during the command.
+Start 2026-11-28T19:12:31Z, end 2026-11-28T19:24:26Z, duration 715s.
+Exit code: 0. No COVERAGE INCOMPLETE. OUT folder:
+  D:/20-projects/Personal Agents/.scratch/a5-rewalk/walks/pending-synced/20261128-141231
 Command: cd "D:/20-projects/Personal Agents/.worktrees/a5-rewalk" &&
   UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH="$LOCALAPPDATA/ms-playwright" uv run --no-project
   --with playwright --with keyring --with cryptography python tools/layout_audit.py
   --pending-audit --conditions fresh,plugins,full --widths 1280 --themes unkey --no-stress
-  --fail-on none --jobs 3 --out "D:/20-projects/Personal Agents/.scratch/a5-rewalk/walks/pending"
+  --fail-on none --jobs 3 --out "D:/20-projects/Personal Agents/.scratch/a5-rewalk/walks/pending-synced"
 
 METRIC findings=96 groups=18 pages=129 skipped=1 box-changed=3 dead=3
 Matrix counts: planned=130 measured=129 skipped=1 failed=0
@@ -25,7 +25,7 @@ Verdict rows: controls=1266 skipped=282 native-dialog=13 native-validation=11 de
 
 COMPARISON
 
-| Verdict | audit-4 AFTER b396694 | re-run 91d34c71 | re-run 0c0f4da8 | this walk |
+| Verdict | audit-4 AFTER b396694 | re-run 91d34c71 | re-run 0c0f4da8 | this walk (synced head) |
 | --- | --- | --- | --- | --- |
 | controls | 1255 | 1261 | 1261 | 1266 |
 | dead | 6 | 3 | 3 | 3 |
@@ -49,15 +49,17 @@ matched row for row):
     both were meets: PR 396's P3-01 removes the dead Re-run validator offer from a
     cannot-run plugin's detail page.
   Changed verdicts on surviving rows: none.
+Against this branch's own pre-sync walk (20261128-134456, head 6360038f): zero added and
+zero removed rows, the identical METRIC line, the same dead and silent rows; the PR 398
+main-sync moved nothing the pending audit measures.
 
 Dead: 3, the same-query repeat expectation (Search on /marketplace/search?q=watch in
 fresh, plugins and full); PR 370's empty-query Search dead rows stay gone, the control
-is skipped with the disabled reading. Silent: 15, byte-identical rows to the 0c0f4da8
-re-run and the documented expected-feedback classes of the audit-4 photograph review
-(themes, dismissed setup, menus, dialog controls). Zero NEW findings: the 96 findings
-and 18 groups are the same shape every AFTER run recorded (94 tiny-type in the 11px
-class, 2 runtime console errors on /marketplace/admin).
+is skipped with the disabled reading. Silent: 15, the documented expected-feedback
+classes of the audit-4 photograph review (themes, dismissed setup, menus, dialog
+controls). Zero NEW findings: the 96 findings and 18 groups are the same shape every
+AFTER run recorded (94 tiny-type in the 11px class, 2 runtime console errors on
+/marketplace/admin).
 
 Error rows: 0; the approved calendar exit-3 exception was not needed.
-Photographs: 1255 PNGs; counted and listed only, not reviewed by the walk agent.
 Artifacts: summary.md, matrix.json, pending.json, findings.json in the OUT folder.

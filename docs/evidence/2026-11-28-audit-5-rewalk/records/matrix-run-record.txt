@@ -1,4 +1,10 @@
 LAYOUT MATRIX RUN RECORD, pages the fix round touched (audit-5 re-walk)
+Head note: this matrix was measured on the branch's pre-sync head 69a90981 (the PR 396
+merge plus the instrument commits and the first evidence commit), before the PR 398
+main-sync. PR 398 touches the presentations module and its tests, none of the pages
+this matrix selects; the synced-head pending pass (pending-synced/20261128-141231)
+re-measured every page this matrix selects at 1280 unkey across fresh, plugins and
+full and changed zero verdict rows, so the matrix stands for the synced head.
 Command: cd "D:/20-projects/Personal Agents/.worktrees/a5-rewalk" &&
   UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH="$LOCALAPPDATA/ms-playwright" uv run --no-project
   --with playwright --with keyring --with cryptography python tools/layout_audit.py
