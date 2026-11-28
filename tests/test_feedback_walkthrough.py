@@ -77,6 +77,21 @@ def test_wizard_action_uses_the_describe_form_and_records_the_shape():
     assert "wait_shape" in walk.SNAPSHOT_JS
 
 
+def test_inbox_draft_searches_inside_the_card_without_re_anchoring_it():
+    """The scoped search and the trigger must not both anchor article.widget.
+
+    A chained locator resolves its second selector inside the first's
+    match, so article.widget in both places can only ever match a widget
+    nested in a widget: the action reported absent on any inbox, however
+    the cards were drawn (audit 3f). The search stays scoped to the card;
+    the trigger names the controls, not the card again.
+    """
+    action = next(item for item in walk.ACTIONS if item.id == "inbox-draft")
+    assert action.scope == "article.widget"
+    assert "article.widget" not in action.trigger
+    assert "Draft" in action.trigger_text
+
+
 def test_verdict_met_when_every_rule_holds():
     """A complete early, late and result is the one met case."""
     status, failures = walk._verdict(_record())
