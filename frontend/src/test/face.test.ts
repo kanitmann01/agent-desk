@@ -405,8 +405,14 @@ describe('face brain animation and DOM styles', () => {
 
 describe('AgentFace, FaceProvider, FaceSlot, and useFaceActivity', () => {
   it('renders AgentFace as decorative, non-focusable, with native title and click squash only', () => {
+    const sched = createFakeScheduler(0.5);
     const { container } = render(
-      createElement(AgentFace, { mood: 'waiting', size: 'sm', label: 'Inbox needs review' }),
+      createElement(AgentFace, {
+        mood: 'waiting',
+        size: 'sm',
+        label: 'Inbox needs review',
+        clock: sched.clock,
+      }),
     );
     const face = container.querySelector('.face-box') as HTMLElement;
     expect(face).toBeInTheDocument();
@@ -418,8 +424,14 @@ describe('AgentFace, FaceProvider, FaceSlot, and useFaceActivity', () => {
       container.querySelectorAll('button, a, input, [tabindex]:not([tabindex="-1"])'),
     ).toHaveLength(0);
 
+    // The click handler must drive a real squash impulse, then settle back.
+    expect(face.style.transform).toBe('');
     fireEvent.click(face);
+    sched.flushFrames(2);
+    expect(face.style.transform).toContain('scale(');
+    sched.flushFrames(120);
     expect(face).toHaveAttribute('data-mood', 'waiting');
+    expect(face.style.transform).toBe('');
   });
 
   function ActivityProbe(props: UseFaceActivityOptions) {
