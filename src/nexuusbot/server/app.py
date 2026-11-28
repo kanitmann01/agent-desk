@@ -1835,7 +1835,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
     def _send_wizard_availability(self) -> None:
         """Say whether the description can fill the wizard's choices in.
 
-        The page asks this once, on mount, to decide between the fill dialog
+        The door asks this on the click, to decide between the fill dialog
         and the plain question walk. It is a read-only probe: it resolves the
         AI connection the wizard would use and makes no model call. The
         reason beside the flag names the state in vocabulary ("ready" or
