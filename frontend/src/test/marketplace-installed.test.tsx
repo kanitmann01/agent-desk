@@ -55,6 +55,19 @@ describe('installed plugins', () => {
     expect(fetchMock.mock.calls.filter((call) => (call[1] as RequestInit | undefined)?.method === 'POST')).toHaveLength(1);
   });
 
+  it('names the desk only on a plugin the desk made', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse(installedResponse([installed({ madeBy: 'desk' }), installed()])));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MarketplaceApp />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Installed plugins' })).toBeInTheDocument();
+    const made = screen.getByText('Made by your desk');
+    expect(made).toHaveAttribute('title', expect.stringContaining('spec 034'));
+    // A manager-made record carries no line: exactly one made-by chip.
+    expect(screen.getAllByText('Made by your desk')).toHaveLength(1);
+  });
+
   it('reviews an update, shows the added scope, then accepts the staged consent', async () => {
     let record = installed({
       update: {

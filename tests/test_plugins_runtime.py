@@ -134,6 +134,49 @@ def test_widened_update_holds_for_reconsent_with_exact_diff(runtime, tmp_path):
     assert record["pending_update"] is None
 
 
+# ---- desk-made provenance (spec 034, ticket 034-5) -------------------------
+
+
+def test_maker_rides_the_install_record_for_a_desk_made_plugin(runtime, tmp_path):
+    """An install may name its maker: the desk's own installs record
+    maker "desk" on the lockfile entry, beside the source."""
+    runtime.install(zip_file(tmp_path / "desk.zip"), source="desk", maker="desk")
+    record = runtime.record("sales-delta-widget")
+    assert record["maker"] == "desk"
+    assert record["source"] == "desk"
+    lockfile = json.loads(
+        (runtime.plugins_dir / "lockfile.json").read_text(encoding="utf-8"))
+    assert lockfile["plugins"]["sales-delta-widget"]["maker"] == "desk"
+
+
+def test_absent_maker_reads_manager_made(runtime, tmp_path):
+    """A plain install records no maker at all: the absent key is the
+    manager-made reading, so no migration ever backfills one."""
+    runtime.install(zip_file(tmp_path / "plain.zip"), source="zip")
+    assert "maker" not in runtime.record("sales-delta-widget")
+
+
+def test_existing_lockfile_without_maker_loads_unchanged(runtime, tmp_path):
+    """A lockfile an earlier build wrote (no maker key anywhere) loads
+    as it stands: the record comes forward unchanged and stays enabled."""
+    runtime.install(zip_file(tmp_path / "v1.zip"), source="zip")
+    document = json.loads(
+        (runtime.plugins_dir / "lockfile.json").read_text(encoding="utf-8"))
+    document["plugins"]["sales-delta-widget"].pop("maker", None)
+    (runtime.plugins_dir / "lockfile.json").write_text(
+        json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    from nexuusbot.plugins.runtime import PluginRuntime
+    reopened = PluginRuntime(
+        plugins_dir=runtime.plugins_dir, data_dir=runtime.data_dir,
+        workspace_dir=runtime.workspace_dir, now=NOW,
+    )
+    record = reopened.record("sales-delta-widget")
+    assert "maker" not in record
+    assert record["state"] == "enabled"
+    assert record["active_version"] == "1.2.0"
+
+
 def test_install_over_installed_holds_widening_and_keeps_history_and_pilot(
         runtime, tmp_path):
     """The Install button over an installed plugin is an update (audit F1).

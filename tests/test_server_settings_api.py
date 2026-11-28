@@ -4,6 +4,7 @@ permission prompts.
 """
 
 import json
+import re
 import sqlite3
 import sys
 from datetime import datetime, timedelta
@@ -83,6 +84,10 @@ def test_every_setting_has_a_default_and_toggles(env, auth):
         "skills_auto_create": True,
         "skills_auto_refine": True,
         "skills_curator": True,
+        # Desk-made plugins (spec 034, ticket 034-5): a repeated tile ask
+        # the wizard engine can build becomes an installed plugin, on by
+        # default and always reversible through the ledger.
+        "plugins_auto_create": True,
         # The agent loop's pass interval (spec 016 §8): one hour by
         # default; 0 turns the loop off.
         "agent_loop_minutes": 60,
@@ -128,6 +133,26 @@ def test_every_setting_has_a_default_and_toggles(env, auth):
     assert status == 200
     assert json.loads(body) == {"key": "excel_enabled", "value": False}
     assert json.loads(env.request("GET", "/widgets/settings", auth)[2])["excel_enabled"] is False
+
+
+def test_the_desk_made_plugin_switch_saves_and_sits_beside_the_skills_ones(env, auth):
+    """plugins_auto_create (spec 034, ticket 034-5): on by default, saved
+    by the same toggle form the skills switches use, and rendered beside
+    them in the Skills card."""
+    page = env.request("GET", "/settings", auth)[2].decode("utf-8")
+    skills_card = page[page.index("id='skills'"):]
+    skills_card = skills_card[:skills_card.index("</section>")]
+    assert "Plugins: create from repeated asks" in skills_card
+    switches = re.findall(r"data-setting='([^']+)'", skills_card)
+    assert switches == ["skills_auto_create", "skills_auto_refine",
+                        "skills_curator", "plugins_auto_create"]
+
+    status, _h, body = env.post_json(
+        "/settings/toggle", {"key": "plugins_auto_create"}, auth)
+    assert status == 200
+    assert json.loads(body) == {"key": "plugins_auto_create", "value": False}
+    values = json.loads(env.request("GET", "/widgets/settings", auth)[2])
+    assert values["plugins_auto_create"] is False
 
 
 def test_the_settings_page_no_longer_renders_the_retired_endpoint_fields(env, auth):

@@ -89,6 +89,11 @@ TOGGLES = {
     "skills_auto_create": True,
     "skills_auto_refine": True,
     "skills_curator": True,
+    # Desk-made plugins (spec 034, ticket 034-5): a repeated tile ask the
+    # wizard engine can build from its own words becomes an installed
+    # plugin. Default on like the skills switch; every install it makes
+    # is one ledger entry with an undo, so the autonomy stays reversible.
+    "plugins_auto_create": True,
 }
 CHOICES = {
     "daily_cap": [3, 1, 0],  # notifications per day; 0 means inbox only
