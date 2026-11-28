@@ -225,6 +225,8 @@ POST_ROUTES: tuple[Route, ...] = (
     Route("POST", "/sources/calendar-bridge/reset", "_calendar_bridge_reset"),
     Route("POST", "/research", "_research_ask"),
     Route("POST", "/inbox/cards", "_inbox_card_add"),
+    Route("POST", "/inbox/cards/", "_inbox_draft_reply", prefix=True, arg="rest",
+          suffix="/draft-reply"),
     Route("POST", "/inbox/cards/", "_inbox_accept", prefix=True, arg="rest",
           suffix="/accept"),
     Route("POST", "/inbox/cards/", "_inbox_dismiss", prefix=True, arg="rest",

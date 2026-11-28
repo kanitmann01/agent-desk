@@ -62,13 +62,22 @@ def card_html(card: Card, now_ts: float) -> str:
             f"{html.escape(label)}</button>"
         )
     card_id = html.escape(card.id)
-    # The no-JS actions: edit the draft, snooze, ask for more info. Plain
-    # forms, the wizard's style; each POSTs urlencoded and lands back on
-    # the inbox via redirect. One grouping head and one shared grid keep
-    # the three forms proportional and their buttons on one baseline.
+    # The no-JS actions: draft the reply, edit the draft, snooze, ask for
+    # more info. Plain forms, the wizard's style; each POSTs urlencoded and
+    # lands back on the inbox via redirect. One grouping head and one
+    # shared grid keep the four forms proportional and their buttons on one
+    # baseline. The draft form's wait attributes are the shared busy
+    # vocabulary (data-wait, shape, label): with script the answer lands on
+    # the card itself instead of a redirect.
     forms = (
         "<div class='cardrow cardforms'>"
         "<div class='subhead subhead-tight'>Ask the agent to follow up</div>"
+        f"<form method='post' action='/inbox/cards/{card_id}/draft-reply' "
+        f"data-draft-reply='{card_id}' data-wait='#card-{card_id}' "
+        "data-wait-shape='answer' data-wait-label='Drafting the reply...' "
+        "data-busy='Drafting...' class='cardform'>"
+        "<button class='btn btn-secondary' type='submit'>Draft a reply</button>"
+        "</form>"
         f"<form method='post' action='/inbox/cards/{card_id}/edit' class='cardform'>"
         f"<label class='empty' for='draft-{card_id}'>Draft</label>"
         f"<textarea id='draft-{card_id}' name='draft' rows='2'>"
