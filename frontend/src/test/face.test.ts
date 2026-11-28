@@ -263,18 +263,25 @@ describe('face brain animation and DOM styles', () => {
     const brain = createFaceBrain(dom, { clock: sched.clock, reducedMotion: false });
     brain.start();
 
-    // Advance 2050ms -> drift + curious look fires.
-    for (let t = 0; t < 2050; t += 50) brain.step(50);
+    // Idle sleeps: only the wake timer should drive blink and drift.
+    expect(sched.pendingFrameCount()).toBe(0);
+    expect(sched.pendingTimerCount()).toBe(1);
+
+    // Advance 2050ms -> the wake timer fires the drift, frames ease the eyes there.
+    sched.advanceTime(2050);
+    sched.flushFrames(3);
     const drifted = parseEyeTransform(dom.leftEye.style.transform);
     expect(Math.abs(drifted.x) + Math.abs(drifted.y)).toBeGreaterThan(0.2);
 
-    // Advance to ~3040ms -> blink closes eyes.
-    for (let t = 2050; t < 3045; t += 15) brain.step(15);
+    // Flush toward the 3s boundary -> the blink wake closes the eyes.
+    for (let i = 0; i < 80 && parseEyeTransform(dom.leftEye.style.transform).sy >= 0.4; i += 1) {
+      sched.flushFrames(1);
+    }
     const blinking = parseEyeTransform(dom.leftEye.style.transform);
     expect(blinking.sy).toBeLessThan(0.4);
 
-    // Advance past blink open -> eyes return near open scale.
-    for (let t = 0; t < 400; t += 20) brain.step(20);
+    // Flush past the blink -> eyes settle near open scale again.
+    sched.flushFrames(120);
     const opened = parseEyeTransform(dom.leftEye.style.transform);
     expect(opened.sy).toBeGreaterThan(0.8);
     brain.destroy();
