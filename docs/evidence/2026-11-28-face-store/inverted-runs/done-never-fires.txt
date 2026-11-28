@@ -1,0 +1,41 @@
+=== INVERTED: done-never-fires ===
+[41m[1m FAIL [22m[49m src/test/face-rail.test.tsx[2m > [22mPluginCardView PressOffer and retest face transitions[2m > [22mdrives thinking -> done on PressOffer draft/stage and blocked on refusal
+[31m[1mError[22m: [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"done"[32m[31m[2m) // element.getAttribute("data-mood") === "done"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="done"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+[36m [2m❯[22m src/test/face-rail.test.tsx:[2m434:27[22m[39m
+    [90m432| [39m      [35mawait[39m vi[33m.[39m[34madvanceTimersByTimeAsync[39m([34m0[39m)[33m;[39m
+    [90m433| [39m    })[33m;[39m
+    [90m434| [39m    [34mexpect[39m([34mgetRailFace[39m())[33m.[39m[34mtoHaveAttribute[39m([32m'data-mood'[39m[33m,[39m [32m'done'[39m)[33m;[39m
+    [90m   | [39m                          [31m^[39m
+    [90m435| [39m
+    [90m436| [39m    [35mawait[39m [34mact[39m([35masync[39m () [33m=>[39m {
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/test/face-rail.test.tsx[2m > [22mPluginCardView PressOffer and retest face transitions[2m > [22mdrives reading -> done on retest success and blocked on retest failure
+[31m[1mError[22m: [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"done"[32m[31m[2m) // element.getAttribute("data-mood") === "done"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="done"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+[36m [2m❯[22m src/test/face-rail.test.tsx:[2m517:27[22m[39m
+    [90m515| [39m      [35mawait[39m vi[33m.[39m[34madvanceTimersByTimeAsync[39m([34m0[39m)[33m;[39m
+    [90m516| [39m    })[33m;[39m
+    [90m517| [39m    [34mexpect[39m([34mgetRailFace[39m())[33m.[39m[34mtoHaveAttribute[39m([32m'data-mood'[39m[33m,[39m [32m'done'[39m)[33m;[39m
+    [90m   | [39m                          [31m^[39m
+    [90m518| [39m
+    [90m519| [39m    [35mawait[39m [34mact[39m([35masync[39m () [33m=>[39m {
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m4 failed[39m[22m[2m | [22m[1m[32m7 passed[39m[22m[90m (11)[39m
+[2m   Start at [22m 13:41:30
+[2m   Duration [22m 1.86s[2m (transform 378ms, setup 111ms, collect 701ms, tests 332ms, environment 453ms, prepare 91ms)[22m
+
