@@ -102,10 +102,6 @@ Photographs themselves: `photographs/` (three per action, seven actions,
 from the synced-head run). The same command ran once before the main-sync
 with `--out .../walks/feedback` and printed the identical METRIC line.
 
-METRIC, verdicts and photograph list: `records/feedback-metric.txt`,
-`records/feedback-verdicts.txt`, `records/feedback-photographs.txt`.
-Photographs themselves: `photographs/` (three per action, seven actions).
-
 ### 4. Layout matrix for the pages the fix round touched
 
 Command (the tool's `--routes` substring filter is the narrowest
@@ -165,4 +161,7 @@ See `records/pending-run-record.txt` for the row-by-row table and the
 named documented expectations. The bar: zero new findings; every non-zero
 count is a documented expectation (the same-query repeat dead rows, the
 15 expected-feedback silent rows, the instrument limits named in the
-parent pack's closeout record).
+parent pack's closeout record). Issue #327's literal "dead 0, silent 0"
+wording stands under the dropped-criteria decision recorded in
+`docs/evidence/2026-11-25-main-audit/reviews/CLOSEOUT-328-record.md`,
+section 9; this re-walk is measured against that decision.
