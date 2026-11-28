@@ -1,0 +1,368 @@
+"""Read the 56 specimen images against the ticket's checklist, in pixels.
+
+Ticket 031-4 (issue #340), acceptance criterion 4: one slide per role,
+both renderers, both variants, a verdict each. The reviewer pass runs on
+this machine as a measuring instrument: the checklist items become pixel
+and colour measurements over the exact bytes each renderer produced,
+plus the exact palette arithmetic. One verdict line per image; exits
+non-zero when any check fails.
+
+    python -I docs/evidence/2026-11-28-presentation-templates/working-session/check_working_images.py
+
+The rendered PNGs are 2000x1125 (150 dpi on the 13.33 by 7.5 inch
+slide), so the half-inch margin is the outer 75 pixels on every side.
+An ink pixel is one far from the background, the muted role and the
+accent at once (glyph cores, not rules, captions or exhibit fills); a
+muted pixel sits near the muted role; an accent pixel near the accent.
+Glyph height is the span of text rows in a band; two thirds of the
+point size is a generous floor for a glyph's ink. Slide order is the
+layout table's role order, one slide per role.
+"""
+
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[3]
+PARENT = HERE.parent
+for _p in (str(REPO / "src"), str(PARENT)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from check_images import DPI, HEIGHT, MARGIN_PX, WIDTH, _far, _hex_rgb, _near, decode
+from nexuusbot.presentations.ooxml import WORKING_LAYOUT_TABLE, WORKING_PALETTE
+
+SPECIMEN = HERE / "specimen"
+PROSE_FLOOR_PT = 16
+LABEL_FLOOR_PT = 12
+EXHIBIT_TOP = 2.15
+EXHIBIT_BOTTOM = 6.45  # the footer band (6.6 to 6.9) lies below this
+
+
+def inch(value: float) -> int:
+    """Pixels from the top for one length in inches on the 150 dpi render."""
+    return int(value * DPI)
+
+
+def row_maps(rows, palette):
+    """Three boolean row maps: ink (glyph cores), muted, accent."""
+    bg = _hex_rgb(palette["background"])
+    muted = _hex_rgb(palette["muted"])
+    accent = _hex_rgb(palette["accent"])
+    ink, muted_rows, accent_rows = [], [], []
+    for row in rows:
+        ink.append([_far(px, bg) and _far(px, muted) and _far(px, accent) for px in row])
+        muted_rows.append([_near(px, muted, 30) for px in row])
+        accent_rows.append([_near(px, accent, 30) for px in row])
+    return ink, muted_rows, accent_rows
+
+
+def glyph_rows(ink, y0, y1, threshold=30):
+    """The rows in a band that carry ink, sampled across the width."""
+    return [y for y in range(y0, y1)
+            if sum(1 for x in range(0, WIDTH, 4) if ink[y][x]) > threshold // 4]
+
+
+def glyph_height(ink, y0, y1):
+    """The span of the ink rows in a band, 0 when the band is empty."""
+    found = glyph_rows(ink, y0, y1)
+    return found[-1] - found[0] + 1 if found else 0
+
+
+def has_ink(ink, y0, y1):
+    """Whether any ink pixel sits in the band."""
+    return any(ink[y][x] for y in range(y0, y1, 2) for x in range(0, WIDTH, 2))
+
+
+def x_clusters(match_rows, y0, y1, gap=25):
+    """Horizontal clusters of matching pixels in a band, left to right.
+
+    A cluster is a run of columns whose matches sit within `gap` pixels
+    of each other, so a slide's four columns count as four.
+    """
+    columns = set()
+    for y in range(y0, y1, 3):
+        for x in range(0, WIDTH, 2):
+            if match_rows[y][x]:
+                columns.add(x)
+    groups = []
+    for x in sorted(columns):
+        if groups and x - groups[-1][-1] <= gap:
+            groups[-1].append(x)
+        else:
+            groups.append([x])
+    return groups
+
+
+def y_clusters(match_rows, y0, y1, gap=8):
+    """Vertical clusters of matching pixels in a band: text line groups."""
+    rows_with_ink = [y for y in range(y0, y1)
+                     if any(match_rows[y][x] for x in range(0, WIDTH, 4))]
+    groups = []
+    for y in rows_with_ink:
+        if groups and y - groups[-1][-1] <= gap:
+            groups[-1].append(y)
+        else:
+            groups.append([y])
+    return groups
+
+
+def blobs(match_rows, y0, y1, x0, x1, step=2, min_px=20):
+    """Connected matching regions in a box: the matrix's placed dots.
+
+    Four-connectivity on a map sampled every `step` pixels; a blob
+    smaller than `min_px` sampled pixels is noise, not an item.
+    """
+    grid = {(y, x) for y in range(y0, y1, step) for x in range(x0, x1, step)
+            if match_rows[y][x]}
+    seen = set()
+    count = 0
+    for start in grid:
+        if start in seen:
+            continue
+        seen.add(start)
+        stack = [start]
+        size = 0
+        while stack:
+            cy, cx = stack.pop()
+            size += 1
+            for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                neighbour = (cy + dy * step, cx + dx * step)
+                if neighbour in grid and neighbour not in seen:
+                    seen.add(neighbour)
+                    stack.append(neighbour)
+        if size >= min_px:
+            count += 1
+    return count
+
+
+def full_muted_row(muted_rows, y0, y1, share=0.8):
+    """Whether some row in the band is a muted line across most of the width."""
+    for y in range(y0, y1):
+        if sum(1 for x in range(0, WIDTH, 4) if muted_rows[y][x]) > (WIDTH // 4) * share:
+            return True
+    return False
+
+
+def accent_band_rows(accent_rows, y0, y1, share=0.5):
+    """Rows in the band whose accent pixels span at least half the width."""
+    return [y for y in range(y0, y1)
+            if sum(1 for x in range(0, WIDTH, 4) if accent_rows[y][x]) > (WIDTH // 4) * share]
+
+
+def thin_muted_rules(muted_rows, y0, y1):
+    """Narrow vertical muted strips in the band: the rules between columns."""
+    clusters = x_clusters(muted_rows, y0, y1, gap=40)
+    return [c for c in clusters if (c[-1] - c[0]) <= 12]
+
+
+def verdict(role, rows, palette):
+    """One image's checklist: margin, kicker label, title, role exhibit."""
+    ink, muted_rows, accent_rows = row_maps(rows, palette)
+    row = next(r for r in WORKING_LAYOUT_TABLE if r["layout"] == role)
+    checks = {}
+
+    # 1. The margin ring: the outer half-inch holds background only.
+    bg = _hex_rgb(palette["background"])
+    edge_ok = all(
+        _near(rows[y][x], bg)
+        for y in list(range(MARGIN_PX)) + list(range(HEIGHT - MARGIN_PX, HEIGHT))
+        for x in range(0, WIDTH, 7)
+    ) and all(
+        _near(rows[y][x], bg)
+        for x in list(range(MARGIN_PX)) + list(range(WIDTH - MARGIN_PX, WIDTH))
+        for y in range(0, HEIGHT, 7)
+    )
+    checks["nothing outside the half inch margin"] = edge_ok
+
+    # 2. The kicker label above the title on content layouts: present,
+    #    muted, taller than nothing, and shorter than the title's glyphs.
+    kicker = row.get("kicker")
+    title = row["title"]
+    title_pt = title["pt"]
+    if kicker:
+        k0, k1 = inch(kicker["y"]), inch(kicker["y"] + kicker["h"])
+        k_height = glyph_height(ink, k0, k1)
+        checks["kicker label present"] = k_height > 0
+        checks["kicker is muted, not a second title"] = (
+            0 < k_height < LABEL_FLOOR_PT * DPI / 72 * 1.4 and (
+                glyph_height(muted_rows, k0, k1) > 0))
+        t0 = inch(title["y"])
+        checks[f"title glyphs reach {title_pt} pt"] = (
+            glyph_height(ink, t0, inch(title["y"] + title["h"]) + 8)
+            >= title_pt * DPI / 72 * 0.62)
+        checks["kicker glyphs sit under the title floor"] = (
+            k_height < title_pt * DPI / 72 * 0.62)
+    else:
+        k0, k1 = inch(0.5), inch(0.78)
+        checks["no kicker on the cover or closing"] = not has_ink(ink, k0, k1)
+
+    # 3. The thin rule under the header band, on content layouts.
+    rule = row.get("rule")
+    if rule:
+        checks["thin rule under the header band"] = full_muted_row(
+            muted_rows, inch(rule["y"]) - 4, inch(rule["y"] + rule["h"]) + 6, share=0.7)
+
+    # 4. The role's exhibit, each item visible, nothing where nothing belongs.
+    top, bottom = inch(EXHIBIT_TOP), inch(EXHIBIT_BOTTOM)
+    if role == "Title Slide":
+        checks["cover subtitle present"] = has_ink(ink, inch(3.95), inch(4.55))
+        checks["cover carries no exhibit"] = not has_ink(ink, inch(4.7), bottom)
+    elif role == "Agenda":
+        checks["eight agenda items visible"] = (
+            len(y_clusters(ink, top, bottom)) >= 8)
+    elif role == "Section":
+        checks["divider keeps the lower slide quiet"] = not has_ink(ink, inch(4.2), bottom)
+    elif role == "Bullets":
+        checks["four bullet lines visible"] = (
+            len(y_clusters(ink, top, bottom)) >= 4)
+    elif role == "Columns":
+        checks["three column headings"] = (
+            len(x_clusters(ink, top, inch(2.75))) >= 3)
+        checks["thin rules between columns"] = (
+            len(thin_muted_rules(muted_rows, inch(3.0), inch(5.5))) >= 2)
+        checks["column points visible"] = has_ink(ink, inch(2.8), bottom)
+    elif role in ("Comparison", "Table"):
+        band = accent_band_rows(accent_rows, top, bottom)
+        checks["header row drawn as an accent band"] = bool(band)
+        holes = False
+        if band:
+            for y in range(band[0] + 4, band[-1] - 3):
+                if sum(1 for x in range(0, WIDTH, 5) if _near(rows[y][x], _hex_rgb(palette["background"]))) > 5:
+                    holes = True
+                    break
+        checks["header text readable inside the band"] = holes
+        if band:
+            cells = len(y_clusters(ink, band[-1] + 3, bottom))
+            wanted = 5 if role == "Comparison" else 6
+            checks[f"{'five criteria' if wanted == 5 else 'six rows'} visible below the header"] = (
+                cells >= wanted)
+            checks["nothing between title and grid"] = not has_ink(
+                ink, inch(2.0), band[0] - 3)
+    elif role == "Metrics":
+        checks["four figures"] = len(x_clusters(ink, top, inch(2.85))) >= 4
+        checks["four labels"] = len(x_clusters(ink, inch(2.85), inch(3.3))) >= 4
+        checks["four muted changes"] = len(x_clusters(muted_rows, inch(3.3), inch(3.7))) >= 4
+    elif role == "Bars":
+        checks["bars drawn in the accent"] = has_ink(accent_rows, top, inch(6.0)) or any(
+            accent_rows[y][x] for y in range(top, inch(6.0), 2) for x in range(0, WIDTH, 2))
+        checks["muted baseline across the bars"] = full_muted_row(
+            muted_rows, inch(5.95), inch(6.15), share=0.7)
+        checks["eight category labels"] = (
+            len(x_clusters(ink, inch(6.1), bottom)) >= 8)
+        checks["muted value captions"] = (
+            len(x_clusters(muted_rows, top, inch(5.9))) >= 8)
+    elif role == "Timeline":
+        checks["one line across the milestones"] = full_muted_row(
+            muted_rows, inch(3.45), inch(3.6), share=0.7)
+        checks["six accent markers"] = (
+            len(x_clusters(accent_rows, inch(3.4), inch(3.7), gap=30)) >= 6)
+        checks["six muted dates"] = (
+            len(x_clusters(muted_rows, inch(2.8), inch(3.3))) >= 6)
+        checks["six milestones below the line"] = (
+            len(x_clusters(ink, inch(3.7), inch(4.8))) >= 6)
+    elif role == "Matrix":
+        checks["the cross divides the field"] = (
+            full_muted_row(muted_rows, inch(4.2), inch(4.36), share=0.55)
+            and len(thin_muted_rules(muted_rows, inch(2.4), inch(6.1))) >= 1)
+        # two specimen dots share an x range, so the items are counted as
+        # connected blobs inside the field, not as x clusters
+        checks["six items placed in the field"] = (
+            blobs(accent_rows, top, bottom, inch(1.35), inch(11.25)) >= 6)
+        checks["IMPACT named on the left edge"] = any(
+            muted_rows[y][x] for y in range(inch(3.5), inch(5.0))
+            for x in range(inch(0.6), inch(1.3)))
+        checks["EFFORT named under the field"] = any(
+            muted_rows[y][x] for y in range(inch(6.25), inch(6.6))
+            for x in range(inch(7.9), WIDTH - MARGIN_PX))
+    elif role == "Steps":
+        checks["one line across the steps"] = full_muted_row(
+            muted_rows, inch(3.1), inch(3.22), share=0.7)
+        checks["six accent markers on the line"] = (
+            len(x_clusters(accent_rows, inch(3.0), inch(3.3), gap=30)) >= 6)
+        checks["six muted numbers above"] = (
+            len(x_clusters(muted_rows, inch(2.55), inch(2.95))) >= 6)
+        checks["six step texts below"] = (
+            len(x_clusters(ink, inch(3.4), inch(4.6))) >= 6)
+    elif role == "Pillars":
+        checks["four pillar headings"] = (
+            len(x_clusters(ink, top, inch(2.75))) >= 4)
+        checks["thin rules between pillars"] = (
+            len(thin_muted_rules(muted_rows, inch(3.0), inch(5.5))) >= 3)
+        checks["pillar lines visible"] = has_ink(ink, inch(2.8), bottom)
+    elif role == "Closing":
+        checks["closing glyphs reach 32 pt"] = (
+            glyph_height(ink, inch(2.8), inch(3.9)) >= 32 * DPI / 72 * 0.62)
+        checks["closing keeps the lower slide quiet"] = not has_ink(ink, inch(4.2), bottom)
+    return checks
+
+
+def contrast_lines(variant):
+    """The exact contrast arithmetic for text and header fills."""
+    def luminance(colour):
+        value = int(colour, 16)
+        channel = []
+        for shift in (16, 8, 0):
+            piece = ((value >> shift) & 255) / 255
+            channel.append(piece / 12.92 if piece <= 0.04045
+                           else ((piece + 0.055) / 1.055) ** 2.4)
+        return 0.2126 * channel[0] + 0.7152 * channel[1] + 0.0722 * channel[2]
+
+    def ratio(a, b):
+        first, second = luminance(a), luminance(b)
+        high, low = max(first, second), min(first, second)
+        return (high + 0.05) / (low + 0.05)
+
+    p = WORKING_PALETTE[variant]
+    return [
+        f"{variant}: body text {ratio(p['text'], p['background']):.2f}:1, "
+        f"muted labels {ratio(p['muted'], p['background']):.2f}:1, "
+        f"header text {ratio(p['background'], p['accent']):.2f}:1 (floor 4.5:1)",
+    ]
+
+
+def slide_images(folder):
+    """The slide PNGs of one render folder, keyed by page number."""
+    found = {}
+    for path in sorted(folder.glob("slide-*.png")):
+        match = re.search(r"slide-(\d+)\.png", path.name)
+        if match:
+            found[int(match.group(1))] = path
+    return found
+
+
+def main():
+    """Read all 56 images, print one verdict line each, fail on any false."""
+    roles = [row["layout"] for row in WORKING_LAYOUT_TABLE]
+    failed = False
+    lines = []
+    for variant in ("dark", "light"):
+        lines.extend(contrast_lines(variant))
+        powerpoint = slide_images(SPECIMEN / variant / "preview")
+        libreoffice = slide_images(SPECIMEN / variant / "preview-libreoffice")
+        for renderer, images in (("powerpoint", powerpoint),
+                                 ("libreoffice", libreoffice)):
+            if len(images) != len(roles):
+                lines.append(f"{variant} {renderer}: expected {len(roles)} images, "
+                             f"found {sorted(images)}")
+                failed = True
+                continue
+            for page, role in enumerate(roles, start=1):
+                path = images[page]
+                checks = verdict(role, decode(path), WORKING_PALETTE[variant])
+                ok = all(checks.values())
+                failed = failed or not ok
+                detail = "; ".join(f"{name}: {'PASS' if passed else 'FAIL'}"
+                                   for name, passed in checks.items())
+                lines.append(f"{variant}/{renderer} {path.name} ({role}) "
+                             f"{'PASS' if ok else 'FAIL'}  {detail}")
+    report = "\n".join(lines) + "\n"
+    (HERE / "image-verdicts.txt").write_text(report, encoding="utf-8")
+    print(report)
+    print(f"{len(lines) - 4} image verdicts written to image-verdicts.txt")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

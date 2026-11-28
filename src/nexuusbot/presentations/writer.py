@@ -395,7 +395,8 @@ def _subtitle_for(row: dict, layout_part: str, parts: dict) -> str:
     text = str(row.get("subtitle") or "").strip()
     if not text:
         return ""
-    found = _placeholder(parts[layout_part], "subtitle")
+    # subTitle: the schema's spelling, as the layout's placeholder writes it
+    found = _placeholder(parts[layout_part], "subTitle")
     if found is None:
         return ""
     ph = found["ph"]

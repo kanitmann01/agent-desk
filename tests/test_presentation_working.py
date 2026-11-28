@@ -64,7 +64,7 @@ WORKING_PART_SHA256 = {
         "ppt/slideLayouts/_rels/slideLayout7.xml.rels": "661facc4260c5e3dced3f8f470814019803454684902d6fc7a1f33b90c28be3d",
         "ppt/slideLayouts/_rels/slideLayout8.xml.rels": "661facc4260c5e3dced3f8f470814019803454684902d6fc7a1f33b90c28be3d",
         "ppt/slideLayouts/_rels/slideLayout9.xml.rels": "661facc4260c5e3dced3f8f470814019803454684902d6fc7a1f33b90c28be3d",
-        "ppt/slideLayouts/slideLayout1.xml": "709d1df446c7fcb456fa69020510b3001c2feb6c70ea7ddbcec8bf5a6b59a85b",
+        "ppt/slideLayouts/slideLayout1.xml": "2e6f08f4bc274670e83c6985d5a22f2300421ed52ad4095e7db474f1621132b5",
         "ppt/slideLayouts/slideLayout10.xml": "369db84cbf4ddd980442fa61aeeb8d94ff20d5a2a2ca2386e3b5ab4ad71dd26d",
         "ppt/slideLayouts/slideLayout11.xml": "27176cf97441c48d4ef5531a2ce7fc954500da83e2cc7ec1287b95d0f528d2ce",
         "ppt/slideLayouts/slideLayout12.xml": "006c194d5f63d17cde4302478a1dc38fd6243a67bc4cf55e56ad5fbb205e8d24",
@@ -105,7 +105,7 @@ WORKING_PART_SHA256 = {
         "ppt/slideLayouts/_rels/slideLayout7.xml.rels": "661facc4260c5e3dced3f8f470814019803454684902d6fc7a1f33b90c28be3d",
         "ppt/slideLayouts/_rels/slideLayout8.xml.rels": "661facc4260c5e3dced3f8f470814019803454684902d6fc7a1f33b90c28be3d",
         "ppt/slideLayouts/_rels/slideLayout9.xml.rels": "661facc4260c5e3dced3f8f470814019803454684902d6fc7a1f33b90c28be3d",
-        "ppt/slideLayouts/slideLayout1.xml": "c37c2f3aa5ac91109e8d72183fc7805f784a2d10cc013cae8fd95664cfef6383",
+        "ppt/slideLayouts/slideLayout1.xml": "03e007529da671d84bf277fe7f6e5b1294d3bb9c1835d81f10acafc581934aca",
         "ppt/slideLayouts/slideLayout10.xml": "d050f259b99737f07f3565d8ca0ef6a8a70e39f12c9341af7d59ecf625f3194e",
         "ppt/slideLayouts/slideLayout11.xml": "6f3fa0d09ca518b68f8aa8ff8708b7ef61b2e7619f21f98510355a93633a3ec8",
         "ppt/slideLayouts/slideLayout12.xml": "595d78569401103c4739201e5317b18473130bd2e7adbd67a4326661cc5699b6",
@@ -223,6 +223,21 @@ def test_no_working_type_is_below_its_floor():
         agenda = parts["ppt/slideLayouts/slideLayout2.xml"].decode("utf-8")
         assert 'sz="2800"' in agenda  # heading
         assert 'sz="1600"' in agenda  # the body placeholder's prose floor
+
+
+def test_the_cover_subtitle_uses_the_schema_spelling():
+    """The subtitle placeholder's type is the schema's subTitle.
+
+    The enum value is subTitle, capital T: a package whose layout writes
+    type="subtitle" parses fine, passes the package checks, and is still
+    refused by PowerPoint as corrupt (0x80070570), which is how the first
+    specimen render failed.
+    """
+    for variant in ("dark", "light"):
+        parts = read_parts(build_working_shell(variant=variant))
+        cover = parts["ppt/slideLayouts/slideLayout1.xml"].decode("utf-8")
+        assert '<p:ph type="subTitle"/>' in cover, variant
+        assert 'type="subtitle"' not in cover, variant
 
 
 def test_the_working_shell_uses_palette_colours_only():
@@ -699,8 +714,8 @@ def test_the_working_thumbnails_are_pinned_320_by_180_renders():
     when the committed file drifts from what that command produced.
     """
     pins = {
-        "working-dark.png": "",
-        "working-light.png": "",
+        "working-dark.png": "6551a60b3f16ba33ece2e8c56ea8f240ac7acd10f6a40b49bb16d3434d6b8cf0",
+        "working-light.png": "151b8e67f93b8693f47728891d4549a1885e14cb58d611b0eb206b6f02108132",
     }
     for name, digest in pins.items():
         path = THUMBS / name

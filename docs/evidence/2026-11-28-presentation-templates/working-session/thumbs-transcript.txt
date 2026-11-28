@@ -1,0 +1,16 @@
+{
+  "dark": {
+    "renderer": "powerpoint",
+    "deck": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-working-thumbs-qx_4fyqa\\dark\\deck.pptx",
+    "pdf": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-working-thumbs-qx_4fyqa\\dark\\preview\\deck.pdf",
+    "thumb": "D:\\20-projects\\Personal Agents\\.worktrees\\031-4-working\\docs\\evidence\\2026-11-28-presentation-templates\\working-session\\thumbs\\working-dark.png",
+    "sha256": "6551a60b3f16ba33ece2e8c56ea8f240ac7acd10f6a40b49bb16d3434d6b8cf0"
+  },
+  "light": {
+    "renderer": "powerpoint",
+    "deck": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-working-thumbs-qx_4fyqa\\light\\deck.pptx",
+    "pdf": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-working-thumbs-qx_4fyqa\\light\\preview\\deck.pdf",
+    "thumb": "D:\\20-projects\\Personal Agents\\.worktrees\\031-4-working\\docs\\evidence\\2026-11-28-presentation-templates\\working-session\\thumbs\\working-light.png",
+    "sha256": "151b8e67f93b8693f47728891d4549a1885e14cb58d611b0eb206b6f02108132"
+  }
+}
