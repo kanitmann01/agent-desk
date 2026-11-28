@@ -1,0 +1,33 @@
+LAYOUT MATRIX RUN RECORD, pages the fix round touched (audit-5 re-walk)
+Command: cd "D:/20-projects/Personal Agents/.worktrees/a5-rewalk" &&
+  UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH="$LOCALAPPDATA/ms-playwright" uv run --no-project
+  --with playwright --with keyring --with cryptography python tools/layout_audit.py
+  --conditions fresh,plugins,full,long-values --widths 1280 --themes unkey --no-stress
+  --routes dashboard,marketplace,inbox,settings,overlay --fail-on none --jobs 3
+  --out "D:/20-projects/Personal Agents/.scratch/a5-rewalk/walks/matrix"
+Start 2026-11-28T19:03:10Z, end 2026-11-28T19:04:48Z (98s wall); summary elapsed 96.6s.
+Exit code: 0. No COVERAGE INCOMPLETE.
+OUT folder: D:/20-projects/Personal Agents/.scratch/a5-rewalk/walks/matrix/20261128-140311
+METRIC findings=82 groups=15 pages=116 skipped=1 box-changed=0 dead=0
+Matrix counts: planned=117 measured=116 skipped=1 failed=0
+Condition counts: fresh=28/28/0/0 plugins=31/31/0/0 full=32/32/0/0 long-values=26/25/1/0
+  (planned/measured/skipped/failed; the one skip is the shared fresh overlay-widget-menu
+  state: no widget overflow trigger on this dashboard)
+States covered: 32 selected (dashboard; every marketplace page and its overlays: search,
+  categories, plugin details, manage, pack, installed, publishers, studio, admin, trust,
+  notfound, overlay-describe/consent where their conditions allow; inbox; settings and its
+  five sections plus settings-activity), each with and without long values
+  (long-values is one of the tool's standard base conditions), at 1280 px, default theme.
+Acceptance: 80 tiny-type findings, all in the accepted 11px class (the audit-4 layout
+  bar: zero findings outside the 11px class); 0 broken words; stress off; 0 rejected.
+Findings classification against the audit-4 numbers:
+  - 18 of the 19 distinct findings are byte-identical members of the pending walk's
+    96-finding set for this head (same selector, same text), including the runtime pair.
+  - 2 runtime findings: the marketplace-admin 403 console errors (fresh and plugins),
+    the same two runtime rows every AFTER run since b396694 records.
+  - The one instance the pending set does not hold: the PILOT badge (badge-pilot, 10.5px,
+    tiny-type, accepted class) on the long-values dashboard's amber card. The pending pass
+    runs no long-values condition, so that combination was never rendered there; the badge
+    itself is already a recorded tiny-type group in the same runs. Same class, no new kind.
+Zero new findings against the audit-4 layout numbers.
+Photographs and crops: counted and listed only, not reviewed by the walk agent.

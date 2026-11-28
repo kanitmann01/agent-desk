@@ -1,0 +1,5 @@
+LAYOUT MATRIX METRIC, pages the fix round touched (audit-5 re-walk)
+OUT D:/20-projects/Personal Agents/.scratch/a5-rewalk/walks/matrix/20261128-140311
+METRIC findings=82 groups=15 pages=116 skipped=1 box-changed=0 dead=0
+SKIPPED 1 overlay state(s) listed in summary
+Exit code: 0

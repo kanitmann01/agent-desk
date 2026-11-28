@@ -1,0 +1,63 @@
+PENDING RUN RECORD (audit-5 re-walk)
+Scope: pending pass only. Readiness, layout matrix (except the touched-pages matrix that
+follows as its own pass), feedback, face and slow were not run in this command.
+Branch: docs/audit-5-rewalk, head 1e88c5aa (main at the PR 396 merge) plus the two
+instrument-only commits this branch adds (tools/feedback_walkthrough.py verdict and
+reply fixture, tools/layout_fixtures/reply-digest/, their tests). layout_audit.py is
+unchanged on this branch, so the pending numbers are main's numbers measured by main's
+instrument.
+Idle: no other walk, test, gate or build ran during the command; the only earlier
+instrument run was the single-action fixture verification, finished before this started.
+Start 2026-11-28T18:44:56Z, end 2026-11-28T18:56:58Z, duration 722s; summary.md elapsed 721.0s.
+Exit code: 0. No COVERAGE INCOMPLETE. New timestamped OUT folder:
+  D:/20-projects/Personal Agents/.scratch/a5-rewalk/walks/pending/20261128-134456
+Command: cd "D:/20-projects/Personal Agents/.worktrees/a5-rewalk" &&
+  UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH="$LOCALAPPDATA/ms-playwright" uv run --no-project
+  --with playwright --with keyring --with cryptography python tools/layout_audit.py
+  --pending-audit --conditions fresh,plugins,full --widths 1280 --themes unkey --no-stress
+  --fail-on none --jobs 3 --out "D:/20-projects/Personal Agents/.scratch/a5-rewalk/walks/pending"
+
+METRIC findings=96 groups=18 pages=129 skipped=1 box-changed=3 dead=3
+Matrix counts: planned=130 measured=129 skipped=1 failed=0
+Condition counts: fresh=41/40/1/0 plugins=44/44/0/0 full=45/45/0/0 (planned/measured/skipped/failed)
+Verdict rows: controls=1266 skipped=282 native-dialog=13 native-validation=11 dead=3
+  instant=727 meets=215 disabled-only=0 silent=15 error=0 box-changed=3
+
+COMPARISON
+
+| Verdict | audit-4 AFTER b396694 | re-run 91d34c71 | re-run 0c0f4da8 | this walk |
+| --- | --- | --- | --- | --- |
+| controls | 1255 | 1261 | 1261 | 1266 |
+| dead | 6 | 3 | 3 | 3 |
+| silent | 15 | 15 | 15 | 15 |
+| disabled-only | 0 | 0 | 0 | 0 |
+| meets | 207 | 210 | 210 | 215 |
+| instant | 733 | 727 | 727 | 727 |
+| skipped | 270 | 282 | 282 | 282 |
+| native-dialog | 13 | 13 | 13 | 13 |
+| native-validation | 11 | 11 | 11 | 11 |
+| error | 0 | 0 | 0 | 0 |
+| box-changed | 3 | 3 | 3 | 3 |
+
+Changed rows since the 0c0f4da8 re-run (a per-control multiset verdict diff over
+pending.json; both sides are the two documented delivered changes, everything else
+matched row for row):
+  + Draft a reply on the inbox page, plugins and full conditions, 7 rows in all, each
+    meets: PR 395's waiting-card draft control reaches the pending plan on every page
+    that has waiting cards (the full inbox holds six).
+  - Re-run validator on /marketplace/plugin/competitor-watch, plugins and full, 2 rows,
+    both were meets: PR 396's P3-01 removes the dead Re-run validator offer from a
+    cannot-run plugin's detail page.
+  Changed verdicts on surviving rows: none.
+
+Dead: 3, the same-query repeat expectation (Search on /marketplace/search?q=watch in
+fresh, plugins and full); PR 370's empty-query Search dead rows stay gone, the control
+is skipped with the disabled reading. Silent: 15, byte-identical rows to the 0c0f4da8
+re-run and the documented expected-feedback classes of the audit-4 photograph review
+(themes, dismissed setup, menus, dialog controls). Zero NEW findings: the 96 findings
+and 18 groups are the same shape every AFTER run recorded (94 tiny-type in the 11px
+class, 2 runtime console errors on /marketplace/admin).
+
+Error rows: 0; the approved calendar exit-3 exception was not needed.
+Photographs: 1255 PNGs; counted and listed only, not reviewed by the walk agent.
+Artifacts: summary.md, matrix.json, pending.json, findings.json in the OUT folder.

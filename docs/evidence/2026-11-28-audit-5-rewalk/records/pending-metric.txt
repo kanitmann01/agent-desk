@@ -1,0 +1,5 @@
+PENDING WALK METRIC (audit-5 re-walk, head 1e88c5aa branch docs/audit-5-rewalk)
+OUT D:/20-projects/Personal Agents/.scratch/a5-rewalk/walks/pending/20261128-134456
+METRIC findings=96 groups=18 pages=129 skipped=1 box-changed=3 dead=3
+SKIPPED 1 overlay state(s) listed in summary
+Exit code: 0
