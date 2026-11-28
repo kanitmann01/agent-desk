@@ -235,6 +235,55 @@ def test_the_built_in_steps_are_registered():
         "skills", "curator", "update", "engine"]
 
 
+# ---- the skills step carries the desk-made plugin branch (spec 034) ------
+
+
+# A repeated tile ask whose words the deterministic fill can build (the
+# same asks the repetition tests use for the desk's own plugin).
+TILE_ASKS = [
+    "How has my sales workbook changed? check it every morning",
+    "how has my sales workbook changed this week, check it every morning",
+    "Has my sales workbook changed today? check it every morning",
+    "tell me how my sales workbook changed, check it every morning",
+    "my sales workbook: how has it changed, check it every morning",
+]
+
+
+def test_the_skills_step_makes_the_desks_plugin_without_a_new_step(tmp_path):
+    """The desk-made plugin rides the existing `skills` step (spec 034):
+    the step order above is untouched, and the step's pass counts carry
+    the plugin it made through the same consolidation call."""
+    import server_harness
+
+    from nexuusbot.repetition.activity import ActivityLog
+    from nexuusbot.server.app import skills_step_run
+
+    booted = server_harness.Booted()
+    try:
+        activity = booted.server.activity_log
+        for text in TILE_ASKS:
+            activity.record("research", text)
+        server = booted.server
+        ctx = LoopContext(server=server, ledger=server.ledger,
+                          settings=server.settings,
+                          now=datetime.fromtimestamp(NOW).astimezone())
+        counts = skills_step_run(ctx)
+        assert counts.get("plugin_created") == 1
+        records = server.plugins.list_records()
+        assert len(records) == 1
+        assert records[0]["source"] == "desk"
+        assert records[0]["maker"] == "desk"
+        entry = next(e for e in server.ledger.entries(10)
+                     if e.action == "plugin.created")
+        assert entry.undoable is True
+        # The registry is exactly the pinned one: the branch added no step.
+        assert [step.name for step in ordered_steps()] == [
+            "deskcheck", "recommend", "rank", "learn-topics", "profile-review",
+            "skills", "curator", "update", "engine"]
+    finally:
+        booted.close()
+
+
 # ---- run_pass: order, isolation, audit -----------------------------------
 
 

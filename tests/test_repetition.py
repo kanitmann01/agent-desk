@@ -18,11 +18,15 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
         sys.path.insert(0, _p)
 
 import server_harness
+from nexuusbot.assistant import audit as audit_store
 from nexuusbot.inbox.store import InboxStore
+from nexuusbot.ledger.store import LedgerError
+from nexuusbot.plugins.runtime import PluginRuntime
 from nexuusbot.repetition.activity import ActivityLog
 from nexuusbot.repetition.cluster import cluster_requests, pattern_hash, similarity
 from nexuusbot.repetition.service import Consolidator
 from nexuusbot.repetition.skills import SkillStore, render_skill_md
+from nexuusbot.server.app import DeskPluginMaker
 
 NOW = datetime(2026, 11, 11, 9, 0, 0).astimezone()
 
@@ -395,6 +399,212 @@ def test_autonomy_off_keeps_proposal_card(tmp_path):
         assert "5th time" in card.origin
         assert "Turn this into one click?" in card.title
         assert "will not" in card.body
+        assert skills.active() == []
+    finally:
+        booted.close()
+
+
+# ---- the desk's own plugin (spec 034, ticket 034-5) ------------------------
+
+
+# A repeated tile ask whose words the deterministic fill can build: a
+# workbook named, a change asked for, a morning schedule named. The
+# compile runs with no model (034-2's fill decides every choice).
+TILE_ASKS = [
+    "How has my sales workbook changed? check it every morning",
+    "how has my sales workbook changed this week, check it every morning",
+    "Has my sales workbook changed today? check it every morning",
+    "tell me how my sales workbook changed, check it every morning",
+    "my sales workbook: how has it changed, check it every morning",
+]
+
+# A repeated ask outside the tile vocabulary: the desk's compile must
+# refuse it and today's card must stand.
+SCRIPT_ASKS = [
+    "Run my nightly numbers script",
+    "run my nightly numbers script now",
+    "please run my nightly numbers script",
+    "run my nightly numbers script again",
+    "run my nightly numbers script for me",
+]
+
+# The card today builds for SIMILAR_ASKS, word for word: the plugin
+# branch must never change a byte of it.
+TODAYS_CARD = {
+    "kind": "skill_proposal",
+    "origin": "Pattern noticed, 5th time: you keep asking to"
+              " What changed in the EU channel this week?",
+    "title": "Turn this into one click? (5 times)",
+    "body": (
+        "The skill would re-run this exact ask: What changed in the EU"
+        " channel this week?. It will use your connected widgets' context"
+        " and the company endpoint, and it will be logged like every other"
+        " call. It will not read anything the dashboard cannot already"
+        " see, and it will not send anything new anywhere."
+    ),
+    "action_label": "Accept skill",
+    "skillName": "What changed in the EU",
+}
+
+
+def _assert_todays_card(card) -> None:
+    """Pin the proposal card byte for byte against today's shapes."""
+    assert card.kind == TODAYS_CARD["kind"]
+    assert card.origin == TODAYS_CARD["origin"]
+    assert card.title == TODAYS_CARD["title"]
+    assert card.body == TODAYS_CARD["body"]
+    assert card.action_label == TODAYS_CARD["action_label"]
+    assert card.meta["count"] == 5
+    assert card.meta["skillName"] == TODAYS_CARD["skillName"]
+    assert card.meta["prompt"] == SIMILAR_ASKS[0]
+    assert card.meta["patternHash"] == pattern_hash(SIMILAR_ASKS[0])
+
+
+def test_the_desk_installs_its_own_plugin_for_a_repeated_tile_ask(tmp_path):
+    """Five similar tile asks with the switches on: an installed desk-made
+    plugin in pilot mode (no card, no skill), maker recorded on the
+    install record, one undoable ledger entry, one audit row; the undo
+    uninstalls, the ledger marks it undone, and the declined pattern
+    stays quiet."""
+    clock = FakeClock(NOW)
+    activity = ActivityLog(sqlite3.connect(":memory:", check_same_thread=False), clock)
+    inbox = InboxStore(sqlite3.connect(":memory:", check_same_thread=False), clock)
+    skills = SkillStore(sqlite3.connect(":memory:", check_same_thread=False), clock)
+    booted = server_harness.Booted(
+        activity_log=activity, inbox_store=inbox, skill_store=skills, llm=ReplyStub()
+    )
+    try:
+        auth = booted.exchange()
+        for text in TILE_ASKS:
+            booted.post_json("/research", {"question": text}, auth)
+        result = json.loads(booted.post_json("/inbox/consolidate", {}, auth)[2])
+        assert result["proposed"] is False
+        assert result["createdPlugin"] is True
+        plugin_id = result["pluginId"]
+
+        record = booted.server.plugins.record(plugin_id)
+        assert record["source"] == "desk"
+        assert record["maker"] == "desk"
+        assert record["pilot_views_left"] > 0
+        assert [c for c in inbox.waiting() if c.kind == "skill_proposal"] == []
+        assert skills.active() == []
+
+        created = [e for e in booted.server.ledger.entries(20)
+                   if e.action == "plugin.created"]
+        assert len(created) == 1
+        entry = created[0]
+        assert entry.undoable is True
+        assert entry.undo_kind == "plugin-install"
+
+        rows = [row for row in audit_store.entries(booted.server.audit_conn)
+                if row["action"] == "plugin.created"]
+        assert len(rows) == 1
+
+        # The undo uninstalls, the ledger marks it undone, and the next
+        # pass does not re-create the tile the manager declined.
+        status, _h, _b = booted.post_json("/api/ledger/undo", {"id": entry.id}, auth)
+        assert status == 200
+        assert booted.server.plugins.record(plugin_id)["state"] == "uninstalled"
+        undone = next(e for e in booted.server.ledger.entries(20) if e.id == entry.id)
+        assert undone.undoable is False
+        again = json.loads(booted.post_json("/inbox/consolidate", {}, auth)[2])
+        assert again["proposed"] is False and again.get("createdPlugin") is not True
+        assert booted.server.plugins.list_records()[-1]["state"] == "uninstalled"
+    finally:
+        booted.close()
+
+
+def test_an_unrecordable_plugin_creation_is_uninstalled(tmp_path):
+    """A ledger entry that cannot be recorded un-installs the plugin:
+    an unrecorded autonomous change does not stand (the skills
+    un-create), and the refusal is the caller's to see."""
+    clock = FakeClock(NOW)
+    activity = ActivityLog(sqlite3.connect(":memory:", check_same_thread=False), clock)
+    inbox = InboxStore(sqlite3.connect(":memory:", check_same_thread=False), clock)
+    skills = SkillStore(sqlite3.connect(":memory:", check_same_thread=False), clock)
+    runtime = PluginRuntime(
+        plugins_dir=tmp_path / "plugins", data_dir=tmp_path / "plugin-data",
+        workspace_dir=tmp_path / "workspace", now="2026-11-11T16:00:00",
+    )
+
+    def refusing_recorder(result: dict) -> None:
+        """The blob-cap refusal record() raises for an undoable entry
+        whose capture cannot be stored."""
+        raise LedgerError(
+            "That change is larger than 10 bytes, so it cannot be recorded.")
+
+    consolidator = Consolidator(
+        activity, inbox, skills, clock,
+        create_plugin_directly=lambda: True,
+        on_plugin_created=refusing_recorder,
+        plugin_maker=DeskPluginMaker(runtime),
+    )
+    for text in TILE_ASKS:
+        activity.record("research", text)
+
+    with pytest.raises(LedgerError):
+        consolidator.consolidate(NOW)
+    assert runtime.list_records(), "the desk did try to install"
+    assert all(record["state"] == "uninstalled"
+               for record in runtime.list_records())
+    assert [c for c in inbox.waiting() if c.kind == "skill_proposal"] == []
+    assert skills.active() == []
+
+
+def test_plugins_switch_off_keeps_todays_card(tmp_path):
+    """plugins_auto_create off: today's proposal card, byte for byte,
+    and nothing installs."""
+    clock = FakeClock(NOW)
+    activity = ActivityLog(sqlite3.connect(":memory:", check_same_thread=False), clock)
+    inbox = InboxStore(sqlite3.connect(":memory:", check_same_thread=False), clock)
+    skills = SkillStore(sqlite3.connect(":memory:", check_same_thread=False), clock)
+    booted = server_harness.Booted(
+        activity_log=activity, inbox_store=inbox, skill_store=skills, llm=ReplyStub()
+    )
+    try:
+        auth = booted.exchange()
+        booted.server.settings.set("skills_auto_create", False)
+        booted.server.settings.set("plugins_auto_create", False)
+        for text in SIMILAR_ASKS:
+            booted.post_json("/research", {"question": text}, auth)
+        result = json.loads(booted.post_json("/inbox/consolidate", {}, auth)[2])
+        assert result["proposed"] is True and "cardId" in result
+        _assert_todays_card(inbox.get(result["cardId"]))
+        assert skills.active() == []
+        assert booted.server.plugins.list_records() == []
+        assert [e for e in booted.server.ledger.entries(20)
+                if e.action == "plugin.created"] == []
+    finally:
+        booted.close()
+
+
+def test_an_unbuildable_ask_keeps_todays_card(tmp_path):
+    """An ask outside the tile vocabulary with the plugins switch on:
+    the compile refuses it, nothing installs, and today's card stands
+    byte for byte."""
+    clock = FakeClock(NOW)
+    activity = ActivityLog(sqlite3.connect(":memory:", check_same_thread=False), clock)
+    inbox = InboxStore(sqlite3.connect(":memory:", check_same_thread=False), clock)
+    skills = SkillStore(sqlite3.connect(":memory:", check_same_thread=False), clock)
+    booted = server_harness.Booted(
+        activity_log=activity, inbox_store=inbox, skill_store=skills, llm=ReplyStub()
+    )
+    try:
+        auth = booted.exchange()
+        booted.server.settings.set("skills_auto_create", False)
+        for text in SCRIPT_ASKS:
+            booted.post_json("/research", {"question": text}, auth)
+        result = json.loads(booted.post_json("/inbox/consolidate", {}, auth)[2])
+        assert result["proposed"] is True and "cardId" in result
+        card = inbox.get(result["cardId"])
+        assert card.kind == "skill_proposal"
+        assert card.origin == ("Pattern noticed, 5th time: you keep asking to"
+                               " Run my nightly numbers script")
+        assert card.title == "Turn this into one click? (5 times)"
+        assert "will not" in card.body
+        assert booted.server.plugins.list_records() == []
+        assert [e for e in booted.server.ledger.entries(20)
+                if e.action == "plugin.created"] == []
         assert skills.active() == []
     finally:
         booted.close()

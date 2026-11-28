@@ -283,7 +283,8 @@ class PluginRuntime:
 
     # ---- lifecycle ----
 
-    def install(self, plugin_path: Path, source: str = "zip") -> dict:
+    def install(self, plugin_path: Path, source: str = "zip",
+                maker: str | None = None) -> dict:
         """Install a plugin from a zip or an already-verified directory.
 
         Directory sources are the registry path: the registry machinery
@@ -292,7 +293,10 @@ class PluginRuntime:
         same for both shapes. An install over an already-installed
         plugin is an update: the same scope-diff consent machinery
         decides, and version history and pilot state survive instead of
-        being replaced.
+        being replaced. maker records who authored the install ("desk"
+        for the desk's own, from spec 034); a plain install records no
+        maker at all, and the absent key reads as manager-made, so
+        existing lockfiles come forward unchanged.
         """
         plugin_path = Path(plugin_path)
         try:
@@ -353,6 +357,10 @@ class PluginRuntime:
             "schedules": schedules,
             "data_dir": str(data_dir),
         }
+        if maker:
+            # Desk-made provenance rides the record (spec 034): an absent
+            # key is the manager-made reading, so no migration ever runs.
+            entry["maker"] = maker
         entry["data_source"] = self._attach_runner(plugin_id, entry)
         state["plugins"][plugin_id] = entry
         self._write(state)

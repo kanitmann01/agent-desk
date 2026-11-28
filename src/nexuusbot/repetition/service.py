@@ -6,9 +6,13 @@ pattern can still propose. The proposal carries the pattern, the count,
 and an honest will/will-not body, and its metadata is everything Accept
 needs to activate the skill. With autonomy on and skills_auto_create
 set, the same pattern becomes an active agent-made skill on the spot
-(spec 016 section 6.6), and the proposal card is never made.
+(spec 016 section 6.6), and the proposal card is never made. With
+plugins_auto_create set too, a tile ask the wizard engine can build
+from its own words becomes an installed desk-made plugin instead
+(spec 034): a compile refusal falls back to the skill-and-card path.
 """
 
+import logging
 import sqlite3
 import time
 from collections.abc import Callable
@@ -18,6 +22,8 @@ from nexuusbot.inbox.store import InboxStore
 from nexuusbot.repetition.activity import ActivityLog
 from nexuusbot.repetition.cluster import cluster_requests, pattern_hash, similarity
 from nexuusbot.repetition.skills import SkillStore
+
+LOG = logging.getLogger(__name__)
 
 PROPOSAL_THRESHOLD = 5
 COOLDOWN_DAYS = 14.0
@@ -42,6 +48,9 @@ class Consolidator:
         clock: Callable[[], float] = time.time,
         create_directly: Callable[[], bool] | None = None,
         on_created: Callable[[dict], None] | None = None,
+        create_plugin_directly: Callable[[], bool] | None = None,
+        on_plugin_created: Callable[[dict], None] | None = None,
+        plugin_maker=None,
     ) -> None:
         """Wire the three stores and create the cooldown table on the activity db.
 
@@ -51,6 +60,13 @@ class Consolidator:
         proposal card (spec 016 section 6.6); on_created then lets the
         server record the skill.created ledger entry. Both default off, so
         a Consolidator built the old way keeps today's card behaviour.
+
+        The plugin pair mirrors the skills one (spec 034):
+        create_plugin_directly is the plugins_auto_create switch read per
+        run; plugin_maker compiles the ask and installs it (its create
+        raises when the ask is not buildable, its remove uninstalls);
+        on_plugin_created records the plugin.created ledger entry, and a
+        callback that raises un-installs, like the skills un-create.
         """
         self.activity = activity
         self.inbox = inbox
@@ -58,6 +74,9 @@ class Consolidator:
         self.clock = clock
         self.create_directly = create_directly
         self.on_created = on_created
+        self.create_plugin_directly = create_plugin_directly
+        self.on_plugin_created = on_plugin_created
+        self.plugin_maker = plugin_maker
         with activity.locked():
             with activity.conn:
                 activity.conn.executescript(_COOLDOWN_SCHEMA)
@@ -76,11 +95,19 @@ class Consolidator:
             pattern = pattern_hash(seed_text)
             if self._on_cooldown(pattern, now):
                 continue
-            if self._already_proposed(pattern):
+            if self._already_proposed(pattern, seed_text.strip()):
                 continue
             count = len(cluster)
             sample = seed_text.strip()
             name = _skill_name(sample)
+            if (self.create_plugin_directly is not None
+                    and self.create_plugin_directly()
+                    and self.plugin_maker is not None):
+                made = self._create_plugin(pattern, count, sample)
+                if made is not None:
+                    return made
+                # The desk could not build this ask into a plugin; the
+                # skill-and-card path it had stands unchanged.
             if self.create_directly is not None and self.create_directly():
                 return self._create_skill(pattern, count, name, sample)
             card = self.inbox.add(
@@ -125,6 +152,32 @@ class Consolidator:
         return {"proposed": False, "created": True, "skillId": skill["id"],
                 "pattern": pattern, "count": count}
 
+    def _create_plugin(self, pattern: str, count: int, sample: str) -> dict | None:
+        """Compile the pattern's ask into a plugin and install it, as the
+        desk's own change, or None when the ask is not buildable.
+
+        A compile, validation or install refusal returns None so the pass
+        falls back to the behavior it had (the proposal card or the
+        skill branch): nothing installs broken and nothing fails
+        silently, because the fallback is visible. An install that
+        succeeded but cannot be ledgered is un-installed, exactly like
+        an unrecordable skill creation un-creates.
+        """
+        try:
+            result = self.plugin_maker.create(sample)
+        except Exception as exc:  # noqa: BLE001 - the fallback is the honest outcome
+            LOG.warning("the desk could not build a plugin for its repeated"
+                        " ask (%s): %s", sample[:60], exc)
+            return None
+        if self.on_plugin_created is not None:
+            try:
+                self.on_plugin_created(result)
+            except Exception:
+                self.plugin_maker.remove(result["id"])
+                raise
+        return {"proposed": False, "createdPlugin": True,
+                "pluginId": result["id"], "pattern": pattern, "count": count}
+
     def dismiss_cooldown(self, pattern: str) -> None:
         """Start the cooldown for one pattern, replacing any earlier dismissal."""
         with self.activity.locked():
@@ -149,16 +202,20 @@ class Consolidator:
         dismissed = datetime.fromtimestamp(row[0]).astimezone()
         return now - dismissed < timedelta(days=COOLDOWN_DAYS)
 
-    def _already_proposed(self, pattern: str) -> bool:
+    def _already_proposed(self, pattern: str, sample: str = "") -> bool:
         """One live proposal per pattern: accepted or waiting is enough
         (a snoozed proposal counts: snoozing defers, it does not mint a
-        twin)."""
+        twin). A desk-made plugin for this ask counts too: the pattern
+        already has its tile, and a second pass must not install-over it."""
         for card in self.inbox.waiting(include_snoozed=True) + self.inbox.dismissed():
             if card.meta.get("patternHash") == pattern:
                 return True
         for skill in self.skills.active():
             if pattern_hash(skill["prompt"]) == pattern:
                 return True
+        if sample and self.plugin_maker is not None \
+                and self.plugin_maker.already_made(sample):
+            return True
         return False
 
 
