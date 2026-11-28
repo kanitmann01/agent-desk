@@ -93,6 +93,7 @@ EXPECTED_POST_ROUTES = (
     ("POST", "/sources/calendar-bridge/reset", "_calendar_bridge_reset", False, "none", ""),
     ("POST", "/research", "_research_ask", False, "none", ""),
     ("POST", "/inbox/cards", "_inbox_card_add", False, "none", ""),
+    ("POST", "/inbox/cards/", "_inbox_draft_reply", True, "rest", "/draft-reply"),
     ("POST", "/inbox/cards/", "_inbox_accept", True, "rest", "/accept"),
     ("POST", "/inbox/cards/", "_inbox_dismiss", True, "rest", "/dismiss"),
     ("POST", "/inbox/cards/", "_inbox_edit", True, "rest", "/edit"),

@@ -1,0 +1,184 @@
+{
+  "tool": "feedback_walkthrough",
+  "version": 1,
+  "meta": {
+    "started_at": "2026-11-28T17:54:00+00:00",
+    "mock_delay_ms": 12000,
+    "early_ms": 1500,
+    "late_ms": 11000,
+    "result_timeout_ms": 180000,
+    "viewport": {
+      "width": 1280,
+      "height": 900
+    },
+    "conditions": "full",
+    "notes": [
+      "sample data on",
+      "3 plugin(s) installed",
+      "overflow fixture installed",
+      "sample tracker open",
+      "mock connection saved"
+    ],
+    "base": "http://127.0.0.1:57102",
+    "elapsed_s": 14.707,
+    "finished_at": "2026-11-28T17:54:15+00:00"
+  },
+  "actions": [
+    {
+      "id": "inbox-draft",
+      "title": "Inbox waiting card: Draft a reply",
+      "route": "/inbox",
+      "mode": "press",
+      "required": false,
+      "present": true,
+      "status": "met",
+      "reason": "",
+      "trigger": {
+        "tag": "button",
+        "path": "button.btn.btn-secondary.btn-stack",
+        "text": "Draft a reply",
+        "rect": {
+          "x": 414,
+          "y": 490,
+          "width": 244.21875,
+          "height": 37
+        },
+        "formShape": "answer",
+        "formWaitLabel": "Drafting the reply..."
+      },
+      "early": {
+        "url": "/inbox",
+        "waitShape": "answer",
+        "waitLabel": "Drafting the reply...",
+        "control": {
+          "tag": "button",
+          "path": "button.btn.btn-secondary.btn-stack",
+          "text": "Drafting...",
+          "aria_busy": "true",
+          "aria_disabled": "true",
+          "disabled": false,
+          "classes": "btn btn-secondary btn-stack is-busy",
+          "rect": {
+            "x": 414,
+            "y": 431,
+            "width": 244.21875,
+            "height": 37
+          }
+        },
+        "region": {
+          "path": "article.widget",
+          "aria_busy": "true",
+          "text": "Suggestion Sample Waiting since 07:00 Overnight sales update, ready to walk through This card stands in for the update the agent finds in the watched workbook each morning. The sample workbook it describes lives in the app's sample folder. Sample data: an overnight change the agent noticed, demonstrated. Nothing here is live. Accept update Dismiss Ask the agent to follow up Drafting... Draft Save draft Snooze One hour Tomorrow morning Snooze More info Ask for more info Drafting the reply..."
+        },
+        "busy": true,
+        "idle": false,
+        "pending": true,
+        "same_shape": true,
+        "rows": 3,
+        "phase": "Drafting the reply...",
+        "placeholder_text": "Drafting the reply...",
+        "slow": false,
+        "answer": [],
+        "alerts": [],
+        "reply_count": 0,
+        "has_download": false,
+        "has_template": false,
+        "has_degraded": false
+      },
+      "late": {
+        "url": "/inbox",
+        "waitShape": "answer",
+        "waitLabel": "Drafting the reply...",
+        "control": {
+          "tag": "button",
+          "path": "button.btn.btn-secondary.btn-stack",
+          "text": "Drafting...",
+          "aria_busy": "true",
+          "aria_disabled": "true",
+          "disabled": false,
+          "classes": "btn btn-secondary btn-stack is-busy",
+          "rect": {
+            "x": 414,
+            "y": 431,
+            "width": 244.21875,
+            "height": 37
+          }
+        },
+        "region": {
+          "path": "article.widget",
+          "aria_busy": "true",
+          "text": "Suggestion Sample Waiting since 07:00 Overnight sales update, ready to walk through This card stands in for the update the agent finds in the watched workbook each morning. The sample workbook it describes lives in the app's sample folder. Sample data: an overnight change the agent noticed, demonstrated. Nothing here is live. Accept update Dismiss Ask the agent to follow up Drafting... Draft Save draft Snooze One hour Tomorrow morning Snooze More info Ask for more info Drafting the reply... This is taking longer than usual; you may leave this page."
+        },
+        "busy": true,
+        "idle": false,
+        "pending": true,
+        "same_shape": true,
+        "rows": 3,
+        "phase": "Drafting the reply... This is taking longer than usual; you may leave this page.",
+        "placeholder_text": "Drafting the reply... This is taking longer than usual; you may leave this page.",
+        "slow": true,
+        "answer": [],
+        "alerts": [],
+        "reply_count": 0,
+        "has_download": false,
+        "has_template": false,
+        "has_degraded": false
+      },
+      "result": {
+        "url": "/inbox",
+        "waitShape": "answer",
+        "waitLabel": "Drafting the reply...",
+        "control": {
+          "tag": "button",
+          "path": "button.btn.btn-secondary.btn-stack",
+          "text": "Draft a reply",
+          "aria_busy": "",
+          "aria_disabled": "",
+          "disabled": false,
+          "classes": "btn btn-secondary btn-stack",
+          "rect": {
+            "x": 414,
+            "y": 485,
+            "width": 244.21875,
+            "height": 37
+          }
+        },
+        "region": {
+          "path": "article.widget",
+          "aria_busy": "",
+          "text": "Suggestion Sample Waiting since 07:00 Overnight sales update, ready to walk through This card stands in for the update the agent finds in the watched workbook each morning. The sample workbook it describes lives in the app's sample folder. Sample data: an overnight change the agent noticed, demonstrated. Nothing here is live. Accept update Dismiss The mock endpoint answers a plain prompt with this sentence. Source: model; the draft is in the card draft box. Ask the agent to follow up Draft a reply Draft Save draft Snooze One hour Tomorrow morning Snooze More info Ask for more info"
+        },
+        "busy": false,
+        "idle": true,
+        "pending": false,
+        "same_shape": false,
+        "rows": 0,
+        "phase": "",
+        "placeholder_text": "",
+        "slow": false,
+        "answer": [
+          "The mock endpoint answers a plain prompt with this sentence.",
+          "Source: model; the draft is in the card draft box."
+        ],
+        "alerts": [],
+        "reply_count": 0,
+        "has_download": false,
+        "has_template": false,
+        "has_degraded": false,
+        "ok": true
+      },
+      "photos": {
+        "early": "photos/inbox-draft-early.png",
+        "late": "photos/inbox-draft-late.png",
+        "result": "photos/inbox-draft-result.png"
+      },
+      "failures": []
+    }
+  ],
+  "counts": {
+    "met": 1,
+    "not met": 0,
+    "absent": 0
+  },
+  "verdict": "pass"
+}

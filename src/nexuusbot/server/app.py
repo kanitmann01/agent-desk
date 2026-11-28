@@ -5258,6 +5258,92 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             self._audit("plugin.uninstall", target=plugin_id,
                         detail=_plugin_audit_detail("uninstall", result))
 
+    def _inbox_draft_reply(self, card_id: str) -> None:
+        """Draft a reply for a waiting card through the one composer.
+
+        The card's own matter (its title, its body, a mail follow-up's
+        latest sender) is the thread the draft answers, and the model is
+        the insights job's, so this press is the dashboard's draft flow
+        pointed at the card (audit 3f). The composed text stages into the
+        card's draft box, the field a hand-typed draft occupies, so a mail
+        card's acceptance still writes the outbox .eml from it; a draft a
+        person typed is never overwritten, and a labelled sample card's
+        seeded words give way so the round trip stays demonstrable.
+        """
+        inbox = self._require_store(self.server.inbox, "inbox")
+        if inbox is None:
+            return
+        try:
+            card = inbox.get(card_id)
+        except UnknownCard as exc:
+            self._send_json(404, {"error": str(exc)})
+            return
+        if card.status != STATUS_WAITING:
+            self._respond_form_or_json("/inbox", {
+                "error": "that card was already decided",
+                "card": card.to_json(inbox.now_ts()),
+            }, 409)
+            return
+        meta = card.meta if isinstance(card.meta, dict) else {}
+        press = {
+            "kind": "reply-draft",
+            "thread": {
+                "subject": card.title,
+                "sender": str(meta.get("latestFrom") or ""),
+                "last": card.body,
+            },
+        }
+        try:
+            answer = draft_reply(
+                self.server,
+                press,
+                preferences=PreferenceStore(default_data_dir()).read(),
+                complete=self._insight_complete(),
+            )
+        except InsightError as exc:
+            self._audit("insight.press", target=card.id,
+                        detail=exc.code, status="error")
+            if self._is_form_submit():
+                self._send_notice_redirect("/inbox", exc.message, "alert")
+            else:
+                self._send_json(exc.status, {"error": exc.message, "code": exc.code})
+            return
+        text = str(answer.get("text") or "").strip()
+        source = str(answer.get("source") or "none")
+        if not text:
+            message = (
+                "Nothing was drafted yet: the card does not carry enough to "
+                "draft from. Ask for more info, then try again."
+            )
+            self._audit("insight.press", target=card.id, detail="reply-draft:none")
+            if self._is_form_submit():
+                self._send_notice_redirect("/inbox", message, "alert")
+            else:
+                self._send_json(200, {"text": "", "source": "none", "staged": False,
+                                      "error": message})
+            return
+        staged = False
+        if demo_data.is_sample_card(card) or not card.draft.strip():
+            card = inbox.edit_draft(card_id, text)
+            staged = True
+        # The same press row the dashboard's draft writes: the act and its
+        # source, never the words.
+        self._audit(
+            "insight.press", target=card.id,
+            detail="reply-draft:" + source + (": staged " + card_id if staged else ""),
+        )
+        if self._is_form_submit():
+            where = ("the reply is in the card's draft, ready to edit"
+                     if staged else "the draft is on the card; the card's "
+                     "own draft was kept")
+            self._send_notice_redirect(
+                "/inbox", f"Drafted by the {source}; {where}.")
+            return
+        self._send_json(200, {
+            "text": text, "source": source, "staged": staged,
+            "card": card.to_json(inbox.now_ts()),
+        })
+
     def _inbox_edit(self, card_id: str) -> None:
         """Update the card's draft; the decision vocabulary calls it
         edited. An identical draft is a no-op, like the donor's edit."""

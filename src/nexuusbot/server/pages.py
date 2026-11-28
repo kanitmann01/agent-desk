@@ -1149,6 +1149,57 @@ document.querySelectorAll('[data-restore]').forEach(function (btn) {
     'The card is back in your inbox.');
 });
 
+// The waiting card's reply draft (audit 3f): the form stays on the page and
+// the drafted reply lands on the card itself, so the wait and the answer
+// are read in the place that asked for them. A refusal keeps the page and
+// says why. Without script the same form posts and the redirect says it.
+function showCardDraft(form, data) {
+  var card = form.closest('article.widget');
+  if (!card || !data.text) return;
+  var note = document.createElement('div');
+  note.className = 'w-body-inner';
+  var reply = document.createElement('p');
+  reply.className = 'w-note';
+  reply.textContent = data.text;
+  note.appendChild(reply);
+  var said = document.createElement('p');
+  said.className = 'w-note empty';
+  said.textContent = 'Source: ' + (data.source || 'none')
+    + (data.staged ? '; the draft is in the card draft box.'
+                   : '; the card draft you typed was kept.');
+  note.appendChild(said);
+  card.insertBefore(note, form.closest('.cardforms') || form);
+  if (data.staged) {
+    var box = card.querySelector('textarea[name="draft"]');
+    if (box) box.value = data.text;
+  }
+}
+document.querySelectorAll('form[data-draft-reply]').forEach(function (form) {
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var btn = form.querySelector('button[type="submit"]');
+    if (btn && btn.getAttribute('aria-disabled') === 'true') return;
+    beginControl(btn);
+    postResult('/inbox/cards/' + form.getAttribute('data-draft-reply') + '/draft-reply', {})
+      .then(function (res) {
+        cancelFormBusy(form);
+        setButtonBusy(btn, false);
+        removeWaitPlaceholder(form.getAttribute('data-wait'));
+        if (!res.ok || res.data.error) {
+          showNote(causeOf(res));
+          return;
+        }
+        showCardDraft(form, res.data);
+      })
+      .catch(function () {
+        cancelFormBusy(form);
+        setButtonBusy(btn, false);
+        removeWaitPlaceholder(form.getAttribute('data-wait'));
+        showNote('The dashboard could not reach its own server; nothing changed.');
+      });
+  });
+});
+
 // Settings switches are forms (so they work with no script). With script
 // the same form stays on the page: the flip posts, a success reloads onto
 // the section it came from, and a refusal is said in the page's note.

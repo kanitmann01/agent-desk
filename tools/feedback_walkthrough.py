@@ -260,7 +260,11 @@ ACTIONS = (
         route="/inbox",
         mode="press",
         required=False,
-        trigger='article.widget button, article.widget a',
+        # The scope already anchors the search to the card, so the trigger
+        # names the controls alone: repeating article.widget here would
+        # demand a widget nested in a widget, and no inbox can match that
+        # (audit 3f).
+        trigger='button, a',
         trigger_text=r"Draft (a|the) reply",
         scope="article.widget",
         answer=".w-body-inner .w-note",
