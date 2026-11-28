@@ -1,6 +1,6 @@
 # Spec 034: The plugins door that always opens
 
-**Status:** ready-for-agent (2026-11-28). Tracking issue on GitHub carries the ticket list.
+**Status:** delivered 2026-11-28 (tickets #401-406, PRs #410, #412, #413, #414, #415, #417; gate 7/7; browser evidence under docs/evidence/2026-11-28-plugins-door/).
 `GLOSSARY.md` is the vocabulary. Builds on Spec 006 (wizard finish line, file selection
 capability), Spec 016 ticket 016-10 (self-improving skills), and Spec 025 (executive
 plugin choices).
