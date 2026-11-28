@@ -150,6 +150,61 @@ def test_a_single_look_is_folded_away_rather_than_asked():
     assert "look" not in [q["id"] for q in questions_for_answers(answers)]
 
 
+def _walk_answers(source_label: str, show_label: str) -> dict:
+    """The answers a manager ends with after answering exactly the questions
+    the walk asks: the source, the chosen show, then every question still
+    open, each with its default (a typed value where the walk takes one)."""
+    answers = {vocab.QUESTION_SOURCE: source_label}
+    for _ in range(MAX_QUESTIONS + 1):
+        open_questions = [q for q in questions_for_answers(answers)
+                          if q["id"] not in answers]
+        if not open_questions:
+            break
+        for question in open_questions:
+            if question["id"] == vocab.QUESTION_SHOW:
+                answers[question["id"]] = show_label
+            elif question["options"]:
+                answers[question["id"]] = question["default"]
+            else:
+                # The one free-text question (a web address) takes typing.
+                answers[question["id"]] = "https://example.com/feed.json"
+    return answers
+
+
+WALK_COMBOS = [
+    pytest.param(label, vocab.SHOW_LABELS[show],
+                 id=f"{source_type}-{show}".replace("_", "-"))
+    for label, source_type in vocab.SOURCE_CHOICES
+    for show in vocab.shows_for(source_type)
+]
+
+
+@pytest.mark.parametrize("source_label,show_label", WALK_COMBOS)
+def test_answering_exactly_the_asked_questions_always_resolves(source_label, show_label):
+    """The walk-completion property (spec 034): for every source and show the
+    vocabulary offers, answering exactly the questions the walk asks leaves no
+    open field in choice resolution. A step the walk folds (one legal look)
+    is never asked, so its missing answer must not block the build."""
+    answers = _walk_answers(source_label, show_label)
+    choice = resolve_choice(answers)
+    assert choice is not None, (source_label, show_label, answers)
+
+
+def test_the_fold_fills_in_only_when_the_look_was_never_answered():
+    """The fold rule mirrors the question builder exactly: one legal look and
+    no answer resolves to that look; an explicit look outside the chosen path
+    still leaves the field open, the honest skip."""
+    answered = {"source": "An Excel workbook", "show": "How it moved",
+                "look": "A table", "update": "When I open the desk"}
+    # "A table" is a rows look, not a change look: the field stays open.
+    assert resolve_choice(answered) is None
+    folded = {"source": "An Excel workbook", "show": "How it moved",
+              "update": "When I open the desk"}
+    choice = resolve_choice(folded)
+    assert choice is not None
+    assert choice.look == "status"
+
+
 def test_every_binding_the_wizard_offers_is_one_the_host_fills():
     """A look names a binding, and a binding no reader fills is a permanently
     blank tile. The host's own binding list is the contract, so the wizard's

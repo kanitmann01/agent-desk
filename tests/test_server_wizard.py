@@ -500,6 +500,76 @@ def test_the_full_no_js_walk_ends_on_an_approved_page(tmp_path, monkeypatch):
         booted.close()
 
 
+DEAD_COMBO_DESCRIPTION = "Last week's sales by region from my workbook"
+DEAD_COMBO_CHOICES = {
+    "source": "An Excel workbook",
+    "show": "How it moved",
+    "update": "Each morning at 8",
+}
+
+
+def walk_with_form_posts(booted, session_id, auth, choices):
+    """Answer every question the walk asks, one form post per question.
+
+    Each round reads the session's own question list, so the walk is driven
+    the way the page drives it: only questions the walk actually asked are
+    answered. The session, after the last post, comes back.
+    """
+    answered = set()
+    session = booted.server.wizard_store.get(session_id)
+    for _ in range(len(choices) + 2):
+        pending = [q for q in session.questions
+                   if q["id"] in choices and q["id"] not in answered]
+        if not pending:
+            return session
+        question = pending[0]
+        index = next(i for i, q in enumerate(session.questions)
+                     if q["id"] == question["id"])
+        status, _h, _b = post_form(booted, f"/wizard/{session_id}/answer",
+                                   {"question": str(index),
+                                    "answer": choices[question["id"]]}, auth)
+        assert status == 303
+        answered.add(question["id"])
+        session = booted.server.wizard_store.get(session_id)
+    return session
+
+
+def test_the_dead_combo_walk_reaches_preview_and_installs(tmp_path, monkeypatch):
+    """The previously-dead combo (workbook, "How it moved", "Each morning at
+    8") over real form posts: answering every question the walk asked used
+    to loop on the same questions forever, because the resolver demanded a
+    look the walk never asks. Now the walk reaches the preview, and approval
+    installs and renders the approved screen."""
+    for name in ("AGENTDESK_LLM_BASE", "AGENTDESK_LLM_KEY", "AGENTDESK_LLM_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    clock = FakeClock(NOW)
+    from nexuusbot.wizard.core import WizardStore
+
+    booted = server_harness.Booted(
+        plugins=make_runtime(tmp_path),
+        wizard_store=WizardStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        inbox_store=InboxStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+    )
+    try:
+        auth = booted.exchange()
+        started = json.loads(booted.post_json("/wizard/start",
+                                              {"description": DEAD_COMBO_DESCRIPTION},
+                                              auth)[2])
+        session = walk_with_form_posts(booted, started["id"], auth, DEAD_COMBO_CHOICES)
+        assert session.state == "preview", session.answers
+        assert session.draft is not None
+        status, headers, _b = post_form(booted, f"/wizard/{started['id']}/approve",
+                                        {}, auth)
+        assert status == 303
+        assert headers["Location"] == f"/wizard/{started['id']}"
+        records = booted.server.plugins.list_records()
+        assert [r["state"] for r in records] == ["enabled"]
+        page = booted.request("GET", f"/wizard/{started['id']}", auth)[2].decode("utf-8")
+        assert "Added" in page
+    finally:
+        booted.close()
+
+
 def test_a_workbook_install_lands_in_setup_with_its_dashboard_card(tmp_path, monkeypatch):
     """T2: the config-backed workbook build installs into the setup
     state (no file was ever granted), and the dashboard renders its

@@ -519,7 +519,9 @@ def resolve_choice(answers: dict) -> Choice | None:
     A label outside the legal set for its field leaves that field open, which
     is how a dropped autofill and a manager's skip are both handled: the
     question stays on the page. ``detail`` is only required for a web source,
-    because a file pattern has a usable default.
+    because a file pattern has a usable default. The fold rule mirrors the
+    question builder: a look with exactly one legal member is never asked,
+    so with no explicit answer that member is the answer.
     """
     source_type = vocab.source_for_label(answers.get(vocab.QUESTION_SOURCE))
     if not source_type:
@@ -528,6 +530,10 @@ def resolve_choice(answers: dict) -> Choice | None:
     if not show:
         return None
     look = vocab.look_for_label(answers.get(vocab.QUESTION_LOOK), source_type, show)
+    if not look and vocab.QUESTION_LOOK not in answers:
+        legal_looks = vocab.looks_for(source_type, show)
+        if len(legal_looks) == 1:
+            look = legal_looks[0]
     if not look:
         return None
     update_mode, update_value = vocab.update_for_label(
