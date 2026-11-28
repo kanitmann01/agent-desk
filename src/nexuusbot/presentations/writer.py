@@ -89,6 +89,8 @@ def write_deck(shell: bytes, recipe: dict, outline: dict) -> bytes:
                 shapes += _body_from_layout(bullets, layout_part, parts)
             else:
                 shapes += _body_box(bullets, _region(rule) or [0.9, 1.7, 11.5, 4.6])
+        elif role == "table":
+            shapes += _table_frame(row, rule)
         notes = str(row.get("notes") or "")
         slide_name = f"ppt/slides/slide{index}.xml"
         parts[slide_name] = _slide_plain(shapes)
@@ -356,7 +358,7 @@ def _title_for(row: dict, rule: dict, layout_part: str) -> str:
 
 def _title_shape_for(title: str, role: str, layout_part: str, parts: dict) -> str:
     """The title placeholder, matching the layout's own placeholder."""
-    wanted = "title" if role in ("content", "section") else "ctrTitle"
+    wanted = "title" if role in ("content", "section", "table") else "ctrTitle"
     found = _placeholder(parts[layout_part], wanted) or _placeholder(parts[layout_part], "title")
     ph = found["ph"] if found else f'<p:ph type="{wanted}"/>'
     xfrm = found["xfrm"] if found else ""
@@ -384,6 +386,77 @@ def _body_box(bullets: list[str], region: list) -> str:
         3, "Body", emu(x), emu(y), emu(w), emu(h),
         _bullet_paragraphs(bullets, None),
     )
+
+
+def _table_frame(row: dict, rule: dict) -> str:
+    """A real table: a graphicFrame whose table carries the header row first.
+
+    The recipe's `slots.table` gives the box (region, in inches) and the
+    colours and sizes the template's palette and type scale call for: a
+    header row filled with the accent, its text in the background colour,
+    and cell text in the text colour, so the cells stay readable on a dark
+    layout. Text inherits the theme's fonts; nothing else is restyled.
+    """
+    body = row.get("table")
+    if not isinstance(body, dict):
+        raise ValueError("a table slide must carry a table body")
+    header = [str(cell) for cell in body.get("header") or []]
+    rows = [[str(cell) for cell in item] for item in body.get("rows") or []]
+    if not header or not rows:
+        raise ValueError("a table slide must carry a header row and data rows")
+    slots = (rule.get("slots") or {}).get("table") or {}
+    x, y, w, h = (slots.get("region") or [0.9, 1.7, 11.5, 4.6])
+    header_pt = int(slots.get("headerPt") or 14)
+    cell_pt = int(slots.get("cellPt") or 14)
+    row_h = emu(h) // (len(rows) + 1)
+    grid = "".join(f'<a:gridCol w="{emu(w) // len(header)}"/>' for _ in header)
+    table_rows = [_table_row(header, row_h, header_pt, slots.get("headerInk"),
+                             slots.get("headerFill"), bold=True)]
+    table_rows += [_table_row(item, row_h, cell_pt, slots.get("cellInk"), None, bold=False)
+                   for item in rows]
+    return (
+        '<p:graphicFrame><p:nvGraphicFramePr>'
+        '<p:cNvPr id="3" name="Table"/>'
+        '<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr>'
+        "<p:nvPr/></p:nvGraphicFramePr>"
+        f'<p:xfrm><a:off x="{emu(x)}" y="{emu(y)}"/>'
+        f'<a:ext cx="{emu(w)}" cy="{emu(h)}"/></p:xfrm>'
+        '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table">'
+        # a:tblGrid is required between a:tblPr and the rows; PowerPoint
+        # refuses a table without it even though the XML parses.
+        f'<a:tbl><a:tblPr firstRow="1"/><a:tblGrid>{grid}</a:tblGrid>{"".join(table_rows)}</a:tbl>'
+        "</a:graphicData></a:graphic></p:graphicFrame>"
+    )
+
+
+def _table_row(cells: list[str], height: int, pt: int, ink: str | None,
+               fill: str | None, *, bold: bool) -> str:
+    """One table row: the cells in order, each with its optional ink and fill."""
+    written = "".join(
+        "<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>"
+        + _paragraph(_cell_run(cell, pt, ink, bold))
+        + f"</a:txBody>{_tc_pr(fill)}</a:tc>"
+        for cell in cells
+    )
+    return f'<a:tr h="{height}">{written}</a:tr>'
+
+
+def _cell_run(text: str, pt: int, ink: str | None, bold: bool) -> str:
+    """A run at an explicit size, since table text inherits no placeholder size."""
+    size = f' sz="{max(pt, 12) * 100}"'
+    weight = ' b="1"' if bold else ""
+    colour = f'<a:solidFill><a:srgbClr val="{ink}"/></a:solidFill>' if ink else ""
+    return (
+        f'<a:r><a:rPr lang="en-US"{size}{weight} dirty="0">{colour}</a:rPr>'
+        f"<a:t>{_xml_text(text)}</a:t></a:r>"
+    )
+
+
+def _tc_pr(fill: str | None) -> str:
+    """A cell's fill, or an empty property element when the row carries none."""
+    if not fill:
+        return "<a:tcPr/>"
+    return f'<a:tcPr><a:solidFill><a:srgbClr val="{fill}"/></a:solidFill></a:tcPr>'
 
 
 def _bullet_paragraphs(bullets: list[str], pt: int | None = None) -> str:
