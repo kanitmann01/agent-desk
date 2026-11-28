@@ -16,6 +16,7 @@ import json
 import re
 import sqlite3
 import sys
+import time
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -29,6 +30,8 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
 import server_harness
 from nexuusbot.excel.watcher import Adapters as ExcelAdapters
 from nexuusbot.excel.watcher import ExcelWatch
+from nexuusbot.calendar.watcher import Adapters as CalendarAdapters
+from nexuusbot.calendar.watcher import CalendarBridge
 from nexuusbot.inbox.core import STATUS_DISMISSED, STATUS_WAITING
 from nexuusbot.server import pages, peers_view, wizard_view
 
@@ -646,3 +649,59 @@ def test_a_skill_run_works_without_script(booted):
     assert ('<p class="page-status" role="status">'
             "The saved ask ran.</p>") in page
     assert skills.get(created["id"])["use_count"] == 1
+
+
+def test_the_calendar_retest_works_without_script(booted):
+    booted.close()
+    wired = server_harness.Booted(calendar=_fresh_calendar())
+    try:
+        # The bridge has never polled, so the re-test has a real effect.
+        assert wired.server.calendar.status()["state"] == "empty"
+        page = _get(wired, "/walkthrough/calendar")
+        _form(page, "/sources/calendar-bridge/retest")
+        status, headers, _body = _post_form(
+            wired, "/sources/calendar-bridge/retest", {})
+        assert status == 303, status
+        page = _get(wired, headers["Location"])
+        assert ('<p class="page-status" role="status">'
+                "Re-tested the calendar just now.</p>") in page
+        # The poll ran: the bridge now holds the document and its key event.
+        healthy = wired.server.calendar.status()
+        assert healthy["state"] == "healthy"
+        assert healthy["keyEvent"]["subject"] == "Q4 pipeline review"
+    finally:
+        wired.close()
+
+
+def _fresh_calendar():
+    """A calendar bridge pointed at a current document, never polled."""
+    from datetime import datetime, timedelta
+
+    now = datetime.now().astimezone()
+    document = json.dumps({
+        "generatedAt": now.isoformat(),
+        "events": [{
+            "id": "evt-1",
+            "subject": "Q4 pipeline review",
+            "start": (now + timedelta(hours=2)).isoformat(),
+            "end": (now + timedelta(hours=3)).isoformat(),
+            "location": "Room Beaufort",
+            "attendees": 6,
+        }],
+    }).encode("utf-8")
+    adapters = CalendarAdapters(
+        read_calendar=lambda: ("onedrive/agent-desk/calendar_sync.json", document),
+        clock=time.time,
+    )
+    return CalendarBridge(sqlite3.connect(":memory:", check_same_thread=False),
+                          adapters)
+
+
+def test_a_failed_restore_says_why_without_script(booted):
+    status, headers, _body = _post_form(
+        booted, "/inbox/dismissed/no-such-card/restore", {})
+    # The refusal is not silent: the cause rides the redirect's notice.
+    assert status == 303, status
+    assert "notice=" in headers["Location"]
+    page = _get(booted, headers["Location"])
+    assert "no card no-such-card" in page

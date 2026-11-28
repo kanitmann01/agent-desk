@@ -1000,7 +1000,10 @@ document.querySelectorAll('[data-retest]').forEach(function (btn) {
 
 // Calendar Re-test: re-read the OneDrive file right now.
 document.querySelectorAll('[data-calendar-retest]').forEach(function (btn) {
-  btn.addEventListener('click', function () {
+  btn.addEventListener('click', function (event) {
+    // The button rides in its own no-script form; the script path keeps
+    // its fetch and its refusal note, so the native submit never fires.
+    event.preventDefault();
     if (btn.getAttribute('aria-disabled') === 'true') return;
     beginControl(btn);
     postResult('/sources/calendar-bridge/retest')
@@ -1973,7 +1976,9 @@ aria-label="Calendar JSON file to upload">
 </div>
 <div class="alert" id="calendar-note" hidden></div>
 <div class="cardrow">
+<form method="post" action="/sources/calendar-bridge/retest">
 <button class="btn btn-primary" data-calendar-retest>Check for calendar data now</button>
+</form>
 </div>
 <p>If your tenant blocks personal flows, ask the
 technical owner: the same file can be produced any way IT prefers. The

@@ -2487,6 +2487,9 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             return
         calendar.retest()
         self._maybe_briefs()
+        if self._is_form_submit():
+            self._send_notice_redirect("/", "Re-tested the calendar just now.")
+            return
         self._send_json(200, calendar.status())
 
     def _calendar_bridge_pick(self) -> None:
@@ -5984,11 +5987,14 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             card = inbox.restore(card_id)
         except UnknownCard as exc:
             # Either there is no such card or its 30 days are over; the
-            # answer says which, and nothing is quietly dropped.
-            if "30-day" in str(exc):
-                self._respond_form_or_json("/inbox", {"error": str(exc)}, 410)
-            else:
-                self._respond_form_or_json("/inbox", {"error": str(exc)}, 404)
+            # answer says which, and nothing is quietly dropped. A form
+            # post's cause rides the redirect's notice, so a no-script
+            # restore failure is never a silent landing.
+            if self._is_form_submit():
+                self._send_notice_redirect("/inbox", str(exc), kind="alert")
+                return
+            status = 410 if "30-day" in str(exc) else 404
+            self._send_json(status, {"error": str(exc)})
             return
         # A restore is a decision like the others: it is recorded, so a
         # card never reappears silently (the pending rule's sibling).
