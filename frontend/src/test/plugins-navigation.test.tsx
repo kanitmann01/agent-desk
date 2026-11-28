@@ -75,13 +75,25 @@ describe('the Plugins page navigation (R25)', () => {
     expect(form).toHaveAttribute('action', '/wizard/start');
   });
 
-  it('leaves the wizard off search results and category pages', async () => {
+  it('keeps the wizard reachable on search results and category pages', async () => {
     window.history.replaceState({}, '', '/marketplace/search?q=aging');
     render(<MarketplaceApp />);
     await screen.findByRole('heading', { level: 1, name: 'Search results' });
-    expect(screen.queryByRole('button', { name: 'Describe a plugin in plain English' })).toBeNull();
+    // The door rides every catalog route (spec 034), still a plain form post.
+    const form = screen.getByRole('button', { name: 'Describe a plugin in plain English' })
+      .closest('form');
+    expect(form).toHaveAttribute('method', 'post');
+    expect(form).toHaveAttribute('action', '/wizard/start');
     // Results belong to Find plugins, so that tab stays marked.
     expect(screen.getByRole('link', { name: 'Find plugins' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('renders the door on a category page too', async () => {
+    window.history.replaceState({}, '', '/marketplace/category/finance');
+    render(<MarketplaceApp />);
+    await screen.findByRole('heading', { level: 1, name: 'Finance plugins' });
+    expect(screen.getByRole('button', { name: 'Describe a plugin in plain English' }))
+      .toBeInTheDocument();
   });
 
   it('still opens the admin-only pages by address, without offering a way back to them', async () => {

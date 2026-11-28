@@ -1837,10 +1837,16 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
 
         The page asks this once, on mount, to decide between the fill dialog
         and the plain question walk. It is a read-only probe: it resolves the
-        AI connection the wizard would use and makes no model call.
+        AI connection the wizard would use and makes no model call. The
+        reason beside the flag names the state in vocabulary ("ready" or
+        "no-connection") so the door can invite adding a connection instead
+        of silently downgrading; clients that read only the flag are
+        unaffected.
         """
         compiler = self._wizard_compiler()
-        self._send_json(200, {"autofill": compiler is not None and compiler.llm is not None})
+        ready = compiler is not None and compiler.llm is not None
+        self._send_json(200, {"autofill": ready,
+                              "reason": "ready" if ready else "no-connection"})
 
     def _send_plugins_api_list(self) -> None:
         """Serve the plugin records the widgets and the marketplace page read."""
