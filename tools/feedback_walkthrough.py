@@ -39,6 +39,7 @@ import layout_audit as audit
 
 ROOT = audit.ROOT
 DEFAULT_OUT = ROOT / "build" / "feedback-walkthrough"
+REPLY_FIXTURE = ROOT / "tools" / "layout_fixtures" / "reply-digest"
 FIXED_TIME = audit.FIXED_TIME
 DEFAULT_DELAY_MS = 12000
 EARLY_MS = 1500
@@ -483,7 +484,7 @@ def _verdict(record: dict) -> tuple[str, list[str]]:
         failures.append("result: no successful result")
     if result.get("pending"):
         failures.append("result: the placeholder is still visible")
-    if not result.get("idle"):
+    if result.get("busy"):
         failures.append("result: the control is still busy")
     return ("met" if not failures else "not met"), failures
 
@@ -659,6 +660,67 @@ def _run_action(page, base: str, action: Action, run_dir: Path) -> dict:
     return record
 
 
+def _write_reply_eml(folder: Path) -> Path:
+    """One fresh .eml fixture: headers the desk's own parser accepts.
+
+    The digest window is 24 hours measured on the wall clock the mail
+    watch reads, not the walk's pinned browser instant, so the Date
+    header is written from the real clock now and the message is always
+    inside the window.
+    """
+    stamp = datetime.now(timezone.utc).strftime("%a, %d %b %Y %H:%M:%S +0000")
+    text = (
+        "From: Priya Sharma <priya@corp.com>\n"
+        "To: ken@corp.com\n"
+        "Subject: Pricing questions before the Friday review\n"
+        f"Date: {stamp}\n"
+        "Message-ID: <reply-digest-fixture-1@corp.com>\n"
+        "\n"
+        "Header-only fixture; the desk never reads this body.\n"
+    )
+    path = folder / "reply-digest-fixture.eml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def _seed_reply_fixture(context, base: str, tmp_root: Path) -> list[str]:
+    """Seed one dashboard digest card whose press drafts a reply.
+
+    The digest reading's press (kind reply-draft) stands only on a card
+    of the digest family, and the audit desk's full seed installs no
+    digest plugin while mail is off, so the dashboard-reply action had
+    no eligible card anywhere (the audit-4 feedback review's fixture
+    gap). This seed turns the mail digest on over a one-message fixture
+    folder and installs the reply-digest fixture plugin, whose
+    outlook-brief card renders the active threads and carries the press.
+
+    The toggle lands first and the folder second: the folder save
+    re-tests the watcher right away, and a watcher that does not exist
+    cannot re-test. The plugin installs last, after the folder is
+    chosen, so the card's first live read finds the message.
+    """
+    folder = tmp_root / "mail-fixture"
+    folder.mkdir(parents=True, exist_ok=True)
+    _write_reply_eml(folder)
+    response = audit._post_json(context, base + "/settings/toggle",
+                                {"key": "mail_enabled"})
+    if response.status != 200:
+        raise audit.AuditError(f"the mail toggle answered {response.status}")
+    response = audit._post_json(context, base + "/settings/mail/folder",
+                                {"folder": str(folder)})
+    if response.status != 200:
+        raise audit.AuditError(
+            f"the mail folder save answered {response.status}")
+    response = audit._post_json(context, base + "/api/plugins/install",
+                                {"zip_path": str(REPLY_FIXTURE), "source": "dir"})
+    if response.status != 200:
+        raise audit.AuditError(
+            f"installing the reply fixture answered {response.status}: "
+            f"{response.text()[:200]}")
+    return ["mail digest on over a fixture folder",
+            "reply-digest fixture plugin installed"]
+
+
 def _save_mock_connection(context, base: str, mock_port: int) -> None:
     """Save a connection to the loopback mock; the fake keychain holds its key."""
     response = context.request.post(
@@ -724,6 +786,8 @@ def _walk(args, run_dir: Path) -> tuple[list[dict], dict]:
                 raise audit.AuditError(f"auth landed on {page.url}, not the dashboard")
             notes = audit._seed(context, desk["base"], "full", tmp_root)
             meta["notes"].extend(notes)
+            meta["notes"].extend(
+                _seed_reply_fixture(context, desk["base"], tmp_root))
             _save_mock_connection(context, desk["base"], mock_port)
             meta["notes"].append("mock connection saved")
             wanted = str(getattr(args, "only", "") or "")

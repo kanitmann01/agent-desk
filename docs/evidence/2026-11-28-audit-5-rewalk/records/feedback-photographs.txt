@@ -1,0 +1,24 @@
+FEEDBACK WALK PHOTOGRAPHS (21 of 21 planned; PNG signature checked; committed copies;
+run: feedback-synced/20261128-142439, walked head merge 87e29f16)
+
+agents-presentation-early.png
+agents-presentation-late.png
+agents-presentation-result.png
+assistant-ask-early.png
+assistant-ask-late.png
+assistant-ask-result.png
+dashboard-explain-early.png
+dashboard-explain-late.png
+dashboard-explain-result.png
+dashboard-reply-early.png
+dashboard-reply-late.png
+dashboard-reply-result.png
+dashboard-research-early.png
+dashboard-research-late.png
+dashboard-research-result.png
+inbox-draft-early.png
+inbox-draft-late.png
+inbox-draft-result.png
+wizard-describe-early.png
+wizard-describe-late.png
+wizard-describe-result.png
