@@ -163,7 +163,9 @@ export default function DescribePlugin() {
             </p>
             <div className="mkt-fill-actions">
               <Button tone="primary" href="/settings#connections">Add an AI connection</Button>
-              <Button tone="secondary" href="/wizard/start">Continue without the fill</Button>
+              {/* /wizard, not /wizard/start: only a POST lives at start, so a
+                  plain link must use the GET describing screen. */}
+              <Button tone="secondary" href="/wizard">Continue without the fill</Button>
             </div>
           </>
         ) : null}
@@ -218,7 +220,7 @@ export default function DescribePlugin() {
           <>
             <p className="mkt-fill-note" role="alert">{phase.message}</p>
             <div className="mkt-fill-actions">
-              <Button tone="primary" href="/wizard/start">Continue without the fill</Button>
+              <Button tone="primary" href="/wizard">Continue without the fill</Button>
             </div>
           </>
         ) : null}

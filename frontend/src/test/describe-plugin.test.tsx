@@ -135,7 +135,7 @@ describe('describing a plugin (spec 024)', () => {
     expect(within(dialog).getByRole('link', { name: 'Add an AI connection' }))
       .toHaveAttribute('href', '/settings#connections');
     expect(within(dialog).getByRole('link', { name: 'Continue without the fill' }))
-      .toHaveAttribute('href', '/wizard/start');
+      .toHaveAttribute('href', '/wizard');
   });
 
   it('opens the description dialog when a connection is saved', async () => {
@@ -236,6 +236,6 @@ describe('describing a plugin (spec 024)', () => {
     // A connection exists, so the copy never tells them to add one.
     expect(within(dialog).queryByText(/Add an AI connection/)).toBeNull();
     expect(within(dialog).getByRole('link', { name: 'Continue without the fill' }))
-      .toHaveAttribute('href', '/wizard/start');
+      .toHaveAttribute('href', '/wizard');
   });
 });
