@@ -145,3 +145,23 @@ def test_powerpoint_paths_escape_quotes(tmp_path):
     argv = _command("powerpoint", pptx, tmp_path / "out")
     assert "o''brien.pptx" in argv[-1]
     assert "-env:UserInstallation=" in " ".join(_command("libreoffice", pptx, tmp_path / "out"))
+
+
+def test_the_libreoffice_command_prefers_the_exe(monkeypatch):
+    """Windows PATHEXT resolves soffice to the soffice.COM stub, which will
+    not run headless; the command asks for soffice.exe first."""
+    import shutil as shutil_module
+
+    from nexuusbot.presentations import render
+
+    seen = []
+
+    def fake_which(name):
+        seen.append(name)
+        return f"C:/lo/{name}"
+
+    monkeypatch.setattr(shutil_module, "which", fake_which)
+    pptx = Path("deck.pptx")
+    argv = _command("libreoffice", pptx, Path("out"))
+    assert seen[0] == "soffice.exe", seen
+    assert argv[0] == "C:/lo/soffice.exe"

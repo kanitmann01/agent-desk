@@ -117,7 +117,10 @@ def _command(kind: str, pptx: Path, out_dir: Path) -> list[str]:
             "$deck.Close(); $ppt.Quit()"
         )
         return ["powershell", "-NoProfile", "-Command", script]
-    binary = shutil.which("soffice") or shutil.which("libreoffice") or "soffice"
+    # Ask for soffice.exe first: Windows PATHEXT resolves a bare soffice to
+    # the soffice.COM stub, which will not run headless.
+    binary = (shutil.which("soffice.exe") or shutil.which("soffice")
+              or shutil.which("libreoffice") or "soffice")
     profile = (out_dir / "lo-profile").resolve().as_uri()
     return [
         binary, f"-env:UserInstallation={profile}", "--headless",
