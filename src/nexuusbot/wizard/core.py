@@ -993,8 +993,14 @@ class WizardCompiler:
         checked = _checked_autofill(data)
         layered = dict(filled)
         layered.update(checked)
-        layered_reasons = dict(reasons)
-        layered_reasons.update(checked_reasons(data, checked))
+        # A field the endpoint won but did not explain keeps an honest
+        # attribution: the words' reason would name the wrong source.
+        model_reasons = checked_reasons(data, checked)
+        layered_reasons = {key: value for key, value in reasons.items()
+                           if key not in checked}
+        layered_reasons.update(model_reasons)
+        for key in checked:
+            layered_reasons.setdefault(key, "suggested by your AI connection")
         return layered, layered_reasons
 
     # -- building ---------------------------------------------------------

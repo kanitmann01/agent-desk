@@ -518,6 +518,34 @@ def test_an_illegal_model_label_degrades_to_the_words():
     assert filled["update"] == "Each morning at 8"
 
 
+def test_a_conflicting_model_answer_wins_the_field_it_answered():
+    """The conflict case, pinned: where the words and a checked model
+    answer disagree, the model's answer is the one in force."""
+    reply = json.dumps({"source": "My mail",
+                        "reasons": {"source": "The ask names the mail."}})
+
+    filled, reasons = WizardCompiler(lambda prompt: reply).autofill_with_reasons(
+        "my sales workbook every morning")
+
+    assert filled["source"] == "My mail"
+    assert reasons["source"] == "The ask names the mail."
+    assert filled["update"] == "Each morning at 8"  # the words' field survives
+    assert reasons["update"] == WORDS_REASON
+
+
+def test_a_model_field_won_without_a_reason_is_attributed_honestly():
+    """A field the endpoint won but did not explain never keeps the words'
+    reason: that would name the wrong source for the choice."""
+    reply = json.dumps({"source": "My mail"})
+
+    filled, reasons = WizardCompiler(lambda prompt: reply).autofill_with_reasons(
+        "my sales workbook every morning")
+
+    assert filled["source"] == "My mail"
+    assert reasons["source"] == "suggested by your AI connection"
+    assert reasons["update"] == WORDS_REASON
+
+
 # ---- building without an endpoint -----------------------------------------
 
 
