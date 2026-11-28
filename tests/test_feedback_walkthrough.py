@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -36,7 +37,7 @@ def _record(present: bool = True, required: bool = True) -> dict:
             "slow": True,
         },
         "result": {
-            "ok": True, "pending": False, "idle": True,
+            "ok": True, "pending": False, "busy": False, "idle": True,
         },
         "failures": [],
     }
@@ -124,7 +125,7 @@ def test_verdict_absent_required_is_not_met():
     ("late", "slow", False, "longer-than-usual"),
     ("result", "ok", False, "no successful result"),
     ("result", "pending", True, "still visible"),
-    ("result", "idle", False, "still busy"),
+    ("result", "busy", True, "still busy"),
 ])
 def test_verdict_names_each_missing_rule(section, key, bad, needle):
     """Every rule has its own failure sentence, not one generic refusal."""
@@ -133,6 +134,112 @@ def test_verdict_names_each_missing_rule(section, key, bad, needle):
     status, failures = walk._verdict(record)
     assert status == "not met"
     assert any(needle in failure for failure in failures)
+
+
+def test_research_result_does_not_mislabel_the_disabled_empty_input():
+    """A disabled empty-input control at result time is not a busy control.
+
+    A successful research ask clears the question field, and the command
+    bar correctly disables Research for empty input, so the result state
+    is busy=false with the control disabled: not idle, but not busy
+    either (the audit-4 feedback review's instrument mislabel). The old
+    verdict demanded result.idle and read that honest disabled state as
+    "the control is still busy". The verdict asks whether the control is
+    busy, because not busy is what the rule names.
+    """
+    record = _record()
+    record["result"] = {"ok": True, "pending": False, "busy": False, "idle": False}
+    status, failures = walk._verdict(record)
+    assert status == "met"
+    assert failures == []
+
+
+class _FakeResponse:
+    def __init__(self, status: int = 200, text: str = "ok") -> None:
+        self.status = status
+        self._text = text
+
+    def text(self) -> str:
+        return self._text
+
+
+class _FakeRequest:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict]] = []
+
+    def post(self, url: str, data=None, headers=None):  # noqa: ANN001
+        self.calls.append((url, json.loads(data) if data else {}))
+        return _FakeResponse()
+
+
+class _FakeContext:
+    def __init__(self) -> None:
+        self.request = _FakeRequest()
+
+
+def test_seed_reply_fixture_enables_mail_and_installs_the_digest_plugin(tmp_path):
+    """The dashboard-reply action needs a digest card with a reply press.
+
+    The full seed installs no digest plugin and leaves mail off, so no
+    dashboard card ever carried the reply-draft press and the action was
+    absent before a click (the audit-4 feedback review's fixture gap).
+    The seed turns the mail digest on over a one-message fixture folder
+    and installs the reply-digest fixture plugin, whose outlook-brief
+    card renders the active threads and carries the press. The toggle
+    lands first: the folder save re-tests the watcher, and a watcher
+    that does not exist cannot re-test.
+    """
+    context = _FakeContext()
+    notes = walk._seed_reply_fixture(context, "http://127.0.0.1:5199", tmp_path)
+    calls = context.request.calls
+    assert calls[0] == ("http://127.0.0.1:5199/settings/toggle",
+                        {"key": "mail_enabled"})
+    folder_url, folder_body = calls[1]
+    assert folder_url == "http://127.0.0.1:5199/settings/mail/folder"
+    folder = Path(folder_body["folder"])
+    assert folder.is_dir() and folder.is_relative_to(tmp_path)
+    emls = list(folder.glob("*.eml"))
+    assert emls, "the fixture folder needs at least one .eml message"
+    text = emls[0].read_text(encoding="utf-8")
+    for header in ("From:", "Subject:", "Date:"):
+        assert header in text
+    install_url, install_body = calls[2]
+    assert install_url == "http://127.0.0.1:5199/api/plugins/install"
+    assert install_body == {"zip_path": str(walk.REPLY_FIXTURE), "source": "dir"}
+    assert notes
+
+
+def test_the_reply_fixture_plugin_is_a_digest_card_with_a_reply_press():
+    """The fixture plugin lands on the digest family with thread rows.
+
+    The insight families key on the plugin id, so the fixture's id is
+    the digest plugin's own; the outlook-brief source reads the fixture
+    mail folder, and the widget renders the active threads as list rows,
+    which is what the digest reading needs before it offers the press.
+    """
+    manifest = json.loads(
+        (walk.REPLY_FIXTURE / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["id"] == "outlook-digest"
+    widget = manifest["contributes"]["widgets"][0]
+    assert widget["dataSource"]["type"] == "outlook-brief"
+    assert widget["render"]["file"] == "widget.ui.json"
+    schema = json.loads(
+        (walk.REPLY_FIXTURE / "widget.ui.json").read_text(encoding="utf-8"))
+    assert any(element.get("rowsBinding") == "threadRows"
+               for element in schema["elements"])
+    assert (walk.REPLY_FIXTURE / "sample.json").is_file()
+
+
+def test_reply_fixture_eml_carries_a_fresh_header_set(tmp_path):
+    """The digest window is 24 hours on the wall clock, so the fixture
+    message must carry a today Date header, not a pinned instant."""
+    folder = tmp_path / "mail"
+    folder.mkdir()
+    path = walk._write_reply_eml(folder)
+    text = path.read_text(encoding="utf-8")
+    date_line = next(line for line in text.splitlines()
+                     if line.startswith("Date:"))
+    assert str(datetime.now().year) in date_line
 
 
 def test_result_ready_waits_for_the_placeholder_to_go():
