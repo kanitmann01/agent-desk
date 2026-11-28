@@ -522,7 +522,7 @@ export default function AdminPage() {
               </div>
               <Button tone="primary" type="submit" disabled={!killId.trim() || busy !== null}
                       pending={busyShown && busyIs(killId.trim(), 'kill')}
-                      pendingLabel="Blocking…">
+                      pendingLabel="Blocking…" failed={actionError}>
                 Block plugin
               </Button>
             </form>
@@ -593,7 +593,7 @@ export default function AdminPage() {
                           onClick={() => void decide(item, 'approve')}
                           disabled={busy !== null}
                           pending={busyShown && busyIs(item.id, 'approve')}
-                          pendingLabel="Approving…"
+                          pendingLabel="Approving…" failed={actionError}
                         >
                           Approve {label}
                         </Button>
@@ -601,7 +601,7 @@ export default function AdminPage() {
                           onClick={() => void decide(item, 'reject')}
                           disabled={busy !== null || !reason.trim()}
                           pending={busyShown && busyIs(item.id, 'reject')}
-                          pendingLabel="Rejecting…"
+                          pendingLabel="Rejecting…" failed={actionError}
                         >
                           Reject {label}
                         </Button>

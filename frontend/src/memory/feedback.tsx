@@ -69,7 +69,8 @@ type WaitButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'>
  * the working words.
  */
 export function WaitButton({ active, idle, working, className = '', disabled, mood, failed, quiet, ...rest }: WaitButtonProps) {
-  const pending = useBusy(active);
+  // The labeled claim below carries the face; this gate stays quiet.
+  const pending = useBusy(active, 100, { quiet: true });
   const id = useId();
   useFaceWait(id, {
     active: pending,

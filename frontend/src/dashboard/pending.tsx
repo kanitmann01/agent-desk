@@ -70,7 +70,14 @@ export default function PendingShape({
   chart?: boolean;
   className?: string;
 } & FaceWaitOptions) {
-  const { shown, slow } = usePhase(active, phaseKey || phase, 100, 10000, { mood, failed, quiet });
+  // The phase hook speaks for this wait (it stays mounted past the end);
+  // the body's claim merges into it while the shape is up.
+  const { shown, slow } = usePhase(active, phaseKey || phase, 100, 10000, {
+    mood,
+    failed,
+    quiet,
+    label: phase,
+  });
   if (!shown) return null;
   return (
     <PendingBody
@@ -81,7 +88,7 @@ export default function PendingShape({
       className={className}
       mood={mood}
       failed={failed}
-      quiet={quiet}
+      quiet
     />
   );
 }

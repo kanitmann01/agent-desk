@@ -275,10 +275,13 @@ describe('the body the SPA posts (ticket 08)', () => {
     expect(source).not.toMatch(/body\.(?:kind|text|subject|sender|last|thread|stage)\s*=/);
   });
 
-  it("carries the counter-evidence check's own phase, pending verb and done outcome (ticket 06)", () => {
+  it("carries the counter-evidence check's own phase and pending verb; the face outcome rides the primitives (030-1)", () => {
     expect(source).toContain("'Checking the counter-evidence'");
     expect(source).toContain("'Checking the counter-evidence...'");
-    expect(source).toContain("'Counter-evidence checked'");
+    // 030-1: the hand-written done label is gone; the press's face story is
+    // the phase hook's, with thinking and the refusal as its failure.
+    expect(source).toContain("mood: 'thinking'");
+    expect(source).not.toContain("'Counter-evidence checked'");
   });
 });
 

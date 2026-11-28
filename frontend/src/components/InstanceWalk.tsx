@@ -60,6 +60,8 @@ export interface ChooseCtx {
   busyShown: boolean;
   // The request that started the wait, so one control can say so on itself.
   action: WalkAction;
+  // The walk's error line ('' when none), so a control names its failure.
+  failed: string;
   /** Both columns are assigned and at least one row is picked. */
   ready: boolean;
   /** The preview grid the step is showing. */
@@ -79,6 +81,8 @@ export interface ConfirmCtx {
   busy: boolean;
   busyShown: boolean;
   action: WalkAction;
+  /** The walk's error line ('' when none), so the confirm names its failure. */
+  failed: string;
   columns: WalkChoice;
   /** The outside-workspace acceptance block, placed where the caller wants it. */
   outside: ReactNode;
@@ -445,7 +449,7 @@ export default function InstanceWalk({
       {phase === 'choose' && preview ? (
         <section className="setup-choose">
           {chooseLead?.({
-            busy, busyShown, action, ready, preview, choice, toConfirm: () => setPhase('confirm'), adopt, ask, try: tryRequest,
+            busy, busyShown, action, failed: error, ready, preview, choice, toConfirm: () => setPhase('confirm'), adopt, ask, try: tryRequest,
           })}
           <div className="setup-toolbar">
             <div className="seg" role="radiogroup" aria-label="A click on a column header assigns">
@@ -470,6 +474,7 @@ export default function InstanceWalk({
             busy,
             busyShown,
             action,
+            failed: error,
             ready,
             preview,
             choice,
@@ -487,6 +492,7 @@ export default function InstanceWalk({
             busy,
             busyShown,
             action,
+            failed: error,
             columns: choice,
             outside: outside ? (
               <div className="setup-proposal" role="status">

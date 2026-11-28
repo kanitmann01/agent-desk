@@ -94,7 +94,7 @@ export default function SetupStrip({ setup, onDismiss, onRefetch, onExpired, wor
           className="btn-sm"
           disabled={workbook.busy}
           pending={pickShown}
-          pendingLabel="Opening..."
+          pendingLabel="Opening..." quiet
           onClick={() => void workbook.pick()}
         >
           {STEP_VERBS.workbook}
@@ -190,7 +190,7 @@ export default function SetupStrip({ setup, onDismiss, onRefetch, onExpired, wor
             className="btn-sm"
             disabled={workbook.busy}
             pending={connectShown}
-            pendingLabel="Connecting..."
+            pendingLabel="Connecting..." quiet
             onClick={() => void workbook.connect(workbook.pathInput.trim())}
           >
             Connect

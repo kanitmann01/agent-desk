@@ -306,7 +306,7 @@ export function PressOffer({ press, onRefetch, onExpired }: PressOfferProps) {
   // The stage button leaves the tree the moment its answer lands, so its
   // wait is held by this phase hook instead (the label keeps the face's
   // old stage wording; the page copy is the button's own).
-  const stagePhase = usePhase(busy && action === 'stage', 'Staging reply card', 100, 10000, {
+  usePhase(busy && action === 'stage', 'Staging reply card', 100, 10000, {
     mood: 'thinking',
     failed: refusal,
   });
