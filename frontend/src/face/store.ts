@@ -110,11 +110,13 @@ const pointerListeners = new Set<(point: FacePoint | null) => void>();
 let pointerRef: FacePoint | null = null;
 let pointerWired = false;
 
+/** Tell every subscriber the resolved state changed. */
 function bump(): void {
   snapshot = buildSnapshot();
   for (const listener of listeners) listener();
 }
 
+/** React's subscription for useSyncExternalStore. */
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
@@ -122,6 +124,7 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/** The resolved state, stable between changes for useSyncExternalStore. */
 function getSnapshot(): ResolvedFaceState {
   return snapshot;
 }
@@ -153,6 +156,7 @@ function resolveForScope(
   return { mood: winner.mood, label: winner.label, stepIndex: winner.stepIndex };
 }
 
+/** Resolve activities and wait claims into the one state the face shows. */
 function buildSnapshot(): ResolvedFaceState {
   const all: FaceActivityEntry[] = [...activities.values()];
   for (const wait of waits.values()) {
@@ -177,15 +181,18 @@ function buildSnapshot(): ResolvedFaceState {
   };
 }
 
+/** Add or replace one id-keyed activity. */
 const setActivity = (entry: Omit<FaceActivityEntry, 'updatedAt'>): void => {
   activities.set(entry.id, { ...entry, updatedAt: ++seq });
   bump();
 };
 
+/** Withdraw one id-keyed activity. */
 const removeActivity = (id: string): void => {
   if (activities.delete(id)) bump();
 };
 
+/** Hold done on the face for the config's 1.6 s, then fall back. */
 const notifyDone = (label?: string, scope: FaceScope = 'global'): void => {
   const existing = donePulses.get(`pulse:${scope}`);
   if (existing) window.clearTimeout(existing.timer);
@@ -205,6 +212,7 @@ const notifyDone = (label?: string, scope: FaceScope = 'global'): void => {
   bump();
 };
 
+/** A modal slot opened: the rail face hides while any is mounted. */
 const registerModalSlot = (id: string): void => {
   modalSlots.add(id);
   if (!hasModalSlot) {
@@ -213,6 +221,7 @@ const registerModalSlot = (id: string): void => {
   }
 };
 
+/** The last modal slot closed: the rail face returns. */
 const unregisterModalSlot = (id: string): void => {
   modalSlots.delete(id);
   if (hasModalSlot && modalSlots.size === 0) {
@@ -221,6 +230,7 @@ const unregisterModalSlot = (id: string): void => {
   }
 };
 
+/** Aim the face's gaze; identical targets change nothing. */
 const setLookTarget = (next: FacePoint | null): void => {
   if (next === lookTarget) return;
   if (next && lookTarget && next.x === lookTarget.x && next.y === lookTarget.y) return;
@@ -228,15 +238,18 @@ const setLookTarget = (next: FacePoint | null): void => {
   bump();
 };
 
+/** Track the pointer for gaze; window listeners wire for the first subscriber. */
 const subscribePointer = (listener: (point: FacePoint | null) => void): (() => void) => {
   pointerListeners.add(listener);
   listener(pointerRef);
   if (!pointerWired && typeof window !== 'undefined') {
     pointerWired = true;
+    /** Forward pointer coordinates to the faces. */
     const onPointerMove = (event: PointerEvent) => {
       pointerRef = { x: event.clientX, y: event.clientY };
       for (const l of pointerListeners) l(pointerRef);
     };
+    /** Clear the gaze when the pointer leaves the document. */
     const onMouseLeave = () => {
       pointerRef = null;
       for (const l of pointerListeners) l(null);
