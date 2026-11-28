@@ -85,6 +85,13 @@ describe('a plugin that asks for the web', () => {
 
     expect(await screen.findByText(NOTICE)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Re-test' })).not.toBeInTheDocument();
+    // Re-running the validator cannot add the missing transport either, so
+    // the validator report offers no dead action on a cannot-run detail.
+    expect(screen.queryByRole('button', { name: 'Re-run validator' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Re-test|Re-run/ })).not.toBeInTheDocument();
+    // The two honest actions remain.
+    expect(screen.getByRole('button', { name: 'Uninstall' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Purge data' })).toBeInTheDocument();
   });
 
   it('shows no notice when the desk has web access', async () => {
