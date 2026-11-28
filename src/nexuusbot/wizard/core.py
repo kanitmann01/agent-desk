@@ -808,6 +808,60 @@ def checked_reasons(data: dict, checked: dict) -> dict:
     }
 
 
+# The plain-language bounds for a typed custom answer. Each names the bound
+# itself, so a manager can correct the value instead of guessing at codes.
+GLOB_REFUSAL = ("A file pattern must sit inside the workspace: relative, "
+                "no .. and no spaces, like reports/*.csv.")
+URL_REFUSAL = ("Type the full web address, starting with http:// or "
+               "https://, like https://example.com/data.json.")
+SCHEDULE_REFUSAL = ("Type a refresh schedule the desk can build: "
+                    + ", ".join(label for label, _ in vocab.CLOCK_CHOICES)
+                    + ".")
+CHOICE_REFUSAL = ("This question takes one of the offered choices; there "
+                  "is nothing to type here.")
+
+
+def checked_custom_answer(
+    question_id: object, text: object, source_label: object
+) -> tuple[str, str]:
+    """A typed "Something else" answer, checked against the composer's own
+    bounds.
+
+    Returns (value, refusal): the canonical stored value when the words can
+    be honored, or the plain-language reason when they cannot. Only the
+    questions whose composer can legally honor a typed value admit one: a
+    file source's detail (a clean workspace-relative pattern of the same
+    shape ``_clean_glob`` accepts, with absolute paths refused too), the web
+    address (an absolute http(s) URL), and the update choice (a schedule the
+    clock composer accepts, resolved through the existing words and labels).
+    Source, show and look refuse, because those answers must stay members of
+    the closed tables; a refusal never substitutes a default.
+    """
+    field = question_id if isinstance(question_id, str) else ""
+    typed = text.strip() if isinstance(text, str) else ""
+    source_type = vocab.source_for_label(source_label)
+    if field == vocab.QUESTION_DETAIL and source_type in vocab.FILE_DETAIL:
+        glob = _clean_glob(typed)
+        if glob and not re.match(r"[A-Za-z]:", glob):
+            return glob, ""
+        return "", GLOB_REFUSAL
+    if field == vocab.QUESTION_DETAIL and source_type == "http-get":
+        match = URL_PATTERN.match(typed)
+        if match and match.end() == len(typed):
+            return match.group(0).rstrip("/.,;:!?"), ""
+        return "", URL_REFUSAL
+    if field == vocab.QUESTION_UPDATE and source_type:
+        for pattern, label in UPDATE_WORDS:
+            if pattern.search(typed):
+                if vocab.update_for_label(label, source_type)[0] == vocab.UPDATE_CLOCK:
+                    return label, ""
+                break
+        if vocab.update_for_label(typed, source_type)[0] == vocab.UPDATE_CLOCK:
+            return typed, ""
+        return "", SCHEDULE_REFUSAL
+    return "", CHOICE_REFUSAL
+
+
 def merge_answers(earlier: dict, filled: dict) -> dict:
     """The filled choices laid over the answers already given.
 

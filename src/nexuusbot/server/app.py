@@ -233,11 +233,13 @@ from nexuusbot.wizard.core import (
     WizardCompiler,
     WizardError,
     WizardStore,
+    checked_custom_answer,
     merge_answers,
     normalize_answers,
     questions_for_answers,
     resolve_choice,
 )
+from nexuusbot.wizard.vocabulary import QUESTION_SOURCE
 from nexuusbot.server.touches import render_touches
 from nexuusbot.server.core import (
     ATTENTION,
@@ -2751,25 +2753,42 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         return question.strip() if isinstance(question, str) and question.strip() else None
 
     def _answers_from_form(self, body: dict, questions: list,
-                           earlier: dict | None = None) -> dict | None:
-        """A form post's fields as an answers dict, or None when the body
-        is not one question form's shape. Each form carries the question's
-        index in a hidden field and the chosen option in the answer field;
-        earlier answers win over defaults, this form's choice wins over
-        both, so answering the forms one at a time keeps every choice."""
-        choice = body.get("answer")
-        if not isinstance(choice, str) or not choice.strip():
-            return None
+                           earlier: dict | None = None) -> tuple[dict | None,
+                                                                 dict | None]:
+        """A question post's fields as an answers dict, plus any refusal.
+
+        Each form carries the question's index in a hidden field and either
+        a chosen option in ``answer`` or a typed "Something else" answer in
+        ``answer_custom``; the JSON contract takes the same fields. A typed
+        answer wins over the radio and is checked by the engine, so an
+        illegal value comes back as a refusal dict instead of answers.
+        Earlier answers win over defaults, this form's choice wins over
+        both, so answering the forms one at a time keeps every choice.
+        """
         index_text = str(body.get("question", ""))
         if not index_text.isascii() or not index_text.isdigit():
-            return None
+            return None, None
         index = int(index_text)
         if index >= len(questions):
-            return None
+            return None, None
+        custom = body.get("answer_custom")
+        custom = custom.strip() if isinstance(custom, str) else ""
+        choice = body.get("answer")
+        choice = choice.strip() if isinstance(choice, str) else ""
+        if not custom and not choice:
+            return None, None
+        question = questions[index]
         answers = {q["id"]: q.get("default", "") for q in questions}
         answers.update(earlier or {})
-        answers[questions[index]["id"]] = choice.strip()
-        return answers
+        if custom:
+            value, reason = checked_custom_answer(
+                question.get("id"), custom, answers.get(QUESTION_SOURCE, ""))
+            if reason:
+                return None, {"index": index, "typed": custom, "reason": reason}
+            answers[question["id"]] = value
+            return answers, None
+        answers[question["id"]] = choice
+        return answers, None
 
     def _run_llm_turn(self, question: str, *, summary_mode: bool):
         """Answer one question, degraded rather than broken when the endpoint is off.
@@ -7138,14 +7157,26 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             self._send_redirect(f"/wizard/{session_id}")
             return
         answers = body.get("answers")
-        if answers is None and self._is_form_submit():
-            answers = self._answers_from_form(body, session.questions,
-                                              session.answers)
-            if answers is None:
+        refusal = None
+        if answers is None:
+            answers, refusal = self._answers_from_form(
+                body, session.questions, session.answers)
+            if answers is None and refusal is None and self._is_form_submit():
                 # A form post carrying no usable answer is a no-op: it must
                 # not build from whatever the session already held.
                 self._send_redirect(f"/wizard/{session_id}")
                 return
+        if refusal is not None:
+            # The typed answer is refused on the page, in plain language,
+            # with the typed text kept for correcting: nothing is built and
+            # no default stands in.
+            if 0 <= refusal["index"] < len(session.questions):
+                target = session.questions[refusal["index"]]
+                target["custom_refusal"] = refusal["reason"]
+                target["custom_typed"] = refusal["typed"]
+            wizard.save(session)
+            self._send_redirect(f"/wizard/{session_id}")
+            return
         if not answers:
             # A post with no answer at all is the manager opening the walk,
             # not answering it: the questions stay, unanswered.
