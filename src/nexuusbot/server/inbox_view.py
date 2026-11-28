@@ -49,6 +49,7 @@ def card_html(card: Card, now_ts: float) -> str:
     recommendation = recommendation if isinstance(recommendation, dict) else {}
     href = recommendation.get("href")
     label = card.action_label or recommendation.get("actionLabel") or "Open"
+    card_id = html.escape(card.id)
     if isinstance(href, str) and href.startswith("/"):
         # The label promises a page ("Prep in Assistant"), so the action
         # must open it. Accepting would consume the card and land nowhere.
@@ -57,11 +58,15 @@ def card_html(card: Card, now_ts: float) -> str:
             f"{html.escape(label)}</a>"
         )
     else:
+        # The no-script form around the same button: with script the click
+        # handler runs and the submit never fires; without it the plain
+        # post answers with the same notice redirect.
         action = (
+            f"<form method='post' action='/inbox/cards/{card_id}/accept'>"
             f"<button class='btn btn-primary' data-accept='{html.escape(card.id)}'>"
             f"{html.escape(label)}</button>"
+            "</form>"
         )
-    card_id = html.escape(card.id)
     # The no-JS actions: draft the reply, edit the draft, snooze, ask for
     # more info. Plain forms, the wizard's style; each POSTs urlencoded and
     # lands back on the inbox via redirect. One grouping head and one
@@ -129,7 +134,9 @@ def card_html(card: Card, now_ts: float) -> str:
         f"<p class='origin-why'>{html.escape(card.origin)}{window}</p>"
         "<div class='cardrow'>"
         f"{action}"
+        f"<form method='post' action='/inbox/cards/{card_id}/dismiss'>"
         f"<button class='btn btn-secondary' data-dismiss='{html.escape(card.id)}'>Dismiss</button>"
+        "</form>"
         "</div>"
         f"{forms}"
         "</article>"
@@ -191,8 +198,9 @@ def render_inbox_page(
             f"<div class='ask'><b>{html.escape(c.title)}</b>{_sample_tag(c)} "
             f"<span class='empty'>dismissed {c.dismissed_for_days(now_ts):.0f} days ago,"
             " recoverable for 30 days total</span> "
+            f"<form method='post' action='/inbox/dismissed/{html.escape(c.id)}/restore'>"
             f"<button class='btn btn-secondary btn-start' data-restore='{html.escape(c.id)}'>"
-            "Restore</button></div>"
+            "Restore</button></form></div>"
             for c in dismissed
         )
         shelf = f"<h2>Dismissed</h2>{shelf}"

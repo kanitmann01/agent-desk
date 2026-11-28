@@ -1785,14 +1785,14 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         self._send_redirect_302(target)
 
     def _send_peers_page_request(self) -> None:
-        """Serve the peers page, carrying its notice and kept pair fields."""
+        """Serve the peers page, carrying its notice.
+
+        A refused pairing's typed address and code are kept by the post's
+        own re-render, never by the URL: a pairing code is a credential.
+        """
         _, _sep, query = self.path.partition("?")
         fields = parse_qs(query) if query else {}
-        self._send_peers_page(
-            notice=fields.get("notice", [""])[0],
-            pair_address=fields.get("address", [""])[0],
-            pair_code=fields.get("code", [""])[0],
-        )
+        self._send_peers_page(notice=fields.get("notice", [""])[0])
 
     def _send_skill_markdown_rest(self, rest: str) -> None:
         """Serve the generated markdown for the skill id in the path.
@@ -2461,6 +2461,9 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         if excel is None:
             return
         excel.retest()
+        if self._is_form_submit():
+            self._send_notice_redirect("/", "Re-tested the workbook just now.")
+            return
         self._send_json(200, excel.status())
 
     def _commitment_check(self) -> None:
@@ -2484,6 +2487,9 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             return
         calendar.retest()
         self._maybe_briefs()
+        if self._is_form_submit():
+            self._send_notice_redirect("/", "Re-tested the calendar just now.")
+            return
         self._send_json(200, calendar.status())
 
     def _calendar_bridge_pick(self) -> None:
@@ -3003,6 +3009,9 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                 list(state.recommendations), now, _setup_decisions(state)
             )
         )
+        # A form post's outcome (the no-script Re-test and skill-run
+        # answers) rides the query as a notice, like every other page.
+        query = parse_qs(self.path.partition("?")[2])
         page = pages.render_dashboard(
             widgets,
             state.version,
@@ -3013,6 +3022,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             connected_sources=state.sources_connected,
             banner=(state.update or {}).get("banner") or "",
             sample=state.sample,
+            notice=query.get("notice", [""])[0],
+            notice_kind=query.get("notice_kind", ["status"])[0],
         )
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
@@ -4911,11 +4922,16 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         if self._require_store(server.skills, "skills store") is None:
             return
         if not self._source_allowed("endpoint_enabled"):
+            if self._is_form_submit():
+                self._send_notice_redirect(
+                    "/", "Company endpoint calls are turned off in settings.",
+                    kind="alert")
+                return
             self._send_json(200, {"status": "degraded", "cause": "Company endpoint calls are turned off in settings."})
             return
         skill = server.skills.get(skill_id)
         if skill is None or not skill["active"]:
-            self._send_json(409, {"error": "that skill is not active"})
+            self._respond_form_or_json("/", {"error": "that skill is not active"}, 409)
             return
         context = build_context(
             server.excel.status() if server.excel is not None else None,
@@ -4930,6 +4946,11 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         # The run counts as use (spec 016 section 6.6): the curator's
         # staleness clock reads it, and a used stale skill reactivates.
         server.skills.record_use(skill_id)
+        if self._is_form_submit():
+            # The answer region is filled by the script; without it the
+            # run still happened, and the notice says so on the dashboard.
+            self._send_notice_redirect("/", "The saved ask ran.")
+            return
         self._send_json(200, answer.to_json())
 
     def _skill_undo(self, skill_id: int) -> None:
@@ -6052,15 +6073,21 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             card = inbox.restore(card_id)
         except UnknownCard as exc:
             # Either there is no such card or its 30 days are over; the
-            # answer says which, and nothing is quietly dropped.
-            if "30-day" in str(exc):
-                self._send_json(410, {"error": str(exc)})
-            else:
-                self._send_json(404, {"error": str(exc)})
+            # answer says which, and nothing is quietly dropped. A form
+            # post's cause rides the redirect's notice, so a no-script
+            # restore failure is never a silent landing.
+            if self._is_form_submit():
+                self._send_notice_redirect("/inbox", str(exc), kind="alert")
+                return
+            status = 410 if "30-day" in str(exc) else 404
+            self._send_json(status, {"error": str(exc)})
             return
         # A restore is a decision like the others: it is recorded, so a
         # card never reappears silently (the pending rule's sibling).
         self._audit("inbox.restored", target=card.id, detail=card.title)
+        if self._is_form_submit():
+            self._send_notice_redirect("/inbox", "The card is back in your inbox.")
+            return
         self._send_json(200, card.to_json(inbox.now_ts()))
 
     def _plugin_setup_get(self, path: str) -> None:

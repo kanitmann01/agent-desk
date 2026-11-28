@@ -14,7 +14,9 @@ listener, the placeholder and the busy pieces that pytest cannot execute.
 
 import json
 import re
+import sqlite3
 import sys
+import time
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -26,6 +28,11 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
         sys.path.insert(0, _p)
 
 import server_harness
+from nexuusbot.excel.watcher import Adapters as ExcelAdapters
+from nexuusbot.excel.watcher import ExcelWatch
+from nexuusbot.calendar.watcher import Adapters as CalendarAdapters
+from nexuusbot.calendar.watcher import CalendarBridge
+from nexuusbot.inbox.core import STATUS_DISMISSED, STATUS_WAITING
 from nexuusbot.server import pages, peers_view, wizard_view
 
 # Every page this ticket owns, with the rail label the shell carries.
@@ -427,14 +434,29 @@ def test_an_invalid_timeout_keeps_the_typed_value_and_names_the_cause(booted):
 
 
 def test_a_peer_pairing_refusal_keeps_the_typed_address_and_code(booted):
-    status, headers, _body = _post_form(
+    status, headers, body = _post_form(
         booted, "/peers/pair",
         {"address": "not-an-address", "code": "ABCD2345"})
-    assert status == 303, status
-    page = _get(booted, headers["Location"])
+    # The refusal re-renders the page itself: the typed words stay in the
+    # form and the pairing code appears in the body only, never in a
+    # redirect URL that history and query logs would keep.
+    assert status == 200, status
+    page = body.decode("utf-8")
     assert 'value="not-an-address"' in page
     assert 'value="ABCD2345"' in page
     assert "not a host:port address" in page
+    assert "ABCD2345" not in headers.get("Location", "")
+
+
+def test_a_generated_pairing_code_shows_in_the_body_not_the_url(booted):
+    status, headers, body = _post_form(booted, "/peers/code", {})
+    assert status == 200, status
+    page = body.decode("utf-8")
+    code = booted.server.peer_store.active_pairing_code()["code"]
+    # The fresh code is on the page where the reader is looking, and no
+    # redirect carries it in its query.
+    assert code in page
+    assert code not in headers.get("Location", "")
 
 
 def test_the_escalated_wizard_page_keeps_the_answers():
@@ -501,3 +523,185 @@ def test_a_settings_toggle_flip_still_works_without_script(booted, monkeypatch,
     assert status == 303
     assert headers["Location"] == "/settings#tools"
     assert booted.server.settings.get("mail_enabled") != before
+
+
+# -- the primary actions keep working with the script off (P4-01) ----------
+
+
+def _seed_card(booted, kind="suggestion", meta=None):
+    """One waiting card the inbox page can act on."""
+    return booted.server.inbox.add(
+        kind, "A meeting is coming.", "Prep the Q3 review",
+        action_label="Accept", meta=meta or {})
+
+
+def test_an_inbox_accept_works_without_script(booted):
+    card = _seed_card(booted)
+    page = _get(booted, "/inbox")
+    _form(page, f"/inbox/cards/{card.id}/accept")
+    status, headers, _body = _post_form(
+        booted, f"/inbox/cards/{card.id}/accept", {})
+    assert status == 303, status
+    page = _get(booted, headers["Location"])
+    assert '<p class="page-status" role="status">The card was accepted.</p>' in page
+    assert booted.server.inbox.get(card.id).status != STATUS_WAITING
+
+
+def test_an_inbox_dismiss_works_without_script(booted):
+    card = _seed_card(booted)
+    page = _get(booted, "/inbox")
+    _form(page, f"/inbox/cards/{card.id}/dismiss")
+    status, headers, _body = _post_form(
+        booted, f"/inbox/cards/{card.id}/dismiss", {})
+    assert status == 303, status
+    page = _get(booted, headers["Location"])
+    assert "The card moved to Dismissed" in page
+    assert booted.server.inbox.get(card.id).status == STATUS_DISMISSED
+    # The recovery shelf holds the dismissed card.
+    assert "Prep the Q3 review" in page
+
+
+def test_a_dismissed_card_restores_without_script(booted):
+    card = _seed_card(booted)
+    status, _headers, _body = _post_form(
+        booted, f"/inbox/cards/{card.id}/dismiss", {})
+    assert status == 303, status
+    page = _get(booted, "/inbox")
+    _form(page, f"/inbox/dismissed/{card.id}/restore")
+    status, headers, _body = _post_form(
+        booted, f"/inbox/dismissed/{card.id}/restore", {})
+    assert status == 303, status
+    page = _get(booted, headers["Location"])
+    assert ('<p class="page-status" role="status">'
+            "The card is back in your inbox.</p>") in page
+    assert booted.server.inbox.get(card.id).status == STATUS_WAITING
+
+
+def test_an_update_consent_accept_keeps_its_form_and_records_the_allow(booted):
+    card = _seed_card(booted, kind="update_consent",
+                      meta={"pluginId": "ar-aging",
+                            "scope": "filesystem.read: ${workspace}/sales/**"})
+    page = _get(booted, "/inbox")
+    # The card's own wide form carries the allow-this-plugin choice; the
+    # plain accept form around the primary button is not the consent form.
+    consent_form = next(
+        f for f in re.findall(
+            r"<form[^>]*action=[\"']/inbox/cards/[^\"']+"
+            r"/accept[\"'][^>]*>.*?</form>",
+            page, flags=re.S)
+        if "for_plugin" in f)
+    assert 'name="for_plugin"' in consent_form or "name='for_plugin'" in consent_form
+    status, headers, _body = _post_form(
+        booted, f"/inbox/cards/{card.id}/accept", {"for_plugin": "1"})
+    assert status == 303, status
+    page = _get(booted, headers["Location"])
+    assert '<p class="page-status" role="status">The card was accepted.</p>' in page
+    assert booted.server.inbox.get(card.id).status != STATUS_WAITING
+    assert booted.server.consents.allowed(
+        "ar-aging", "filesystem.read: ${workspace}/sales/**")
+
+
+def _stale_excel():
+    """An excel watch whose one good poll went stale, so the dashboard
+    shows the amber widget with its Re-test action."""
+    clock = {"t": 1000.0}
+    adapters = ExcelAdapters(
+        copy_shadow=lambda p: Path(p),
+        parse_workbook=lambda p: [],
+        clock=lambda: clock["t"],
+    )
+    excel = ExcelWatch(sqlite3.connect(":memory:", check_same_thread=False),
+                       adapters)
+    excel.register("bookings.xlsx")
+    clock["t"] += 4.0 * 24 * 3600.0
+    assert excel.status()["state"] == "stale"
+    return excel
+
+
+def test_the_sales_retest_works_without_script(booted):
+    booted.close()
+    amber = server_harness.Booted(excel=_stale_excel())
+    try:
+        page = _get(amber, "/")
+        _form(page, "/sources/excel-watch/retest")
+        status, headers, _body = _post_form(
+            amber, "/sources/excel-watch/retest", {})
+        assert status == 303, status
+        page = _get(amber, headers["Location"])
+        assert ('<p class="page-status" role="status">'
+                "Re-tested the workbook just now.</p>") in page
+        # The poll ran: the stale amber state is gone.
+        assert amber.server.excel.status()["state"] != "stale"
+    finally:
+        amber.close()
+
+
+def test_a_skill_run_works_without_script(booted):
+    skills = booted.server.skills
+    created = skills.activate("Weekly numbers", "The weekly ask",
+                              "Summarise this week's numbers")
+    page = _get(booted, "/")
+    _form(page, f"/skills/{created['id']}/run")
+    status, headers, _body = _post_form(
+        booted, f"/skills/{created['id']}/run", {})
+    assert status == 303, status
+    page = _get(booted, headers["Location"])
+    assert ('<p class="page-status" role="status">'
+            "The saved ask ran.</p>") in page
+    assert skills.get(created["id"])["use_count"] == 1
+
+
+def test_the_calendar_retest_works_without_script(booted):
+    booted.close()
+    wired = server_harness.Booted(calendar=_fresh_calendar())
+    try:
+        # The bridge has never polled, so the re-test has a real effect.
+        assert wired.server.calendar.status()["state"] == "empty"
+        page = _get(wired, "/walkthrough/calendar")
+        _form(page, "/sources/calendar-bridge/retest")
+        status, headers, _body = _post_form(
+            wired, "/sources/calendar-bridge/retest", {})
+        assert status == 303, status
+        page = _get(wired, headers["Location"])
+        assert ('<p class="page-status" role="status">'
+                "Re-tested the calendar just now.</p>") in page
+        # The poll ran: the bridge now holds the document and its key event.
+        healthy = wired.server.calendar.status()
+        assert healthy["state"] == "healthy"
+        assert healthy["keyEvent"]["subject"] == "Q4 pipeline review"
+    finally:
+        wired.close()
+
+
+def _fresh_calendar():
+    """A calendar bridge pointed at a current document, never polled."""
+    from datetime import datetime, timedelta
+
+    now = datetime.now().astimezone()
+    document = json.dumps({
+        "generatedAt": now.isoformat(),
+        "events": [{
+            "id": "evt-1",
+            "subject": "Q4 pipeline review",
+            "start": (now + timedelta(hours=2)).isoformat(),
+            "end": (now + timedelta(hours=3)).isoformat(),
+            "location": "Room Beaufort",
+            "attendees": 6,
+        }],
+    }).encode("utf-8")
+    adapters = CalendarAdapters(
+        read_calendar=lambda: ("onedrive/agent-desk/calendar_sync.json", document),
+        clock=time.time,
+    )
+    return CalendarBridge(sqlite3.connect(":memory:", check_same_thread=False),
+                          adapters)
+
+
+def test_a_failed_restore_says_why_without_script(booted):
+    status, headers, _body = _post_form(
+        booted, "/inbox/dismissed/no-such-card/restore", {})
+    # The refusal is not silent: the cause rides the redirect's notice.
+    assert status == 303, status
+    assert "notice=" in headers["Location"]
+    page = _get(booted, headers["Location"])
+    assert "no card no-such-card" in page

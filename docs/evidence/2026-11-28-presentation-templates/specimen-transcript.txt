@@ -1,0 +1,90 @@
+{
+  "variant": "dark",
+  "deck": "D:\\20-projects\\Personal Agents\\.worktrees\\031-2-tracer\\docs\\evidence\\2026-11-28-presentation-templates\\specimen\\dark\\deck.pptx",
+  "bytes": 12649,
+  "inspect_ok": true,
+  "problems": [],
+  "slide_texts": [
+    [
+      "Q3 landed above plan"
+    ],
+    [
+      "The quarter against its targets",
+      "Measure",
+      "This quarter",
+      "Target",
+      "Change",
+      "Revenue",
+      "4.2M",
+      "4.0M",
+      "+5.0%",
+      "Gross margin",
+      "61%",
+      "58%",
+      "+3.0 pts",
+      "Churn",
+      "1.8%",
+      "2.0%",
+      "-0.2 pts",
+      "Cash runway",
+      "19 months",
+      "18 months",
+      "+1 month"
+    ],
+    [
+      "Thank you"
+    ]
+  ],
+  "renderer": "powerpoint",
+  "pdf": "D:\\20-projects\\Personal Agents\\.worktrees\\031-2-tracer\\docs\\evidence\\2026-11-28-presentation-templates\\specimen\\dark\\preview\\deck.pdf",
+  "images": [
+    "D:\\20-projects\\Personal Agents\\.worktrees\\031-2-tracer\\docs\\evidence\\2026-11-28-presentation-templates\\specimen\\dark\\preview\\slide-1.png",
+    "D:\\20-projects\\Personal Agents\\.worktrees\\031-2-tracer\\docs\\evidence\\2026-11-28-presentation-templates\\specimen\\dark\\preview\\slide-2.png",
+    "D:\\20-projects\\Personal Agents\\.worktrees\\031-2-tracer\\docs\\evidence\\2026-11-28-presentation-templates\\specimen\\dark\\preview\\slide-3.png"
+  ]
+}
+{
+  "variant": "light",
+  "deck": "D:\\20-projects\\Personal Agents\\.worktrees\\031-2-tracer\\docs\\evidence\\2026-11-28-presentation-templates\\specimen\\light\\deck.pptx",
+  "bytes": 12646,
+  "inspect_ok": true,
+  "problems": [],
+  "slide_texts": [
+    [
+      "Q3 landed above plan"
+    ],
+    [
+      "The quarter against its targets",
+      "Measure",
+      "This quarter",
+      "Target",
+      "Change",
+      "Revenue",
+      "4.2M",
+      "4.0M",
+      "+5.0%",
+      "Gross margin",
+      "61%",
+      "58%",
+      "+3.0 pts",
+      "Churn",
+      "1.8%",
+      "2.0%",
+      "-0.2 pts",
+      "Cash runway",
+      "19 months",
+      "18 months",
+      "+1 month"
+    ],
+    [
+      "Thank you"
+    ]
+  ],
+  "renderer": "powerpoint",
+  "pdf": "D:\\20-projects\\Personal Agents\\.worktrees\\031-2-tracer\\docs\\evidence\\2026-11-28-presentation-templates\\specimen\\light\\preview\\deck.pdf",
+  "images": [
+    "D:\\20-projects\\Personal Agents\\.worktrees\\031-2-tracer\\docs\\evidence\\2026-11-28-presentation-templates\\specimen\\light\\preview\\slide-1.png",
+    "D:\\20-projects\\Personal Agents\\.worktrees\\031-2-tracer\\docs\\evidence\\2026-11-28-presentation-templates\\specimen\\light\\preview\\slide-2.png",
+    "D:\\20-projects\\Personal Agents\\.worktrees\\031-2-tracer\\docs\\evidence\\2026-11-28-presentation-templates\\specimen\\light\\preview\\slide-3.png"
+  ]
+}

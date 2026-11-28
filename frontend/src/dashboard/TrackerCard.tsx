@@ -80,7 +80,15 @@ export default function TrackerCard({ card, onRefetch, onExpired }: TrackerCardP
   return (
     <div className="tracker-card">
       <DeltaBanner block={deltaBlock} />
-      {live && tracker ? (
+      {wizardFace ? (
+        // The chosen face replaces the classic figure; only the title row
+        // with Edit stays so the tracker can still be reconfigured.
+        <div className="tracker-title">
+          <h3>{tracker?.name}</h3>
+          <Button tone="secondary" className="btn-sm" onClick={() => setOpen(true)}>Edit</Button>
+        </div>
+      ) : null}
+      {wizardFace ? null : live && tracker ? (
         <TrackerFigure
           view={tracker}
           action={<Button tone="secondary" className="btn-sm" onClick={() => setOpen(true)}>Edit</Button>}

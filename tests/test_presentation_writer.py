@@ -45,6 +45,52 @@ def _scripted_llm():
     return llm
 
 
+def test_the_notes_master_id_is_in_the_schema_range():
+    """The notes master id is at least 2147483648, or PowerPoint refuses the deck.
+
+    ECMA-376 gives notesMasterId the ST_SlideMasterId range, whose floor is
+    2147483648. LibreOffice opens a deck under the floor; PowerPoint calls
+    the whole package corrupt (0x80070570), which is how the 031-2 render
+    proof failed on this machine before the writer was fixed.
+    """
+    import re
+
+    shell = (PACK / "shells" / "starter-dark.pptx").read_bytes()
+    blob = write_deck(shell, RECIPE, outline_for("the Q3 review", RECIPE))
+    presentation = read_parts(blob)["ppt/presentation.xml"].decode("utf-8")
+    match = re.search(r'<p:notesMasterId id="(\d+)"', presentation)
+    assert match is not None, "a deck with notes must declare a notes master"
+    assert int(match.group(1)) >= 2147483648
+
+
+def test_the_notes_master_gets_its_own_theme_part():
+    """The notes master's theme is not the slide master's theme.
+
+    PowerPoint keys theme parts to masters one to one. A notes master whose
+    theme relationship points at the slide master's theme makes PowerPoint
+    reject the whole package as corrupt (0x80070570); LibreOffice opens it,
+    which is why only the PowerPoint leg of the 031-2 render proof failed.
+    """
+    import re
+
+    shell = (PACK / "shells" / "starter-dark.pptx").read_bytes()
+    blob = write_deck(shell, RECIPE, outline_for("the Q3 review", RECIPE))
+    parts = read_parts(blob)
+
+    def theme_target(rels_name):
+        rels = parts[rels_name].decode("utf-8")
+        match = re.search(r'Type="[^"]*/theme" Target="([^"]+)"', rels)
+        assert match is not None, f"{rels_name} must link a theme"
+        return match.group(1)
+
+    master_theme = theme_target("ppt/slideMasters/_rels/slideMaster1.xml.rels")
+    notes_theme = theme_target("ppt/notesMasters/_rels/notesMaster1.xml.rels")
+    assert notes_theme != master_theme
+    theme_part = "ppt/theme/" + notes_theme.split("/")[-1]
+    assert theme_part in parts
+    assert 'PartName="/ppt/theme/' in parts["[Content_Types].xml"].decode("utf-8")
+
+
 def test_a_starter_deck_reopens_with_the_recipe_order_and_notes():
     shell = (PACK / "shells" / "starter-dark.pptx").read_bytes()
     before = read_parts(shell)

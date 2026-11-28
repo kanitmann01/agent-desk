@@ -39,7 +39,13 @@ MAX_TITLE = 120
 MAX_BULLETS = 8
 MAX_BULLET = 300
 MAX_NOTES = 4000
-ROLES = {"title", "section", "content", "closing"}
+ROLES = {"title", "section", "content", "table", "closing"}
+# A table slide carries three to six data rows of two to five cells; the
+# header row obeys the same cell cap (spec 031's caps for the role).
+TABLE_MIN_ROWS = 3
+TABLE_MAX_ROWS = 6
+TABLE_MIN_CELLS = 2
+TABLE_MAX_CELLS = 5
 
 
 class ToolError(Exception):
@@ -394,6 +400,8 @@ def _clean_outline(raw: dict, title: str) -> dict:
         slide = {"role": role}
         if row.get("title") is not None:
             slide["title"] = _short(str(row["title"]), 200)
+        if role == "table":
+            slide = _clean_table_body(index, row, slide)
         bullets = row.get("bullets")
         if bullets is not None:
             if isinstance(bullets, str):
@@ -412,6 +420,48 @@ def _clean_outline(raw: dict, title: str) -> dict:
     if cleaned[0].get("role") != "title":
         cleaned.insert(0, {"role": "title", "title": _short(title, MAX_TITLE)})
     return {"title": _short(title, MAX_TITLE), "slides": cleaned}
+
+
+def _clean_table_body(index: int, row: dict, slide: dict) -> dict:
+    """A table slide's body, refused with a named reason when it does not fit the role.
+
+    The shape is a header row and data rows, each a list of cells; the caps
+    are the spec's (three to six rows, two to five cells per row). Both are
+    a 422: the caller can fix the outline and send it again.
+    """
+    body = row.get("table")
+    if not isinstance(body, dict):
+        raise ToolError(422, (
+            f"Slide {index}: role table needs a table body, a header row and "
+            f"three to six rows of two to five cells."
+        ))
+    header = body.get("header")
+    rows = body.get("rows")
+    if not isinstance(header, list):
+        raise ToolError(422, f"Slide {index}: role table needs a header row (a list of cells).")
+    if not isinstance(rows, list) or not all(isinstance(item, list) for item in rows):
+        raise ToolError(422, f"Slide {index}: role table needs its data rows as a list of lists of cells.")
+    if not TABLE_MIN_ROWS <= len(rows) <= TABLE_MAX_ROWS:
+        raise ToolError(422, (
+            f"Slide {index}: the table has {len(rows)} rows; a table carries three "
+            f"to six rows, the cap is {TABLE_MAX_ROWS}."
+        ))
+    if not TABLE_MIN_CELLS <= len(header) <= TABLE_MAX_CELLS:
+        raise ToolError(422, (
+            f"Slide {index}: the header row has {len(header)} cells; the cap is "
+            f"{TABLE_MAX_CELLS} cells per row."
+        ))
+    for position, item in enumerate(rows, start=1):
+        if not TABLE_MIN_CELLS <= len(item) <= TABLE_MAX_CELLS:
+            raise ToolError(422, (
+                f"Slide {index}: table row {position} has {len(item)} cells; the cap "
+                f"is {TABLE_MAX_CELLS} cells per row."
+            ))
+    slide["table"] = {
+        "header": [_short(str(cell), MAX_BULLET) for cell in header],
+        "rows": [[_short(str(cell), MAX_BULLET) for cell in item] for item in rows],
+    }
+    return slide
 
 
 def _text(payload: dict, key: str, required: bool = False, limit: int = 200) -> str:
