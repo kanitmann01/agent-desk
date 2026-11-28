@@ -507,6 +507,12 @@ def test_the_desk_installs_its_own_plugin_for_a_repeated_tile_ask(tmp_path):
         assert booted.server.plugins.record(plugin_id)["state"] == "uninstalled"
         undone = next(e for e in booted.server.ledger.entries(20) if e.id == entry.id)
         assert undone.undoable is False
+        # Undo of the undo refuses fail-closed: the capture cannot bring
+        # the plugin's bytes back, so nothing is guessed or reinstalled.
+        status, _h, body = booted.post_json("/api/ledger/undo",
+                                            {"id": entry.id}, auth)
+        assert status == 409
+        assert booted.server.plugins.record(plugin_id)["state"] == "uninstalled"
         again = json.loads(booted.post_json("/inbox/consolidate", {}, auth)[2])
         assert again["proposed"] is False and again.get("createdPlugin") is not True
         assert booted.server.plugins.list_records()[-1]["state"] == "uninstalled"

@@ -907,11 +907,12 @@ class PluginRuntime:
                     manifest["_ui_elements"] = elements
         except (OSError, ValueError):
             pass
-        # A wizard-built plugin's tile was composed from the manager's own
-        # choice of face, so it draws that. Everything else keeps the classic
-        # tracker card, charts included: excel-report's schema is not
-        # distinguishable from a chosen face by its elements alone.
-        if str(entry.get("source") or "") == "wizard":
+        # A wizard-built or desk-made plugin's tile was composed from the
+        # manager's own choice (the walk) or the ask's own words (the desk),
+        # so it draws that. Everything else keeps the classic tracker card,
+        # charts included: excel-report's schema is not distinguishable from
+        # a chosen face by its elements alone.
+        if str(entry.get("source") or "") in ("wizard", "desk"):
             manifest["_chosen_face"] = True
         return manifest
 
