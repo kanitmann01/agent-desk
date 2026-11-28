@@ -80,6 +80,18 @@ def test_questions_state_renders_every_question_as_radio_forms():
     assert page.count("Ask</button>") == 2
 
 
+def test_an_autofilled_session_names_the_fill_and_shows_the_choices():
+    """The walk page for a description-filled session (with or without an
+    AI connection): the fill note renders, and the filled choices are the
+    pre-selected radios, changeable in place."""
+    session = dict(QUESTIONS_SESSION, autofilled=True,
+                   reasons={"detail": "matched the words in your description"})
+    page = render_wizard_page(session, VERSION)
+    assert "Filled in from your description" in page
+    assert 'value="The sales workbook" checked' in page
+    assert 'value="By region" checked' in page
+
+
 def test_a_question_without_options_names_its_free_text_input():
     """The no-options fallback input carries the question as its name.
 
