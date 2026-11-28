@@ -221,6 +221,7 @@ def build_deck(outline: dict, pack: TemplatePack, recipe_id: str, variant: str,
     if shell is None:
         raise ToolError(400, f"Variant {variant!r} is not in template {pack.id!r}.")
     cleaned = _clean_outline(outline, outline.get("title") or "Untitled")
+    _refuse_roles_without_rules(cleaned, pack, recipe_id, recipe)
     fitted, notes = fit_outline(cleaned, recipe, _shorten, 0, sources=[], min_pt=14)
     try:
         blob = write_deck(shell.read_bytes(), recipe, fitted)
@@ -438,11 +439,30 @@ def _clean_outline(raw: dict, title: str) -> dict:
     return {"title": _short(title, MAX_TITLE), "slides": cleaned}
 
 
+def _refuse_roles_without_rules(cleaned: dict, pack: TemplatePack, recipe_id: str,
+                                recipe: dict) -> None:
+    """A role the recipe does not carry is a named 422, not a guessed layout.
+
+    A table slide written without its rule has no colours or box to draw
+    with, so the cells would inherit whatever the layout's theme gives and
+    can come out unreadable (a dark slide under dark text). Refusing is the
+    smaller safe option over defaulting inks.
+    """
+    rules = {row["role"] for row in recipe.get("slides") or [] if isinstance(row, dict)}
+    for index, slide in enumerate(cleaned.get("slides") or [], start=1):
+        if slide.get("role") == "table" and "table" not in rules:
+            raise ToolError(422, (
+                f"Slide {index}: role table needs a table rule; recipe {recipe_id!r} "
+                f"in template {pack.id!r} does not carry one."
+            ))
+
+
 def _clean_table_body(index: int, row: dict, slide: dict) -> dict:
     """A table slide's body, refused with a named reason when it does not fit the role.
 
-    The shape is a header row and data rows, each a list of cells; the caps
-    are the spec's (three to six rows, two to five cells per row). Both are
+    The shape is a header row and data rows, each a list of cells, every row
+    as wide as the header (the columns the writer's tblGrid draws); the caps
+    are the spec's (three to six rows, two to five cells per row). All are
     a 422: the caller can fix the outline and send it again.
     """
     body = row.get("table")
@@ -472,6 +492,11 @@ def _clean_table_body(index: int, row: dict, slide: dict) -> dict:
             raise ToolError(422, (
                 f"Slide {index}: table row {position} has {len(item)} cells; the cap "
                 f"is {TABLE_MAX_CELLS} cells per row."
+            ))
+        if len(item) != len(header):
+            raise ToolError(422, (
+                f"Slide {index}: table row {position} has {len(item)} cells but the "
+                f"header has {len(header)}; a table's rows are as wide as their header."
             ))
     slide["table"] = {
         "header": [_short(str(cell), MAX_BULLET) for cell in header],

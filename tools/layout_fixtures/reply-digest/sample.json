@@ -1,0 +1,26 @@
+{
+  "bindings": {
+    "messages": 1,
+    "threads": 1,
+    "threadRows": [
+      {
+        "primary": "Pricing questions before the Friday review",
+        "secondary": "Priya Sharma",
+        "meta": "1 msg · just now"
+      }
+    ],
+    "topEmailSubject": "Pricing questions before the Friday review",
+    "topEmailLine": "Priya Sharma · just now",
+    "topEmailWhy": "the fixture folder's one recent message",
+    "replyOptions": [
+      {
+        "primary": "Thanks Priya. I have \"Pricing questions before the Friday review\" and will review it today.",
+        "secondary": "Direct",
+        "meta": "reply starter"
+      }
+    ],
+    "windowNote": "From message headers only. Bodies are never read; starters are built from the subject line."
+  },
+  "state": "ok",
+  "checkedAt": "2026-11-28T12:00:00"
+}

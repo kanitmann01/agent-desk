@@ -237,7 +237,7 @@ def test_every_executive_box_stays_inside_the_half_inch_margin():
     the master's footer box must sit inside 0.5 to 12.83 by 0.5 to 7.0
     inches on the 13.33 by 7.5 inch slide.
     """
-    from nexuusbot.presentations.ooxml import EXECUTIVE_LAYOUT_TABLE
+    from nexuusbot.presentations.ooxml import EXECUTIVE_LAYOUT_TABLE, EXECUTIVE_TEMPLATE
 
     margin = 0.5
     right = 13.333 - margin
@@ -249,7 +249,8 @@ def test_every_executive_box_stays_inside_the_half_inch_margin():
             boxes.append(row["body"])
     for region in EXECUTIVE_REGIONS.values():
         boxes.append({"x": region[0], "y": region[1], "w": region[2], "h": region[3]})
-    boxes.append({"x": 0.7, "y": 6.6, "w": 6.0, "h": 0.3})  # the footer box
+    footer_x, footer_y, footer_w, footer_h = EXECUTIVE_TEMPLATE["footer_box"]
+    boxes.append({"x": footer_x, "y": footer_y, "w": footer_w, "h": footer_h})
     for box in boxes:
         assert box["x"] >= margin and box["y"] >= margin, box
         assert box["x"] + box["w"] <= right, box
