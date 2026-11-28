@@ -1,9 +1,11 @@
-// The describe door on Find plugins. The button is a plain form submit, which
-// is the whole path without JavaScript: the server's walk asks for the words.
-// With JavaScript the click first asks whether an AI connection can fill the
-// choices in. When it can, a dialog collects the description, shows the fill
-// happening, and hands the manager the walk with the fields preselected. When
-// it cannot, the form submits as it always did.
+// The describe door on the catalog routes. The button is a plain form
+// submit, which is the whole path without JavaScript: the server's walk
+// asks for the words. With JavaScript the click first asks whether an AI
+// connection can fill the choices in. When it can, a dialog collects the
+// description, shows the fill happening, and hands the manager the walk
+// with the fields preselected. With no AI connection saved the dialog is
+// an honest invitation (add a connection, or take the walk as it is); any
+// other no-fill, such as a failed probe, submits the form as it always did.
 import { useRef, useState, type FormEvent } from 'react';
 import Button from '../components/Button';
 import ModalSheet from '../components/ModalSheet';
@@ -43,6 +45,8 @@ type Phase =
   | { kind: 'closed' }
   | { kind: 'writing' }
   | { kind: 'asking' }
+  // No AI connection is saved: the invitation, not a silent downgrade.
+  | { kind: 'invite' }
   | { kind: 'filled'; fields: FilledField[]; sessionId: string }
   | { kind: 'failed'; message: string };
 
@@ -67,21 +71,30 @@ export default function DescribePlugin() {
   /**
    * Ask whether a fill is possible, then open the dialog or submit the form.
    *
-   * A failed probe is treated as "no fill": the plain walk is always a valid
-   * outcome, and it never depends on the AI being reachable.
+   * A "no-connection" answer gets the honest invitation instead of a silent
+   * downgrade; any other no-fill (a failed probe, an unknown reason) submits
+   * the plain walk, which never depends on the AI being reachable.
    */
   async function onClick(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (probing) return;
     setProbing(true);
     let autofill = false;
+    let reason = '';
     try {
       const probe = await getJson('/api/wizard/availability');
-      autofill = Boolean(probe.ok && (probe.data as { autofill?: boolean } | null)?.autofill);
+      const data = (probe.ok ? probe.data : null) as { autofill?: boolean; reason?: string } | null;
+      autofill = Boolean(data?.autofill);
+      reason = typeof data?.reason === 'string' ? data.reason : '';
     } catch {
       autofill = false;
     }
     if (!autofill) {
+      if (reason === 'no-connection') {
+        setProbing(false);
+        setPhase({ kind: 'invite' });
+        return;
+      }
       // The navigation replaces the page; the busy door goes with it.
       formRef.current?.submit();
       return;
@@ -136,10 +149,27 @@ export default function DescribePlugin() {
 
       <ModalSheet
         open={phase.kind !== 'closed'}
-        title={phase.kind === 'filled' ? 'Choices filled in' : 'Reading your description'}
+        title={phase.kind === 'filled' ? 'Choices filled in'
+          : phase.kind === 'invite' ? 'The fill needs an AI connection'
+          : 'Reading your description'}
         busy={phase.kind === 'asking'}
         onClose={() => { if (!busy) setPhase({ kind: 'closed' }); }}
       >
+        {phase.kind === 'invite' ? (
+          <>
+            <p className="mkt-fill-note" role="status">
+              No AI connection is saved, so nothing can be filled in yet.
+              Add an AI connection to fill these in; the walk works either way.
+            </p>
+            <div className="mkt-fill-actions">
+              <Button tone="primary" href="/settings#connections">Add an AI connection</Button>
+              {/* /wizard, not /wizard/start: only a POST lives at start, so a
+                  plain link must use the GET describing screen. */}
+              <Button tone="secondary" href="/wizard">Continue without the fill</Button>
+            </div>
+          </>
+        ) : null}
+
         {phase.kind === 'writing' ? (
           <div className="mkt-fill">
             <label className="mkt-fill-prompt" htmlFor="mkt-describe-words">
@@ -190,7 +220,7 @@ export default function DescribePlugin() {
           <>
             <p className="mkt-fill-note" role="alert">{phase.message}</p>
             <div className="mkt-fill-actions">
-              <Button tone="primary" href="/wizard/start">Continue without the fill</Button>
+              <Button tone="primary" href="/wizard">Continue without the fill</Button>
             </div>
           </>
         ) : null}

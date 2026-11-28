@@ -189,13 +189,13 @@ export function CatalogPage({ route }: { route: { name: string; params: Record<s
             ? lede
             : 'Install work plugins that read only what they declare.'}
         </p>
-        {!category && !onSearch ? (
-          /* The plugin wizard is a server-rendered walk (plain English in,
-             Class D plugin out). With an AI connection the description fills
-             the choices in first, inside a dialog; without one this is the
-             plain form post it always was. */
-          <DescribePlugin />
-        ) : null}
+        {/* The plugin wizard is a server-rendered walk (plain English in,
+            Class D plugin out). It renders on every catalog route, so the
+            wizard is reachable wherever the manager is in the Plugins
+            surface. With an AI connection the description fills the choices
+            in first, inside a dialog; without one this is the plain form
+            post it always was. */}
+        <DescribePlugin />
       </header>
 
       <div className="mkt-toolbar">

@@ -39,7 +39,9 @@ function stubServer(available: boolean, fill: unknown = FILLED) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.includes('/api/wizard/availability')) {
-      return jsonResponse({ autofill: available });
+      return jsonResponse(available
+        ? { autofill: true, reason: 'ready' }
+        : { autofill: false });
     }
     if (url.includes('/wizard/start')) {
       return jsonResponse(fill, 201);
@@ -75,6 +77,65 @@ describe('describing a plugin (spec 024)', () => {
     // No dialog: the plain post is the walk a desk without a connection needs.
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.queryByText(/Add an AI connection/)).toBeNull();
+  });
+
+  it('still submits the plain form when the availability probe fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes('/api/wizard/availability')) {
+        throw new TypeError('the desk could not reach its own server');
+      }
+      return jsonResponse(catalog());
+    }));
+    const form = await openDescribe();
+
+    await userEvent.click(within(form).getByRole('button'));
+    // A failed probe is a no-fill, never an error: the walk opens.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('renders the door on the search results route with the same form post', async () => {
+    stubServer(false);
+    window.history.replaceState({}, '', '/marketplace/search?q=aging');
+    render(<MarketplaceApp />);
+    await screen.findByRole('heading', { level: 1, name: 'Search results' });
+
+    const form = screen.getByRole('button', { name: 'Describe a plugin in plain English' })
+      .closest('form') as HTMLFormElement;
+    expect(form).toHaveAttribute('method', 'post');
+    expect(form).toHaveAttribute('action', '/wizard/start');
+  });
+
+  it('renders the door on a category route with the same form post', async () => {
+    stubServer(false);
+    window.history.replaceState({}, '', '/marketplace/category/finance');
+    render(<MarketplaceApp />);
+    await screen.findByRole('heading', { level: 1, name: 'Finance plugins' });
+
+    const form = screen.getByRole('button', { name: 'Describe a plugin in plain English' })
+      .closest('form') as HTMLFormElement;
+    expect(form).toHaveAttribute('method', 'post');
+    expect(form).toHaveAttribute('action', '/wizard/start');
+  });
+
+  it('invites adding an AI connection when the answer is no-connection', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes('/api/wizard/availability')) {
+        return jsonResponse({ autofill: false, reason: 'no-connection' });
+      }
+      return jsonResponse(catalog());
+    }));
+    const form = await openDescribe();
+
+    await userEvent.click(within(form).getByRole('button'));
+
+    // The honest invitation, not a silent downgrade: say what is missing,
+    // link the settings that fixes it, and keep the walk one click away.
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Add an AI connection to fill these in/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'Add an AI connection' }))
+      .toHaveAttribute('href', '/settings#connections');
+    expect(within(dialog).getByRole('link', { name: 'Continue without the fill' }))
+      .toHaveAttribute('href', '/wizard');
   });
 
   it('opens the description dialog when a connection is saved', async () => {
@@ -175,6 +236,6 @@ describe('describing a plugin (spec 024)', () => {
     // A connection exists, so the copy never tells them to add one.
     expect(within(dialog).queryByText(/Add an AI connection/)).toBeNull();
     expect(within(dialog).getByRole('link', { name: 'Continue without the fill' }))
-      .toHaveAttribute('href', '/wizard/start');
+      .toHaveAttribute('href', '/wizard');
   });
 });

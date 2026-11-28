@@ -121,6 +121,38 @@ def test_wizard_requires_a_session(env):
     assert status == 401
 
 
+def test_availability_answers_ready_with_a_reason_beside_the_flag(env, auth):
+    """The availability answer explains itself (spec 034): with an AI
+    connection the flag stays true exactly as every existing client reads
+    it, and the reason beside it reads as vocabulary, not prose."""
+    status, _h, body = env.request("GET", "/api/wizard/availability", auth)
+    assert status == 200
+    assert json.loads(body) == {"autofill": True, "reason": "ready"}
+
+
+def test_availability_without_a_connection_says_no_connection(tmp_path, monkeypatch):
+    """A desk with no AI connection saved gets autofill false, as always,
+    plus the no-connection reason the describe door turns into an honest
+    invitation instead of a silent downgrade."""
+    for name in ("AGENTDESK_LLM_BASE", "AGENTDESK_LLM_KEY", "AGENTDESK_LLM_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    clock = FakeClock(NOW)
+    from nexuusbot.wizard.core import WizardStore
+
+    booted = server_harness.Booted(
+        plugins=make_runtime(tmp_path),
+        wizard_store=WizardStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        inbox_store=InboxStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+    )
+    try:
+        auth = booted.exchange()
+        status, _h, body = booted.request("GET", "/api/wizard/availability", auth)
+        assert status == 200
+        assert json.loads(body) == {"autofill": False, "reason": "no-connection"}
+    finally:
+        booted.close()
+
+
 def test_get_wizard_requires_a_session(env):
     # The start form lives behind the same gate as every other page.
     status, _h, _b = env.request("GET", "/wizard", env.host_header())
