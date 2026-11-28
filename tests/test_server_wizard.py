@@ -918,3 +918,168 @@ def test_the_describe_door_opens_the_describe_page(env, auth):
     # Typing the words there creates the real session.
     status, _h, _b = env.post_json("/wizard/new/answer", {"description": CANONICAL}, auth)
     assert status == 303
+
+
+# ---- custom answers (the typed "Something else", spec 034-3) ----------------
+
+CSV_WORDS = "Sales totals from my csv exports"
+WEB_WORDS = "A tile that reads a web page"
+
+
+def field_index(session, field):
+    """The page position of one question on the session's current walk."""
+    return next(i for i, q in enumerate(session.questions)
+                if q["id"] == field)
+
+
+def answer_form(booted, session_id, auth, index, **fields):
+    """One no-JS form post: the question index plus answer/answer_custom."""
+    payload = {"question": str(index)}
+    payload.update(fields)
+    return post_form(booted, f"/wizard/{session_id}/answer", payload, auth)
+
+
+def test_a_custom_file_pattern_builds_a_draft_reading_exactly_that_glob(no_ai_env):
+    """The typed pattern rides the same answer form: it becomes the one
+    glob the plugin reads, in place of every offered pattern."""
+    auth = no_ai_env.exchange()
+    started = json.loads(no_ai_env.post_json(
+        "/wizard/start", {"description": CSV_WORDS}, auth)[2])
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    status, _h, _b = answer_form(no_ai_env, started["id"], auth,
+                                 field_index(session, "detail"),
+                                 answer_custom="sales/2026/*.csv")
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    assert session.answers["detail"] == "sales/2026/*.csv"
+    status, _h, _b = answer_form(no_ai_env, started["id"], auth,
+                                 field_index(session, "show"),
+                                 answer="The rows behind it")
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    status, _h, _b = answer_form(no_ai_env, started["id"], auth,
+                                 field_index(session, "update"),
+                                 answer="When I open the desk")
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    assert session.state == "preview"
+    manifest = session.draft["manifest"]
+    assert manifest["permissions"]["filesystem"]["read"] == [
+        "${workspace}/sales/2026/*.csv"]
+    assert manifest["contributes"]["widgets"][0]["dataSource"]["file"] == \
+        "${workspace}/sales/2026/*.csv"
+    assert "reports/*.csv" not in json.dumps(manifest)
+
+
+def test_a_custom_web_address_builds_a_draft_for_exactly_that_host(no_ai_env):
+    """The typed address becomes the one URL and the one-host optional
+    permission the consent sheet shows."""
+    auth = no_ai_env.exchange()
+    started = json.loads(no_ai_env.post_json(
+        "/wizard/start", {"description": WEB_WORDS}, auth)[2])
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    status, _h, _b = answer_form(no_ai_env, started["id"], auth,
+                                 field_index(session, "detail"),
+                                 answer_custom="https://dashboard.corp.example/metrics.json")
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    assert session.answers["detail"] == "https://dashboard.corp.example/metrics.json"
+    status, _h, _b = answer_form(no_ai_env, started["id"], auth,
+                                 field_index(session, "show"),
+                                 answer="The latest figure")
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    status, _h, _b = answer_form(no_ai_env, started["id"], auth,
+                                 field_index(session, "update"),
+                                 answer="When I open the desk")
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    assert session.state == "preview"
+    manifest = session.draft["manifest"]
+    widget = manifest["contributes"]["widgets"][0]["dataSource"]
+    assert widget["url"] == "https://dashboard.corp.example/metrics.json"
+    assert manifest["optionalPermissions"]["network"]["allow"] == [
+        "dashboard.corp.example"]
+    assert manifest["permissions"]["network"]["allow"] == []
+
+
+def test_an_illegal_custom_value_is_refused_on_the_page_with_the_words_kept(no_ai_env):
+    """An absolute path typed as the pattern is refused in plain language,
+    the typed text stays in the field, and nothing is built."""
+    auth = no_ai_env.exchange()
+    started = json.loads(no_ai_env.post_json(
+        "/wizard/start", {"description": CSV_WORDS}, auth)[2])
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    status, headers, _b = answer_form(no_ai_env, started["id"], auth,
+                                      field_index(session, "detail"),
+                                      answer_custom="C:/data/secret.csv")
+    assert status == 303
+    assert headers["Location"] == f"/wizard/{started['id']}"
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    assert session.state == "questions"
+    assert session.draft is None
+    assert session.answers == {"source": "A CSV file"}  # nothing substituted
+    page = no_ai_env.request("GET", f"/wizard/{started['id']}", auth)[2].decode("utf-8")
+    assert "must sit inside the workspace" in page
+    assert 'value="C:/data/secret.csv"' in page
+    assert no_ai_env.server.plugins.list_records() == []
+
+
+def test_the_json_answer_contract_accepts_the_custom_field(no_ai_env):
+    """A JSON client answers one question with answer_custom exactly like
+    the form does: a legal value builds, a refused value keeps the walk
+    open with the reason on the page."""
+    auth = no_ai_env.exchange()
+    started = json.loads(no_ai_env.post_json(
+        "/wizard/start", {"description": CSV_WORDS}, auth)[2])
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    # An illegal typed value refuses the same way over JSON.
+    status, _h, _b = no_ai_env.post_json(
+        f"/wizard/{started['id']}/answer",
+        {"question": field_index(session, "detail"),
+         "answer_custom": "data/../secrets.csv"}, auth)
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    assert session.state == "questions"
+    assert session.draft is None
+    assert "detail" not in session.answers
+    page = no_ai_env.request("GET", f"/wizard/{started['id']}", auth)[2].decode("utf-8")
+    assert "must sit inside the workspace" in page
+    # A legal typed value builds, exactly like the form post does.
+    status, _h, _b = no_ai_env.post_json(
+        f"/wizard/{started['id']}/answer",
+        {"question": field_index(session, "detail"),
+         "answer_custom": "sales/*.csv"}, auth)
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    assert session.state == "preview"
+    assert session.answers["detail"] == "sales/*.csv"
+    assert session.draft["manifest"]["permissions"]["filesystem"]["read"] == [
+        "${workspace}/sales/*.csv"]
+
+
+def test_a_custom_schedule_builds_the_clock_the_words_name(no_ai_env):
+    """A typed schedule resolves through the existing mapping: the draft's
+    activation event is the clock the words named."""
+    auth = no_ai_env.exchange()
+    started = json.loads(no_ai_env.post_json(
+        "/wizard/start", {"description": CSV_WORDS}, auth)[2])
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    status, _h, _b = answer_form(no_ai_env, started["id"], auth,
+                                 field_index(session, "detail"),
+                                 answer_custom="sales/*.csv")
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    status, _h, _b = answer_form(no_ai_env, started["id"], auth,
+                                 field_index(session, "show"),
+                                 answer="The rows behind it")
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    status, _h, _b = answer_form(no_ai_env, started["id"], auth,
+                                 field_index(session, "update"),
+                                 answer_custom="mondays")
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    assert session.answers["update"] == "Monday morning"
+    assert session.state == "preview"
+    assert "onSchedule:0 8 * * 1" in session.draft["manifest"]["activationEvents"]

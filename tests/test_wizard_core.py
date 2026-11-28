@@ -30,6 +30,7 @@ from nexuusbot.wizard import (
     WizardCompiler,
     WizardError,
     WizardStore,
+    checked_custom_answer,
     fill_from_description,
     merge_answers,
     questions_for_answers,
@@ -544,6 +545,125 @@ def test_a_model_field_won_without_a_reason_is_attributed_honestly():
     assert filled["source"] == "My mail"
     assert reasons["source"] == "suggested by your AI connection"
     assert reasons["update"] == WORDS_REASON
+
+
+# ---- custom answers (the typed "Something else", spec 034-3) ---------------
+
+
+def test_a_legal_custom_file_pattern_is_accepted_with_its_clean_value():
+    """A clean workspace-relative pattern is honored: it comes back as the
+    canonical stored value the composer reads, with no refusal."""
+    value, refusal = checked_custom_answer("detail", "reports/*.xlsx",
+                                           "A CSV file")
+    assert (value, refusal) == ("reports/*.xlsx", "")
+
+    value, refusal = checked_custom_answer("detail", "${workspace}/sales/2026/*.csv",
+                                           "A CSV file")
+    assert (value, refusal) == ("sales/2026/*.csv", "")
+
+
+def test_a_custom_absolute_path_is_refused_in_plain_language():
+    """An absolute path would widen the read past the workspace, so the
+    typed answer is refused with a reason a manager can act on."""
+    value, refusal = checked_custom_answer("detail", "C:/data/secret.csv",
+                                           "A CSV file")
+    assert value == ""
+    assert refusal
+    assert "workspace" in refusal.lower()
+
+
+def test_a_custom_parent_escape_is_refused():
+    value, refusal = checked_custom_answer("detail", "data/../secrets.csv",
+                                           "A JSON file")
+    assert value == ""
+    assert refusal
+
+
+def test_a_custom_pattern_with_spaces_is_refused():
+    value, refusal = checked_custom_answer("detail", "my reports/*.csv",
+                                           "A CSV file")
+    assert value == ""
+    assert refusal
+
+
+def test_a_legal_custom_web_address_is_accepted():
+    """An absolute http(s) address is honored as the one address the tile
+    reads; trailing punctuation is trimmed like everywhere else."""
+    value, refusal = checked_custom_answer(
+        "detail", "https://example.com/data.json", "A web page")
+    assert (value, refusal) == ("https://example.com/data.json", "")
+
+    value, refusal = checked_custom_answer(
+        "detail", "http://intranet.corp.example/metrics", "A web page")
+    assert (value, refusal) == ("http://intranet.corp.example/metrics", "")
+
+
+def test_a_custom_non_http_scheme_is_refused():
+    value, refusal = checked_custom_answer(
+        "detail", "ftp://example.com/data.json", "A web page")
+    assert value == ""
+    assert "http" in refusal.lower()
+
+
+def test_a_custom_address_without_a_scheme_is_refused():
+    value, refusal = checked_custom_answer(
+        "detail", "example.com/data.json", "A web page")
+    assert value == ""
+    assert refusal
+
+
+def test_a_custom_schedule_phrase_is_accepted_as_its_clock_choice():
+    """Schedule words the desk already reads resolve through the existing
+    mapping to the clock choice the composer accepts."""
+    value, refusal = checked_custom_answer("update", "mondays",
+                                           "A CSV file")
+    assert (value, refusal) == ("Monday morning", "")
+
+    value, refusal = checked_custom_answer("update", "Every hour",
+                                           "A web page")
+    assert (value, refusal) == ("Every hour", "")
+
+    value, refusal = checked_custom_answer("update", "each morning",
+                                           "An Excel workbook")
+    assert (value, refusal) == ("Each morning at 8", "")
+
+
+def test_an_unparseable_schedule_is_refused():
+    value, refusal = checked_custom_answer("update", "every 30 minutes",
+                                           "A CSV file")
+    assert value == ""
+    assert refusal
+
+
+def test_a_schedule_the_source_cannot_offer_is_refused():
+    """A web page has no change event, so change words stay refused there
+    even though another source could honor them."""
+    value, refusal = checked_custom_answer("update", "when it changes",
+                                           "A web page")
+    assert value == ""
+    assert refusal
+
+
+def test_source_show_and_look_refuse_a_typed_answer():
+    """Only the questions whose composer can honor a typed value admit one:
+    source, show and look stay members of the closed tables."""
+    for field, text in (("source", "My thermometer"),
+                        ("show", "A pie chart"),
+                        ("look", "A pie chart")):
+        value, refusal = checked_custom_answer(field, text, "A CSV file")
+        assert value == "", field
+        assert refusal, field
+
+
+def test_a_custom_answer_only_builds_when_the_rest_of_the_choice_resolves():
+    """A legal custom value flows through the same choice resolution as an
+    offered option: with it in the answers, the choice completes."""
+    answers = {"source": "A CSV file", "detail": "sales/*.csv",
+               "show": "The rows behind it", "look": "A table",
+               "update": "Monday morning"}
+    choice = resolve_choice(answers)
+    assert choice is not None
+    assert choice.detail == "sales/*.csv"
 
 
 # ---- building without an endpoint -----------------------------------------
