@@ -95,6 +95,71 @@ def test_create_requires_a_brief_or_an_outline(tmp_path):
     assert caught.value.status == 400
 
 
+def test_create_refuses_a_table_slide_whose_body_is_not_a_table(tmp_path):
+    """A table role with a bullets body is a 422 that names the role and its shape."""
+    outline = {
+        "title": "A deck with a wrong shape",
+        "slides": [
+            {"role": "title", "title": "A deck with a wrong shape"},
+            {"role": "table", "title": "The quarter", "bullets": ["not a table"]},
+        ],
+    }
+    with pytest.raises(ToolError) as caught:
+        run_tool("presentation_create", {"outline": outline}, tmp_path)
+    assert caught.value.status == 422
+    assert "role table" in caught.value.message
+    assert "header" in caught.value.message
+
+
+def test_create_refuses_a_table_slide_over_a_cap(tmp_path):
+    """A seven-row table is a 422 that names the cap."""
+    outline = {
+        "title": "A deck with a long table",
+        "slides": [
+            {"role": "title", "title": "A deck with a long table"},
+            {
+                "role": "table",
+                "title": "The quarter",
+                "table": {
+                    "header": ["Measure", "This quarter"],
+                    "rows": [[f"Row {index}", "1"] for index in range(7)],
+                },
+            },
+        ],
+    }
+    with pytest.raises(ToolError) as caught:
+        run_tool("presentation_create", {"outline": outline}, tmp_path)
+    assert caught.value.status == 422
+    assert "6" in caught.value.message
+
+
+def test_create_refuses_a_table_row_over_the_cell_cap(tmp_path):
+    """A row with six cells is a 422 that names the cell cap."""
+    outline = {
+        "title": "A deck with a wide table",
+        "slides": [
+            {"role": "title", "title": "A deck with a wide table"},
+            {
+                "role": "table",
+                "title": "The quarter",
+                "table": {
+                    "header": ["One", "Two", "Three"],
+                    "rows": [
+                        ["1", "2", "3"],
+                        ["1", "2", "3"],
+                        ["1", "2", "3", "4", "5", "6"],
+                    ],
+                },
+            },
+        ],
+    }
+    with pytest.raises(ToolError) as caught:
+        run_tool("presentation_create", {"outline": outline}, tmp_path)
+    assert caught.value.status == 422
+    assert "row 3" in caught.value.message
+    assert "5" in caught.value.message
+
+
 def test_an_unknown_tool_is_a_404(tmp_path):
     with pytest.raises(ToolError) as caught:
         run_tool("presentation.delete", {}, tmp_path)
