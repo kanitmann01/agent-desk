@@ -160,8 +160,13 @@ def _amber_body(cause: str, with_retest: bool) -> str:
     """
     parts = [f'<div class="alert"><span>{html.escape(cause)}</span></div>']
     if with_retest:
+        # The no-script form around the same button: with script the click
+        # handler runs and the submit never fires; without it the plain
+        # post answers with the same notice redirect.
         parts.append(
+            '<form method="post" action="/sources/excel-watch/retest">'
             '<button class="btn btn-secondary btn-start" data-retest>Re-test now</button>'
+            "</form>"
         )
     return "".join(parts)
 

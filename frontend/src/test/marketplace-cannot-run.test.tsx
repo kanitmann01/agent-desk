@@ -1,7 +1,7 @@
 // The honest "cannot run on this desk" state: a plugin that asks to reach
 // the web cannot run when the plugin runner has no HTTP transport. The
 // desk says so without deciding whether the plugin may be installed.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MarketplaceApp from '../marketplace/MarketplaceApp';
@@ -85,6 +85,13 @@ describe('a plugin that asks for the web', () => {
 
     expect(await screen.findByText(NOTICE)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Re-test' })).not.toBeInTheDocument();
+    // Re-running the validator cannot add the missing transport either, so
+    // the validator report offers no dead action on a cannot-run detail.
+    expect(screen.queryByRole('button', { name: 'Re-run validator' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Re-test|Re-run/ })).not.toBeInTheDocument();
+    // The two honest actions remain.
+    expect(screen.getByRole('button', { name: 'Uninstall' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Purge data' })).toBeInTheDocument();
   });
 
   it('shows no notice when the desk has web access', async () => {
@@ -193,15 +200,69 @@ describe('an installed plugin that cannot run', () => {
     expect(urls.filter((url) => url.includes('/api/marketplace/plugin/'))).toEqual([]);
   });
 
-  it('shows no state when the plugin does not ask for the web', async () => {
-    stubInstalled(false, {
-      sources: ['excel-watch'], permissions: [], elementKinds: ['metric'], filesystem: [], network: [],
+  function deferredDetail() {
+    let release: (value: Response) => void = () => {};
+    const promise = new Promise<Response>((resolve) => { release = resolve; });
+    const urls: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      if (url === '/api/marketplace/installed') {
+        return jsonResponse(installedResponse([
+          installed({
+            id: 'competitor-watch',
+            name: 'Competitor Watch',
+            status: { status: 'attention', cause: '', checked_at: '2026-11-01T09:05:00Z' },
+          }),
+        ], false));
+      }
+      if (url.includes('/api/marketplace/plugin/')) return promise;
+      throw new Error('unexpected request: ' + url);
     });
-    render(<MarketplaceApp />);
+    vi.stubGlobal('fetch', fetchMock);
+    return { urls, release };
+  }
 
+  async function renderInstalledRow() {
+    render(<MarketplaceApp />);
     await screen.findByRole('heading', { level: 2, name: 'Competitor Watch' });
-    await waitFor(() => {
-      expect(screen.queryByText('Cannot run on this desk')).not.toBeInTheDocument();
+  }
+
+  const NON_WEB = {
+    sources: ['excel-watch'], permissions: [], elementKinds: ['metric'], filesystem: [], network: [],
+  };
+
+  it('shows no state when the capability read says the plugin does not ask for the web', async () => {
+    const { urls, release } = deferredDetail();
+    await renderInstalledRow();
+
+    // The answer is not known while the capability read is in flight: the
+    // detail request has been made and nothing is claimed yet.
+    expect(urls.filter((url) => url.includes('/api/marketplace/plugin/'))).toHaveLength(1);
+    expect(screen.queryByText('Cannot run on this desk')).not.toBeInTheDocument();
+
+    release(jsonResponse(detailResponse({
+      plugin: detail({ id: 'competitor-watch', name: 'Competitor Watch', capabilities: NON_WEB }),
+      deskNetwork: false,
+    })));
+    // Flush the read, its cache write and the effect that publishes it, then
+    // hold the rendered page to account: the evaluated answer has landed, so
+    // the absence must be real, not a race that passes before the read ends.
+    await act(async () => {
+      await new Promise((resolve) => { setTimeout(resolve, 0); });
     });
+    expect(screen.queryByText('Cannot run on this desk')).not.toBeInTheDocument();
+  });
+
+  it('shows the state when the capability read says the plugin asks for the web', async () => {
+    const { release } = deferredDetail();
+    await renderInstalledRow();
+
+    release(jsonResponse(detailResponse({
+      plugin: detail({ id: 'competitor-watch', name: 'Competitor Watch', capabilities: WEB_CAPABILITIES }),
+      deskNetwork: false,
+    })));
+    expect(await screen.findByText('Cannot run on this desk')).toBeInTheDocument();
+    expect(screen.getByText(NOTICE)).toBeInTheDocument();
   });
 });

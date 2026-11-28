@@ -216,6 +216,7 @@ export function PackPage({ id }: { id: string }) {
         scopes={scopes}
         canNever={canNeverFromScopes(scopes)}
         confirmLabel={`Install all ${pack.members.length}`}
+        pendingLabel="Installing…"
         busy={busy}
         error={error}
         onCancel={() => { if (!busy) setSheetOpen(false); }}

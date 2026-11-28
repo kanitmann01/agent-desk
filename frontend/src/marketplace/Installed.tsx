@@ -575,6 +575,7 @@ export function InstalledPage() {
         removedScopes={consentRecord?.update?.dropping ?? []}
         canNever={canNeverFromScopes(consentRecord?.update?.scopes ?? [])}
         confirmLabel="Accept update"
+        pendingLabel="Accepting…"
         busy={busy?.id === consentRecord?.id}
         error={sheetError}
         onCancel={() => { if (busy === null) setConsentRecord(null); }}

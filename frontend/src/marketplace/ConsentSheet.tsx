@@ -2,6 +2,8 @@
 // scope: every line comes from the server's scope list, and a widening is
 // marked in text as well as colour.
 import type { ReactNode } from 'react';
+import Button from '../components/Button';
+import { useBusy } from '../components/useBusy';
 import { describeScope, visibleScopes } from './permissions';
 import { useDialogFocus } from './useDialogFocus';
 
@@ -14,6 +16,8 @@ export interface ConsentSheetProps {
   removedScopes?: string[];
   canNever: string[];
   confirmLabel: string;
+  // The continuous verb while the confirm works; falls back to the label.
+  pendingLabel?: string;
   // The plugin needs web access this desk does not have: say so before the
   // reader approves it, not after it lands on the desk.
   cannotRun?: boolean;
@@ -34,10 +38,13 @@ export interface ConsentSheetProps {
  */
 export function ConsentSheet({
   open, title, intro, scopes, addedScopes = [], removedScopes = [],
-  canNever, confirmLabel, cannotRun = false, busy = false, error = '',
+  canNever, confirmLabel, pendingLabel, cannotRun = false, busy = false, error = '',
   onCancel, onConfirm, children,
 }: ConsentSheetProps) {
   const { sheetRef, firstRef } = useDialogFocus<HTMLButtonElement>(open, onCancel);
+  // The same 100 ms gate every control on the desk uses: quiet under it,
+  // then the continuous verb and aria-busy on the confirm button.
+  const busyShown = useBusy(busy);
 
   if (!open) return null;
   const added = new Set(addedScopes);
@@ -111,10 +118,10 @@ export function ConsentSheet({
         </div>
         <div className="mkt-sheet-foot">
           <button type="button" className="btn btn-secondary" onClick={onCancel}>Cancel</button>
-          <button type="button" className="btn btn-primary"
-                  disabled={busy} aria-busy={busy ? 'true' : undefined} onClick={onConfirm}>
-            {busy ? 'Working…' : confirmLabel}
-          </button>
+          <Button tone="primary" disabled={busy} pending={busyShown}
+                  pendingLabel={pendingLabel} onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
         </div>
       </div>
     </div>

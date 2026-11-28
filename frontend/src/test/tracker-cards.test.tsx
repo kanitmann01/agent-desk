@@ -260,9 +260,16 @@ describe('the tracker tile owns its face', () => {
     render(<TrackerCard card={card} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
 
     // The chosen face's own Value element is not the classic restating
-    // metric, so it is drawn rather than filtered.
+    // metric, so it is drawn rather than filtered, and the Edit control
+    // stays reachable.
     expect(screen.getByText('42')).toBeInTheDocument();
     expect(screen.getByText('Value')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    // One face per card: the classic figure must not draw above the
+    // chosen face, so neither its grouped value nor its spark remains.
+    expect(document.querySelectorAll('.figure')).toHaveLength(0);
+    expect(document.querySelectorAll('.spark svg')).toHaveLength(0);
+    expect(screen.queryByText('9,270,950')).toBeNull();
   });
 
   it('still draws a wizard tracker face through the generic elements', () => {

@@ -395,27 +395,28 @@ class PeersApiMixin:
     def _peers_refuse(self, code: str, message: str,
                       status: int = 409, keep_address: str = "",
                       keep_code: str = "") -> None:
-        """The peers page's own refusals: forms get the notice line,
-        JSON callers get the named error.
+        """The peers page's own refusals: forms get the page re-rendered
+        with the notice line, JSON callers get the named error.
 
         A refused pairing keeps the typed address and code on the page it
-        lands back on, so retyping is never the price of a typo.
+        lands back on, so retyping is never the price of a typo. The page
+        is rendered directly: a pairing code is a credential, so it never
+        rides a redirect URL, where history and query logs would keep it.
         """
-        target = f"/peers?notice={quote(message)}"
-        if keep_address:
-            target += "&address=" + quote(keep_address)
-        if keep_code:
-            target += "&code=" + quote(keep_code)
-        self._respond_form_or_json(target,
-                                   {"error": code, "message": message}, status)
+        if self._is_form_submit():
+            self._send_peers_page(notice=message,
+                                  pair_address=keep_address,
+                                  pair_code=keep_code)
+            return
+        self._send_json(status, {"error": code, "message": message})
 
     def _peers_code_generate(self) -> None:
         """Mint a single-use pairing code and tell the user what it is.
 
-        The store gives it a ten-minute life and one redemption; a form post redirects
-        with the code in the notice, while a fetch gets the store's own JSON. Both are
-        audited, because minting a code is the moment this desk offers another desk
-        access.
+        The store gives it a ten-minute life and one redemption; a form post
+        renders the page with the code in its body, while a fetch gets the
+        store's own JSON. Both are audited, because minting a code is the
+        moment this desk offers another desk access.
         """
         store: PeerStore | None = self.server.peer_store  # type: ignore[attr-defined]
         if store is None:
@@ -425,10 +426,14 @@ class PeersApiMixin:
         out = store.create_pairing_code()
         self._audit("peer.code", target="pairing-code",
                     detail="a single-use pairing code was generated")
-        self._respond_form_or_json(
-            "/peers?notice=" + quote(
-                f"Pairing code {out['code']}. Another desk can redeem it "
-                "for the next ten minutes; it works once."), out)
+        if self._is_form_submit():
+            # The code is a credential: it renders in the page body and
+            # never rides a redirect URL that history would keep.
+            self._send_peers_page(
+                notice=f"Pairing code {out['code']}. Another desk can "
+                       "redeem it for the next ten minutes; it works once.")
+            return
+        self._send_json(200, out)
 
     def _peers_pair(self) -> None:
         """This desk types the other desk's code: submit it, then pin the

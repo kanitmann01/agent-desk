@@ -926,7 +926,7 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
             {plugin.validation.ok === true ? 'Passed' : plugin.validation.ok === false ? 'Failed' : 'Not checked'}
           </span>
           <span className="w-note">Checked {formatDate(plugin.validation.checkedAt)}</span>
-          {installed && <Button tone="secondary" disabled={busy !== ''}
+          {installed && !cannotRun && <Button tone="secondary" disabled={busy !== ''}
                                onClick={() => lifecycle('retest', 'validate')}
                                pending={busyShown && busy === 'validate'}
                                pendingLabel="Re-testing…">
@@ -1008,6 +1008,8 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
         cannotRun={cannotRun}
         confirmLabel={consent?.kind === 'install' ? 'Install plugin'
           : consent?.kind === 'update' ? 'Update plugin' : 'Accept update'}
+        pendingLabel={consent?.kind === 'install' ? 'Installing…'
+          : consent?.kind === 'update' ? 'Updating…' : 'Accepting…'}
         busy={busy !== ''}
         error={sheetError}
         onCancel={() => { if (busy === '') setConsent(null); }}
