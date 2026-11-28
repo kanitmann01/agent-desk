@@ -11,6 +11,13 @@ from __future__ import annotations
 
 from nexuusbot.presentations.pipeline import guard_numbers
 
+# The exhibit caps a slide that reaches the write path obeys: an exhibit
+# over its cap drops its last item and the fit notes say so. The tool
+# refuses an over-cap outline outright; this net catches the model path,
+# where a slide is fitted, not refused.
+EXHIBIT_CAPS = {"steps": 6, "pillars": 4}
+_EXHIBIT_SINGULAR = {"steps": "step", "pillars": "pillar"}
+
 
 def slot_budget(region: list, min_pt: int = 14, slack: float = 0.10) -> dict:
     """Characters per line and line count for a region in inches.
@@ -43,7 +50,11 @@ def fit_outline(outline: dict, recipe: dict, shorten, timeout: float,
     notes = []
     slides = []
     for slide in outline.get("slides") or []:
-        if slide.get("role") != "content":
+        role = slide.get("role")
+        if role in EXHIBIT_CAPS:
+            slides.append(_drop_over_cap(slide, notes))
+            continue
+        if role != "content":
             slides.append(slide)
             continue
         bullets = [str(item) for item in (slide.get("bullets") or []) if str(item).strip()]
@@ -55,6 +66,25 @@ def fit_outline(outline: dict, recipe: dict, shorten, timeout: float,
             notes.append(f"{slide.get('title')} (shortened)")
         slides.extend(_continuations(slide, bullets, budget, notes))
     return {**outline, "slides": slides}, notes
+
+
+def _drop_over_cap(slide: dict, notes: list[str]) -> dict:
+    """An exhibit over its cap keeps its first items and loses the last.
+
+    `steps` and `pillars` carry their items in a list named after the
+    role. A slide at or under the cap comes back untouched; one over it
+    is trimmed once and the fit notes say so, naming the slide.
+    """
+    cap = EXHIBIT_CAPS[slide["role"]]
+    key = slide["role"]
+    items = slide.get(key)
+    if not isinstance(items, list) or len(items) <= cap:
+        return slide
+    notes.append(
+        f"{slide.get('title')} (dropped its last {_EXHIBIT_SINGULAR[key]} "
+        f"over the cap of {cap})"
+    )
+    return {**slide, key: list(items[:cap])}
 
 
 def _continuations(slide: dict, bullets: list[str], budget: dict, notes: list[str]) -> list[dict]:
