@@ -983,7 +983,10 @@ Array.prototype.forEach.call(
 // Live Re-test: one poll right now, then the fresh state renders. A
 // refused poll says why on the page and changes nothing.
 document.querySelectorAll('[data-retest]').forEach(function (btn) {
-  btn.addEventListener('click', function () {
+  btn.addEventListener('click', function (event) {
+    // The button rides in its own no-script form; the script path keeps
+    // its fetch and its refusal note, so the native submit never fires.
+    event.preventDefault();
     if (btn.getAttribute('aria-disabled') === 'true') return;
     beginControl(btn);
     postResult('/sources/excel-watch/retest')
@@ -1109,7 +1112,10 @@ document.querySelectorAll('[data-calendar-retest]').forEach(function (btn) {
 // A success lands on the inbox with the outcome in its status line; a
 // refusal keeps the page and says why.
 function inboxDecision(btn, url, message) {
-  btn.addEventListener('click', function () {
+  btn.addEventListener('click', function (event) {
+    // The button rides in its own no-script form; the script path keeps
+    // its fetch and its refusal note, so the native submit never fires.
+    event.preventDefault();
     if (btn.getAttribute('aria-disabled') === 'true') return;
     beginControl(btn);
     postResult(url)
@@ -1284,7 +1290,10 @@ document.querySelectorAll('[data-setting]').forEach(function (btn) {
 
 // Skills: one click re-runs the saved ask; undo is on the settings page.
 document.querySelectorAll('[data-skill-run]').forEach(function (btn) {
-  btn.addEventListener('click', function () {
+  btn.addEventListener('click', function (event) {
+    // The button rides in its own no-script form; the script path keeps
+    // its fetch and its answer region, so the native submit never fires.
+    event.preventDefault();
     if (btn.getAttribute('aria-disabled') === 'true') return;
     var answerBox = document.getElementById('research-answer');
     var status = document.getElementById('research-status');
@@ -1750,7 +1759,7 @@ def render_decisions_widget(recommendations: list[dict], now, setup: list[dict] 
     )
 
 
-def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, date_line: str, inbox_count: int = 0, skills: Iterable[dict] | None = None, connected_sources: int = 0, banner: str = "", sample: bool = False) -> str:
+def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, date_line: str, inbox_count: int = 0, skills: Iterable[dict] | None = None, connected_sources: int = 0, banner: str = "", sample: bool = False, notice: str = "", notice_kind: str = "status") -> str:
     """The full dashboard document: rail, greeting, skills, widgets, footer.
 
     The one source line is only ever the truth: nothing connected gets a
@@ -1761,9 +1770,13 @@ def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, dat
     cards = "".join(_widget_html(w) for w in widgets)
     strip = ""
     if skills:
+        # Each button rides in its own no-script form: with script the click
+        # handler runs and the submit never fires; without it the plain post
+        # answers with the same notice redirect.
         buttons = "".join(
+            f"<form method='post' action='/skills/{html.escape(str(s['id']))}/run'>"
             f"<button class='skill-btn' data-skill-run='{html.escape(str(s['id']))}'>"
-            f"{html.escape(s['name'])}</button>"
+            f"{html.escape(s['name'])}</button></form>"
             for s in skills
         )
         strip = f"<div class='skills-strip' aria-label='Your skills'>{buttons}</div>"
@@ -1782,6 +1795,7 @@ def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, dat
 {_rail("/", inbox_count)}
 <main id="main">
 <p class="page-status" id="page-note" role="status" hidden></p>
+{status_line(notice, notice_kind)}
 <div class="topbar">
   <div>
     <h1>{html.escape(greeting)}</h1>
