@@ -7,9 +7,11 @@ and says previews are unavailable.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 from pathlib import Path
 
@@ -49,18 +51,33 @@ def render_deck(pptx: Path, out_dir: Path, runner=None, timeout: float = RENDER_
     `timeout` seconds.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
+    libreoffice = runner is not None or which_renderer() == "libreoffice"
+    staging = None
+    if sys.platform == "win32" and libreoffice:
+        # soffice.exe fast-fails (0xC0000409) on long or spaced paths, and a
+        # volume without 8.3 aliases cannot shorten them (031-3 evidence), so
+        # the conversion stages through a short temp dir on the system drive.
+        staging = Path(tempfile.mkdtemp(prefix="agentdesk-lo-"))
     try:
-        return _render_deck(pptx, out_dir, runner, timeout)
+        return _render_deck(pptx, out_dir, runner, timeout, staging)
     finally:
         shutil.rmtree(out_dir / "lo-profile", ignore_errors=True)
+        if staging is not None:
+            shutil.rmtree(staging, ignore_errors=True)
 
 
-def _render_deck(pptx: Path, out_dir: Path, runner, timeout: float) -> dict:
+def _render_deck(pptx: Path, out_dir: Path, runner, timeout: float,
+                 staging: Path | None = None) -> dict:
     """The render itself. The caller removes the LibreOffice profile."""
     name = which_renderer() if runner is None else "injected"
     if runner is None and name == "none":
         return {"renderer": "none", "pdf": "", "images": [], "note": "Previews are unavailable."}
-    command = _command(name if runner is None else "libreoffice", pptx, out_dir)
+    source, target = pptx, out_dir
+    if staging is not None:
+        source = staging / "deck.pptx"
+        shutil.copyfile(pptx, source)
+        target = staging
+    command = _command(name if runner is None else "libreoffice", source, target)
     active = runner or _subprocess
     box: dict = {}
 
@@ -81,9 +98,13 @@ def _render_deck(pptx: Path, out_dir: Path, runner, timeout: float) -> dict:
     result = box.get("result")
     if result is None or getattr(result, "returncode", 1) != 0:
         return {"renderer": "none", "pdf": "", "images": [], "note": "Previews are unavailable."}
+    pdfs = sorted(target.glob("*.pdf"))
+    if pdfs and not list(target.glob("*.png")):
+        _rasterize(pdfs[0], target)
+    if staging is not None:
+        for item in sorted(target.glob("*.pdf")) + sorted(target.glob("*.png")):
+            shutil.move(str(item), str(out_dir / item.name))
     pdfs = sorted(out_dir.glob("*.pdf"))
-    if pdfs and not list(out_dir.glob("*.png")):
-        _rasterize(pdfs[0], out_dir)
     # Stored paths stay posix: the artifact JSON, the run page, and the
     # download route all match on forward slashes, so a Windows backslash
     # here would 404 the preview and slip past the route's traversal guard.
@@ -99,6 +120,25 @@ def _render_deck(pptx: Path, out_dir: Path, runner, timeout: float) -> dict:
 def _subprocess(argv: list[str], timeout: float):
     """One renderer process. The timeout is the process's own."""
     return subprocess.run(argv, timeout=timeout, check=False, capture_output=True)
+
+
+def _windows_short(path: str) -> str:
+    """The 8.3 backslash alias Windows reports for `path`, or it unchanged.
+
+    soffice.exe fast-fails (0xC0000409) when CreateProcess'd with long or
+    spaced paths; the 8.3 aliases of the same files convert (031-3
+    evidence). An alias names the same real file or folder.
+    """
+    try:
+        import ctypes
+
+        windows_path = os.path.normpath(path)
+        buffer = ctypes.create_unicode_buffer(1024)
+        if ctypes.windll.kernel32.GetShortPathNameW(windows_path, buffer, 1024):
+            return buffer.value
+    except (OSError, AttributeError):  # no win32 API: keep the path as it is
+        pass
+    return str(path)
 
 
 def _command(kind: str, pptx: Path, out_dir: Path) -> list[str]:
@@ -121,10 +161,18 @@ def _command(kind: str, pptx: Path, out_dir: Path) -> list[str]:
     # the soffice.COM stub, which will not run headless.
     binary = (shutil.which("soffice.exe") or shutil.which("soffice")
               or shutil.which("libreoffice") or "soffice")
-    profile = (out_dir / "lo-profile").resolve().as_uri()
+    deck_arg, out_arg, profile = str(pptx), str(out_dir), (out_dir / "lo-profile")
+    if sys.platform == "win32":
+        # Absolute before short: a relative long path trips the launcher too.
+        binary = _windows_short(binary)
+        deck_arg = _windows_short(os.path.abspath(deck_arg))
+        out_arg = _windows_short(os.path.abspath(out_arg))
+        profile = Path(_windows_short(os.path.abspath(profile)))
+    else:
+        profile = profile.resolve()
     return [
-        binary, f"-env:UserInstallation={profile}", "--headless",
-        "--convert-to", "pdf", "--outdir", str(out_dir), str(pptx),
+        binary, f"-env:UserInstallation={profile.as_uri()}", "--headless",
+        "--convert-to", "pdf", "--outdir", out_arg, deck_arg,
     ]
 
 
