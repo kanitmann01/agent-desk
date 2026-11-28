@@ -1008,6 +1008,8 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
         cannotRun={cannotRun}
         confirmLabel={consent?.kind === 'install' ? 'Install plugin'
           : consent?.kind === 'update' ? 'Update plugin' : 'Accept update'}
+        pendingLabel={consent?.kind === 'install' ? 'Installing…'
+          : consent?.kind === 'update' ? 'Updating…' : 'Accepting…'}
         busy={busy !== ''}
         error={sheetError}
         onCancel={() => { if (busy === '') setConsent(null); }}

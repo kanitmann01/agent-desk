@@ -480,6 +480,96 @@ describe('the marketplace says every wait (spec 027)', () => {
     expect(await screen.findByText('Re-test finished. Validation status refreshed.')).toBeInTheDocument();
   });
 
+  it('holds install, update and consent waits to the same 100 ms busy gate', async () => {
+    vi.useFakeTimers();
+    window.history.replaceState({}, '', '/marketplace/plugin/ar-aging');
+    const stagedUpdate = {
+      version: '1.3.0', digest: 'b'.repeat(64),
+      scopes: ['filesystem.read: ${workspace}/finance/**'],
+      widening: ['filesystem.read: ${workspace}/sales/**'], dropping: [],
+    };
+    const install = deferred<Response>();
+    const update = deferred<Response>();
+    const consent = deferred<Response>();
+    // fresh: nothing installed. staged: an update waits. consent: the update
+    // ran and its permission change still needs review.
+    let stage: 'fresh' | 'staged' | 'consent' = 'fresh';
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (init?.method === 'POST' && url.endsWith('/install')) return install.promise;
+      if (init?.method === 'POST' && url.endsWith('/update')) return update.promise;
+      if (init?.method === 'POST' && url.endsWith('/consent')) return consent.promise;
+      if (url.includes('/api/marketplace/plugin/')) {
+        return jsonResponse(detailResponse({
+          plugin: detail(),
+          installed: stage === 'fresh' ? null : installed({
+            version: '1.2.0',
+            update: stagedUpdate,
+            pendingConsent: stage === 'consent',
+          }),
+        }));
+      }
+      return jsonResponse({});
+    }));
+    /** Drain one fetch and render round under the fake clock. */
+    const flush = async () => {
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    };
+    render(<MarketplaceApp />);
+    await flush();
+
+    // Install: quiet under 100 ms, then the continuous verb with aria-busy.
+    fireEvent.click(screen.getByRole('button', { name: 'Install plugin' }));
+    const installSheet = screen.getByRole('dialog', { name: 'Install AR Aging' });
+    fireEvent.click(within(installSheet).getByRole('button', { name: 'Install plugin' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+    const quietInstall = within(installSheet).getByRole('button', { name: 'Install plugin' });
+    expect(quietInstall).toBeDisabled();
+    expect(quietInstall).not.toHaveAttribute('aria-busy');
+    await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+    const installing = within(installSheet).getByRole('button', { name: 'Installing…' });
+    expect(installing).toHaveAttribute('aria-busy', 'true');
+    expect(installing).toBeDisabled();
+    stage = 'staged';
+    await act(async () => {
+      install.release(jsonResponse({ id: 'ar-aging', version: '1.3.0', status: 'enabled' }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await flush();
+
+    // Update: the same gate names the update while it runs.
+    fireEvent.click(screen.getByRole('button', { name: 'Update to 1.3.0' }));
+    const updateSheet = screen.getByRole('dialog', { name: 'Update AR Aging' });
+    fireEvent.click(within(updateSheet).getByRole('button', { name: 'Update plugin' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(99); });
+    expect(within(updateSheet).getByRole('button', { name: 'Update plugin' })).not.toHaveAttribute('aria-busy');
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    const updating = within(updateSheet).getByRole('button', { name: 'Updating…' });
+    expect(updating).toHaveAttribute('aria-busy', 'true');
+    stage = 'consent';
+    await act(async () => {
+      update.release(jsonResponse({ to: '1.3.0', pendingConsent: true }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await flush();
+
+    // Consent: accepting the staged permission change follows the gate too.
+    fireEvent.click(screen.getByRole('button', { name: 'Review permission change' }));
+    const consentSheet = screen.getByRole('dialog', { name: 'Review permission change' });
+    fireEvent.click(within(consentSheet).getByRole('button', { name: 'Accept update' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(99); });
+    expect(within(consentSheet).getByRole('button', { name: 'Accept update' })).not.toHaveAttribute('aria-busy');
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    const accepting = within(consentSheet).getByRole('button', { name: 'Accepting…' });
+    expect(accepting).toHaveAttribute('aria-busy', 'true');
+    await act(async () => {
+      consent.release(jsonResponse({ version: '1.3.0', status: 'enabled' }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await flush();
+    expect(screen.getByText('Update accepted. Now on 1.3.0.')).toBeInTheDocument();
+  });
+
   it('shows the manage view a same-shape placeholder while the instances load', async () => {
     window.history.replaceState({}, '', '/marketplace/plugin/qbr-pack/manage');
     const listing = deferred<Response>();
