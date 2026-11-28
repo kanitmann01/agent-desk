@@ -191,8 +191,15 @@ export function InstanceSetupSheet({
                    autoComplete="off" spellCheck={false}
                    onChange={(event) => setName(event.target.value)} />
           </label>
-          <Button tone="primary" disabled={ctx.busy || !name.trim()} onClick={() => void create()}>
-            {ctx.busy ? 'Creating…' : 'Create instance'}
+          <Button
+            tone="primary"
+            disabled={ctx.busy || !name.trim()}
+            pending={ctx.busyShown}
+            pendingLabel="Creating…"
+            failed={ctx.failed}
+            onClick={() => void create()}
+          >
+            Create instance
           </Button>
         </div>
       </section>
@@ -212,8 +219,15 @@ export function InstanceSetupSheet({
                  onChange={(event) => setName(event.target.value)} />
         </label>
         {ctx.outside}
-        <Button tone="primary" onClick={ctx.save} disabled={ctx.busy || !name.trim()}>
-          {ctx.busy ? 'Confirming…' : 'Confirm'}
+        <Button
+          tone="primary"
+          onClick={ctx.save}
+          disabled={ctx.busy || !name.trim()}
+          pending={ctx.busyShown}
+          pendingLabel="Confirming…"
+          failed={ctx.failed}
+        >
+          Confirm
         </Button>
       </>
     );

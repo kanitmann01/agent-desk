@@ -95,6 +95,8 @@ export interface LeadCtx {
   busy: boolean;
   busyShown: boolean;
   action: WalkAction;
+  /** The walk's error line ('' when none), so a control names its failure. */
+  failed: string;
   ask: WalkAsk;
   /** Leave the lead phase and start the walk's open step. */
   next: () => void;
@@ -368,6 +370,7 @@ export default function InstanceWalk({
         busy,
         busyShown,
         action,
+        failed: error,
         ask,
         next: () => setPhase('open'),
       }) : null}

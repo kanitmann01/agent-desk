@@ -31,6 +31,12 @@ named in the file's first line.
 The contract suite is `frontend/src/test/primitive-outcomes.test.ts`;
 both plants fail it, and neither survives in the branch.
 
+## Review round (PR #408)
+
+| file | red run |
+|---|---|
+| `inverted-runs/review-p2-instance-setup-red.txt` | the marketplace instance-setup create and confirm buttons carried neither `pending` nor `failed` and `LeadCtx` had no `failed`, so the instance-setup wait never reached the face. Test: `marketplace-manage-instances.test.tsx`, "lights the face during the create wait and holds blocked when the create is refused (030-1)". |
+
 ## Green suite and gates
 
 - `cd frontend && npm test -- --run` (vitest, the full suite)
