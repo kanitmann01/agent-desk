@@ -9,12 +9,16 @@ from __future__ import annotations
 import json
 import re
 import secrets
+from datetime import datetime
 from pathlib import Path
 
 from nexuusbot.llm import LlmUnavailable
 
 DEFAULT_TIMEOUT_S = 30.0
 _DIGITS = re.compile(r"\d[\d,.]*")
+
+# Column headers that name a period, matched case- and spacing-insensitively.
+_PERIOD_HEADERS = ("period", "date", "month", "quarter", "week", "year")
 
 
 def timeout_seconds(raw) -> float:
@@ -70,19 +74,80 @@ def gather(memory: list, excel: dict | None, watch: dict | None,
         path = str(excel.get("path") or "").strip()
         if path:
             bits.append(f"workbook {Path(path).name}")
-        delta = excel.get("delta") or {}
-        if isinstance(delta, dict):
-            added = delta.get("added") or []
-            if added:
-                bits.append(f"added {len(added)}")
-            for row in added:
-                if isinstance(row, dict) and row.get("value") is not None:
-                    bits.append(f"{row.get('region', '')} {row.get('value')}")
-        at = str(excel.get("polledAt") or excel.get("checkedAt") or "")
-        add("excel-report", "Workbook tracker", "; ".join(bits) or "workbook connected", at)
+        facts = _workbook_facts(excel)
+        if facts:
+            bits.append(facts)
+        add("excel-report", "Workbook tracker", "; ".join(bits) or "workbook connected",
+            _last_read(excel.get("last_ok_ts")))
     if "competitor-watch" in enabled and isinstance(watch, dict) and watch.get("text"):
         add("competitor-watch", "Page watch", str(watch["text"]), str(watch.get("at") or ""))
     return sources
+
+
+def _workbook_facts(excel: dict) -> str:
+    """The watched workbook's figures as labelled facts the model can cite.
+
+    Reads what the watcher returns: its grid, the header row plus the
+    capped data rows. Each row becomes `label period: header value`, and
+    `against target n` where the sheet has a target column, so every
+    figure keeps its name and the digit guard can hold it to its source.
+    """
+    grid = excel.get("grid")
+    if not isinstance(grid, dict):
+        return ""
+    headers = [str(cell).strip() for cell in grid.get("columns") or []]
+    rows = [row for row in grid.get("rows") or [] if isinstance(row, list)]
+    if not headers or not rows:
+        return ""
+    lowered = [header.lower() for header in headers]
+    period_at = next((i for i, name in enumerate(lowered) if name in _PERIOD_HEADERS), None)
+    target_at = next((i for i, name in enumerate(lowered) if "target" in name), None)
+    facts = []
+    for position, row in enumerate(rows, start=1):
+        label_at = next((i for i, cell in enumerate(row)
+                         if i not in (period_at, target_at)
+                         and str(cell).strip() and _cell_number(cell) is None), None)
+        label = str(row[label_at]).strip()[:40] if label_at is not None else f"row {position}"
+        period = (str(row[period_at]).strip()
+                  if period_at is not None and period_at < len(row) else "")
+        head = label if label == period else f"{label} {period}".strip()
+        parts = []
+        for index, cell in enumerate(row):
+            if index in (period_at, target_at, label_at) or index >= len(headers):
+                continue
+            value = _cell_number(cell)
+            if value is not None:
+                parts.append(f"{headers[index]} {_figure_text(value)}")
+        if target_at is not None and target_at < len(row):
+            target = _cell_number(row[target_at])
+            if target is not None:
+                parts.append(f"against target {_figure_text(target)}")
+        if parts:
+            facts.append(f"{head}: {', '.join(parts)}")
+    return "; ".join(facts)
+
+
+def _cell_number(value) -> float | None:
+    """One grid cell as a number, or None. Currency marks and commas are fine."""
+    if isinstance(value, bool) or value is None or str(value).strip() == "":
+        return None
+    try:
+        return float(str(value).replace(",", "").replace("$", ""))
+    except ValueError:
+        return None
+
+
+def _figure_text(value: float) -> str:
+    """A figure the way the workbook shows it: whole numbers lose the .0."""
+    return str(int(value)) if float(value).is_integer() else str(value)
+
+
+def _last_read(ts) -> str:
+    """The watch's last good read as local ISO text, blank without one."""
+    try:
+        return datetime.fromtimestamp(float(ts)).isoformat(timespec="seconds")
+    except (TypeError, ValueError, OSError, OverflowError):
+        return ""
 
 
 def guard_numbers(text: str, sources: list[dict], cited: list[int]) -> str:

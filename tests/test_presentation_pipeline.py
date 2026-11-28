@@ -5,6 +5,7 @@ still uses the 10 second cap.
 """
 
 import json
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -21,11 +22,14 @@ for _p in (str(ROOT / "src"), str(ROOT / "tools"), str(ROOT / "tests")):
 
 import server_harness
 import pytest
+from excel_fixtures import make_xlsx
 from nexuusbot.assistant import audit as audit_store
+from nexuusbot.excel.watcher import ExcelWatch
 from nexuusbot.llm import REQUEST_TIMEOUT_S, LlmUnavailable, chat_client
 from nexuusbot.presentations.packs import load_packs
 from nexuusbot.presentations.pipeline import (
     call_model,
+    fill_prompt,
     gather,
     guard_numbers,
     outline_from_fill,
@@ -498,3 +502,150 @@ def test_a_missing_shell_variant_degrades_instead_of_raising(tmp_path):
                                "Title", llm, 30.0, tmp_path)
     assert delivered is None
     assert cause == "The deck could not be written."
+
+
+# A quarterly tracker workbook: each row is a figure with its label, its
+# period, and a target where there is one. The fixture bytes are a real
+# .xlsx, so the watcher reads them the way it reads a real workbook.
+TRACKER_ROWS = [
+    ["Region", "Period", "Revenue", "Target"],
+    ["North", "Q3 2026", 1234.5, 1500.0],
+    ["South", "Q3 2026", 980.0, 1200.0],
+]
+
+NORTH_FACT = "North Q3 2026: Revenue 1234.5, against target 1500"
+SOUTH_FACT = "South Q3 2026: Revenue 980, against target 1200"
+
+
+def _tracker_watch(tmp_path) -> ExcelWatch:
+    """A real watch registered on a fixture workbook, polled once."""
+    workbook = tmp_path / "Q3-tracker.xlsx"
+    workbook.write_bytes(make_xlsx(TRACKER_ROWS))
+    watch = ExcelWatch(sqlite3.connect(":memory:", check_same_thread=False))
+    watch.register(str(workbook))
+    return watch
+
+
+def test_a_fixture_workbook_reaches_the_model_as_labelled_figures(tmp_path):
+    """The workbook tracker source carries the figures, not a row count:
+    what the watcher returns (its rows and the time of its last good read)
+    becomes labelled facts, each citable, in the text the model receives
+    (spec 031 #337)."""
+    sources = gather([], _tracker_watch(tmp_path).status(), None, {"excel-report"})
+    assert [source["id"] for source in sources] == [1]
+    source = sources[0]
+    assert source["kind"] == "excel-report"
+    assert "Q3-tracker.xlsx" in source["text"]
+    for figure in (NORTH_FACT, SOUTH_FACT):
+        assert figure in source["text"], source["text"]
+    assert source["at"]
+    prompt = fill_prompt({"title": "Snapshot"}, sources, "the Q3 review")
+    assert "1. (excel-report) workbook Q3-tracker.xlsx" in prompt
+    for figure in (NORTH_FACT, SOUTH_FACT):
+        assert figure in prompt
+
+
+def test_the_guard_keeps_tracker_figures_and_flags_a_planted_one(tmp_path):
+    """The number guard lets a cited tracker figure through, and a figure
+    planted in an outline cell that no source carries becomes data needed."""
+    sources = gather([], _tracker_watch(tmp_path).status(), None, {"excel-report"})
+    outline = outline_from_fill(
+        "review",
+        {"sections": [{"id": "snapshot"}]},
+        [{"id": "snapshot", "title": "Snapshot"}],
+        [{"title": "The quarter",
+          "bullets": [f"North revenue was 1234.5 against target 1500.",
+                      "South grew 999 units."],
+          "citations": [1]}],
+        sources,
+    )
+    bullets = outline["slides"][2]["bullets"]
+    assert "1234.5" in bullets[0]
+    assert "1500" in bullets[0]
+    assert "[data needed]" in bullets[1]
+    assert "999" not in bullets[1]
+
+
+def test_the_form_path_keeps_a_quoted_workbook_figure(tmp_path):
+    """A deck built through the form path keeps the tracker figure the
+    model quotes; with the tracker box unticked the same figure has no
+    source and becomes data needed."""
+    def llm(prompt, timeout=30):
+        if prompt.startswith("Shorten this"):
+            return prompt.split("\n", 1)[1]
+        if "Presentation plan" in prompt:
+            return json.dumps({"sections": [
+                {"id": "context", "title": "Context"},
+                {"id": "findings", "title": "Findings"},
+                {"id": "next", "title": "What we do next"},
+            ]})
+        return json.dumps({
+            "title": "Quarter",
+            "bullets": ["North revenue was 1234.5 against target 1500."],
+            "citations": [1],
+        })
+
+    booted = server_harness.Booted(llm=llm, excel=_tracker_watch(tmp_path))
+    booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    try:
+        auth = booted.exchange()
+        run = {"agent": "presentation", "brief": "the Q3 review",
+               "template": "starter", "variant": "dark", "recipe": "briefing",
+               "use_memory": "0", "use_workbook": "1", "use_watch": "0"}
+        status, _h, body = booted.post_json("/agents/run", run, auth)
+        payload = json.loads(body)
+        assert payload["status"] == "ok", payload
+        blob = booted.request("GET", f"/agents/runs/{payload['id']}/download", auth)[2]
+        text = " ".join(" ".join(row["texts"]) for row in slide_texts(blob))
+        assert "1234.5" in text
+        assert "[data needed]" not in text
+        run["use_workbook"] = "0"
+        status, _h, body = booted.post_json("/agents/run", run, auth)
+        payload = json.loads(body)
+        assert payload["status"] == "ok", payload
+        blob = booted.request("GET", f"/agents/runs/{payload['id']}/download", auth)[2]
+        text = " ".join(" ".join(row["texts"]) for row in slide_texts(blob))
+        assert "1234.5" not in text
+        assert "[data needed]" in text
+    finally:
+        booted.close()
+
+
+def test_without_the_tracker_no_figure_reaches_the_deck(tmp_path):
+    """With the tracker box unticked, or ticked with no workbook connected,
+    no figure is supplied and the page keeps the words it uses today."""
+    mock = _mock_server()
+    try:
+        port = mock.server_address[1]
+        booted = server_harness.Booted(
+            llm=chat_client(f"http://127.0.0.1:{port}/v1", "", "mock"),
+            excel=_tracker_watch(tmp_path),
+        )
+        booted.server.llm_endpoint = f"http://127.0.0.1:{port}/v1"
+        try:
+            auth = booted.exchange()
+            run = {"agent": "presentation", "brief": "the Q3 review",
+                   "template": "starter", "variant": "dark", "recipe": "briefing",
+                   "use_memory": "0", "use_workbook": "0", "use_watch": "0"}
+            status, _h, body = booted.post_json("/agents/run", run, auth)
+            payload = json.loads(body)
+            assert payload["status"] == "ok", payload
+            blob = booted.request("GET", f"/agents/runs/{payload['id']}/download", auth)[2]
+            text = " ".join(" ".join(row["texts"]) for row in slide_texts(blob))
+            assert "1234.5" not in text
+            assert "starts from the brief" in text
+            # Ticked, but no workbook connected: still no figure.
+            booted.server.excel = ExcelWatch(
+                sqlite3.connect(":memory:", check_same_thread=False))
+            run["use_workbook"] = "1"
+            status, _h, body = booted.post_json("/agents/run", run, auth)
+            payload = json.loads(body)
+            assert payload["status"] == "ok", payload
+            blob = booted.request("GET", f"/agents/runs/{payload['id']}/download", auth)[2]
+            text = " ".join(" ".join(row["texts"]) for row in slide_texts(blob))
+            assert "1234.5" not in text
+            assert "starts from the brief" in text
+        finally:
+            booted.close()
+    finally:
+        mock.shutdown()
