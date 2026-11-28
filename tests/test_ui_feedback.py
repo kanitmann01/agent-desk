@@ -431,14 +431,29 @@ def test_an_invalid_timeout_keeps_the_typed_value_and_names_the_cause(booted):
 
 
 def test_a_peer_pairing_refusal_keeps_the_typed_address_and_code(booted):
-    status, headers, _body = _post_form(
+    status, headers, body = _post_form(
         booted, "/peers/pair",
         {"address": "not-an-address", "code": "ABCD2345"})
-    assert status == 303, status
-    page = _get(booted, headers["Location"])
+    # The refusal re-renders the page itself: the typed words stay in the
+    # form and the pairing code appears in the body only, never in a
+    # redirect URL that history and query logs would keep.
+    assert status == 200, status
+    page = body.decode("utf-8")
     assert 'value="not-an-address"' in page
     assert 'value="ABCD2345"' in page
     assert "not a host:port address" in page
+    assert "ABCD2345" not in headers.get("Location", "")
+
+
+def test_a_generated_pairing_code_shows_in_the_body_not_the_url(booted):
+    status, headers, body = _post_form(booted, "/peers/code", {})
+    assert status == 200, status
+    page = body.decode("utf-8")
+    code = booted.server.peer_store.active_pairing_code()["code"]
+    # The fresh code is on the page where the reader is looking, and no
+    # redirect carries it in its query.
+    assert code in page
+    assert code not in headers.get("Location", "")
 
 
 def test_the_escalated_wizard_page_keeps_the_answers():

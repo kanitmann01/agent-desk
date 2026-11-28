@@ -170,7 +170,7 @@ def test_shared_plugin_serves_info_manifest_and_bundle_with_true_digest(
 
         # act as the other desk: ask A for a code, submit it over HTTP
         status, _h, _b = _post_form(a, "/peers/code", {}, auth)
-        assert status == 303
+        assert status == 200
         code = _api_peers(a, auth)["pairingCode"]["code"]
         body = json.dumps({"code": code, "peer_id": "desk-b",
                            "name": "Desk B", "host": "127.0.0.1",
@@ -227,7 +227,7 @@ def test_pairing_succeeds_and_wrong_code_is_a_named_refusal():
         auth_a = a.exchange()
         auth_b = b.exchange()
         status, _h, _b = _post_form(a, "/peers/code", {}, auth_a)
-        assert status == 303
+        assert status == 200
         code = _api_peers(a, auth_a)["pairingCode"]["code"]
 
         # wrong code first: named refusal, nothing paired

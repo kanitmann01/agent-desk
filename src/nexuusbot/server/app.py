@@ -1785,14 +1785,14 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         self._send_redirect_302(target)
 
     def _send_peers_page_request(self) -> None:
-        """Serve the peers page, carrying its notice and kept pair fields."""
+        """Serve the peers page, carrying its notice.
+
+        A refused pairing's typed address and code are kept by the post's
+        own re-render, never by the URL: a pairing code is a credential.
+        """
         _, _sep, query = self.path.partition("?")
         fields = parse_qs(query) if query else {}
-        self._send_peers_page(
-            notice=fields.get("notice", [""])[0],
-            pair_address=fields.get("address", [""])[0],
-            pair_code=fields.get("code", [""])[0],
-        )
+        self._send_peers_page(notice=fields.get("notice", [""])[0])
 
     def _send_skill_markdown_rest(self, rest: str) -> None:
         """Serve the generated markdown for the skill id in the path.
