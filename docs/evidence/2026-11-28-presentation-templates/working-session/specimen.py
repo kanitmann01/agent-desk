@@ -72,21 +72,25 @@ def acquire_lock() -> None:
 
 
 def clear_stray_powerpoint() -> None:
-    """End a lingering POWERPNT automation instance before the render.
+    """End lingering renderer automation instances before the render.
 
     Two COM automations that overlap leave a lingering POWERPNT.EXE whose
-    next Open fails with a bogus error, even for files that open fine
-    once the state clears (see the parent evidence pack). Under the lock
-    no other automation is rendering, so a stray instance at this moment
-    is that hazard. The product never does this: render.py stays honest.
+    next Open fails with a bogus error, and this week's second hazard: a
+    lingering soffice.bin makes every soffice launcher die with
+    0xC0000409 until it exits, even for decks that convert fine once the
+    state clears (both found on this machine, recorded in the evidence).
+    Under the lock no other automation is rendering, so strays at this
+    moment are exactly that hazard. The product never does this:
+    render.py stays honest.
     """
-    listing = subprocess.run(["tasklist", "/FI", "IMAGENAME eq POWERPNT.EXE"],
-                             capture_output=True, text=True, check=False)
-    if "POWERPNT.EXE" in (listing.stdout or ""):
-        print("ending a stray POWERPNT automation instance before rendering", flush=True)
-        subprocess.run(["taskkill", "/F", "/IM", "POWERPNT.EXE"],
-                       capture_output=True, check=False)
-        time.sleep(3)
+    for image in ("POWERPNT.EXE", "soffice.bin", "soffice.exe"):
+        listing = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {image}"],
+                                 capture_output=True, text=True, check=False)
+        if image in (listing.stdout or ""):
+            print(f"ending a stray {image} instance before rendering", flush=True)
+            subprocess.run(["taskkill", "/F", "/IM", image],
+                           capture_output=True, check=False)
+            time.sleep(3)
 
 
 def release_lock() -> None:
@@ -230,6 +234,33 @@ def _outline() -> dict:
     }
 
 
+def _libreoffice_runner(argv, timeout):
+    """The runner seam for the LibreOffice leg, with three machine facts.
+
+    Recorded on this machine, 2026-11-28: a shell without the LibreOffice
+    program folder on PATH resolves no binary at all; soffice.COM, which
+    ``shutil.which`` prefers, dies with 0xC0000409 under captured
+    output, and so does this soffice build when its UserInstallation
+    profile sits on the long, space-bearing worktree path; and a stray
+    soffice.bin from another automation poisons every launcher until it
+    exits. So the runner names soffice.exe by path and keeps the
+    profile in a fresh, short, space-free temp folder, which converts
+    the same deck in seconds. render.py stays untouched: the seam exists
+    so a script can drive the renderer it names.
+    """
+    argv = list(argv)
+    if not str(argv[0]).lower().endswith(".exe"):
+        argv[0] = r"C:\Program Files\LibreOffice\program\soffice.exe"
+    profile = Path(tempfile.mkdtemp(prefix="lo-profile-"))
+    for index, piece in enumerate(argv):
+        if piece.startswith("-env:UserInstallation="):
+            argv[index] = f"-env:UserInstallation={profile.as_uri()}"
+    try:
+        return subprocess.run(argv, timeout=timeout, check=False, capture_output=True)
+    finally:
+        shutil.rmtree(profile, ignore_errors=True)
+
+
 def _pack(desk: Path) -> TemplatePack:
     """A synthetic Working session pack: builder shells plus one recipe per variant."""
     pack_dir = desk / "working"
@@ -293,10 +324,11 @@ def main() -> int:
                             root, packs=[pack])
             rendered = run_tool("presentation_render", {"file": f"{variant}/deck.pptx"},
                                 root, packs=[pack])
-            # the LibreOffice leg enters render_deck through its runner seam
+            # the LibreOffice leg enters render_deck through its runner seam,
+            # the plain subprocess the parent evidence used
             lo = render_deck(root / variant / "deck.pptx",
                              root / variant / "preview-libreoffice",
-                             runner=subprocess.run)
+                             runner=_libreoffice_runner)
             block = {
                 "variant": variant,
                 "deck": str((root / variant / "deck.pptx").resolve()),

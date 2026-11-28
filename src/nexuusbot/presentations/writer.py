@@ -400,8 +400,13 @@ def _subtitle_for(row: dict, layout_part: str, parts: dict) -> str:
     if found is None:
         return ""
     ph = found["ph"]
-    pt = _resolved_pt(parts, layout_part, ph)
-    return _ph_shape(4, "Subtitle", found["xfrm"], _paragraph(_plain_run(text, pt)), ph)
+    pt = _resolved_pt(parts, layout_part, ph) or 18
+    # The size is written explicitly: PowerPoint does not carry a
+    # layout's run size into a subTitle placeholder the way it does for
+    # titles, and an inherited default drew the cover's subtitle at
+    # display size, wrapped, and pushed it under its own box.
+    return _ph_shape(4, "Subtitle", found["xfrm"],
+                     _paragraph(_cell_run(text, pt, None, bold=False)), ph)
 
 
 def _body_from_layout(bullets: list[str], layout_part: str, parts: dict) -> str:

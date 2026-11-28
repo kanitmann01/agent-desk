@@ -561,6 +561,8 @@ def test_a_working_deck_round_trips_through_the_tools(tmp_path):
     assert "Everything the team looks at together" in joined  # the subtitle
     # no type drawn below a floor: explicit exhibit runs are 12 pt and up
     parts = read_parts((tmp_path / created["file"]).read_bytes())
+    cover = parts["ppt/slides/slide1.xml"].decode("utf-8")
+    assert 'sz="1800"' in cover  # the subtitle's size, written explicitly
     for name, data in parts.items():
         if "/slides/" in name:
             for size in re.findall(rb'\bsz="(\d+)"', data):
