@@ -56,5 +56,3 @@ light/libreoffice slide-11.png (Matrix) PASS  nothing outside the half inch marg
 light/libreoffice slide-12.png (Steps) PASS  nothing outside the half inch margin: PASS; kicker label present: PASS; kicker is muted, not a second title: PASS; title glyphs reach 28 pt: PASS; kicker glyphs sit under the title floor: PASS; thin rule under the header band: PASS; one line across the steps: PASS; six accent markers on the line: PASS; six muted numbers above: PASS; six step texts below: PASS
 light/libreoffice slide-13.png (Pillars) PASS  nothing outside the half inch margin: PASS; kicker label present: PASS; kicker is muted, not a second title: PASS; title glyphs reach 28 pt: PASS; kicker glyphs sit under the title floor: PASS; thin rule under the header band: PASS; four pillar headings: PASS; thin rules between pillars: PASS; pillar lines visible: PASS
 light/libreoffice slide-14.png (Closing) PASS  nothing outside the half inch margin: PASS; no kicker on the cover or closing: PASS; closing glyphs reach 32 pt: PASS; closing keeps the lower slide quiet: PASS
-
-54 image verdicts written to image-verdicts.txt
