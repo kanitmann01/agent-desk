@@ -304,7 +304,8 @@ def test_form_answer_with_a_malformed_index_keeps_the_walk_open(tmp_path, monkey
         assert status == 303
         session = booted.server.wizard_store.get(started["id"])
         assert session.state == "questions"
-        assert session.answers == {}
+        # The malformed form answered nothing: only the words' fill remains.
+        assert session.answers == {"source": "An Excel workbook"}
         assert booted.server.plugins.list_records() == []
     finally:
         booted.close()
@@ -462,8 +463,12 @@ def test_wizard_completes_with_no_endpoint_configured(tmp_path, monkeypatch):
         auth = booted.exchange()
         started = json.loads(booted.post_json("/wizard/start",
                                               {"description": CANONICAL}, auth)[2])
-        assert [q["id"] for q in started["questions"]] == ["source"]
-        # The walk invites an AI connection in place of the old error alert.
+        # The words' fill works without AI: the workbook is named, so the
+        # walk opens part-answered instead of blank.
+        assert started["autofilled"] is True
+        assert started["answers"]["source"] == "An Excel workbook"
+        assert [q["id"] for q in started["questions"]] == ["source", "show", "update"]
+        # The walk still invites an AI connection for the rest of the fill.
         page = booted.request("GET", f"/wizard/{started['id']}", auth)[2].decode("utf-8")
         assert "Add an AI connection" in page
         assert "/settings#connections" in page
@@ -674,6 +679,124 @@ def test_a_partial_fill_leaves_the_rest_asking(env, auth):
     assert [q["id"] for q in started["questions"]] == ["source", "show", "update"]
 
 
+# ---- the fill without AI (spec 034-2) --------------------------------------
+
+WORDS_REASON = "matched the words in your description"
+NO_AI_DESCRIPTION = "Sales by region from my sales workbook every morning"
+NO_AI_FILL = {"source": "An Excel workbook", "update": "Each morning at 8"}
+
+
+@pytest.fixture()
+def no_ai_env(tmp_path, monkeypatch):
+    """A booted desk with no AI connection anywhere: the words are all the
+    fill has."""
+    for name in ("AGENTDESK_LLM_BASE", "AGENTDESK_LLM_KEY", "AGENTDESK_LLM_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    clock = FakeClock(NOW)
+    from nexuusbot.wizard.core import WizardStore
+
+    booted = server_harness.Booted(
+        plugins=make_runtime(tmp_path),
+        wizard_store=WizardStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        inbox_store=InboxStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+    )
+    try:
+        yield booted
+    finally:
+        booted.close()
+
+
+def test_start_without_an_ai_connection_fills_from_the_words(no_ai_env):
+    """The JSON start on a desk with no AI connection: the words' own
+    choices preselect the walk, the session says autofilled, and every
+    filled field carries the words' reason, which names no model."""
+    auth = no_ai_env.exchange()
+    started = json.loads(no_ai_env.post_json(
+        "/wizard/start", {"description": NO_AI_DESCRIPTION}, auth)[2])
+
+    assert started["autofilled"] is True
+    assert started["answers"] == NO_AI_FILL
+    assert started["reasons"] == {key: WORDS_REASON for key in NO_AI_FILL}
+    # The walk page renders the filled choices as the selected radios.
+    page = no_ai_env.request("GET", f"/wizard/{started['id']}", auth)[2].decode("utf-8")
+    assert 'value="An Excel workbook" checked' in page
+    assert 'value="Each morning at 8" checked' in page
+    assert "Filled in from your description" in page
+
+
+def test_the_describe_form_post_fills_from_the_words(no_ai_env):
+    """The no-JS path: a describe post for session "new" makes the same
+    part-answered walk the JSON start makes."""
+    auth = no_ai_env.exchange()
+    status, headers, _b = post_form(no_ai_env, "/wizard/new/answer",
+                                    {"description": NO_AI_DESCRIPTION}, auth)
+    assert status == 303
+    sid = headers["Location"].rsplit("/", 1)[-1]
+    session = no_ai_env.server.wizard_store.get(sid)
+    assert session.autofilled is True
+    assert session.answers == NO_AI_FILL
+    assert session.reasons["update"] == WORDS_REASON
+
+
+def test_an_unusable_model_reply_degrades_to_the_words(tmp_path, monkeypatch):
+    """A saved connection that answers nonsense is no connection for the
+    fill: the words still fill it, with the words' reasons."""
+    for name in ("AGENTDESK_LLM_BASE", "AGENTDESK_LLM_KEY", "AGENTDESK_LLM_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    clock = FakeClock(NOW)
+    from nexuusbot.wizard.core import WizardStore
+
+    booted = server_harness.Booted(
+        plugins=make_runtime(tmp_path),
+        wizard_store=WizardStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        inbox_store=InboxStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        llm=lambda prompt: "sounds good!",
+    )
+    try:
+        auth = booted.exchange()
+        started = json.loads(booted.post_json(
+            "/wizard/start", {"description": "a morning list of my mail"}, auth)[2])
+        assert started["autofilled"] is True
+        assert started["answers"]["source"] == "My mail"
+        assert started["reasons"]["source"] == WORDS_REASON
+    finally:
+        booted.close()
+
+
+def test_a_connected_model_fills_where_the_words_were_silent(tmp_path, monkeypatch):
+    """The layering over HTTP: a checked model answer rides over the words'
+    fill, and the words cover what the model left open."""
+    for name in ("AGENTDESK_LLM_BASE", "AGENTDESK_LLM_KEY", "AGENTDESK_LLM_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+
+    def quiet_model(prompt: str) -> str:
+        if AUTOFILL_MARKER in prompt:
+            return json.dumps({"source": "An Excel workbook",
+                               "show": "The rows behind it"})
+        return json.dumps({"title": "Sales", "description": "The watched rows."})
+
+    clock = FakeClock(NOW)
+    from nexuusbot.wizard.core import WizardStore
+
+    booted = server_harness.Booted(
+        plugins=make_runtime(tmp_path),
+        wizard_store=WizardStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        inbox_store=InboxStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        llm=quiet_model,
+    )
+    try:
+        auth = booted.exchange()
+        started = json.loads(booted.post_json(
+            "/wizard/start", {"description": "my sales workbook every morning"},
+            auth)[2])
+        assert started["autofilled"] is True
+        assert started["answers"] == {"source": "An Excel workbook",
+                                      "update": "Each morning at 8",
+                                      "show": "The rows behind it"}
+    finally:
+        booted.close()
+
+
 def test_wizard_names_the_cause_when_the_saved_base_is_malformed(tmp_path, monkeypatch):
     """A malformed saved base makes every consult raise, so the
     questions are the standard ones: the note must say so instead of
@@ -695,8 +818,10 @@ def test_wizard_names_the_cause_when_the_saved_base_is_malformed(tmp_path, monke
         auth = booted.exchange()
         started = json.loads(booted.post_json("/wizard/start",
                                               {"description": CANONICAL}, auth)[2])
-        assert [q["id"] for q in started["questions"]] == ["source"]
-        assert started["autofilled"] is False
+        # The failing model degrades to the words' fill, never to nothing.
+        assert started["autofilled"] is True
+        assert started["answers"]["source"] == "An Excel workbook"
+        assert [q["id"] for q in started["questions"]] == ["source", "show", "update"]
         page = booted.request("GET", f"/wizard/{started['id']}", auth)[2].decode("utf-8")
         assert "Add an AI connection" in page
     finally:

@@ -5,8 +5,9 @@ description leaves open (each with a default, never typed technical input),
 drafts a declarative plugin from those choices, and pushes it through the same
 validator as every other plugin, repairing at most three times before
 escalating honestly with a feature_request payload instead of shipping a
-guess. When an AI connection is saved the description fills the choices in
-first, from the closed vocabulary in ``nexuusbot.wizard.vocabulary``.
+guess. The description's own words fill the choices in first, from the closed
+vocabulary in ``nexuusbot.wizard.vocabulary``; an AI connection's checked
+answers ride over them, field by field.
 """
 
 from nexuusbot.wizard.core import (
@@ -25,6 +26,7 @@ from nexuusbot.wizard.core import (
     WizardError,
     WizardSession,
     WizardStore,
+    fill_from_description,
     merge_answers,
     normalize_answers,
     questions_for_answers,
@@ -48,6 +50,7 @@ __all__ = [
     "WizardError",
     "WizardSession",
     "WizardStore",
+    "fill_from_description",
     "merge_answers",
     "normalize_answers",
     "questions_for_answers",

@@ -7036,10 +7036,10 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
     def _advance_describe(self, session, description: str) -> None:
         """Let the description fill the choices in, then ask what is left.
 
-        With no AI connection nothing is filled and the source question opens
-        the walk. With one, the autofill preselects what it can and the same
-        walk shows the rest; a field it could not fill is simply still open.
-        Either way the questions are the closed vocabulary's, never invented.
+        The words' own fill runs with or without an AI connection; where an
+        endpoint answered and its labels checked out, its answers win on the
+        fields they named. A field nothing determined is simply still open,
+        and the questions are the closed vocabulary's, never invented.
         """
         compiler = self._wizard_compiler()
         if compiler is None:
