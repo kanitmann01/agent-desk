@@ -590,7 +590,7 @@ def test_the_committed_thumbnails_are_fresh_renders_at_320_by_180():
     """Each committed thumb is the render pass's slide, downscaled by the one command."""
     for variant in ("dark", "light"):
         thumb = EVIDENCE / "thumbs" / f"{variant}.png"
-        render = EVIDENCE / "specimen" / variant / "preview" / "slide-8.png"
+        render = EVIDENCE / "specimen" / variant / "preview" / "slide-08.png"
         blob = thumb.read_bytes()
         width, height = struct.unpack(">II", blob[16:24])
         assert (width, height) == (320, 180), variant
