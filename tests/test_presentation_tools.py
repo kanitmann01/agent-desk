@@ -160,6 +160,66 @@ def test_create_refuses_a_table_row_over_the_cell_cap(tmp_path):
     assert "5" in caught.value.message
 
 
+def test_create_refuses_a_ragged_table_row(tmp_path):
+    """A row wider than its header is a 422 that names the slide and the row.
+
+    The writer's tblGrid is one column per header cell, so a ragged row
+    would have nowhere to go.
+    """
+    outline = {
+        "title": "A deck with a ragged table",
+        "slides": [
+            {"role": "title", "title": "A deck with a ragged table"},
+            {
+                "role": "table",
+                "title": "The quarter",
+                "table": {
+                    "header": ["Measure", "This quarter"],
+                    "rows": [
+                        ["Revenue", "4.2M"],
+                        ["Margin", "61%", "+3 pts"],
+                        ["Churn", "1.8%"],
+                    ],
+                },
+            },
+        ],
+    }
+    with pytest.raises(ToolError) as caught:
+        run_tool("presentation_create", {"outline": outline}, tmp_path)
+    assert caught.value.status == 422
+    assert "Slide 2" in caught.value.message
+    assert "row 2" in caught.value.message
+    assert "header has 2" in caught.value.message
+
+
+def test_create_refuses_a_table_role_without_a_table_rule(tmp_path):
+    """A template whose recipe carries no table rule is a named 422, not a guess.
+
+    Without its rule a table has no colours or box to draw with, so the
+    cells would inherit the layout's theme and can come out unreadable.
+    """
+    outline = {
+        "title": "A table on the starter",
+        "slides": [
+            {"role": "title", "title": "A table on the starter"},
+            {
+                "role": "table",
+                "title": "The quarter",
+                "table": {
+                    "header": ["Measure", "This quarter"],
+                    "rows": [["Revenue", "4.2M"], ["Churn", "1.8%"], ["Runway", "19 months"]],
+                },
+            },
+        ],
+    }
+    with pytest.raises(ToolError) as caught:
+        run_tool("presentation_create", {"outline": outline}, tmp_path)
+    assert caught.value.status == 422
+    assert "role table" in caught.value.message
+    assert "table rule" in caught.value.message
+    assert "'starter'" in caught.value.message
+
+
 def test_an_unknown_tool_is_a_404(tmp_path):
     with pytest.raises(ToolError) as caught:
         run_tool("presentation.delete", {}, tmp_path)
