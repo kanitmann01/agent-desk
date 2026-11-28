@@ -18,6 +18,7 @@ from xml.sax.saxutils import escape
 from nexuusbot.presentations.ooxml import (
     CLOSING_TEXT,
     SAMPLE_TEXT,
+    _THEME_TYPE,
     _paragraph,
     _rels,
     _shape,
@@ -247,17 +248,22 @@ def _point_presentation_at(parts: dict, slide_ids: list[int]) -> None:
         presentation = presentation.replace(
             "</p:sldMasterIdLst>",
             '</p:sldMasterIdLst><p:notesMasterIdLst>'
-            '<p:notesMasterId id="2147483647" r:id="rIdNotes"/></p:notesMasterIdLst>',
+            # ST_SlideMasterId's floor is 2147483648; an id under it makes
+            # PowerPoint reject the package as corrupt.
+            '<p:notesMasterId id="2147483648" r:id="rIdNotes"/></p:notesMasterIdLst>',
         )
         # The notes master relationship is added with the master.
     parts["ppt/presentation.xml"] = presentation.encode("utf-8")
 
 
 def _ensure_notes_master(parts: dict) -> None:
-    """A notes master with a theme relationship, without replacing one that exists.
+    """A notes master with a theme of its own, without replacing one that exists.
 
-    Office requires the theme relationship. A shell that already has a
-    notes master keeps that part; only a missing theme link is added.
+    Office requires the theme relationship, and PowerPoint keys theme parts
+    to masters one to one: a notes master pointing at the slide master's
+    theme makes it reject the package as corrupt. So the notes master always
+    gets a theme part no other master uses. A shell that already has a notes
+    master keeps that part; only a missing theme link is added.
     """
     master = "ppt/notesMasters/notesMaster1.xml"
     rels_name = "ppt/notesMasters/_rels/notesMaster1.xml.rels"
@@ -276,19 +282,29 @@ def _ensure_notes_master(parts: dict) -> None:
         'accent6="accent6" hlink="hlink" folHlink="folHlink"/>'
         "</p:notesMaster>"
         )
-        parts[rels_name] = _rels([("rId1", _THEME_REL, "../theme/theme1.xml")])
+        theme = _free_theme(parts)
+        parts[theme] = parts.get("ppt/theme/theme1.xml", b"")
+        parts[rels_name] = _rels([
+            ("rId1", _THEME_REL, "../" + theme.split("ppt/", 1)[1]),
+        ])
         _override(parts, "/ppt/notesMasters/notesMaster1.xml", _NOTES_MASTER_TYPE)
+        _override(parts, "/" + theme, _THEME_TYPE)
     else:
         rels = parts.get(rels_name, b"").decode("utf-8")
         if "relationships/theme" not in rels:
+            theme = _free_theme(parts)
+            parts[theme] = parts.get("ppt/theme/theme1.xml", b"")
+            _override(parts, "/" + theme, _THEME_TYPE)
             link = (
                 f'<Relationship Id="rIdTheme" Type="{_THEME_REL}" '
-                'Target="../theme/theme1.xml"/>'
+                f'Target="../{theme.split("ppt/", 1)[1]}"/>'
             )
             if "</Relationships>" in rels:
                 rels = rels.replace("</Relationships>", link + "</Relationships>")
             else:
-                rels = _rels([("rIdTheme", _THEME_REL, "../theme/theme1.xml")]).decode("utf-8")
+                rels = _rels([
+                    ("rIdTheme", _THEME_REL, "../" + theme.split("ppt/", 1)[1]),
+                ]).decode("utf-8")
             parts[rels_name] = rels.encode("utf-8")
     pres_rels_name = "ppt/_rels/presentation.xml.rels"
     pres_rels = parts[pres_rels_name].decode("utf-8")
@@ -299,6 +315,15 @@ def _ensure_notes_master(parts: dict) -> None:
             'Target="notesMasters/notesMaster1.xml"/></Relationships>',
         )
         parts[pres_rels_name] = pres_rels.encode("utf-8")
+
+
+def _free_theme(parts: dict) -> str:
+    """The theme part name no master in the package uses yet."""
+    used = {name for name in parts if re.fullmatch(r"ppt/theme/theme\d+\.xml", name)}
+    number = 1
+    while f"ppt/theme/theme{number + 1}.xml" in used:
+        number += 1
+    return f"ppt/theme/theme{number + 1}.xml"
 
 
 def _notes_slide(text: str) -> bytes:
