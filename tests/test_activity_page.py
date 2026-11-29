@@ -272,7 +272,10 @@ def test_the_undo_failure_renders_through_the_shared_status_line(env, auth):
     page = env.request(
         "GET", f"/settings/activity?notice={quote(sentence)}", auth
     )[2].decode("utf-8")
-    assert f'<p class="page-status" role="alert">{sentence}</p>' in page
+    assert (
+        f'<p class="page-status" role="alert" data-outcome="failure">{sentence}</p>'
+        in page
+    )
     # The shared line's length cap holds: a URL cannot paste a wall of text.
     wall = "x" * 400
     page = env.request(
@@ -294,7 +297,10 @@ def test_a_form_undo_failure_redirects_to_the_alert_notice(env, auth):
     assert location.startswith("/settings/activity?notice=")
     status, _h, body = env.request("GET", location, auth)
     assert status == 200
-    assert '<p class="page-status" role="alert">' in body.decode("utf-8")
+    assert (
+        '<p class="page-status" role="alert" data-outcome="failure">'
+        in body.decode("utf-8")
+    )
 
 
 def test_the_filter_chips_sit_in_a_link_group(env, auth):
