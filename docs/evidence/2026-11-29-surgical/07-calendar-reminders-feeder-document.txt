@@ -1,36 +1,36 @@
 The reminder-fed document the bridge read in the evidence run
-(server on a temp AGENTDESK_DATA, store = synthetic WPN db; no preview sentinel in the file):
+(merged code; server on a temp AGENTDESK_DATA, store = synthetic WPN db; no preview sentinel in the file):
 
 {
   "events": [
     {
       "attendees": 0,
-      "end": "2026-11-29T17:30:00-05:00",
+      "end": "2026-11-29T17:47:00-05:00",
       "id": "wpn-reminder-Microsoft.OutlookForWindows_8wekyb3d8bbwe!Microsoft.OutlookforWindows-700001",
       "location": "",
-      "start": "2026-11-29T17:30:00-05:00",
+      "start": "2026-11-29T17:47:00-05:00",
       "subject": "Board review"
     },
     {
       "attendees": 0,
-      "end": "2026-11-29T19:30:00-05:00",
+      "end": "2026-11-29T19:47:00-05:00",
       "id": "wpn-reminder-Microsoft.OutlookForWindows_8wekyb3d8bbwe!Microsoft.OutlookforWindows-700002",
       "location": "",
-      "start": "2026-11-29T19:30:00-05:00",
+      "start": "2026-11-29T19:47:00-05:00",
       "subject": "1:1 with Dana"
     }
   ],
-  "generatedAt": "2026-11-29T15:36:51.871797-05:00"
+  "generatedAt": "2026-11-29T15:48:34.091007-05:00"
 }
 
 Feeder pass status (calendar-feeder-status.json):
 {
   "collector": "wpn-reminders",
-  "coverageFromTs": 1795991400.0,
-  "coverageToTs": 1795998600.0,
+  "coverageFromTs": 1795992420.0,
+  "coverageToTs": 1795999620.0,
   "lastError": "",
   "lastResult": "ok",
-  "lastRunTs": 1795984611.8717973,
+  "lastRunTs": 1795985314.0910072,
   "platform": "win32",
   "skipped": 0,
   "written": 2
