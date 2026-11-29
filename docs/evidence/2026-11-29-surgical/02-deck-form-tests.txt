@@ -15,3 +15,8 @@ Known flake, not from this ticket: tests/test_presentation_pipeline.py
  still holds preview/deck.pdf, or a harness read timeout during a real
  render). Reproduced on the base commit 1091b9a8 with the same commands,
  both alone and in combined runs; reruns pass.
+
+After the integration merge (8e6137fb), the same families on the merged
+tree: test_server_agents.py 38 passed, test_ui_feedback.py 57 passed,
+test_presentation_pipeline.py + test_presentation_memory_filter.py
+28 passed in one run.
