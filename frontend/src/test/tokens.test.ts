@@ -482,6 +482,17 @@ describe('the committed bundle honors the contract', () => {
     expect(bundleCss).toContain('.sh-brand{');
     expect(bundleJs).toContain('sh-rail-label');
   });
+
+  it('carries the fixed-name server shell assets and their mount markers', () => {
+    const serverJs = readFileSync(resolve(spaAssets, 'server-shell.js'), 'utf8');
+    const serverCss = readFileSync(resolve(spaAssets, 'server-shell.css'), 'utf8');
+    expect(serverJs).toContain('server-shell-root');
+    expect(serverJs).toMatch(/\.\/Shell-[\w-]+\.js/);
+    expect(serverCss).toContain('.sh-rail{');
+    expect(serverCss).toContain('.sh-rail-label');
+    expect(serverStyles).toContain(':root[data-scripted] [data-server-shell-fallback]{display:none}');
+    expect(serverStyles).toContain(':root[data-scripted] .server-shell-mount{display:block}');
+  });
 });
 
 // The shell stylesheet's contract: it colours itself only through local

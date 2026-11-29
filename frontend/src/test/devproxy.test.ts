@@ -16,7 +16,10 @@ const frontend = resolve(here, '..', '..');
 const viteConfig = readFileSync(resolve(frontend, 'vite.config.ts'), 'utf8');
 // The rail's links live in the one navigation definition the shell reads;
 // the dashboard footer keeps its own hrefs beside them.
-const navigation = readFileSync(resolve(frontend, 'src', 'shell', 'navigation.ts'), 'utf8');
+const navigation = JSON.parse(readFileSync(
+  resolve(frontend, '..', 'src', 'nexuusbot', 'server', 'static', 'navigation.json'),
+  'utf8',
+)) as Array<{ href: string }>;
 const dashboard = readFileSync(resolve(frontend, 'src', 'dashboard', 'Dashboard.tsx'), 'utf8');
 
 // The backendPaths array literal in vite.config.ts, with line comments
@@ -33,7 +36,7 @@ function hrefsOf(source: string): string[] {
     ...source.matchAll(/href=["']([^"']+)["']|href:\s*'([^']+)'/g),
   ].map((m) => m[1] ?? m[2]);
 }
-const linkedHrefs = [...new Set([...hrefsOf(navigation), ...hrefsOf(dashboard)])].filter((href) =>
+const linkedHrefs = [...new Set([...navigation.map((entry) => entry.href), ...hrefsOf(dashboard)])].filter((href) =>
   href.startsWith('/'),
 );
 

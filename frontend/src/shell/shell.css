@@ -17,6 +17,7 @@
   --sh-muted:var(--muted,var(--ink-3));
   --sh-heading:var(--heading);
   --sh-accent:var(--accent);
+  --sh-focus:var(--focus);
   --sh-avatar-bg:var(--accent-tint,var(--primary-soft));
   --sh-avatar-ink:var(--accent-text,var(--primary));
   --sh-r-pill:var(--r-pill,var(--r-control));
@@ -62,6 +63,19 @@
 .sh-rail-toggle:hover{background:var(--sh-surface-3);color:var(--sh-text)}
 .sh-rail-theme{margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 8px;border-top:1px solid var(--sh-rule)}
 .sh-rail-theme-label{font-size:12px;color:var(--sh-muted)}
+.sh-rail .theme-strip{display:flex;gap:6px}
+.sh-rail .theme-dot{padding:3px;border-radius:var(--r-control);border:1px solid transparent;line-height:0}
+.sh-rail .theme-swatch{--sh-canvas:var(--canvas,var(--bg));--sh-accent:var(--accent);position:relative;display:block;flex:none;width:22px;height:16px;background:var(--sh-canvas);border:1px solid var(--sh-rule);border-radius:var(--r-control);overflow:hidden}
+.sh-rail .theme-swatch-accent{position:absolute;right:0;bottom:0;width:9px;height:16px;background:var(--sh-accent)}
+.sh-rail .theme-dot:hover{border-color:var(--sh-rule)}
+.sh-rail .theme-dot[aria-checked="true"]{border-color:var(--sh-accent)}
+.sh-rail .theme-dot:focus-visible{outline:2px solid var(--sh-focus);outline-offset:1px}
+.sh-rail .face-slot{display:inline-flex;align-items:center;justify-content:center;flex:none;line-height:0}
+.sh-rail .face-box{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border-radius:var(--r-card);background:var(--sh-heading);border:none;color:var(--sh-canvas);user-select:none;cursor:pointer;transform-origin:center bottom;overflow:hidden}
+.sh-rail .face-eyes{display:flex;align-items:center;justify-content:center;gap:6px;pointer-events:none}
+.sh-rail .face-eye{position:relative;display:block;width:6px;height:8px;border-radius:4px;background:var(--sh-canvas);overflow:hidden;flex:none;transform-origin:center center}
+.sh-rail .face-eye::after{content:"";position:absolute;left:16%;right:16%;bottom:-13%;height:70%;border-radius:99px 99px 0 0;background:var(--sh-heading);opacity:0}
+.sh-rail .face-eye[data-shape="arc"]::after{opacity:1}
 /* Collapsed: the rail keeps its marks (the face, the count badge, the
    avatar) and drops its text; the column narrows to the mark width
    (.app.rail-collapsed carries the width in the app's own sheet).

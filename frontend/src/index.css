@@ -181,6 +181,7 @@ input[type="text"],input[type="search"],input[type="url"],input:not([type]),text
    contents. */
 @media (min-width:981px){
   .app.rail-collapsed{grid-template-columns:68px 1fr}
+  :root.rail-collapsed .app{grid-template-columns:68px 1fr}
 }
 /* The brand row styles remain for the face sheet's rail preview;
    the app's own navigation is the shell, styled in shell/shell.css. */

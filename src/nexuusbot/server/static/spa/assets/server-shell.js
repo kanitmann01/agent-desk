@@ -1,0 +1,1 @@
+import{d as s,j as e,r as i}from"./store-BLmLYm5L.js";import{S as a}from"./Shell-DV2Eae71.js";const t=document.getElementById("server-shell-root");if(t){const o=t.dataset.active||"/",r=Number(t.dataset.inboxWaiting||0);s.createRoot(t).render(e.jsx(i.StrictMode,{children:e.jsx(a,{active:o,inboxWaiting:r})}))}

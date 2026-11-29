@@ -181,7 +181,8 @@ def test_page_is_offline_by_construction(page):
     assert "https://" not in page
 
 
-def test_strict_csp_scripts_stay_self_and_pages_stay_inline_free(booted, page):
+@pytest.mark.parametrize("scripted", [False, True], ids=["no-script", "scripted"])
+def test_strict_csp_scripts_stay_self_and_pages_stay_inline_free(booted, page, scripted):
     headers = booted.exchange()
     _status, resp_headers, _body = booted.request("GET", "/", headers)
     csp = resp_headers["Content-Security-Policy"]
@@ -197,6 +198,9 @@ def test_strict_csp_scripts_stay_self_and_pages_stay_inline_free(booted, page):
     assert scan.inline_styles == 0
     # The theme boot runs first (before paint), then the app script; both
     # from self, neither inline.
+    if scripted:
+        page = page.replace('<html lang="en">', '<html lang="en" data-scripted>', 1)
+        scan = _scan(page)
     assert [s.get("src") for s in scan.scripts] == ["/static/theme-boot.js", "/static/app.js"]
 
 
