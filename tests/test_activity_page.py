@@ -123,11 +123,13 @@ def test_ask_tables_exclude_inbox_decision_titles(env, auth):
     assert title in activity.split("<h2>Questions you asked</h2>", 1)[0]
 
 
-def test_ask_tables_keep_their_filtered_window_after_skill_and_insight_activity(env, auth):
+def test_ask_tables_keep_their_filtered_window_after_other_interaction_kinds(env, auth):
     env.server.activity_log.record("research", "what changed in the margin?")
     env.server.activity_log.record("assistant", "draft the customer follow-up")
     env.server.activity_log.record("skill.run", "revenue-note")
     env.server.activity_log.record("insight.press", "Check counter-evidence")
+    env.server.activity_log.record("memory.edit", "fact 7")
+    env.server.activity_log.record("memory.delete", "fact 8")
     for number in range(250):
         env.server.activity_log.record("inbox.snoozed", f"Private card title {number}")
 
@@ -136,6 +138,8 @@ def test_ask_tables_keep_their_filtered_window_after_skill_and_insight_activity(
     assert "draft the customer follow-up" in settings
     assert "revenue-note" not in settings
     assert "Check counter-evidence" not in settings
+    assert "fact 7" not in settings
+    assert "fact 8" not in settings
 
     activity = env.request("GET", "/settings/activity", auth)[2].decode("utf-8")
     questions = activity.split("<h2>Questions you asked</h2>", 1)[1]
@@ -143,6 +147,8 @@ def test_ask_tables_keep_their_filtered_window_after_skill_and_insight_activity(
     assert "draft the customer follow-up" in questions
     assert "revenue-note" not in questions
     assert "Check counter-evidence" not in questions
+    assert "fact 7" not in questions
+    assert "fact 8" not in questions
     assert "Private card title" not in questions
 
 

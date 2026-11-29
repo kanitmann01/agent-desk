@@ -342,33 +342,39 @@ def _sweep_markup(candidates: list[SweepCandidate]) -> str:
     )
 
 
-def _origin_line(fact: Fact, inbox, excerpts: dict) -> str:
+def _origin_line(fact: Fact, inbox, excerpts: dict, edits: int = 0) -> str:
     """Where one fact came from and when it was saved, as a single plain
     line (ticket #283): the same words the island shows, never the stored
-    bookkeeping."""
+    bookkeeping. A fact edited since then says how many times (ticket H2,
+    #440), counted from the activity rows."""
     origin = origin_of(fact.source, _card_for(inbox, fact.source),
                        excerpts.get(fact.source_id))
     parts = [origin["label"]]
     if origin["how"] and origin["how"] != "Saved":
         parts.append(origin["how"].lower())
     parts.append("saved " + datetime.fromtimestamp(fact.created_ts).strftime("%Y-%m-%d"))
+    if edits:
+        parts.append(f"edited {count_noun(edits, 'time')}")
     return ", ".join(parts)
 
 
-def _fact_rows(facts: list[Fact], inbox=None, sources=()) -> str:
-    """One row per fact: the text, where it came from, and its two
-    actions, edit and forget. The list's own empty line stays with the
-    list; the page's "Memory is empty" sits beside the Forget control."""
+def _fact_rows(facts: list[Fact], inbox=None, sources=(), edit_counts=None) -> str:
+    """One row per fact: the text, where it came from, its edit count when
+    the activity rows hold one, and its two actions, edit and forget. The
+    list's own empty line stays with the list; the page's "Memory is
+    empty" sits beside the Forget control."""
     if not facts:
         return "<p class='empty' id='memory-empty'>No facts yet. Type one above, or let the desk learn as you work.</p>"
     excerpts = {excerpt.id: excerpt for excerpt in sources}
+    counts = edit_counts or {}
     rows = []
     for fact in facts:
         fact_id = html.escape(str(fact.id))
+        edits = counts.get(f"fact {fact.id}", 0)
         rows.append(
             f"<div class='ask' id='fact-{fact_id}'>"
             f"<b>{html.escape(fact.text)}</b> "
-            f"<span class='empty mono'>{html.escape(_origin_line(fact, inbox, excerpts))}</span>"
+            f"<span class='empty mono'>{html.escape(_origin_line(fact, inbox, excerpts, edits))}</span>"
             f"<form method='post' action='/memory/{fact_id}/edit' class='cardform'>"
             f"<label class='empty' for='edit-{fact_id}'>Edit fact {fact_id}</label>"
             f"<input id='edit-{fact_id}' type='text' name='text' "
@@ -503,6 +509,7 @@ def render_memory_page(
     notice_kind: str = "status",
     add_error: str = "",
     add_value: str = "",
+    edit_counts: dict | None = None,
 ) -> str:
     """The full memory document. It opens with the explanation (ticket
     #283), then the facts with where each came from and its own edit and
@@ -550,7 +557,7 @@ def render_memory_page(
     if loop_island and recall is None and sweep is None and not notice:
         fallback = f"""{add_form}
 <h2>Saved facts</h2>
-{_fact_rows(facts, inbox, sources)}
+{_fact_rows(facts, inbox, sources, edit_counts)}
 {observations_row}
 {entities_row}"""
         content = f"""<h1>Memory</h1>
@@ -569,7 +576,7 @@ def render_memory_page(
 {notice_row}{_how_memory_works()}
 {styles}{add_form}
 <h2>Saved facts</h2>
-{_fact_rows(facts, inbox, sources)}
+{_fact_rows(facts, inbox, sources, edit_counts)}
 {observations_row}
 {entities_row}
 {forget}
