@@ -576,13 +576,13 @@ def test_every_role_laid_out_to_its_cap_reads_back_in_order():
 
 
 def test_a_written_deck_uses_palette_colours_only():
-    """Every explicit colour on the fourteen written slides is a palette value."""
+    """Every explicit colour on the fourteen written slides and charts is a palette value."""
     blob = write_deck(build_executive_shell(variant="dark"),
                       executive_recipe("dark"), _cap_outline())
     parts = read_parts(blob)
     used = set()
     for name, data in parts.items():
-        if "/slides/" in name:
+        if "/slides/" in name or "/charts/" in name:
             used.update(value.decode("ascii").upper()
                         for value in re.findall(rb'<a:srgbClr val="([0-9A-Fa-f]{6})"/>', data))
     assert used <= set(EXECUTIVE_PALETTE["dark"].values())

@@ -444,13 +444,13 @@ def test_every_role_laid_out_to_its_cap_reads_back_in_order():
 
 
 def test_a_written_deck_uses_palette_colours_only():
-    """Every explicit colour on the fourteen written slides is a palette value."""
+    """Every explicit colour on the fourteen written slides and charts is a palette value."""
     blob = write_deck(build_minimal_shell(variant="dark"),
                       minimal_recipe("dark"), _cap_outline())
     parts = read_parts(blob)
     used = set()
     for name, data in parts.items():
-        if "/slides/" in name:
+        if "/slides/" in name or "/charts/" in name:
             used.update(value.decode("ascii").upper()
                         for value in re.findall(rb'<a:srgbClr val="([0-9A-Fa-f]{6})"/>', data))
     assert used <= set(MINIMAL_PALETTE["dark"].values())
@@ -480,25 +480,27 @@ def test_a_slide_draws_at_most_one_rule_and_one_accent_element():
     """The cap deck stays spare: the exhibits' own rules, one accent per slide.
 
     A rule is a filled rectangle flatter than a fifth of an inch; the
-    exhibits draw exactly their own (a baseline under bars, the timeline's
-    line, the matrix's two axes) and no other slide draws one. The accent
-    work sits on one element per slide: the divider's number, the big
-    number's value, the bars, the timeline's ticks, the matrix's dots, the
-    metrics' values, a grid's header band, the quote's attribution.
+    exhibits draw exactly their own (the timeline's line, the matrix's
+    axes) and no other slide draws one. The bars are a native chart now,
+    so their accent bars and muted baseline live in the chart part, and
+    the slide itself draws neither. The accent work sits on one element
+    per slide: the divider's number, the big number's value, the chart's
+    series, the timeline's ticks, the matrix's dots, the metrics' values,
+    a grid's header band, the quote's attribution.
     """
     palette = MINIMAL_PALETTE["dark"]
     accent = palette["accent"]
     # A rule is a flat rectangle (under a twentieth of an inch tall, any
-    # width). The exhibits draw exactly their own: a baseline under the
-    # bars, the timeline's line, the matrix's horizontal axis.
-    rules_per_slide = {10: 1, 11: 1, 12: 1}  # bars, timeline, matrix
+    # width). The exhibits draw exactly their own: the timeline's line,
+    # the matrix's horizontal axis. The bars' baseline is chart XML.
+    rules_per_slide = {11: 1, 12: 1}  # timeline, matrix
     accents_per_slide = {
         1: set(), 2: set(), 4: set(), 5: set(), 14: set(),
         3: {"Section number"},
         6: set(), 7: set(),  # a grid's accent header band lives in its table part
         8: {"Value 1", "Value 2", "Value 3", "Value 4"},
         9: {"Value"},
-        10: {f"Bar {index}" for index in range(1, 9)},
+        10: set(),  # the bars' accent lives in the chart part
         11: {f"Tick {index}" for index in range(1, 7)},
         12: {f"Dot {index}" for index in range(1, 7)},
         13: {"Attribution"},
@@ -529,6 +531,14 @@ def test_a_slide_draws_at_most_one_rule_and_one_accent_element():
         seen = {name for name, fill, ink, _thin in shapes
                 if (fill and fill == accent.upper()) or accent.upper() in ink}
         assert seen == wanted, (slide_number, seen, wanted)
+    # The chart carries what the bars slide no longer draws as shapes:
+    # the accent-filled series and the muted category-axis baseline.
+    chart = parts["ppt/charts/chart1.xml"].decode("utf-8")
+    assert "<c:barChart>" in chart
+    assert f'<a:srgbClr val="{accent.upper()}"/>' in chart
+    assert (f'<c:spPr><a:ln w="9525"><a:solidFill>'
+            f'<a:srgbClr val="{palette["muted"]}"/></a:solidFill></a:ln></c:spPr>') in chart
+    assert 'name="Chart"' in parts["ppt/slides/slide10.xml"].decode("utf-8")
 
 
 def test_the_committed_thumbnails_are_fresh_renders_at_320_by_180():
