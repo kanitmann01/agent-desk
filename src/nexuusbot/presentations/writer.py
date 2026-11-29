@@ -110,6 +110,8 @@ def write_deck(shell: bytes, recipe: dict, outline: dict) -> bytes:
             shapes += _matrix_body(row, rule)
         elif role == "pillars":
             shapes += _pillars_body(row, rule)
+        elif role == "steps":
+            shapes += _steps_body(row, rule)
         elif role == "quote":
             shapes += _quote_body(row, rule)
         elif role == "section":
@@ -593,6 +595,11 @@ def _columns_body(row: dict, rule: dict) -> str:
                            + "</a:p>")
         shapes.append(_text_box(4 + index, f"Column {index + 1}", (x0, y, slot, h),
                                 paragraphs))
+    if slots.get("rules"):
+        for index in range(1, count):
+            rule_x = x + (slot + gap) * index - gap / 2 - 0.008
+            shapes.append(_rect(20 + index, f"Column rule {index}",
+                                (rule_x, y, 0.016, min(h, 3.4)), slots.get("ruleFill")))
     return "".join(shapes)
 
 
@@ -736,7 +743,7 @@ def _matrix_body(row: dict, rule: dict) -> str:
     item_pt = int(slots.get("itemPt") or 14)
     middle_x = x + w / 2
     middle_y = y + h / 2
-    shapes = [
+    shapes = [] if slots.get("axes_on_layout") else [
         _rect(3, "Axis y", (middle_x - 0.008, y, 0.016, h), slots.get("axisFill")),
         _rect(4, "Axis x", (x, middle_y - 0.008, w, 0.016), slots.get("axisFill")),
         _text_box(5, "Axis x name", (x + w - 2.4, middle_y + 0.14, 2.4, 0.36),
@@ -752,8 +759,10 @@ def _matrix_body(row: dict, rule: dict) -> str:
             raise ValueError("a matrix position must be two numbers")
         px = x + across * w
         py = y + (1 - up) * h
+        dx = min(max(px - 0.07, x), x + w - 0.14)
+        dy = min(max(py - 0.07, y), y + h - 0.14)
         shapes.append(_rect(10 + index, f"Dot {index + 1}",
-                            (px - 0.07, py - 0.07, 0.14, 0.14), slots.get("dotFill")))
+                            (dx, dy, 0.14, 0.14), slots.get("dotFill")))
         label_x = min(max(px - 1.0, 0.55), 10.8)
         shapes.append(_text_box(30 + index, f"Item {index + 1}",
                                 (label_x, py + 0.12, 2.0, 0.34),
@@ -777,14 +786,48 @@ def _pillars_body(row: dict, rule: dict) -> str:
     shapes = []
     for index, pillar in enumerate(body):
         x0 = x + (slot + gap) * index
-        shapes.append(_rect(4 + index * 2, f"Pillar band {index + 1}",
-                            (x0, y, slot, 0.12), slots.get("bandFill")))
         paragraphs = _line(str(pillar.get("heading") or ""), heading_pt,
                            slots.get("headingInk"), bold=True)
         for text in pillar.get("bullets") or []:
             paragraphs += _line(str(text), line_pt, slots.get("lineInk"))
-        shapes.append(_text_box(5 + index * 2, f"Pillar {index + 1}",
-                                (x0, y + 0.28, slot, h - 0.34), paragraphs))
+        if slots.get("rules"):
+            shapes.append(_text_box(4 + index * 2, f"Pillar {index + 1}",
+                                    (x0, y, slot, h), paragraphs))
+        else:
+            shapes.append(_rect(4 + index * 2, f"Pillar band {index + 1}",
+                                (x0, y, slot, 0.12), slots.get("bandFill")))
+            shapes.append(_text_box(5 + index * 2, f"Pillar {index + 1}",
+                                    (x0, y + 0.28, slot, h - 0.34), paragraphs))
+    if slots.get("rules"):
+        for index in range(1, count):
+            rule_x = x + (slot + gap) * index - gap / 2 - 0.008
+            shapes.append(_rect(20 + index, f"Pillar rule {index}",
+                                (rule_x, y, 0.016, min(h, 3.4)), slots.get("ruleFill")))
+    return "".join(shapes)
+
+
+def _steps_body(row: dict, rule: dict) -> str:
+    """A chain of steps that reads left to right, its order visible."""
+    steps = row.get("steps")
+    if not isinstance(steps, list) or not steps:
+        raise ValueError("a steps slide must carry a steps body")
+    slots = _slots(rule, "steps")
+    x, y, w, _h = slots.get("region") or [0.7, 2.15, 11.93, 4.3]
+    number_pt = int(slots.get("numberPt") or 12)
+    text_pt = int(slots.get("textPt") or 16)
+    slot = w / len(steps)
+    line_y = y + 1.0
+    shapes = [_rect(3, "Steps line", (x, line_y, w, 0.016), slots.get("lineFill"))]
+    for index, step in enumerate(steps):
+        centre = x + slot * (index + 0.5)
+        shapes.append(_rect(4 + index, f"Step {index + 1} marker",
+                            (centre - 0.1, line_y - 0.093, 0.2, 0.2), slots.get("markerFill")))
+        shapes.append(_text_box(40 + index, f"Step {index + 1} number",
+                                (x + slot * index, line_y - 0.52, slot, 0.3),
+                                _line(str(index + 1), number_pt, slots.get("numberInk"), align="ctr")))
+        shapes.append(_text_box(60 + index, f"Step {index + 1} text",
+                                (x + slot * index, line_y + 0.28, slot, 1.1),
+                                _line(str(step), text_pt, slots.get("textInk"), align="ctr")))
     return "".join(shapes)
 
 

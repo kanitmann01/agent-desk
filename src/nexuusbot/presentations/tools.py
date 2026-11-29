@@ -44,7 +44,7 @@ MAX_NOTES = 4000
 # starter's recipes keep working.
 ROLES = {
     "title", "agenda", "section", "bullets", "columns", "comparison", "table",
-    "metrics", "bignum", "bars", "timeline", "matrix", "pillars", "quote",
+    "metrics", "bignum", "bars", "timeline", "matrix", "steps", "pillars", "quote",
     "closing", "content",
 }
 # A table slide carries three to six data rows of two to five cells; the
@@ -507,7 +507,7 @@ def _clean_table_body(index: int, row: dict, slide: dict) -> dict:
 
 # The roles whose bodies the dispatcher below cleans, caps included.
 _BODY_ROLES = ("title", "agenda", "bullets", "columns", "comparison", "metrics",
-               "bignum", "bars", "timeline", "matrix", "pillars", "quote",
+               "bignum", "bars", "timeline", "matrix", "steps", "pillars", "quote",
                "closing")
 
 
@@ -696,6 +696,13 @@ def _clean_role_body(index: int, row: dict, slide: dict) -> dict:
                      "y": _short(str(axes["y"]), MAX_BULLET)},
             "items": cleaned,
         }
+        return slide
+    if role == "steps":
+        steps = row.get("steps")
+        if not isinstance(steps, list):
+            raise ToolError(422, f"Slide {index}: role steps needs three to six steps.")
+        _cap_error(index, role, len(steps), 3, 6, "steps")
+        slide["steps"] = [_short(str(step), MAX_BULLET) for step in steps]
         return slide
     if role == "pillars":
         pillars = row.get("pillars")
