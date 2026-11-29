@@ -55,10 +55,11 @@ def _check(assertions: list[str], condition: bool, message: str) -> None:
 
 def _state(page) -> dict:
     return page.evaluate("""() => {
-      const rail = document.getElementById('main-rail');
+      const rail = document.querySelector('#main-rail')
+        || document.getElementById('main-rail-fallback');
       const main = document.getElementById('main');
       const current = rail && rail.querySelector('a[aria-current="page"]');
-      const waiting = rail && rail.querySelector('.count');
+      const waiting = rail && rail.querySelector('.sh-count');
       const heading = main && main.querySelector('h1');
       return {
         path: location.pathname,
@@ -107,9 +108,22 @@ def path_label(path: str) -> str:
     return {"/inbox": "Inbox", "/memory": "Memory", "/settings": "Settings"}[path]
 
 
+def _rail_selector(page) -> str:
+    if page.locator("#main-rail").count():
+        return "#main-rail"
+    return "#main-rail-fallback"
+
+
+def _rail_toggle(page):
+    shell_toggle = page.locator(".sh-rail-toggle")
+    if shell_toggle.count():
+        return shell_toggle
+    return page.locator(".rail-toggle")
+
+
 def _navigate(assertions: list[str], page, artifacts: list[str], label: str,
               path: str, heading: str, loads: int, count: int) -> dict:
-    page.locator(f"#main-rail a[href='{path}']").click()
+    page.locator(f"{_rail_selector(page)} a[href='{path}']").click()
     _wait_page(page, path, heading)
     state = _state(page)
     _assert_persistent(assertions, state, loads, path, count)
@@ -123,6 +137,13 @@ def _wait_memory_island(page) -> None:
         page.wait_for_selector(MEMORY_ISLAND_FILTER, timeout=10000)
     except PlaywrightTimeoutError:
         pass
+
+
+def _phone_menu(page):
+    shell_menu = page.locator(".sh-phone-menu")
+    if shell_menu.count():
+        return shell_menu, True
+    return page.locator(".phone-menu"), False
 
 
 def _real_spa_memory(page, desk, artifacts: list[str], assertions: list[str]) -> None:
@@ -153,18 +174,24 @@ def _real_spa_memory(page, desk, artifacts: list[str], assertions: list[str]) ->
     print("[pass] real-SPA Memory rail click mounts the island", flush=True)
 
     page.set_viewport_size({"width": 390, "height": 844})
-    menu = page.locator(".phone-menu")
+    menu, shell_menu = _phone_menu(page)
+    open_selector = ("#main-rail.sh-rail-open" if shell_menu
+                     else "#main-rail-fallback.rail-open")
     menu.click()
-    _check(assertions, page.locator(".rail.rail-open").count() == 1,
+    _check(assertions, page.locator(open_selector).count() == 1,
            "the phone menu opens before a rail swap")
     _check(assertions, menu.get_attribute("aria-expanded") == "true",
            "the open phone menu reports aria-expanded true")
+    artifacts.append(_shot(page, "13-phone-menu-open"))
     page.locator("#main-rail a[href='/settings']").click()
     _wait_page(page, "/settings", "Settings")
-    _check(assertions, page.locator(".rail.rail-open").count() == 0,
+    _check(assertions, page.locator(open_selector).count() == 0,
            "a successful rail swap closes the phone menu")
     _check(assertions, menu.get_attribute("aria-expanded") == "false",
            "a successful rail swap resets the phone menu aria-expanded")
+    _check(assertions, _state(page)["railSame"],
+           "a successful rail swap keeps the shell rail node mounted")
+    artifacts.append(_shot(page, "14-phone-menu-closed"))
     print("[pass] a successful swap closes the phone menu", flush=True)
 
     loads = _state(page)["loads"]
@@ -187,10 +214,11 @@ def _real_spa_memory(page, desk, artifacts: list[str], assertions: list[str]) ->
 
 def _run(page, desk, artifacts: list[str], assertions: list[str], spa_dir: Path) -> None:
     page.goto(desk.base + "/settings", wait_until="domcontentloaded")
+    page.wait_for_selector("#main-rail", timeout=30000)
     page.locator("[data-settings-bar] a[href='#preferences']").click()
     page.wait_for_selector("[data-theme-option='coforge']", timeout=30000)
-    page.locator("[data-theme-option='coforge']").click()
-    page.locator("#main-rail a[href='/']").click()
+    page.locator(".theme-tile[data-theme-option='coforge']").click()
+    page.locator(f"{_rail_selector(page)} a[href='/']").click()
     page.wait_for_url(desk.base + "/")
     page.wait_for_selector("#main-rail", timeout=30000)
 
@@ -198,11 +226,12 @@ def _run(page, desk, artifacts: list[str], assertions: list[str], spa_dir: Path)
         "/settings/toggle", {"key": "sample_data", "value": "1", "return_to": "/"})
     _check(assertions, status == 303, "sample data seeds through the real form route")
     page.goto(desk.base + "/", wait_until="domcontentloaded")
-    page.wait_for_selector("#main-rail .count", timeout=30000)
-    page.locator(".rail-toggle").click()
+    page.wait_for_selector("#main-rail .sh-count", timeout=30000)
+    _rail_toggle(page).click()
     page.evaluate("""() => {
-      window.__rail = document.getElementById('main-rail');
-      window.__waiting = document.querySelector('#main-rail .count');
+      window.__rail = document.querySelector('#main-rail')
+        || document.getElementById('main-rail-fallback');
+      window.__waiting = window.__rail.querySelector('.sh-count');
     }""")
     baseline = _state(page)
     count = int(baseline["waitingCount"])
@@ -236,7 +265,7 @@ def _run(page, desk, artifacts: list[str], assertions: list[str], spa_dir: Path)
     print("[pass] Forward restores Settings without a document load", flush=True)
 
     loads = state["loads"]
-    page.locator("#main-rail a[href='/']").click()
+    page.locator(f"{_rail_selector(page)} a[href='/']").click()
     page.wait_for_url(desk.base + "/")
     page.wait_for_function("before => window.__documentLoads > before", arg=loads)
     _check(assertions, _state(page)["loads"] == loads + 1,
@@ -246,7 +275,7 @@ def _run(page, desk, artifacts: list[str], assertions: list[str], spa_dir: Path)
 
     loads = _state(page)["loads"]
     server_app.SPA_DIR = spa_dir
-    page.locator("#main-rail a[href='/marketplace']").click()
+    page.locator(f"{_rail_selector(page)} a[href='/marketplace']").click()
     page.wait_for_url(desk.base + "/marketplace")
     page.wait_for_function("before => window.__documentLoads > before", arg=loads)
     page.wait_for_selector("#main-rail", timeout=30000)
@@ -264,14 +293,15 @@ def _no_script(browser, desk, artifacts: list[str], assertions: list[str]) -> No
         token = desk.server.sessions.bootstrap_token()
         page.goto(f"{desk.base}/auth/{token}", wait_until="domcontentloaded")
         page.goto(desk.base + "/inbox", wait_until="domcontentloaded")
-        page.wait_for_selector("#main-rail", timeout=30000)
-        links = page.locator("#main-rail a")
+        rail_selector = _rail_selector(page)
+        page.wait_for_selector(rail_selector, timeout=30000)
+        links = page.locator(f"{rail_selector} a")
         _check(assertions, links.count() == 8,
                "scripting off still renders all eight server-rendered rail links")
         _check(assertions, page.locator(
-            "#main-rail a[href='/inbox'][aria-current='page']").count() == 1,
+            f"{rail_selector} a[href='/inbox'][aria-current='page']").count() == 1,
             "scripting off still renders the current-page marker")
-        _check(assertions, page.locator("#main-rail a[href='/settings']").count() == 1,
+        _check(assertions, page.locator(f"{rail_selector} a[href='/settings']").count() == 1,
                "scripting off keeps a working Settings link")
         artifacts.append(_shot(page, "10-no-script-rail"))
         print("[pass] no-script rail fallback", flush=True)
@@ -291,7 +321,12 @@ def main() -> int:
     keychain = folder / "rail-keychain.json"
     original_spa = server_app.SPA_DIR
     original_memory_spa = server_memory_api.SPA_DIR
-    missing_spa = folder / "no-spa"
+    # Keep the server shell assets without an SPA entry or Memory islands:
+    # Dashboard stays server-rendered and Memory remains a main-region swap.
+    server_spa = folder / "server-spa"
+    shutil.copytree(original_spa / "assets", server_spa / "assets")
+    for name in ("memory-loop.js", "memory-graph.js"):
+        (server_spa / "assets" / name).unlink()
     desk = readiness.Desk(data_dir, keychain, readiness._free_udp_port())
     desk.login()
     artifacts: list[str] = []
@@ -316,8 +351,8 @@ def main() -> int:
         page.goto(f"{desk.base}/auth/{token}", wait_until="domcontentloaded")
         _real_spa_memory(page, desk, artifacts, assertions)
         page.set_viewport_size({"width": 1280, "height": 900})
-        server_app.SPA_DIR = missing_spa
-        server_memory_api.SPA_DIR = missing_spa
+        server_app.SPA_DIR = server_spa
+        server_memory_api.SPA_DIR = server_spa
         _run(page, desk, artifacts, assertions, original_spa)
         _no_script(browser, desk, artifacts, assertions)
         video = page.video
