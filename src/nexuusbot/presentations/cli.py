@@ -82,7 +82,6 @@ def _run(args) -> dict:
 
 def _list(args) -> dict:
     """List installed templates, their recipes and their declared tools."""
-    tools = tool_catalog()
     return {
         "templates": [
             {
@@ -91,7 +90,7 @@ def _list(args) -> dict:
                 "version": pack.version,
                 "variants": list(pack.variants),
                 "recipes": [Path(item).stem for item in pack.recipes],
-                "tools": [row["name"] for row in tools if row["template"] == pack.id],
+                "tools": [row["name"] for row in tool_catalog([pack])],
             }
             for pack in load_packs()
         ]

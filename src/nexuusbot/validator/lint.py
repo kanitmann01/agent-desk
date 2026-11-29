@@ -44,6 +44,16 @@ KNOWN_DATA_SOURCE_TYPES = (
     "aggregate",
 )
 
+# Typefaces supplied by Windows or by a standard Microsoft Office install.
+# A template that names anything else can reflow on the presenter's laptop.
+WINDOWS_OFFICE_FONTS = frozenset(name.casefold() for name in (
+    "Arial", "Arial Narrow", "Aptos", "Aptos Display", "Bahnschrift",
+    "Calibri", "Cambria", "Candara", "Comic Sans MS", "Consolas",
+    "Constantia", "Corbel", "Courier New", "Franklin Gothic Medium",
+    "Garamond", "Georgia", "Impact", "Palatino Linotype", "Segoe UI",
+    "Segoe UI Light", "Tahoma", "Times New Roman", "Trebuchet MS", "Verdana",
+))
+
 # The source types whose reader opens the path named by dataSource.file.
 # Other types either take no file (pipeline and desk sources, aggregate),
 # or are composed from nested sources (compare), or accept a file only as
@@ -767,6 +777,16 @@ def _validate_presentation_templates(manifest, reader) -> list[Failure]:
             if key not in item:
                 failures.append(Failure(
                     "bad-schema", f"presentation template missing {key}"))
+        template_id = str(item.get("id") or "")
+        roles = item.get("roles")
+        allowed_roles = None
+        if roles is not None:
+            if (not isinstance(roles, list) or not roles
+                    or not all(isinstance(role, str) and role for role in roles)):
+                failures.append(Failure(
+                    "bad-schema", "presentation template roles must be a non-empty list of names"))
+            else:
+                allowed_roles = set(roles)
         variants = item.get("variants")
         if isinstance(variants, dict):
             for label, path in variants.items():
@@ -778,8 +798,13 @@ def _validate_presentation_templates(manifest, reader) -> list[Failure]:
         recipes = item.get("recipes")
         if isinstance(recipes, list):
             for path in recipes:
-                if not isinstance(path, str) or reader.read_bytes(path) is None:
+                content = reader.read_bytes(path) if isinstance(path, str) else None
+                if content is None:
                     failures.append(Failure("missing-file", f"template recipe not found: {path}"))
+                    continue
+                if allowed_roles is not None:
+                    failures.extend(_validate_recipe_roles(
+                        template_id, path, content, allowed_roles))
         thumbs = item.get("thumbs")
         if isinstance(thumbs, dict):
             for label, path in thumbs.items():
@@ -789,6 +814,46 @@ def _validate_presentation_templates(manifest, reader) -> list[Failure]:
         guidance = item.get("guidance")
         if isinstance(guidance, str) and reader.read_bytes(guidance) is None:
             failures.append(Failure("missing-file", f"template guidance not found: {guidance}"))
+        fonts = item.get("fonts")
+        if fonts is not None:
+            if not isinstance(fonts, dict) or not fonts:
+                failures.append(Failure(
+                    "bad-schema", "presentation template fonts must be a non-empty object"))
+            else:
+                for font in fonts.values():
+                    if (not isinstance(font, str)
+                            or font.casefold() not in WINDOWS_OFFICE_FONTS):
+                        failures.append(Failure(
+                            "bad-schema",
+                            f"template {template_id!r} font {font!r} is not in the "
+                            "Windows/Office allow-list"))
+    return failures
+
+
+def _validate_recipe_roles(template_id: str, path: str, content: bytes,
+                           allowed_roles: set[str]) -> list[Failure]:
+    """A recipe may name only roles its template declares."""
+    try:
+        recipe = json.loads(content.decode("utf-8-sig"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return [Failure("bad-json", f"template recipe {path} is not valid JSON: {exc}")]
+    if not isinstance(recipe, dict):
+        return [Failure("bad-json", f"template recipe {path} must be a JSON object")]
+    slides = recipe.get("slides")
+    if not isinstance(slides, list):
+        return [Failure("bad-schema", f"template recipe {path} slides must be an array")]
+    failures = []
+    for index, slide in enumerate(slides, start=1):
+        if not isinstance(slide, dict):
+            failures.append(Failure(
+                "bad-schema", f"template recipe {path} slide {index} must be an object"))
+            continue
+        role = slide.get("role")
+        if role not in allowed_roles:
+            failures.append(Failure(
+                "bad-schema",
+                f"template {template_id!r} recipe {path} uses role {role!r}, "
+                "which the template does not declare"))
     return failures
 
 

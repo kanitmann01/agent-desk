@@ -20,15 +20,19 @@ def _printed(capsys):
     return json.loads(capsys.readouterr().out)
 
 
-def test_list_prints_the_installed_template(capsys):
+def test_list_prints_every_installed_template_and_its_tools(capsys):
     assert main(["list"]) == 0
     result = _printed(capsys)
-    assert [row["id"] for row in result["templates"]] == ["starter"]
-    assert "qbr" in result["templates"][0]["recipes"]
-    assert result["templates"][0]["tools"] == [
-        "presentation_outline", "presentation_create",
-        "presentation_inspect", "presentation_render",
+    assert [row["id"] for row in result["templates"]] == [
+        "executive", "minimal", "starter", "working",
     ]
+    starter = next(row for row in result["templates"] if row["id"] == "starter")
+    assert "qbr" in starter["recipes"]
+    for row in result["templates"]:
+        assert row["tools"] == [
+            "presentation_outline", "presentation_create",
+            "presentation_inspect", "presentation_render",
+        ], row["id"]
 
 
 def test_outline_prints_slides(capsys):

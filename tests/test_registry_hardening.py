@@ -183,7 +183,10 @@ def test_registry_root_document_is_seeded():
     index = load_index(raw)
     assert index is not None
     ids = {entry.id for entry in index.plugins}
-    assert ids == {"excel-report", "competitor-watch", "presentation-starter"}
+    assert ids == {
+        "excel-report", "competitor-watch", "presentation-starter",
+        "presentation-templates",
+    }
     from nexuusbot.registry.install import tree_digest
     for entry in index.plugins:
         release = entry.release_for(entry.latest)

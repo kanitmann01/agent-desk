@@ -1,0 +1,349 @@
+{
+  "id": "minimal-dark",
+  "name": "Minimal",
+  "sections": [],
+  "slides": [
+    {
+      "role": "title",
+      "layout": "Title Slide",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "subtitle": {
+          "region": [
+            0.7,
+            4.0,
+            11.9,
+            0.8
+          ],
+          "ink": "A39C92",
+          "pt": 18
+        }
+      }
+    },
+    {
+      "role": "agenda",
+      "layout": "Agenda",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "body": {
+          "region": [
+            0.9,
+            1.8,
+            11.5,
+            4.5
+          ],
+          "minPt": 18
+        }
+      }
+    },
+    {
+      "role": "section",
+      "layout": "Divider",
+      "slots": {
+        "title": {
+          "maxChars": 40
+        },
+        "num": {
+          "region": [
+            0.7,
+            1.2,
+            11.9,
+            2.4
+          ],
+          "ink": "D89A78",
+          "pt": 96,
+          "font": "Segoe UI Light"
+        }
+      }
+    },
+    {
+      "role": "bullets",
+      "layout": "Bullets",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "body": {
+          "region": [
+            0.9,
+            1.8,
+            11.5,
+            4.5
+          ],
+          "minPt": 18
+        }
+      }
+    },
+    {
+      "role": "columns",
+      "layout": "Columns",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "columns": {
+          "region": [
+            0.9,
+            1.9,
+            11.5,
+            4.4
+          ],
+          "headingInk": "F5F2ED",
+          "pointInk": "F5F2ED",
+          "headingPt": 18,
+          "pointPt": 18
+        }
+      }
+    },
+    {
+      "role": "comparison",
+      "layout": "Comparison",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "table": {
+          "region": [
+            0.9,
+            1.7,
+            11.5,
+            4.6
+          ],
+          "headerFill": "D89A78",
+          "headerInk": "141210",
+          "cellInk": "F5F2ED",
+          "headerPt": 14,
+          "cellPt": 14
+        },
+        "takeaway": {
+          "region": [
+            0.9,
+            6.45,
+            11.5,
+            0.45
+          ],
+          "ink": "F5F2ED",
+          "pt": 18
+        }
+      }
+    },
+    {
+      "role": "table",
+      "layout": "Table",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "table": {
+          "region": [
+            0.9,
+            1.7,
+            11.5,
+            4.6
+          ],
+          "headerFill": "D89A78",
+          "headerInk": "141210",
+          "cellInk": "F5F2ED",
+          "headerPt": 14,
+          "cellPt": 14
+        },
+        "takeaway": {
+          "region": [
+            0.9,
+            6.45,
+            11.5,
+            0.45
+          ],
+          "ink": "F5F2ED",
+          "pt": 18
+        }
+      }
+    },
+    {
+      "role": "metrics",
+      "layout": "Metrics",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "metrics": {
+          "region": [
+            0.9,
+            2.4,
+            11.5,
+            3.0
+          ],
+          "valueInk": "D89A78",
+          "labelInk": "F5F2ED",
+          "changeInk": "A39C92",
+          "valuePt": 36,
+          "labelPt": 16,
+          "changePt": 14,
+          "font": "Segoe UI"
+        }
+      }
+    },
+    {
+      "role": "bignum",
+      "layout": "Bignum",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "bignum": {
+          "region": [
+            0.9,
+            1.7,
+            11.5,
+            4.6
+          ],
+          "valueInk": "D89A78",
+          "labelInk": "A39C92",
+          "sentenceInk": "F5F2ED",
+          "valuePt": 72,
+          "labelPt": 18,
+          "sentencePt": 18,
+          "font": "Segoe UI Light"
+        },
+        "body": {
+          "region": [
+            2.15,
+            4.05,
+            9.0,
+            1.1
+          ],
+          "minPt": 18
+        }
+      }
+    },
+    {
+      "role": "bars",
+      "layout": "Bars",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "bars": {
+          "region": [
+            0.9,
+            1.9,
+            11.5,
+            4.4
+          ],
+          "barFill": "D89A78",
+          "axisFill": "A39C92",
+          "valueInk": "F5F2ED",
+          "labelInk": "A39C92",
+          "valuePt": 12,
+          "labelPt": 12,
+          "font": "Segoe UI"
+        }
+      }
+    },
+    {
+      "role": "timeline",
+      "layout": "Timeline",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "timeline": {
+          "region": [
+            0.9,
+            2.5,
+            11.5,
+            3.1
+          ],
+          "lineFill": "A39C92",
+          "tickFill": "D89A78",
+          "dateInk": "F5F2ED",
+          "textInk": "A39C92",
+          "datePt": 14,
+          "textPt": 14,
+          "font": "Segoe UI"
+        }
+      }
+    },
+    {
+      "role": "matrix",
+      "layout": "Matrix",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "matrix": {
+          "region": [
+            1.6,
+            1.9,
+            10.2,
+            4.1
+          ],
+          "axisFill": "A39C92",
+          "axisInk": "A39C92",
+          "itemInk": "F5F2ED",
+          "dotFill": "D89A78",
+          "axisPt": 16,
+          "itemPt": 14
+        }
+      }
+    },
+    {
+      "role": "quote",
+      "layout": "Quote",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "quote": {
+          "region": [
+            1.7,
+            2.0,
+            9.9,
+            2.9
+          ],
+          "ink": "F5F2ED",
+          "pt": 32,
+          "font": "Segoe UI Light",
+          "attrRegion": [
+            1.7,
+            5.2,
+            9.9,
+            0.5
+          ],
+          "attrInk": "D89A78",
+          "attrPt": 16
+        },
+        "body": {
+          "region": [
+            1.7,
+            2.0,
+            9.9,
+            2.9
+          ],
+          "minPt": 32
+        }
+      }
+    },
+    {
+      "role": "closing",
+      "layout": "Closing",
+      "fixed": true,
+      "slots": {
+        "asks": {
+          "region": [
+            2.9,
+            4.3,
+            7.5,
+            1.6
+          ],
+          "ink": "F5F2ED",
+          "pt": 18
+        }
+      }
+    }
+  ]
+}
