@@ -1,8 +1,7 @@
 // The face's background-pass activity (ticket 035-16): while a pass
-// holds the run slot, the dashboard reports a working mood with the
-// 'pass' source, and the report clears when the pass ends. The payload
-// carries the flag (agentLoop.running); this is the report that was
-// missing. Red first: nothing read the flag before this ticket.
+// holds the run slot, the shared shell reports a working mood with the
+// 'pass' source, and the report clears when the pass ends. The dashboard
+// carries the flag (agentLoop.running) into that shell.
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Dashboard from '../dashboard/Dashboard';
@@ -55,18 +54,14 @@ afterEach(() => {
 describe('the face reports a running pass', () => {
   it('reports a working activity with the pass source while a pass runs', () => {
     renderDashboard(true);
-    const passes = listFaceActivities().filter(
-      (entry) => entry.source === 'pass' && entry.label === 'Desk check running',
-    );
+    const passes = listFaceActivities().filter((entry) => entry.source === 'pass');
     expect(passes).toHaveLength(1);
     expect(passes[0].mood).toBe('working');
   });
 
   it('clears the pass activity when the pass ends', () => {
     renderDashboard(false);
-    const passes = listFaceActivities().filter(
-      (entry) => entry.source === 'pass' && entry.label === 'Desk check running',
-    );
+    const passes = listFaceActivities().filter((entry) => entry.source === 'pass');
     expect(passes).toHaveLength(0);
   });
 });

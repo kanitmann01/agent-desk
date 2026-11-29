@@ -100,16 +100,6 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
     label: 'The desk could not be reached',
     active: Boolean(pollNote),
   });
-  // A background pass running right now (ticket 035-16): the payload's
-  // running flag, the face's pass source, so the desk visibly works
-  // where the owner looks. The machinery is the store's own; this is
-  // the report that was missing.
-  useFaceActivity({
-    mood: 'working',
-    source: 'pass',
-    label: 'Desk check running',
-    active: Boolean(data.agentLoop?.running),
-  });
 
   // The Get started strip: "Not now" hides it for this sitting only (the
   // key lives in session storage), so the desk asks again tomorrow until
