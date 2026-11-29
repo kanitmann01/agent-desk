@@ -2,9 +2,10 @@
 
 Sample slides are removed with their notes, thumbnail, and any media
 nothing else uses. New slides reference the layout placeholders by
-index and type, and do not set their own colour, typeface, or
-background, so a dark layout stays dark and its art and footer stay
-put. A title-only layout gets a text box in the recipe's region.
+index and type, and carry the layout's explicit text ink while leaving
+typeface and background to the layout, so a dark layout stays dark and
+its art and footer stay put. A title-only layout gets a text box in the
+recipe's region.
 """
 
 from __future__ import annotations
@@ -995,7 +996,8 @@ def _shapes(layout_xml: bytes) -> list[dict]:
         if not ph:
             continue
         xfrm = re.search(r"<a:xfrm>.*?</a:xfrm>", block)
-        fill = re.search(r"<a:solidFill>.*?</a:solidFill>", block)
+        text_body = block.partition("<p:txBody>")[2]
+        fill = re.search(r"<a:solidFill>.*?</a:solidFill>", text_body)
         found.append({
             "ph": ph.group(0),
             "xfrm": xfrm.group(0) if xfrm else "",

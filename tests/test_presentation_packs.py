@@ -210,6 +210,8 @@ def test_the_starter_thumbnails_are_fresh_renders_not_drawn_stand_ins():
         thumb = (PACK / "thumbs" / f"{variant}.png").read_bytes()
         assert thumb != variant_thumb(variant), variant
         render = (renders / f"{variant}.png").read_bytes()
+        source_width, source_height = struct.unpack(">II", render[16:24])
+        assert (source_width, source_height) == (2000, 1125), variant
         assert thumb == thumbnail_from_render(render), variant
         width, height = struct.unpack(">II", thumb[16:24])
         assert (width, height) == (320, 180), variant
