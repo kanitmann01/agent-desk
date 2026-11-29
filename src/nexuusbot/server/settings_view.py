@@ -1516,7 +1516,7 @@ def render_settings_page(
             "suggest_headers_only", "plugin_instance_cap",
         )
     ) + _toggle_button(
-        "mail_feeder", settings_values["mail_feeder"],
+        "mail_feeder", settings_values.get("mail_feeder", False),
         label="Fetch Outlook alerts")
     recommendation_toggles = "".join(
         _toggle_button(key, settings_values[key]) for key in (
