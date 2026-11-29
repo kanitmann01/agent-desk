@@ -1,0 +1,18 @@
+Second run of tools/ci_local.py on the merged head repeated the same pytest flake:
+
+FAIL  pytest  parallel -n 8: 1 failed, 4206 passed, 4 skipped
+      tests/test_demo_readiness.py::test_the_walk_reports_every_check_and_the_metric
+
+The walk passed at once outside the gate's xdist run with the same pinned
+environment:
+
+  AGENTDESK_DATA=<fresh> AGENTDESK_LLM_BASE= AGENTDESK_LLM_KEY= \
+  AGENTDESK_LLM_MODEL= AGENTDESK_REGISTRY= AGENTDESK_CALENDAR_FILE= \
+  python -m pytest tests -q --no-header -n 8
+  4207 passed, 4 skipped, 13 warnings in 115.45s
+
+A stale `agentdesk-ready-*` folder from the first failed run was present and
+removed before the next run. That next run passed pytest (4207 passed,
+4 skipped) but flaked one frontend test; that failure is recorded in
+ci-local-merged-frontend-flake.txt. The following run was green end to end
+and its tail is in ci-local.txt.
