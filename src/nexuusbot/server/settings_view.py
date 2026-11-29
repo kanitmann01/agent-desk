@@ -22,25 +22,19 @@ from nexuusbot.keys.store import mask_key
 from nexuusbot.repetition.skills import render_skill_md
 from nexuusbot.server import audit_view
 from nexuusbot.server.pages import page_shell, status_line
+from nexuusbot.server.settings_kit import (
+    SETTINGS_SECTIONS,
+    TOGGLE_LABELS,
+    settings_bar,
+    settings_card,
+    settings_links,
+    settings_table,
+    toggle_row,
+)
 
-_LABELS = {
-    "excel_enabled": "Sales workbook watching",
-    "calendar_enabled": "Calendar reading",
-    "endpoint_enabled": "AI calls (assistant and research)",
-    "quiet_hours": "Quiet hours (18:00-08:00)",
-    "daily_cap": "Notifications per day",
-    "mail_enabled": "Mail digest (headers only)",
-    "sample_data": "Sample data",
-    "semantic_memory": "Semantic memory (embeddings)",
-    "suggest_headers_only": "Suggest columns from headers only",
-    "plugin_instance_cap": "Plugin instances per plugin",
-    "recommendations": "Recommendations",
-    "recommend_deadlines": "Deadline recommendations",
-    "recommend_meetings": "Meeting prep recommendations",
-    "recommend_horizon_days": "Look ahead",
-    "recommend_model_rank": "Rank with my AI",
-    "recommend_threshold": "Rank at or above",
-}
+# The toggle row and its label registry live in the settings kit; the
+# view keeps the historical name, which some tests read.
+_LABELS = TOGGLE_LABELS
 
 ENDPOINT_HINT = (
     "<p>Endpoints and their keys are named connections now: configure "
@@ -125,39 +119,6 @@ def _endpoint_form(status: dict) -> str:
         "<p class='empty'>How long presentation calls wait before the desk "
         "gives up, from 5 to 300 seconds; every other call keeps the "
         "10 second cap.</p>"
-    )
-
-
-def _toggle_button(key: str, value, label: str | None = None,
-                   section: str = "advanced") -> str:
-    """One settings row: its label and a switch showing the current value.
-
-    daily_cap is shown as a named level, plugin_instance_cap as a plain count, and every
-    other key as On or Off, so the button text reads as the state the next click
-    changes. The switch is a plain form post, so it works with no script; with the
-    script the same form keeps the page and shows its busy state. data-setting names
-    the key the client posts back, and return_to lands the no-script post on the
-    section that holds it.
-    """
-    label = label or _LABELS.get(key, key)
-    if key == "daily_cap":
-        shown = {3: "3 (normal)", 1: "1 (quiet)", 0: "0 (inbox only)"}[value]
-        state = shown
-    elif key == "plugin_instance_cap":
-        state = str(value)
-    elif key == "recommend_horizon_days":
-        state = f"{value} days"
-    elif key == "recommend_threshold":
-        state = f"{value} or higher"
-    else:
-        state = "On" if value else "Off"
-    return (
-        f"<div class='setting-row'><span>{label}</span>"
-        "<form method='post' action='/settings/toggle' class='setting-form'>"
-        f"<input type='hidden' name='key' value='{key}'>"
-        f"<input type='hidden' name='return_to' value='/settings#{section}'>"
-        f"<button class='btn btn-secondary' type='submit' data-setting='{key}'>{state}</button>"
-        "</form></div>"
     )
 
 
@@ -291,9 +252,7 @@ def _preferences_section(document: dict, notice: str = "") -> str:
         if notice
         else "<div class='alert' id='preferences-note' hidden></div>"
     )
-    return f"""<section class='card settings-card' id='preferences'>
-<div class='w-head'><h2>What the desk knows about you</h2><span class='stamp'>{stamp}</span></div>
-<p>These six are the only preferences the desk uses. You state them here,
+    body = f"""<p>These six are the only preferences the desk uses. You state them here,
 and it never infers them from what you open, select or reply to. A saved
 value applies from the next dashboard read.</p>
 <form method='post' action='/settings/preferences' class='cardform' id='preferences-form'>
@@ -308,8 +267,9 @@ value applies from the next dashboard read.</p>
 </form>
 {note}
 <p class='empty'>A value the desk cannot accept leaves every stored
-preference as it was, and the reason appears above in the server's words.</p>
-</section>"""
+preference as it was, and the reason appears above in the server's words.</p>"""
+    return settings_card("preferences", "What the desk knows about you",
+                         stamp, body)
 
 
 def _learned_section(document: dict | None, settings_values: dict) -> str:
@@ -359,14 +319,13 @@ def _learned_section(document: dict | None, settings_values: dict) -> str:
             "<p class='empty'>Nothing learned yet. The desk learns from "
             "what you ask it; nothing here is guessed.</p>"
         )
-    return f"""<section class='card settings-card' id='learned'>
-<div class='w-head'><h2>What the desk learned about you</h2><span class='stamp'>{len(rows)} LEARNED</span></div>
-<p>The desk learns only from what you ask it: a topic shows up here when
+    body = f"""<p>The desk learns only from what you ask it: a topic shows up here when
 several of your questions named the same thing, and a line only when a
 review of your recent asks cites them. Each line lists where it came
 from, and removing one keeps it from coming back.</p>
-{learned_html}
-</section>"""
+{learned_html}"""
+    return settings_card("learned", "What the desk learned about you",
+                         f"{len(rows)} LEARNED", body)
 
 
 def _record_card(audit_entries: list[dict], audit_total: int) -> str:
@@ -386,31 +345,23 @@ def _record_card(audit_entries: list[dict], audit_total: int) -> str:
             f"<td class='mono'>{html.escape(str(e.get('status', 'ok')))}</td></tr>"
             for e in audit_entries[:5]
         )
-        recent = (
-            "<div class='table-scroll'><table class='rows'>"
-            "<thead><tr><th scope='col'>When</th>"
-            "<th scope='col'>Kind</th><th scope='col'>Action</th>"
-            "<th scope='col'>Status</th></tr></thead>"
-            f"<tbody>{rows}</tbody></table></div>"
-        )
+        recent = settings_table(("When", "Kind", "Action", "Status"), rows)
     else:
         recent = (
             "<p class='empty'>No actions recorded yet. The first one lands "
             "here and on the trail.</p>"
         )
-    return f"""<section class='card settings-card' id='record'>
-<div class='w-head'><h2>Record</h2><span class='stamp'>{stamp}</span></div>
-<p>One trail for the whole desk. Every inbox decision, model call, file
+    links = settings_links(
+        "<a class='btn btn-secondary' href=\"/settings/activity\">Open the activity trail</a>\n"
+        "<a class='btn btn-secondary' href=\"/capabilities\">Computer check (for IT)</a>\n"
+        "<a class='btn btn-secondary' href=\"/audit/export.csv\">Export as CSV</a>")
+    body = f"""<p>One trail for the whole desk. Every inbox decision, model call, file
 read, plugin change, registry write, settings save and peer request is
 recorded with its time and status, and nothing here can be edited.</p>
 <h3>Review</h3>
-<div class='settings-links'>
-<a class='btn btn-secondary' href="/settings/activity">Open the activity trail</a>
-<a class='btn btn-secondary' href="/capabilities">Computer check (for IT)</a>
-<a class='btn btn-secondary' href="/audit/export.csv">Export as CSV</a>
-</div>
-{recent}
-</section>"""
+{links}
+{recent}"""
+    return settings_card("record", "Record", stamp, body)
 
 
 def _agent_section(settings_values: dict, agent_loop: dict | None) -> str:
@@ -447,10 +398,8 @@ def _agent_section(settings_values: dict, agent_loop: dict | None) -> str:
                        "now.</p>")
     steps = loop.get("lastSteps") or []
     steps_html = _agent_steps_table(steps) if steps else ""
-    return f"""<section class='card settings-card' id='agent'>
-<div class='w-head'><h2>Agent</h2><span class='stamp'>{stamp}</span></div>
-<div class='settings-block'>
-{_toggle_button("autonomy", on, label="Act on its own")}
+    body = f"""<div class='settings-block'>
+{toggle_row("autonomy", on, label="Act on its own")}
 <div class='setting-row'><span>Check every</span>
 <form method='post' action='/settings/toggle' class='setting-form'>
 <input type='hidden' name='key' value='agent_loop_minutes'>
@@ -467,8 +416,8 @@ def _agent_section(settings_values: dict, agent_loop: dict | None) -> str:
 <p class='empty'>On by default: the desk acts on its own, and every change it
 makes by itself is recorded on <a href="/settings/activity">Activity</a> with
 an Undo button. It still asks first before sending email or messages,
-deleting your data, uninstalling a plugin, or installing a new plugin.</p>
-</section>"""
+deleting your data, uninstalling a plugin, or installing a new plugin.</p>"""
+    return settings_card("agent", "Agent", stamp, body)
 
 
 # The Check every cycle's button words, keyed by the setting's minutes.
@@ -489,10 +438,7 @@ def _agent_steps_table(steps: list[dict]) -> str:
         f"<td>{html.escape(str(step.get('note', '')))}</td></tr>"
         for step in steps
     )
-    return ("<div class='table-scroll'><table class='rows'>"
-            "<thead><tr><th scope='col'>Step</th>"
-            "<th scope='col'>Ok</th><th scope='col'>ms</th>"
-            f"<th scope='col'>Note</th></tr></thead><tbody>{rows}</tbody></table></div>")
+    return settings_table(("Step", "Ok", "ms", "Note"), rows)
 
 
 def _job_choices(connections: list[dict], selected: str) -> str:
@@ -597,16 +543,14 @@ def _jobs_section(bindings: list[dict] | None,
                     " research on a different key.")
     else:
         serves = "No AI key is saved yet. Add one above first."
-    return f"""<section class='card settings-card' id='jobs'>
-<div class='w-head'><h2>What uses your AI</h2></div>
-<p>{serves}</p>
+    body_html = f"""<p>{serves}</p>
 <details class='settings-disclosure'><summary>Use a different model for one of these</summary>
 <p class='empty'>Each model field is picked from the cached lists or typed.
 A blank model uses the model saved with that AI. Leave "Same as everything
 else" to use the AI that serves the rest.</p>
 {body}
-</details>
-</section>"""
+</details>"""
+    return settings_card("jobs", "What uses your AI", "", body_html)
 
 
 def joined_job_labels(jobs: list[str]) -> str:
@@ -710,14 +654,9 @@ def _connection_rows(connections: list[dict]) -> str:
             "<button class='btn btn-secondary' type='submit'>Delete</button></form></td>"
             "</tr>"
         )
-    return (
-        "<div class='table-scroll'><table class='rows'>"
-        "<thead><tr><th scope='col'>Connection</th>"
-        "<th scope='col'>Preset</th><th scope='col'>Key</th>"
-        "<th scope='col'>Base URL</th><th scope='col'>Status</th>"
-        "<th scope='col'>Actions</th></tr></thead>"
-        f"<tbody>{''.join(rows)}</tbody></table></div>"
-    )
+    return settings_table(
+        ("Connection", "Preset", "Key", "Base URL", "Status", "Actions"),
+        "".join(rows))
 
 
 def _provider_select(selected: str) -> str:
@@ -776,7 +715,7 @@ def _console_links() -> str:
     return (
         "<details class='console-links'>"
         "<summary>Where to get a key</summary>"
-        f"<div class='settings-links'>{links}</div>"
+        f"{settings_links(links)}"
         "</details>"
     )
 
@@ -984,13 +923,10 @@ key to a file. Local servers (Ollama, LM Studio, vLLM) need no key.</p>
 {_console_links()}"""
         stamp = f"{len(connections)} SAVED" if connections else "NONE SAVED"
         body = notice_block + keychain_block + listing + form
-    return f"""<section class='card settings-card' id='connections'>
-<div class='w-head'><h2>Your AI</h2><span class='stamp'>{stamp}</span></div>
-<p>Pick who you have a key from, paste the key and save. One saved AI
+    intro = """<p>Pick who you have a key from, paste the key and save. One saved AI
 answers everything; add a second only if you want a different one for
-something.</p>
-{body}
-</section>"""
+something.</p>"""
+    return settings_card("connections", "Your AI", stamp, f"{intro}\n{body}")
 
 
 def _finding_action(finding: dict) -> str:
@@ -1058,9 +994,7 @@ def _update_section(values: dict, update: dict) -> str:
         "rolled-back": "The last version went back to the one before it.",
         "channel-unreadable": "The update share couldn't be read.",
     }.get(last_result, "Nothing staged.")
-    return f"""<section class='card settings-card' id='updates'>
-<div class='w-head'><h2>Updates</h2><span class='stamp'>{html.escape(last_result.upper())}</span></div>
-<p>Updates come from a folder that IT publishes to. The desk reads only
+    body = f"""<p>Updates come from a folder that IT publishes to. The desk reads only
 that folder, checks every file against the manifest, and never installs a
 version that fails its own check. It never restarts by itself.</p>
 <form method='post' action='/settings/update/channel' class='cardform'>
@@ -1069,8 +1003,8 @@ version that fails its own check. It never restarts by itself.</p>
 <button class='btn btn-secondary' type='submit'>Save folder</button>
 </form>
 <div class='settings-block'>
-{_toggle_button("auto_update", auto, "Install updates")}
-{_toggle_button("auto_update_plugins", bool(values.get("auto_update_plugins")), "Update plugins too")}
+{toggle_row("auto_update", auto, "Install updates")}
+{toggle_row("auto_update_plugins", bool(values.get("auto_update_plugins")), "Update plugins too")}
 </div>
 <p class='empty'>Off until IT approves. When on, the desk installs only
 versions that pass their check, and keeps the previous version. Plugin
@@ -1083,8 +1017,9 @@ Last check <span class='mono'>{html.escape(checked)}</span>. {html.escape(result
  data-wait-label='Checking the update share...' data-busy='Checking...'>
 <input type='hidden' name='return_to' value='/settings#updates'>
 <button class='btn btn-secondary' type='submit'>Check now</button>
-</form>
-</section>"""
+</form>"""
+    return settings_card("updates", "Updates",
+                         html.escape(last_result.upper()), body)
 
 
 def _desk_check_section(desk_check: dict | None) -> str:
@@ -1118,26 +1053,13 @@ def _desk_check_section(desk_check: dict | None) -> str:
         findings_html = f"<ul class='findings'>{rows}</ul>"
     else:
         findings_html = "<p class='empty'>Everything the desk checks is fine.</p>"
-    return f"""<section class='card settings-card' id='desk-check'>
-<div class='w-head'><h2>Desk check</h2><span class='stamp'>{stamp}</span></div>
-<p class='empty'>{last_run}</p>
-{findings_html}
-</section>"""
+    body = f"<p class='empty'>{last_run}</p>\n{findings_html}"
+    return settings_card("desk-check", "Desk check", stamp, body)
 
 
-# The six Settings sections in bar order (spec 022). The key is the
-# wrapper's data-settings-section and, where no card inside needs that id,
-# the wrapper's own id; the address is what the bar links to. Preferences
-# links to its card's own anchor, because a section and its card cannot
-# share one id. Activity is the existing page of the same name.
-SETTINGS_SECTIONS = (
-    ("ai", "Your AI", "#ai"),
-    ("tools", "Your tools", "#tools"),
-    ("memory", "Memory", "#memory"),
-    ("preferences", "Preferences", "#preferences"),
-    ("activity", "Activity", "/settings/activity"),
-    ("advanced", "Advanced", "#advanced"),
-)
+# The six Settings sections live in the settings kit (one home with the
+# bar that renders them). The wrapper's key is the data-settings-section
+# and, where no card inside needs that id, the wrapper's own id.
 _SECTION_TITLES = {key: title for key, title, _href in SETTINGS_SECTIONS}
 
 
@@ -1155,14 +1077,6 @@ def _settings_section(key: str, cards_html: str) -> str:
     return (f"<div class='settings-section' data-settings-section='{key}'{wrapper_id}>"
             f"<p class='settings-section-title'>{_SECTION_TITLES[key]}</p>"
             f"{cards_html}</div>")
-
-
-def _settings_bar() -> str:
-    """The section bar: six entries, one address each (Activity is a page)."""
-    links = "".join(
-        f"<a href='{href}'>{title}</a>" for _key, title, href in SETTINGS_SECTIONS)
-    return ("<nav class='settings-bar' data-settings-bar"
-            " aria-label='Settings sections'>" + links + "</nav>")
 
 
 def _tools_section(excel_status: dict | None, calendar_status: dict | None,
@@ -1204,10 +1118,8 @@ def _tools_section(excel_status: dict | None, calendar_status: dict | None,
     folder = html.escape(mail_folder, quote=True)
     mail_state = ("On. Only the headers of the .eml files in the folder are read."
                   if mail_on else "Off. Nothing is read.")
-    mail_switch = _toggle_button("mail_enabled", mail_on, section="tools")
-    return f"""<section class='card settings-card' id='sources'>
-<div class='w-head'><h2>Workbook, calendar and mail</h2></div>
-<div class='settings-block'>
+    mail_switch = toggle_row("mail_enabled", mail_on, section="tools")
+    body = f"""<div class='settings-block'>
 <div class='setting-row'><span>Workbook<br><span class='empty'>{workbook_state}</span></span>
 <button class='btn btn-secondary needs-script' data-pick type='button'>{workbook_verb}</button></div>
 <div class='setting-row'><span>Calendar<br><span class='empty'>{calendar_state}</span></span>
@@ -1238,8 +1150,8 @@ address inside the From header), so threads you already answered stop
 producing follow-up cards. With no address set, self-detection is simply
 off: the digest works, follow-up cards are not filed.</p>
 </details>
-{_outlook_alerts_section(values, mail_fetch)}
-</section>"""
+{_outlook_alerts_section(values, mail_fetch)}"""
+    return settings_card("sources", "Workbook, calendar and mail", "", body)
 
 
 def _memory_card(settings_values: dict) -> str:
@@ -1252,16 +1164,16 @@ def _memory_card(settings_values: dict) -> str:
     """
     values = settings_values or {}
     switches = "".join(
-        _toggle_button(key, values.get(key), label, section="memory")
+        toggle_row(key, values.get(key), label, section="memory")
         for key, label in (
             ("memory_auto_approve", "Learn automatically"),
             ("memory_capture_assistant", "Learn from Assistant conversations"),
             ("memory_capture_research", "Learn from Research questions"),
         )
     )
-    return f"""<section class='card settings-card' id='memory-settings'>
-<div class='w-head'><h2>Memory</h2><span class='stamp'>ON THIS COMPUTER</span></div>
-<p>{PRODUCT_NAME} remembers facts about you and your work, such as who owns a
+    links = settings_links(
+        "<a class='btn btn-secondary' href='/memory'>Open the Memory page</a>")
+    body = f"""<p>{PRODUCT_NAME} remembers facts about you and your work, such as who owns a
 renewal or when a deadline falls, and uses them when you ask a question.
 It learns as you work: from what you tell the Assistant and from what you
 ask in Research, and only while the switches below are on. Everything it
@@ -1272,15 +1184,13 @@ forget any of it.</p>
 </div>
 <p class='empty'>With Learn automatically on, a fact is saved as soon as the
 desk notices it. Off, it waits for you in the inbox.</p>
-<div class='settings-links'>
-<a class='btn btn-secondary' href='/memory'>Open the Memory page</a>
-</div>
+{links}
 <form method='post' action='/memory/forget-all' class='cardform'>
 <button class='btn btn-secondary' type='submit'>Forget everything</button>
 </form>
 <p class='empty'>Forgetting cannot be undone, so the desk asks you to confirm
-on the Memory page first.</p>
-</section>"""
+on the Memory page first.</p>"""
+    return settings_card("memory-settings", "Memory", "ON THIS COMPUTER", body)
 
 
 def _outlook_alerts_section(settings_values: dict, mail_fetch: dict | None) -> str:
@@ -1351,7 +1261,7 @@ above, and drops any preview. Turning alerts on also turns the mail
 digest on, because the alerts land in that same folder. The manual .eml
 folder stays the history source.</p>
 <div class='settings-block'>
-{_toggle_button("mail_feeder", on, label="Fetch Outlook alerts", section="tools")}
+{toggle_row("mail_feeder", on, label="Fetch Outlook alerts", section="tools")}
 </div>
 {state}{manual}
 <form method="post" action="/settings/mail/fetch-now" class="cardform"
@@ -1510,21 +1420,21 @@ def render_settings_page(
     # The everyday switches a person rarely needs. The six recommendation
     # switches are rendered here once (spec 022).
     desk_toggles = "".join(
-        _toggle_button(key, settings_values[key]) for key in (
+        toggle_row(key, settings_values[key]) for key in (
             "excel_enabled", "calendar_enabled", "endpoint_enabled",
             "quiet_hours", "daily_cap", "sample_data", "semantic_memory",
             "suggest_headers_only", "plugin_instance_cap",
         )
     )
     recommendation_toggles = "".join(
-        _toggle_button(key, settings_values[key]) for key in (
+        toggle_row(key, settings_values[key]) for key in (
             "recommendations", "recommend_deadlines", "recommend_meetings",
             "recommend_horizon_days", "recommend_model_rank",
             "recommend_threshold",
         )
     )
     learning_toggles = "".join(
-        _toggle_button(key, settings_values.get(key), label)
+        toggle_row(key, settings_values.get(key), label)
         for key, label in (
             ("learn_topics", "Learn focus topics from repeated asks"),
             ("learn_profile", "Learn lines about you from your recent asks"),
@@ -1538,15 +1448,11 @@ def render_settings_page(
     tools_html = _tools_section(excel_status, calendar_status, settings_values,
                                 mail_folder, mail_self_address, mail_fetch)
     memory_html = _memory_card(settings_values) + _learned_section(learned, settings_values)
-    preferences_html = _preferences_section(preferences, preference_notice) + f"""<section class='card settings-card' id='appearance'>
-<div class='w-head'><h2>Appearance</h2><span class='stamp'>THIS BROWSER</span></div>
-{_theme_tiles()}
-<p class='empty'>The theme is kept in this browser and applies to every page of the desk.</p>
-</section>"""
-    advanced_html = f"""<p class='empty' id='settings-advanced'>The defaults are right for most people. Change these only if you know why.</p>
-<section class='card settings-card' id='desk'>
-<div class='w-head'><h2>Desk</h2><span class='stamp'>{desk_stamp}</span></div>
-<div class='settings-block'>
+    preferences_html = _preferences_section(preferences, preference_notice) + settings_card(
+        "appearance", "Appearance", "THIS BROWSER",
+        f"""{_theme_tiles()}
+<p class='empty'>The theme is kept in this browser and applies to every page of the desk.</p>""")
+    desk_body = f"""<div class='settings-block'>
 {desk_toggles}
 </div>
 <p class='empty'>Sample data fills a fresh desk with labelled example cards
@@ -1569,8 +1475,38 @@ morning.</p>
 </div>
 <p class='empty'>These two shape what the desk learns from your questions
 over time (topics and short lines about you), shown in the Memory
-section. Facts themselves have their own switches on the Memory card.</p>
-</section>
+section. Facts themselves have their own switches on the Memory card.</p>"""
+    endpoint_body = f"""<form method='post' action='/settings/endpoint/save' class='cardform'>
+<label class='empty' for='presentation-timeout'>Presentation timeout (seconds)</label>
+<input id='presentation-timeout' type='text' name='presentationTimeout' value='{_esc_timeout(endpoint_status)}' placeholder='30' autocomplete='off'>
+<button class='btn btn-secondary' type='submit'>Save timeout</button>
+</form>
+<p class='empty'>How long presentation calls wait before the desk gives
+up, from 5 to 300 seconds; every other call keeps the 10 second cap.</p>"""
+    registry_body = f"""<p>The plugin registry is a local git checkout of the internal registry
+repository. Installs are pinned by content hash and verified with the
+same validator the registry's CI runs before anything executes. The
+path is read from this setting first, then the AGENTDESK_REGISTRY
+environment variable, then the app's own checkout.</p>
+{_registry_section(registry)}"""
+    machine_body = _extra_hosts_section(extra_hosts, server_port)
+    skills_body = f"""<p>A skill is a saved ask: one click re-runs it. Skills the desk made
+itself can be improved from feedback and are curated weekly; pinning one
+keeps it out of both. Skills you made are never touched by either.</p>
+<div class='settings-block'>
+{toggle_row("skills_auto_create", settings_values.get("skills_auto_create", True), label="Skills: create from repeated asks")}
+{toggle_row("skills_auto_refine", settings_values.get("skills_auto_refine", True), label="Skills: improve from feedback")}
+{toggle_row("skills_curator", settings_values.get("skills_curator", True), label="Skills: weekly curator")}
+{toggle_row("plugins_auto_create", settings_values.get("plugins_auto_create", True), label="Plugins: create from repeated asks")}
+</div>
+<p class='empty'>{curator_line}</p>
+{skills_html}"""
+    questions_body = f"""<p>Only what you typed into research and the assistant. No keystrokes, no
+screen, and this list is yours. The full trail is on
+<a href="/settings/activity">Activity</a>.</p>
+{questions}"""
+    advanced_html = f"""<p class='empty' id='settings-advanced'>The defaults are right for most people. Change these only if you know why.</p>
+{settings_card("desk", "Desk", desk_stamp, desk_body)}
 
 {_agent_section(settings_values, agent_loop)}
 
@@ -1578,56 +1514,17 @@ section. Facts themselves have their own switches on the Memory card.</p>
 
 {_update_section(settings_values, update or {})}
 
-<section class='card settings-card' id='endpoint'>
-<div class='w-head'><h2>Presentation timeout</h2></div>
-<form method='post' action='/settings/endpoint/save' class='cardform'>
-<label class='empty' for='presentation-timeout'>Presentation timeout (seconds)</label>
-<input id='presentation-timeout' type='text' name='presentationTimeout' value='{_esc_timeout(endpoint_status)}' placeholder='30' autocomplete='off'>
-<button class='btn btn-secondary' type='submit'>Save timeout</button>
-</form>
-<p class='empty'>How long presentation calls wait before the desk gives
-up, from 5 to 300 seconds; every other call keeps the 10 second cap.</p>
-</section>
+{settings_card("endpoint", "Presentation timeout", "", endpoint_body)}
 
-<section class='card settings-card' id='registry'>
-<div class='w-head'><h2>Plugin registry</h2><span class='stamp'>{registry_stamp}</span></div>
-<p>The plugin registry is a local git checkout of the internal registry
-repository. Installs are pinned by content hash and verified with the
-same validator the registry's CI runs before anything executes. The
-path is read from this setting first, then the AGENTDESK_REGISTRY
-environment variable, then the app's own checkout.</p>
-{_registry_section(registry)}
-</section>
+{settings_card("registry", "Plugin registry", registry_stamp, registry_body)}
 
-<section class='card settings-card' id='machine'>
-<div class='w-head'><h2>Where the app opens</h2><span class='stamp'>LOOPBACK :{server_port}</span></div>
-{_extra_hosts_section(extra_hosts, server_port)}
-</section>
+{settings_card("machine", "Where the app opens", f"LOOPBACK :{server_port}", machine_body)}
 
 {_record_card(audit_entries, audit_total)}
 
-<section class='card settings-card' id='skills'>
-<div class='w-head'><h2>Skills</h2><span class='stamp'>{skills_stamp}</span></div>
-<p>A skill is a saved ask: one click re-runs it. Skills the desk made
-itself can be improved from feedback and are curated weekly; pinning one
-keeps it out of both. Skills you made are never touched by either.</p>
-<div class='settings-block'>
-{_toggle_button("skills_auto_create", settings_values.get("skills_auto_create", True), label="Skills: create from repeated asks")}
-{_toggle_button("skills_auto_refine", settings_values.get("skills_auto_refine", True), label="Skills: improve from feedback")}
-{_toggle_button("skills_curator", settings_values.get("skills_curator", True), label="Skills: weekly curator")}
-{_toggle_button("plugins_auto_create", settings_values.get("plugins_auto_create", True), label="Plugins: create from repeated asks")}
-</div>
-<p class='empty'>{curator_line}</p>
-{skills_html}
-</section>
+{settings_card("skills", "Skills", skills_stamp, skills_body)}
 
-<section class='card settings-card' id='questions'>
-<div class='w-head'><h2>Activity log</h2><span class='stamp'>LOCAL ONLY</span></div>
-<p>Only what you typed into research and the assistant. No keystrokes, no
-screen, and this list is yours. The full trail is on
-<a href="/settings/activity">Activity</a>.</p>
-{questions}
-</section>"""
+{settings_card("questions", "Activity log", "LOCAL ONLY", questions_body)}"""
     content = f"""<h1>Settings</h1>
 {status_line(notice, notice_kind)}
 <p>Everything this desk does, set from one page. Your AI comes first; the
@@ -1635,7 +1532,7 @@ rest is grouped, so nothing you need every day sits under a switch you
 will touch once. A card's stamp is its live state on this machine, read
 when the page rendered, and a setting you have never touched is the right
 setting.</p>
-{_settings_bar()}
+{settings_bar()}
 <div class='settings-stack'>
 {_settings_section('ai', ai_html)}
 {_settings_section('tools', tools_html)}

@@ -1,0 +1,7 @@
+035-8 settings kit: targeted test families, 2026-11-29
+Command: python -m pytest tests/test_settings_kit.py tests/test_activity_page.py tests/test_server_settings_sections.py tests/test_server_settings_api.py tests/test_route_table.py tests/test_ui_text_fit.py tests/test_insight_settings.py tests/test_server_product_name.py -q
+
+........................................................................ [ 41%]
+........................................................................ [ 83%]
+.............................                                            [100%]
+173 passed in 42.59s
