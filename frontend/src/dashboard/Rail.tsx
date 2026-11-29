@@ -6,7 +6,9 @@
 // the peers page (GET /peers). Drawn as the system's full-height
 // Input Well column;
 // the brand is plain text in the ink. Each entry's label rides in a
-// .rail-label span so collapse can drop the words and keep the marks.
+// .rail-label span so collapse can drop the words and keep the marks,
+// and each entry carries its own two-letter mark (RAIL_MARKS, the same
+// table the server rail renders) so no two collapsed entries read alike.
 // The collapsed state persists in localStorage and mirrors the
 // server-rendered pages' toggle (key: agentdesk.railCollapsed).
 import { useEffect, useState } from 'react';
@@ -20,6 +22,23 @@ interface RailProps {
 }
 
 const RAIL_KEY = 'agentdesk.railCollapsed';
+
+// The collapsed mark per entry: two letters of the entry's own word, no
+// two alike, so the narrow rail still reads as language instead of
+// eight first letters that collide (Assistant/Agents, Memory/Mail used
+// to share theirs). Words, not icons: no icon rides in the markup. The
+// server rail carries the same table (pages.py RAIL_MARKS); the shell
+// tests pin the two renderers together.
+const RAIL_MARKS: Record<string, string> = {
+  '/': 'Da',
+  '/inbox': 'In',
+  '/assistant': 'As',
+  '/agents': 'Ag',
+  '/memory': 'Me',
+  '/mail': 'Ma',
+  '/marketplace': 'Pl',
+  '/settings': 'Se',
+};
 
 /** The persisted rail collapse state, false when storage is unavailable. */
 function storedCollapsed(): boolean {
@@ -95,22 +114,22 @@ export default function Rail({ inboxWaiting, active = '/' }: RailProps) {
         <FaceSlot slot="rail" />
         <span className="brand-name">{AGENT_NAME}</span>
       </div>
-      <a href="/" title="Dashboard" aria-current={active === '/' ? 'page' : undefined} aria-label="Dashboard"><span className="rail-mark" aria-hidden="true">D</span><span className="rail-label">Dashboard</span></a>
-      <a href="/inbox" title={inboxName} aria-label={inboxName}><span className="rail-mark" aria-hidden="true">I</span><span className="rail-label">Inbox</span>{badge}</a>
-      <a href="/assistant" title="Assistant" aria-label="Assistant"><span className="rail-mark" aria-hidden="true">A</span><span className="rail-label">Assistant</span></a>
+      <a href="/" title="Dashboard" aria-current={active === '/' ? 'page' : undefined} aria-label="Dashboard"><span className="rail-mark" aria-hidden="true">{RAIL_MARKS['/']}</span><span className="rail-label">Dashboard</span></a>
+      <a href="/inbox" title={inboxName} aria-label={inboxName}><span className="rail-mark" aria-hidden="true">{RAIL_MARKS['/inbox']}</span><span className="rail-label">Inbox</span>{badge}</a>
+      <a href="/assistant" title="Assistant" aria-label="Assistant"><span className="rail-mark" aria-hidden="true">{RAIL_MARKS['/assistant']}</span><span className="rail-label">Assistant</span></a>
       {/* Agents beside Assistant: both are host surfaces over the one
           endpoint, one per question, one per task. A server page like
           Assistant, so the SPA rail never marks it current. */}
-      <a href="/agents" title="Agents" aria-label="Agents"><span className="rail-mark" aria-hidden="true">A</span><span className="rail-label">Agents</span></a>
-      <a href="/memory" title="Memory" aria-label="Memory"><span className="rail-mark" aria-hidden="true">M</span><span className="rail-label">Memory</span></a>
-      <a href="/mail" title="Mail" aria-label="Mail"><span className="rail-mark" aria-hidden="true">M</span><span className="rail-label">Mail</span></a>
+      <a href="/agents" title="Agents" aria-label="Agents"><span className="rail-mark" aria-hidden="true">{RAIL_MARKS['/agents']}</span><span className="rail-label">Agents</span></a>
+      <a href="/memory" title="Memory" aria-label="Memory"><span className="rail-mark" aria-hidden="true">{RAIL_MARKS['/memory']}</span><span className="rail-label">Memory</span></a>
+      <a href="/mail" title="Mail" aria-label="Mail"><span className="rail-mark" aria-hidden="true">{RAIL_MARKS['/mail']}</span><span className="rail-label">Mail</span></a>
       {/* The marketplace is the Plugins page (spec 022): a person looks for
           their plugins, not a shop. The address is unchanged. */}
-      <a href="/marketplace" title="Plugins" aria-current={active.startsWith('/marketplace') ? 'page' : undefined} aria-label="Plugins"><span className="rail-mark" aria-hidden="true">P</span><span className="rail-label">Plugins</span></a>
+      <a href="/marketplace" title="Plugins" aria-current={active.startsWith('/marketplace') ? 'page' : undefined} aria-label="Plugins"><span className="rail-mark" aria-hidden="true">{RAIL_MARKS['/marketplace']}</span><span className="rail-label">Plugins</span></a>
       {/* Activity, Capabilities and Peers live under Settings now: the
           rail carries the daily surfaces, not every route. */}
 
-      <a href="/settings" title="Settings" aria-label="Settings"><span className="rail-mark" aria-hidden="true">S</span><span className="rail-label">Settings</span></a>
+      <a href="/settings" title="Settings" aria-label="Settings"><span className="rail-mark" aria-hidden="true">{RAIL_MARKS['/settings']}</span><span className="rail-label">Settings</span></a>
       <button
         type="button"
         className="rail-toggle"
