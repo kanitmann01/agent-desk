@@ -55,13 +55,16 @@ from nexuusbot.calendar.core import (
     parse_calendar_document,
 )
 from nexuusbot.calendar.watcher import (
+    FEEDER_DOCUMENT_NAME,
     STATE_EMPTY,
     CalendarBridge,
     default_calendar_candidates,
+    default_feeder_file,
 )
 from nexuusbot.capabilities import GATES, CapabilitiesCache, GateRunners, default_gate_runners
 from nexuusbot.consents import ConsentStore
 from nexuusbot.excel.watcher import ExcelWatch, default_adapters
+from nexuusbot.feeder.calendar_runner import CalendarFeeder
 from nexuusbot.inbox import service as inbox_service
 from nexuusbot.inbox.core import (
     KIND_MAIL_FOLLOW_UP,
@@ -107,7 +110,11 @@ from nexuusbot.layout import (
     parse_layout,
     resolved_layout,
 )
-from nexuusbot.feeder.platform import current_platform, default_collectors
+from nexuusbot.feeder.platform import (
+    current_platform,
+    default_collectors,
+    default_reminder_collectors,
+)
 from nexuusbot.feeder.runner import OutlookFeeder
 from nexuusbot.ledger import Ledger, LedgerError, may_act
 from nexuusbot.ledger import undo as ledger_undo
@@ -4199,6 +4206,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                                if server.settings is not None else ""),
             mail_fetch=(server.mail.status().get("fetch")
                         if server.mail is not None else None),
+            calendar_fetch=(server.calendar.status().get("fetch")
+                            if server.calendar is not None else None),
             registry_status=self._registry_status_for_settings(),
             extra_hosts=(server.settings.get("extra_allowed_hosts")
                          if server.settings is not None else ""),
@@ -4803,7 +4812,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             return
         body = self._read_json_body() or {}
         key = body.get("key")
-        if key not in ("excel_enabled", "calendar_enabled", "endpoint_enabled", "quiet_hours", "daily_cap", "mail_enabled", "mail_feeder", "sample_data", "semantic_memory", "autonomy", "suggest_headers_only", "plugin_instance_cap", "agent_loop_minutes",
+        if key not in ("excel_enabled", "calendar_enabled", "endpoint_enabled", "quiet_hours", "daily_cap", "mail_enabled", "mail_feeder", "calendar_feeder", "sample_data", "semantic_memory", "autonomy", "suggest_headers_only", "plugin_instance_cap", "agent_loop_minutes",
                        "memory_capture", "memory_auto_approve", "memory_capture_assistant",
                        "memory_capture_research", "memory_capture_workbook",
                        "memory_capture_agents", "learn_topics", "learn_profile",
@@ -4836,6 +4845,11 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             # watch that reads it: turning alerts on turns the digest on
             # as part of the same action.
             value = self._apply_mail_feeder(value)
+        elif key == "calendar_feeder":
+            # Reminders are read by the calendar bridge, so the feed
+            # needs that bridge polling: turning reminders on turns the
+            # calendar on as part of the same action.
+            value = self._apply_calendar_feeder(value)
         elif key in ("autonomy", "suggest_headers_only", "plugin_instance_cap",
                      "agent_loop_minutes", "auto_update",
                      "auto_update_plugins", "learn_topics", "learn_profile",
@@ -5059,6 +5073,43 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         if server.mail is not None and settings is not None:
             feeder = _default_outlook_feeder(settings) if value else None
             server.mail.feeder = feeder.run_once if feeder is not None else None
+        return value
+
+    def _apply_calendar_feeder(self, value) -> bool:
+        """Apply the calendar reminders switch, turning the calendar on with it.
+
+        Reminders are read by the calendar bridge, so a reminder feed
+        without its bridge would never be polled. Turning reminders on
+        therefore sets calendar_enabled too, starts the bridge exactly
+        as the calendar toggle does, polls once inside this request so
+        the card answers with a real pass, and only then wires the
+        feeder. A bridge that cannot be constructed answers with the
+        switch back off, never on with nothing to run it. Turning
+        reminders off unwires the pass; the last recorded pass stays as
+        the card's history.
+        """
+        server = self.server  # type: ignore[attr-defined]
+        settings = server.settings
+        if value and settings is not None:
+            calendar_on = bool(settings.get("calendar_enabled"))
+            if not calendar_on:
+                settings.set("calendar_enabled", True)
+            # Construct and start the bridge only when the calendar was
+            # off or no bridge exists, exactly the calendar_enabled branch.
+            if not calendar_on or server.calendar is None:
+                self._apply_source_toggles("calendar_enabled", True)
+            if server.calendar is None:
+                settings.set("calendar_feeder", False)
+                return False
+        if server.calendar is not None and settings is not None:
+            feeder = _default_calendar_feeder(settings) if value else None
+            server.calendar.set_feeder(feeder.run_once if feeder is not None else None)
+            if value:
+                # One pass now, inside the request, so the card the
+                # user just toggled answers with a real status; the
+                # pass is a local store read, quick like the mail
+                # toggle's synchronous poll.
+                _poll_calendar_once(server.calendar)
         return value
 
     def _source_allowed(self, key: str) -> bool:
@@ -6075,6 +6126,33 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             )
             return
         fetch = server.mail.fetch_now()
+        self._respond_form_or_json(target, {"ran": True, "fetch": fetch})
+
+    def _calendar_feeder_fetch_now(self) -> None:
+        """Run one calendar reminder pass now, the Settings card's button.
+
+        The pass reads the local OS notification store and writes the
+        small calendar document the bridge reads as its last candidate;
+        it makes no network call and no model call, and it never touches
+        the OneDrive file. A desk with the feed off has nothing to run,
+        which is an honest answer rather than an error page. The card's
+        form names the tools section as its return_to, and a post
+        without one (a fetch client, an empty body) lands on the sources
+        card itself, the anchor inside that same section.
+        """
+        server = self.server  # type: ignore[attr-defined]
+        body = self._read_json_body() or {}
+        target = self._form_return_to(body, "/settings#sources")
+        if server.calendar is None or getattr(server.calendar, "feeder", None) is None:
+            self._respond_form_or_json(
+                target,
+                {"ran": False, "error": "Calendar reminders are off."},
+            )
+            return
+        result = server.calendar.fetch_now()
+        # The wire shape mirrors the mail route: `fetch` is the pass's
+        # own status, not the whole bridge payload that carries it.
+        fetch = result.get("fetch") if isinstance(result, dict) else None
         self._respond_form_or_json(target, {"ran": True, "fetch": fetch})
 
     def _mail_address_save(self) -> None:
@@ -8538,6 +8616,37 @@ def _read_feeder_status() -> dict | None:
         return None
     return data if isinstance(data, dict) else None
 
+def _default_calendar_feeder(settings_store) -> CalendarFeeder:
+    """The real calendar reminder feeder: the host's reminder collectors
+    writing the document the bridge reads as its last candidate, with
+    its own status and lock files beside the other data. No network
+    call, no model call, no new thread: the pass rides the calendar
+    watch's own polls.
+    """
+    return CalendarFeeder(
+        collectors=default_reminder_collectors(),
+        path=default_feeder_file(),
+        clock=time.time,
+        status_path=default_data_dir() / "calendar-feeder-status.json",
+        lock_path=default_data_dir() / "calendar-feeder.lock",
+        platform=current_platform(),
+    )
+
+def _read_calendar_feeder_status() -> dict | None:
+    """The last persisted reminder pass, or None when there is none.
+
+    The runner writes calendar-feeder-status.json on every pass; reading
+    it at bridge construction keeps the Settings card honest across a
+    restart, the same rule the alert card follows. A missing, unreadable
+    or malformed file is ignored rather than failing a boot.
+    """
+    path = default_data_dir() / "calendar-feeder-status.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
 def _default_mail_watch(settings_store, inbox_store, mail_store) -> MailWatch | None:
     """The real mail watcher: settings decide the folder and the user's
     own address on every poll, so either saved in the app applies
@@ -9211,7 +9320,10 @@ def default_calendar_hint(explicit: str | None = None) -> Path | None:
     uses. Otherwise the reader accepts several shapes (plain OneDrive, the
     'OneDrive - Company' glob, macOS CloudStorage); the hint shows the
     first one that exists on this machine, falling back to the first
-    default, so it never names a path the reader would ignore.
+    default, so it never names a path the reader would ignore. The
+    reminder feeder's own document is never the hint: the walkthrough
+    points at where a cloud flow writes, and the flow must never be
+    pointed at the file the feeder owns.
 
     An empty AGENTDESK_CALENDAR_FILE pins the reader to no calendar and
     leaves no candidates at all. There is then no path to name, so the
@@ -9219,7 +9331,10 @@ def default_calendar_hint(explicit: str | None = None) -> Path | None:
     """
     if explicit:
         return Path(explicit)
-    candidates = default_calendar_candidates()
+    candidates = [
+        candidate for candidate in default_calendar_candidates()
+        if candidate.name != FEEDER_DOCUMENT_NAME
+    ]
     for candidate in candidates:
         if candidate.is_file():
             return candidate
@@ -9232,13 +9347,25 @@ def _default_calendar_bridge(settings_store=None) -> CalendarBridge | None:
 
     The breakdown client resolves settings over env on every call, so an
     endpoint saved in the app is used by new breakdowns without a restart;
-    with nothing configured it degrades to the generic breakdown.
+    with nothing configured it degrades to the generic breakdown. The
+    reminder feeder rides the same bridge when its toggle is on (ticket
+    035-7): every poll runs one pass ahead of the read, and the last
+    persisted pass seeds the card across a restart.
     """
     try:
         data_dir = default_data_dir()
         data_dir.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(data_dir / "calendar-bridge.sqlite3", check_same_thread=False)
-        bridge = CalendarBridge(conn)
+        feeder = (
+            _default_calendar_feeder(settings_store)
+            if settings_store is not None and bool(settings_store.get("calendar_feeder"))
+            else None
+        )
+        bridge = CalendarBridge(
+            conn,
+            feeder=feeder.run_once if feeder is not None else None,
+            fetch_status=_read_calendar_feeder_status() if feeder is not None else None,
+        )
         if settings_store is not None:
             bridge.llm = settings_chat(settings_store)
         return bridge

@@ -1168,7 +1168,8 @@ def _settings_bar() -> str:
 def _tools_section(excel_status: dict | None, calendar_status: dict | None,
                    settings_values: dict, mail_folder: str,
                    mail_self_address: str,
-                   mail_fetch: dict | None = None) -> str:
+                   mail_fetch: dict | None = None,
+                   calendar_fetch: dict | None = None) -> str:
     """Your tools: the workbook, the calendar and the mail folder, each
     with its live state and one action (spec 022).
 
@@ -1179,7 +1180,10 @@ def _tools_section(excel_status: dict | None, calendar_status: dict | None,
     folder and address forms fold into a disclosure. Under the mail
     source sits the Outlook alerts block (spec 028, numbered 024 in the agent-desk-core sandbox), which feeds its
     alerts into the same folder; `mail_fetch` is the feeder's own last
-    status, read when the page rendered.
+    status, read when the page rendered. Under the alerts block sits the
+    calendar reminders block (spec 035, ticket 7), which feeds the
+    bridge from the local OS notification store; `calendar_fetch` is
+    that feeder's own last status, read when the page rendered.
     """
     excel_status = excel_status or {}
     calendar_status = calendar_status or {}
@@ -1239,6 +1243,7 @@ producing follow-up cards. With no address set, self-detection is simply
 off: the digest works, follow-up cards are not filed.</p>
 </details>
 {_outlook_alerts_section(values, mail_fetch)}
+{_calendar_feeder_section(values, calendar_fetch)}
 </section>"""
 
 
@@ -1365,6 +1370,87 @@ Windows keeps about 20 per app and macOS keeps a short history; it is a
 live signal, not mailbox history. The manual .eml folder is the history source.</p>"""
 
 
+def _calendar_feeder_section(settings_values: dict, calendar_fetch: dict | None) -> str:
+    """The calendar reminders block under the Outlook alerts block.
+
+    Reminders only, not a calendar: the block names the collector, its
+    last run, the honest counts (reminders written, reminders skipped
+    because their time could not be read) and any honest cause, in the
+    same voice as the alerts block above it. A cloud-flow file still
+    wins over this feed, because it is the full-fidelity source.
+    """
+    on = bool(settings_values.get("calendar_feeder", False))
+    fetch = calendar_fetch or {}
+    result = str(fetch.get("lastResult", "") or "")
+    collector = str(fetch.get("collector", "") or "")
+    platform = str(fetch.get("platform", "") or "")
+    error = html.escape(str(fetch.get("lastError", "") or ""))
+    written = fetch.get("written")
+    skipped = fetch.get("skipped")
+    attention = (result in ("error", "unavailable", "busy", "running")
+                 or collector == "manual")
+    if not fetch:
+        state = ("<p class='empty'>Not run yet. The first pass runs with the "
+                 "next calendar read, or press Fetch now.</p>")
+    else:
+        parts = []
+        if collector:
+            parts.append(f"Collector <b class='mono'>{html.escape(collector)}</b>")
+        if fetch.get("lastRunTs"):
+            parts.append(f"last run <span class='mono'>"
+                         f"{_agent_clock(fetch['lastRunTs'])}</span>")
+        parts.append(f"result <b class='mono'>{html.escape(result or 'unknown')}</b>")
+        state = "<p class='empty'>" + " · ".join(parts) + ".</p>"
+        if result in ("busy", "running"):
+            state += ("<p class='empty'>Another pass is already running; "
+                      "nothing new ran.</p>")
+        if not attention and result == "ok" and isinstance(written, int):
+            event_word = "reminder" if written == 1 else "reminders"
+            state += (f"<p>{written} {event_word} written to the reminders "
+                      f"file in this fetch.</p>")
+            if isinstance(skipped, int) and skipped:
+                skip_word = "reminder carries" if skipped == 1 else "reminders carry"
+                state += (f"<p class='empty'>{skipped} {skip_word} no readable "
+                          "time, so it was skipped, not invented.</p>")
+        coverage_from = fetch.get("coverageFromTs")
+        coverage_to = fetch.get("coverageToTs")
+        if coverage_from and coverage_to:
+            state += (f"<p class='empty'>Coverage <span class='mono'>"
+                      f"{_agent_clock(coverage_from)}</span> to "
+                      f"<span class='mono'>{_agent_clock(coverage_to)}</span>, "
+                      "the earliest and latest reminder in this fetch.</p>")
+        if error:
+            state += f"<div class='alert'><p>{error}</p></div>"
+        if attention:
+            state += ("<p class='empty'>No reminder count is shown while the "
+                      "fetch is not working.</p>")
+    # Both forms carry the tools section, so a no-JS submit lands the
+    # person back here (the section the sources card lives in), the same
+    # return_to the block's other toggles post.
+    return f"""<h3>Calendar reminders</h3>
+<p class='empty'>Reminders only, not a calendar: while the desk is open it
+reads the Outlook reminders the OS notification store kept, takes each
+reminder's subject and start time, and writes them to a small calendar
+file in the desk's own data folder. A reminder whose time cannot be read
+is skipped, never invented. A cloud-flow calendar file, when you set one
+up, still wins: it is the full source, with attendees, locations and end
+times.</p>
+<div class='settings-block'>
+{_toggle_button("calendar_feeder", on, label="Read Outlook reminders", section="tools")}
+</div>
+{state}
+<form method="post" action="/settings/calendar/fetch-now" class="cardform"
+ data-wait="#sources" data-wait-shape="panel"
+ data-wait-label="Running one reminder pass..." data-busy="Fetching...">
+<input type="hidden" name="return_to" value="/settings#tools">
+<button class="btn btn-secondary" type="submit">Fetch now</button>
+</form>
+<p class='empty'>Coverage: only the events Outlook raised a reminder for,
+and only the reminders the OS notification store still keeps (about 20
+per app on Windows). macOS has no reminder reader yet. The cloud flow
+stays the way to see a whole calendar.</p>"""
+
+
 def render_settings_page(
     activity_entries: list[dict],
     skills: list[dict],
@@ -1375,6 +1461,7 @@ def render_settings_page(
     mail_folder: str = "",
     mail_self_address: str = "",
     mail_fetch: dict | None = None,
+    calendar_fetch: dict | None = None,
     registry_status: dict | None = None,
     extra_hosts: str = "",
     server_port: int = 8765,
@@ -1536,7 +1623,8 @@ def render_settings_page(
                                connections_notice)
         + _jobs_section(bindings, connections, ai))
     tools_html = _tools_section(excel_status, calendar_status, settings_values,
-                                mail_folder, mail_self_address, mail_fetch)
+                                mail_folder, mail_self_address, mail_fetch,
+                                calendar_fetch)
     memory_html = _memory_card(settings_values) + _learned_section(learned, settings_values)
     preferences_html = _preferences_section(preferences, preference_notice) + f"""<section class='card settings-card' id='appearance'>
 <div class='w-head'><h2>Appearance</h2><span class='stamp'>THIS BROWSER</span></div>
