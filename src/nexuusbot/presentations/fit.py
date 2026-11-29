@@ -31,6 +31,12 @@ EXHIBIT_NOUNS = {"metrics": "figures", "bars": "values",
                  "timeline": "milestones", "matrix": "items"}
 EXHIBIT_ROLES = ("metrics", "bars", "timeline", "matrix")
 TEXT_ROLES = ("content", "agenda", "bullets")
+# The one-paragraph text roles: the sentence under a big number and the
+# quote itself. Their box budget comes from the rule's `slots.body`; a
+# continuation slide keeps the body's other fields (the figure and its
+# label, the attribution) as the context, the way a table's header
+# repeats on its continuation.
+SINGLE_LINE_FITS = {"bignum": ("bignum", "sentence"), "quote": ("quote", "quote")}
 
 
 def slot_budget(region: list, min_pt: int = 14, slack: float = 0.10) -> dict:
@@ -60,6 +66,8 @@ def fit_outline(outline: dict, recipe: dict, shorten, timeout: float,
         role = slide.get("role")
         if role in TEXT_ROLES:
             slides.extend(_fit_text(slide, recipe, shorten, timeout, sources, min_pt, notes))
+        elif role in SINGLE_LINE_FITS:
+            slides.extend(_fit_single(slide, recipe, shorten, timeout, sources, min_pt, notes))
         elif role == "table":
             slides.extend(_fit_table(slide, notes))
         elif role in EXHIBIT_ROLES:
@@ -89,6 +97,52 @@ def _fit_text(slide: dict, recipe: dict, shorten, timeout: float,
         bullets = rewritten or bullets
         notes.append(f"{slide.get('title')} (shortened)")
     return _continuations(slide, bullets, budget, notes)
+
+
+def _fit_single(slide: dict, recipe: dict, shorten, timeout: float,
+                sources: list | None, min_pt: int | None, notes: list[str]) -> list[dict]:
+    """One paragraph that does not fit: shortened once, then continued.
+
+    The text (a big number's sentence, a quote) is shortened at most
+    once; what the box still cannot hold moves to continuation slides
+    that keep the body's other fields as the context. The fit notes name
+    the slide for the shorten and for every continuation.
+    """
+    role = slide.get("role")
+    body_key, field = SINGLE_LINE_FITS[role]
+    rule = next((row for row in recipe.get("slides") or [] if row.get("role") == role), {})
+    box = (rule.get("slots") or {}).get("body") or {}
+    region = box.get("region") or ([2.15, 4.05, 9.0, 1.1] if role == "bignum"
+                                   else [1.7, 2.0, 9.9, 2.9])
+    min_pt = int(box.get("minPt") or min_pt or 18)
+    min_pt = max(14, int(min_pt))
+    budget = slot_budget(region, min_pt)
+    body = dict(slide.get(body_key) or {})
+    text = str(body.get(field) or "").strip()
+    pieces = []
+    if text:
+        if not _fits([text], budget):
+            shorter = shorten(text, budget["charsPerLine"] * budget["lines"], timeout)
+            shorter = guard_numbers(shorter or "", sources or [], slide.get("citations") or [])
+            text = shorter.strip() or text
+            notes.append(f"{slide.get('title')} (shortened)")
+        remaining = [text]
+        guard = 0
+        while remaining and guard < 40:
+            guard += 1
+            taken, remaining = _take(remaining, budget)
+            if not taken:
+                break
+            pieces.append(" ".join(taken))
+    title = str(slide.get("title") or "")
+    rows = []
+    for index, piece in enumerate(pieces or [""]):
+        fitted = {**slide, body_key: {**body, field: piece}}
+        if index:
+            fitted["title"] = f"{title} (cont.)"
+            notes.append(f"{title} (cont.)")
+        rows.append(fitted)
+    return rows
 
 
 def _fit_table(slide: dict, notes: list[str]) -> list[dict]:
