@@ -212,10 +212,15 @@ def test_an_already_decided_card_is_refused(tmp_path):
     assert "already decided" in payload["error"]
 
 
-def test_an_unknown_card_answers_404(tmp_path):
+def test_an_unknown_card_redirects_the_form_and_answers_404_to_json(tmp_path):
     booted, _card = _booted(tmp_path)
     try:
         auth = booted.exchange()
+        status, headers, _body = _post(booted, auth, "no-such-card", form=True)
+        assert status == 303
+        location = headers.get("Location", "")
+        assert location.startswith("/inbox?notice_kind=alert&notice=")
+        assert "no card no-such-card" in urllib.parse.unquote(location)
         status, _headers, _body = _post(booted, auth, "no-such-card")
     finally:
         booted.close()

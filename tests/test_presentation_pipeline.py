@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 import urllib.parse
+from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -1002,6 +1003,110 @@ def test_the_form_path_keeps_a_quoted_workbook_figure(tmp_path):
         text = " ".join(" ".join(row["texts"]) for row in slide_texts(blob))
         assert "1234.5" not in text
         assert "[data needed]" in text
+    finally:
+        booted.close()
+
+
+def test_a_percent_formatted_target_reaches_the_model_as_a_percentage(tmp_path):
+    """A target Excel stores as 0.45 with a percent format, and a literal
+    "45%" string, both reach the model as "45%": the reader keeps the
+    format, the cell parser accepts the sign, and the fact keeps it
+    (spec 031 #394)."""
+    workbook = tmp_path / "percent-tracker.xlsx"
+    workbook.write_bytes(make_xlsx([
+        ["Region", "Period", "Revenue", "Target"],
+        ["North", "Q3 2026", 1234.5, 0.45],
+        ["South", "Q3 2026", 980.0, "45%"],
+    ], formats={"D2": 9}))
+    watch = ExcelWatch(sqlite3.connect(":memory:", check_same_thread=False))
+    watch.register(str(workbook))
+
+    text = gather([], watch.status(), None, {"excel-report"})[0]["text"]
+
+    assert "North Q3 2026: Revenue 1234.5, against target 45%" in text, text
+    assert "South Q3 2026: Revenue 980, against target 45%" in text, text
+
+
+def test_a_date_styled_period_reaches_the_model_as_a_date(tmp_path):
+    """A period Excel stores as its date serial (45292) with a date format
+    reaches the model as 2024-01-01, not a serial number (spec 031 #394)."""
+    workbook = tmp_path / "dated-tracker.xlsx"
+    workbook.write_bytes(make_xlsx(
+        [["Region", "Period", "Revenue"], ["North", 45292, 1234.5]],
+        formats={"B2": 14},
+    ))
+    watch = ExcelWatch(sqlite3.connect(":memory:", check_same_thread=False))
+    watch.register(str(workbook))
+
+    text = gather([], watch.status(), None, {"excel-report"})[0]["text"]
+
+    assert "North 2024-01-01: Revenue 1234.5" in text, text
+    assert "45292" not in text
+
+
+def test_receipt_timestamps_use_the_page_watch_utc_shape():
+    """Both receipts carry UTC ISO ending in Z. The workbook read used to
+    be naive local ISO, so the two timestamps mixed formats (spec 031
+    #394)."""
+    status = {
+        "configured": True,
+        "path": "book.xlsx",
+        "grid": {"columns": [], "rows": []},
+        "last_ok_ts": datetime(2026, 11, 20, 12, tzinfo=timezone.utc).timestamp(),
+    }
+    sources = gather(
+        [], status,
+        {"text": "the page changed", "at": "2026-11-20T12:00:00Z"},
+        {"excel-report", "competitor-watch"},
+    )
+
+    at = {source["kind"]: source["at"] for source in sources}
+    assert at["excel-report"] == "2026-11-20T12:00:00Z"
+    assert at["competitor-watch"] == "2026-11-20T12:00:00Z"
+
+
+def test_the_ticked_workbook_form_path_reaches_the_deck(tmp_path):
+    """The form-encoded path (sources_form=1, workbook box ticked) reads
+    the tracker and keeps its figure: JSON and form converge on the same
+    sources, and this pins the form branch (spec 031 #394)."""
+    seen = []
+
+    def llm(prompt, timeout=30):
+        seen.append(prompt)
+        if "Presentation plan" in prompt:
+            return json.dumps({"sections": [
+                {"id": "context", "title": "Context"},
+                {"id": "findings", "title": "Findings"},
+                {"id": "next", "title": "What we do next"},
+            ]})
+        return json.dumps({
+            "title": "Quarter",
+            "bullets": [NORTH_FACT],
+            "citations": [1],
+        })
+
+    booted = server_harness.Booted(llm=llm, excel=_tracker_watch(tmp_path))
+    booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    try:
+        auth = booted.exchange()
+        body = urllib.parse.urlencode({
+            "agent": "presentation", "brief": "the Q3 review",
+            "template": "starter", "variant": "dark", "recipe": "briefing",
+            "sources_form": "1", "use_workbook": "1",
+        }).encode("utf-8")
+        status, _h, _page = booted.request(
+            "POST", "/agents/run",
+            {**auth, "Content-Type": "application/x-www-form-urlencoded"},
+            body,
+        )
+        assert status == 303
+        row = booted.server.agents.conn.execute(
+            "SELECT artifact FROM agent_runs ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        artifact = json.loads(row[0])
+        assert [source["kind"] for source in artifact["sources"]] == ["excel-report"]
+        fill = next(prompt for prompt in seen if "Presentation fill" in prompt)
+        assert NORTH_FACT in fill
     finally:
         booted.close()
 

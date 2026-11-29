@@ -3334,7 +3334,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         self._send_json(200, payload)
 
     def _presentation_packs(self) -> list:
-        """Shipped packs plus anything installed under the user templates dir."""
+        """Shipped packs, marketplace installs, then the user template dir."""
         return load_packs()
 
     def _presentation_endpoint(self) -> tuple[bool, str]:
@@ -5227,6 +5227,19 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             "dismissed": len(inbox.dismissed()),
         })
 
+    def _inbox_card_missing(self, exc: UnknownCard) -> None:
+        """A card that is gone: JSON keeps its 404, a form post returns to the inbox.
+
+        The no-JS half of the inbox's form commitment: an unknown id on a form
+        post must not strand the manager on a bare JSON body, so the sentence
+        rides back to /inbox as an alert. A fetch client still gets the 404 and
+        the error body it reads.
+        """
+        if self._is_form_submit():
+            self._send_notice_redirect("/inbox", str(exc), "alert")
+            return
+        self._send_json(404, {"error": str(exc)})
+
     def _inbox_decide(self, card_id: str, decision: str) -> None:
         """Accept or dismiss one card, at most once.
 
@@ -5245,7 +5258,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         try:
             current = inbox.get(card_id)
         except UnknownCard as exc:
-            self._send_json(404, {"error": str(exc)})
+            self._inbox_card_missing(exc)
             return
         # Decide-once: only a waiting card can be decided. A second
         # accept used to be a harmless second stamp; mail made it
@@ -5271,13 +5284,13 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                     if decision == "accept"
                     else inbox.dismiss(card_id, waiting_only=True))
         except UnknownCard as exc:
-            self._send_json(404, {"error": str(exc)})
+            self._inbox_card_missing(exc)
             return
         if card is None:
             try:
                 current = inbox.get(card_id)
             except UnknownCard as exc:
-                self._send_json(404, {"error": str(exc)})
+                self._inbox_card_missing(exc)
                 return
             self._respond_form_or_json("/inbox", {
                 "error": "that card was already decided",
@@ -5365,7 +5378,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         try:
             card = inbox.get(card_id)
         except UnknownCard as exc:
-            self._send_json(404, {"error": str(exc)})
+            self._inbox_card_missing(exc)
             return
         if card.status != STATUS_WAITING:
             self._respond_form_or_json("/inbox", {

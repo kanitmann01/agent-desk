@@ -181,6 +181,64 @@ def test_the_windows_libreoffice_command_uses_short_paths(tmp_path):
     assert "-env:UserInstallation=" in argv[1]
 
 
+def test_a_harness_boot_carries_the_inert_presentation_runner():
+    """The harness default is the inert runner, never the real renderer.
+
+    Without this default a boot's presentation step drives PowerPoint
+    over COM on Windows, and under the parallel gate that contention
+    showed up as socket timeouts and a preview PDF held during cleanup
+    (#409). A test that wants previews assigns its own runner.
+    """
+    booted = server_harness.Booted()
+    try:
+        assert booted.server.presentation_runner is server_harness._inert_presentation_runner
+    finally:
+        booted.close()
+
+
+def test_a_harness_boot_never_runs_the_real_renderer(monkeypatch):
+    """A default boot asks no renderer and spawns nothing.
+
+    `_powerpoint_available` answers True, as on the machine where the
+    flake was seen, and the real runner records its argv. Had the boot
+    fallen through to the default runner, the COM path would have been
+    chosen and `_subprocess` reached; the harness runner answers instead.
+    """
+    import nexuusbot.presentations.render as render
+
+    probes: list[str] = []
+    real: list[list[str]] = []
+
+    def office_registered():
+        probes.append("powerpoint")
+        return True
+
+    def real_renderer(argv, timeout):
+        real.append(argv)
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(render, "_powerpoint_available", office_registered)
+    monkeypatch.setattr(render, "_subprocess", real_renderer)
+
+    booted = server_harness.Booted()
+    booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    booted.server.llm = _scripted_llm()
+    try:
+        auth = booted.exchange()
+        payload = json.loads(booted.post_json(
+            "/agents/run",
+            {"agent": "presentation", "brief": "the Q3 review",
+             "template": "starter", "variant": "dark", "recipe": "briefing"},
+            auth,
+        )[2])
+        assert payload["status"] == "ok"
+        assert payload["artifact"]["renderer"] == "none"
+        assert probes == []
+        assert real == []
+    finally:
+        booted.close()
+
+
 @pytest.mark.skipif(sys.platform != "win32" or shutil.which("soffice.exe") is None,
                     reason="no Windows LibreOffice")
 def test_libreoffice_renders_a_deck_from_a_deep_path(tmp_path, monkeypatch):
