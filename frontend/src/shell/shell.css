@@ -1,0 +1,96 @@
+/* The shell's own stylesheet (spec 030). Every rule carries the shell's
+   class prefix (sh-), so the component styles itself on the app's pages
+   and can do the same on a page that serves a different shell sheet.
+   No literal colour rides in this file: each colour reads a local
+   --sh-* token that falls back from the app's token name to the server
+   stylesheet's token for the same role, so the shell speaks either
+   token dialect unchanged. */
+
+.sh-rail{
+  --sh-canvas:var(--canvas,var(--bg));
+  --sh-surface:var(--surface);
+  --sh-surface-2:var(--surface-2);
+  --sh-surface-3:var(--surface-3,var(--surface-2));
+  --sh-rule:var(--rule,var(--hairline));
+  --sh-text:var(--text,var(--ink-1));
+  --sh-text-2:var(--text-2,var(--ink-2));
+  --sh-muted:var(--muted,var(--ink-3));
+  --sh-heading:var(--heading);
+  --sh-accent:var(--accent);
+  --sh-avatar-bg:var(--accent-tint,var(--primary-soft));
+  --sh-avatar-ink:var(--accent-text,var(--primary));
+  --sh-r-pill:var(--r-pill,var(--r-control));
+  position:sticky;top:0;height:100%;
+  padding:20px 16px 16px;display:flex;flex-direction:column;gap:2px;
+  background:transparent;border-right:1px solid var(--sh-rule);
+}
+.sh-brand{display:flex;align-items:center;gap:8px;padding:2px 8px 18px}
+.sh-brand-name{font-family:var(--font-display);font-size:20px;font-weight:var(--heading-weight,560);letter-spacing:-.02em;white-space:normal;min-width:0}
+:root[data-theme="momentuum"] .sh-brand-name,[data-theme-preview="momentuum"] .sh-brand-name{font-size:16px}
+.sh-rail-mark{display:none;font-family:var(--font-mono);font-weight:600;font-size:14px}
+.sh-phone-bar{display:none}
+.sh-rail a{
+  display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-control);
+  color:var(--sh-text-2);font-weight:600;font-size:14px;text-decoration:none;min-width:0;
+  transition:background var(--dur) ease,color var(--dur) ease;
+}
+/* The label gives way, not the mark: a long entry ellipsizes inside the
+   rail instead of pushing the column past its border. The link's own
+   aria-label is the reachable full name. */
+.sh-rail-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sh-rail a:hover{background:var(--sh-surface-3);color:var(--sh-text)}
+.sh-rail a[aria-current="page"]{background:var(--sh-surface-2);color:var(--sh-heading);box-shadow:inset 2px 0 0 var(--sh-accent);border-radius:0 var(--r-control) var(--r-control) 0}
+.sh-count{
+  margin-left:8px;font-family:var(--font-mono);font-size:14px;font-weight:500;
+  background:transparent;color:var(--sh-text);border-radius:0;padding:0;flex:none;
+}
+.sh-user{display:flex;gap:10px;align-items:center;padding:10px 8px 4px;border-top:1px solid var(--sh-rule)}
+.sh-user .sh-avatar{
+  width:30px;height:30px;border-radius:var(--sh-r-pill);display:grid;place-items:center;
+  font-weight:800;font-size:14px;color:var(--sh-avatar-ink);background:var(--sh-avatar-bg);
+  min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;
+}
+.sh-user > div{min-width:0}
+.sh-user small{display:block;color:var(--sh-muted);font-weight:400}
+.sh-user .sh-user-name{font-size:14px;font-weight:600}
+.sh-rail-toggle{
+  display:inline-flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--r-control);
+  color:var(--sh-muted);font-weight:600;font-size:14px;margin-top:8px;max-width:100%;min-width:0;
+  transition:background var(--dur) ease,color var(--dur) ease;
+}
+.sh-rail-toggle-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sh-rail-toggle:hover{background:var(--sh-surface-3);color:var(--sh-text)}
+.sh-rail-theme{margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 8px;border-top:1px solid var(--sh-rule)}
+.sh-rail-theme-label{font-size:12px;color:var(--sh-muted)}
+/* Collapsed: the rail keeps its marks (the face, the count badge, the
+   avatar) and drops its text; the column narrows to the mark width
+   (.app.rail-collapsed carries the width in the app's own sheet).
+   Scoped to the wide rail: below 981px the strip shows every entry and
+   hides the toggle, so a collapsed state must not leak into it. */
+@media (min-width:981px){
+  .rail-collapsed .sh-rail{padding:20px 10px 14px}
+  .rail-collapsed .sh-rail a{position:relative;justify-content:center;padding:8px 0;gap:0}
+  .rail-collapsed .sh-rail .sh-rail-label{display:none}
+  .rail-collapsed .sh-rail .sh-rail-mark{display:inline}
+  .rail-collapsed .sh-rail .sh-count{position:absolute;top:4px;right:4px;margin-left:0;padding:0 5px;font-size:10px}
+  .rail-collapsed .sh-rail .sh-rail-toggle{justify-content:center;gap:0}
+  .rail-collapsed .sh-rail-toggle .sh-rail-toggle-label{display:none}
+  .rail-collapsed .sh-brand{justify-content:center;padding:2px 0 18px;gap:0}
+  .rail-collapsed .sh-brand b,.rail-collapsed .sh-brand-name{display:none}
+  .rail-collapsed .sh-rail .sh-user{justify-content:center;padding:10px 0 4px}
+  .rail-collapsed .sh-rail .sh-user > div{display:none}
+}
+/* The phone strip: the bar replaces the column below the app's narrow
+   breakpoint, and the menu opens the rail over the page. No face rides
+   in the bar. */
+@media (max-width:980px){
+  .sh-phone-bar{display:flex;align-items:center;gap:12px;width:100%}
+  .sh-phone-current{font-weight:600}
+  .sh-phone-menu{margin-left:auto;border:1px solid var(--sh-rule);background:var(--sh-surface);min-height:44px;padding:0 12px;font-weight:700}
+  .sh-rail{position:sticky;top:0;height:auto;z-index:20;flex-direction:row;flex-wrap:wrap;border-right:none;border-bottom:1px solid var(--sh-rule);padding:8px 12px;background:var(--sh-canvas)}
+  .sh-rail > a,.sh-rail .sh-brand,.sh-rail .sh-user,.sh-rail-toggle,.sh-rail-theme{display:none}
+  .sh-rail.sh-rail-open{position:fixed;inset:0;height:100vh;flex-direction:column;align-items:stretch;background:var(--sh-canvas);padding:16px;overflow:auto}
+  .sh-rail.sh-rail-open > a,.sh-rail.sh-rail-open .sh-brand,.sh-rail.sh-rail-open .sh-rail-theme{display:flex}
+  .sh-rail a{min-height:44px}
+  .sh-rail-toggle{display:none}
+}

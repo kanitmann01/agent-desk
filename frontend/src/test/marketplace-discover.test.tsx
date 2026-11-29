@@ -5,7 +5,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MarketplaceApp from '../marketplace/MarketplaceApp';
-import { card, catalog } from './marketplace-fixtures';
+import { card, catalog, withShellCount } from './marketplace-fixtures';
 
 function jsonResponse(data: unknown, status = 200): Response {
   return {
@@ -143,7 +143,7 @@ describe('the marketplace catalog surface', () => {
     const fetchMock = vi.fn()
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockResolvedValueOnce(jsonResponse(catalog()));
-    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('fetch', withShellCount(fetchMock));
     const user = userEvent.setup();
     render(<MarketplaceApp />);
 
@@ -166,7 +166,7 @@ describe('the marketplace catalog surface', () => {
     const fetchMock = vi.fn()
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockResolvedValueOnce(jsonResponse(catalog()));
-    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('fetch', withShellCount(fetchMock));
     const user = userEvent.setup();
     render(<MarketplaceApp />);
 

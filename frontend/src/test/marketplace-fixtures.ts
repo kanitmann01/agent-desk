@@ -156,3 +156,16 @@ export function packs(packsList: Pack[] = [pack()]): PacksResponse {
     policy: { mode: 'curated', source: 'bundled', signatureStatus: 'required' },
   };
 }
+
+/**
+ * Shield a fetch mock from the shell's own dashboard poll: the Plugins
+ * pages render the shell, which reads the Inbox count from
+ * /api/dashboard itself, and tests that count or sequence their own
+ * calls must never see that poll.
+ */
+export function withShellCount(mock: typeof fetch): typeof fetch {
+  return (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input) === '/api/dashboard'
+      ? Promise.resolve(Response.json({ inbox: { waiting: 0 } }))
+      : mock(input, init);
+}

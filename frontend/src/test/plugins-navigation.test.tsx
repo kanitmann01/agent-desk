@@ -5,7 +5,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MarketplaceApp from '../marketplace/MarketplaceApp';
-import Rail from '../dashboard/Rail';
+import Shell from '../shell/Shell';
 import { catalog } from './marketplace-fixtures';
 
 function jsonResponse(data: unknown, status = 200): Response {
@@ -105,7 +105,7 @@ describe('the Plugins page navigation (R25)', () => {
   });
 
   it('names the entry Plugins in the rail', () => {
-    render(<Rail inboxWaiting={0} active="/marketplace" />);
+    render(<Shell active="/marketplace" />);
     expect(screen.getByRole('link', { name: 'Plugins' })).toHaveAttribute('href', '/marketplace');
     expect(screen.getByRole('link', { name: 'Plugins' })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByRole('link', { name: 'Marketplace' })).toBeNull();

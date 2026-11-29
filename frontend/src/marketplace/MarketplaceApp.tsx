@@ -2,7 +2,7 @@
 // announcement. The route parser is pure; this component only chooses a
 // page and moves focus to that page's heading.
 import { useCallback, useEffect, useState } from 'react';
-import Rail from '../dashboard/Rail';
+import Shell from '../shell/Shell';
 import { useAnnouncement } from '../components/feedback';
 import { SESSION_EXPIRED_MESSAGE, SESSION_EXPIRED_TITLE } from '../api';
 import AdminPage from './Admin';
@@ -139,7 +139,7 @@ export default function MarketplaceApp() {
     <MarketplaceNavProvider value={{ path, navigate }}>
       <div className="app">
         <a className="skip-link" href="#marketplace-main">Skip to main content</a>
-        <Rail inboxWaiting={0} active="/marketplace" />
+        <Shell active={path} />
         <main className="mkt-main" id="marketplace-main" tabIndex={-1}>
           <div className="mkt-sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
           <Tabs route={route} />

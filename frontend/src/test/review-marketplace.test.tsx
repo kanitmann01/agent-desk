@@ -8,7 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MarketplaceApp from '../marketplace/MarketplaceApp';
 import { BUSY_WATCHDOG_MS, BUSY_WATCHDOG_TEXT } from '../marketplace/useBusyWatchdog';
-import { card, catalog, detail, detailResponse, installed, installedResponse } from './marketplace-fixtures';
+import { card, catalog, detail, detailResponse, installed, installedResponse, withShellCount } from './marketplace-fixtures';
 
 function jsonResponse(data: unknown, status = 200): Response {
   return {
@@ -253,11 +253,11 @@ describe('the review defects', () => {
     window.history.replaceState({}, '', '/marketplace/installed');
     const retry = deferred<Response>();
     let calls = 0;
-    vi.stubGlobal('fetch', vi.fn(async () => {
+    vi.stubGlobal('fetch', withShellCount(vi.fn(async () => {
       calls += 1;
       if (calls === 1) return jsonResponse({ error: 'boom', message: 'The list is unavailable.' }, 500);
       return retry.promise;
-    }));
+    })));
     const user = userEvent.setup();
     render(<MarketplaceApp />);
 
@@ -275,11 +275,11 @@ describe('the review defects', () => {
     window.history.replaceState({}, '', '/marketplace/admin');
     const retry = deferred<Response>();
     let calls = 0;
-    vi.stubGlobal('fetch', vi.fn(async () => {
+    vi.stubGlobal('fetch', withShellCount(vi.fn(async () => {
       calls += 1;
       if (calls === 1) return jsonResponse({ error: 'boom', message: 'The snapshot is unavailable.' }, 500);
       return retry.promise;
-    }));
+    })));
     const user = userEvent.setup();
     render(<MarketplaceApp />);
 
