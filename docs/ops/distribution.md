@@ -18,9 +18,10 @@ retained identifier with its context, owner and review trigger.
 ### Prerequisites
 
 - Windows 10 or 11, x64.
-- Python 3.11+ recommended (the repo floor is 3.10). The SBOM generator uses
-  `tomllib` on 3.11+; on 3.10 it can still parse the current zero-dependency
-  pyproject.
+- Python 3.11+ is required for the SBOM generator (the repo floor is still
+  3.10). The pyproject is no longer zero-dependency: `cryptography` and
+  `keyring` are declared runtime dependencies, and `scripts/sbom.py` refuses
+  to resolve a non-empty dependency list without `tomllib`.
 - Nuitka: `python -m pip install nuitka`.
 - Node 22+ only if you need to rebuild the dashboard. The committed Vite
   bundle in `src/nexuusbot/server/static/spa/` is what ships; end users never
@@ -296,6 +297,82 @@ The launcher stub that reads `current.json` and starts the version it names is
 pending Security review. Until it ships, the per-user shortcut still points at
 the current `AgentDesk.exe`; a staged version, its pointer and its previous
 version folder all remain on disk.
+
+## Public release channel
+
+The `release` workflow (`.github/workflows/release.yml`) publishes the
+public channel. It runs on a push of a tag matching `v*` and on
+`workflow_dispatch`. Its concurrency group is per ref with
+`cancel-in-progress: false`: a publishing run is never cancelled mid-flight.
+
+Jobs:
+
+- `build-exe` (Windows, tag pushes only) installs Nuitka and the project,
+  runs the SBOM chain, then builds, verifies and smoke tests the one-folder
+  bundle with the same `build_bundle.py` commands as the enterprise job. It
+  zips `dist/agent-desk/` to `nexuus-bot-win64-exe.zip`.
+- `build-portable` (Windows, tag pushes only) installs the SBOM toolchain
+  dependencies, runs the SBOM chain, then builds, verifies and smoke tests
+  the exe-free portable bundle with `scripts/build_portable.py`. It zips
+  `dist/nexuus-bot-portable/` to `nexuus-bot-win64-portable.zip`.
+- `release` (needs both build jobs, tag pushes only) downloads the two
+  bundle artifacts, writes `SHA256SUMS.txt` over both zips with
+  `Get-FileHash`, and creates the GitHub Release with generated notes and
+  four fixed-name assets.
+- `deploy-pages` (Ubuntu) publishes `site/` to GitHub Pages on every run,
+  tag pushes and manual dispatches alike.
+
+Both build jobs pin `SOURCE_DATE_EPOCH` to the tag commit time, so the SBOM
+document timestamp is reproducible. Both run the SBOM chain before building;
+the portable build refuses to assemble without `build/sbom.cdx.json`.
+
+Asset names are fixed across releases: no version appears in a file name.
+The version lives in the tag and the release title, so these links always
+resolve to the newest release:
+
+```
+https://github.com/kanitmann01/agent-desk/releases/latest/download/nexuus-bot-win64-portable.zip
+https://github.com/kanitmann01/agent-desk/releases/latest/download/nexuus-bot-win64-exe.zip
+https://github.com/kanitmann01/agent-desk/releases/latest/download/SHA256SUMS.txt
+https://github.com/kanitmann01/agent-desk/releases/latest/download/sbom.cdx.json
+```
+
+`SHA256SUMS.txt` lists one `HASH  NAME` line per zip, sorted by name, in the
+format `sha256sum -c` accepts.
+
+The release notes name both lanes, list the SHA-256 of each zip, link the
+download site (https://kanitmann01.github.io/agent-desk/) and the agent
+setup prompt (`docs/agent-setup.md`), and give first-run and AppLocker
+guidance per lane:
+
+- Portable lane: extract into your user folder and double-click
+  `NexuusBot.cmd`. No SmartScreen warning is expected: the only executable
+  is the Python Software Foundation signed `python.exe`, and the application
+  code ships as readable source.
+- Exe lane: the first run may show the SmartScreen prompt (More info, then
+  Run anyway) until the binary has download reputation or the release is
+  signed. This lane is the artifact managed fleets allowlist, and the
+  AppLocker publisher rule template above stays its path to a policy.
+- AppLocker reality: on strict default-rule fleets, use the exe lane and the
+  template above. The portable lane runs Python source under a signed
+  interpreter, so EXE rules do not see it. An EXE allowlist therefore does
+  not cover the portable lane; treat it as outside AppLocker's perimeter
+  rather than governed by it.
+
+### First-time setup (owner)
+
+1. Push `feat/public-distribution` and merge it to `main`. `enterprise.yml`
+   gates the merge as usual.
+2. Enable GitHub Pages once with Source set to GitHub Actions: in Settings,
+   Pages, choose GitHub Actions as the source, or run
+   `gh api repos/kanitmann01/agent-desk/pages -X POST -f build_type=workflow`.
+3. Push the first tag: `git tag v0.1.0 && git push origin v0.1.0`. The
+   release run publishes both assets, the checksums, the SBOM, and the
+   Pages site.
+
+The tag version must match `pyproject.toml` and `src/nexuusbot/__init__.py`
+(all currently `0.1.0`). A mismatch ships a bundle whose manifest and SBOM
+disagree with its release title, so bump all three together.
 
 ## Known gaps in this environment
 

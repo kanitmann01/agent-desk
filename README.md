@@ -14,6 +14,12 @@ Nexuus Bot is a local-first web workspace for your workbook, calendar, exported 
   <img src="docs/readme/dashboard.png" alt="Nexuus Bot dashboard with sample workbook, calendar, decision, and plugin cards" width="1280">
 </p>
 
+## Download
+
+- Download site: <https://kanitmann01.github.io/agent-desk/>
+- Releases: <https://github.com/kanitmann01/agent-desk/releases>
+- Setup prompt for your coding agent: [docs/agent-setup.md](docs/agent-setup.md)
+
 ## What it does
 
 - Build a morning brief from workbook changes, calendar commitments, decisions, and desk health.
