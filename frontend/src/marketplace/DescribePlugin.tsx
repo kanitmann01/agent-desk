@@ -15,6 +15,7 @@ import { useFaceActions } from '../face/FaceProvider';
 import { useFaceActivity } from '../face/useFaceActivity';
 import { useFaceWait } from '../face/useFaceWait';
 import { getJson, postJson } from '../api';
+import WizardWalkSheet, { type WizardSessionDoc } from './WizardWalkSheet';
 
 /** One row of the fill: the field, its chosen label, and the why. */
 interface FilledField {
@@ -51,7 +52,10 @@ type Phase =
   | { kind: 'asking' }
   // No AI connection is saved: the invitation, not a silent downgrade.
   | { kind: 'invite' }
-  | { kind: 'filled'; fields: FilledField[]; sessionId: string }
+  // A successful start whose fill preselected nothing: the questions are
+  // ready, never a failure (spec 035-11).
+  | { kind: 'ready'; session: WizardSessionDoc }
+  | { kind: 'filled'; fields: FilledField[]; session: WizardSessionDoc }
   | { kind: 'failed'; message: string };
 
 /**
@@ -66,6 +70,9 @@ export default function DescribePlugin() {
   const [description, setDescription] = useState('');
   const [probing, setProbing] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The walk lives in this document: the sheet opens over the surface,
+  // and closing it returns to the dialog that opened it.
+  const [walking, setWalking] = useState(false);
   const empty = description.trim() === '';
   const formRef = useRef<HTMLFormElement>(null);
   // The dialog's own face (spec 029/030): listening at the words field,
@@ -180,19 +187,25 @@ export default function DescribePlugin() {
     try {
       const res = await postJson('/wizard/start', { description: words });
       const body = res.ok
-        ? res.data as { id?: string; answers?: Record<string, string>;
-                        reasons?: Record<string, string> } | null
+        ? res.data as WizardSessionDoc | null
         : null;
-      const fields = filledFields(body?.answers ?? {}, body?.reasons ?? {});
-      if (!res.ok || !body?.id || fields.length === 0) {
-        // A refused or empty fill is an honest no-fill: say so, and offer
-        // the walk rather than claiming anything was chosen.
+      if (!res.ok || !body?.id) {
+        // The start itself failed: a transport refusal, the only honest
+        // failure the dialog shows.
         setPhase({ kind: 'failed',
-          message: 'The fill did not run. Your questions are ready with nothing preselected.' });
+          message: 'The fill did not run. The walk still works without it.' });
         setBusy(false);
         return;
       }
-      setPhase({ kind: 'filled', fields, sessionId: body.id });
+      const fields = filledFields(body.answers ?? {}, body.reasons ?? {});
+      if (fields.length === 0) {
+        // A successful start with nothing preselected is the questions
+        // being ready, not a failure: the walk asks all of them.
+        setPhase({ kind: 'ready', session: body });
+        setBusy(false);
+        return;
+      }
+      setPhase({ kind: 'filled', fields, session: body });
     } catch {
       setPhase({ kind: 'failed',
         message: 'The dashboard could not reach its own server; the fill did not run.' });
@@ -200,9 +213,15 @@ export default function DescribePlugin() {
     setBusy(false);
   }
 
-  /** Go to the walk, where every filled choice is preselected and editable. */
-  function continueToWalk() {
-    if (phase.kind === 'filled') window.location.assign(`/wizard/${phase.sessionId}`);
+  /** Open the walk sheet over this surface; nothing navigates away. */
+  function openWalk() {
+    if (phase.kind === 'filled' || phase.kind === 'ready') setWalking(true);
+  }
+
+  /** The walk ended on the added screen: close the whole flow. */
+  function finishWalk() {
+    setWalking(false);
+    setPhase({ kind: 'closed' });
   }
 
   return (
@@ -216,8 +235,9 @@ export default function DescribePlugin() {
       </form>
 
       <ModalSheet
-        open={phase.kind !== 'closed'}
+        open={phase.kind !== 'closed' && !walking}
         title={phase.kind === 'filled' ? 'Choices filled in'
+          : phase.kind === 'ready' ? 'Your questions are ready'
           : phase.kind === 'invite' ? 'The fill needs an AI connection'
           : 'Reading your description'}
         busy={phase.kind === 'asking'}
@@ -282,7 +302,20 @@ export default function DescribePlugin() {
               Filled in from your description. Change anything that is off.
             </p>
             <div className="mkt-fill-actions">
-              <Button tone="primary" onClick={continueToWalk}>Change or continue</Button>
+              <Button tone="primary" onClick={openWalk}>Change or continue</Button>
+            </div>
+          </>
+        ) : null}
+
+        {phase.kind === 'ready' ? (
+          <>
+            <p className="mkt-fill-note" role="status">
+              Your questions are ready: nothing in your description named a
+              choice, so nothing was preselected. The walk asks them one at a
+              time, right here.
+            </p>
+            <div className="mkt-fill-actions">
+              <Button tone="primary" onClick={openWalk}>Open the walk</Button>
             </div>
           </>
         ) : null}
@@ -296,6 +329,13 @@ export default function DescribePlugin() {
           </>
         ) : null}
       </ModalSheet>
+
+      {/* The walk: a sheet over this surface, entered only with a session
+          in hand, so the site around the manager never moves. */}
+      {walking && (phase.kind === 'filled' || phase.kind === 'ready') ? (
+        <WizardWalkSheet sessionId={phase.session.id ?? ''} session={phase.session}
+                         onClose={() => setWalking(false)} onAdded={finishWalk} />
+      ) : null}
     </>
   );
 }

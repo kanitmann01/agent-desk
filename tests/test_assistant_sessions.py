@@ -1,0 +1,460 @@
+"""The assistant has chats (ticket 035-14).
+
+The chats store rides the audit schema: one chats table beside the log,
+one chat column on the log, and the fold that turns a desk's pre-chat
+rows into one "Previous conversation" chat. The turn log gains the chat
+argument with the cap kept per chat. On the wire, new/select/rename/
+delete are form posts that 303 back (JSON documents for script
+clients), the ask carries the active chat, and the page renders the
+chat list above the thread with the active chat marked and an honest
+empty state for a fresh chat. Red first: every assertion here failed
+against the single-thread build.
+"""
+
+import json
+import sqlite3
+import sys
+from pathlib import Path
+from urllib.parse import urlencode
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+for _p in (str(ROOT / "src"), str(ROOT / "tests")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import server_harness
+from nexuusbot.assistant import audit as audit_store
+from nexuusbot.assistant import threadlog
+from nexuusbot.assistant.sessions import ChatStore
+
+
+@pytest.fixture()
+def booted(monkeypatch, tmp_path):
+    """Boot the real server against a throwaway data directory."""
+    monkeypatch.setenv("AGENTDESK_DATA", str(tmp_path / "data"))
+    server = server_harness.Booted()
+    try:
+        yield server
+    finally:
+        server.close()
+
+
+@pytest.fixture()
+def auth(booted):
+    return booted.exchange()
+
+
+def form_post(booted, path, fields, auth):
+    """One plain HTML form post, the no-JS path."""
+    headers = dict(auth)
+    headers["Content-Type"] = "application/x-www-form-urlencoded"
+    return booted.request("POST", path, headers=headers,
+                          body=urlencode(fields).encode("utf-8"))
+
+
+def new_chat(booted, auth) -> int:
+    """One chat created through the wire; its id."""
+    status, _h, body = booted.post_json("/assistant/new", {}, auth)
+    assert status == 201
+    return int(json.loads(body)["id"])
+
+
+def thread_of(page: str) -> str:
+    """The page's thread region. Assertions about whose turn is whose
+    read this block: the chat list above it shows every chat's title,
+    including titles a first message named."""
+    return page.split('id="assistant-thread"', 1)[1]
+
+
+# -- the store --------------------------------------------------------------
+
+
+def test_a_store_creates_lists_renames_and_deletes_chats():
+    conn = sqlite3.connect(":memory:", check_same_thread=False)
+    chats = ChatStore(conn, clock=lambda: 1_000.0)
+    first = chats.create("First chat")
+    second = chats.create("Second chat")
+    assert chats.count() == 2
+    recent = chats.recent()
+    assert [c["id"] for c in recent] == [second, first]
+    assert recent[0]["title"] == "Second chat"
+    assert recent[0]["createdTs"] == 1_000.0
+
+    assert chats.rename(first, "Renamed chat")
+    assert chats.get(first)["title"] == "Renamed chat"
+    assert chats.rename(999, "Nobody") is False
+
+    assert chats.delete(second)
+    assert chats.count() == 1
+    assert chats.delete(999) is False
+    assert chats.get(999) is None
+
+
+def test_turns_append_to_and_read_from_the_named_chat_only():
+    conn = sqlite3.connect(":memory:", check_same_thread=False)
+    chats = ChatStore(conn, clock=lambda: 1_000.0)
+    chat_a = chats.create("A")
+    chat_b = chats.create("B")
+    threadlog.append(conn, "user", "about A", chat=chat_a)
+    threadlog.append(conn, "assistant", "answer for A", chat=chat_a)
+    threadlog.append(conn, "user", "about B", chat=chat_b)
+
+    assert [t["text"] for t in threadlog.turns(conn, chat=chat_a)] == [
+        "about A", "answer for A"]
+    assert [t["text"] for t in threadlog.turns(conn, chat=chat_b)] == ["about B"]
+
+
+def test_the_per_chat_cap_trims_only_that_chat():
+    conn = sqlite3.connect(":memory:", check_same_thread=False)
+    chats = ChatStore(conn, clock=lambda: 1_000.0)
+    chat_a = chats.create("A")
+    chat_b = chats.create("B")
+    for number in range(threadlog.MAX_TURNS + 1):
+        threadlog.append(conn, "user", "a" + str(number), chat=chat_a)
+    threadlog.append(conn, "user", "kept", chat=chat_b)
+
+    a_turns = threadlog.turns(conn, chat=chat_a)
+    assert len(a_turns) == threadlog.MAX_TURNS
+    # The oldest of A went; the newest stayed in insertion order.
+    assert a_turns[0]["text"] == "a1"
+    assert a_turns[-1]["text"] == "a" + str(threadlog.MAX_TURNS)
+    # The cap never touched B.
+    assert [t["text"] for t in threadlog.turns(conn, chat=chat_b)] == ["kept"]
+
+
+def test_pre_existing_rows_fold_into_one_previous_conversation_chat():
+    """A desk built before this ticket holds rows with no chat column;
+    the migration adds it and folds those rows into one named chat."""
+    conn = sqlite3.connect(":memory:", check_same_thread=False)
+    # The old schema: the log without the chat column, no chats table.
+    conn.executescript(
+        "CREATE TABLE IF NOT EXISTS audit ("
+        "  id INTEGER PRIMARY KEY,"
+        "  ts REAL NOT NULL,"
+        "  action TEXT NOT NULL,"
+        "  status TEXT NOT NULL"
+        ");"
+        "CREATE TABLE IF NOT EXISTS assistant_log ("
+        "  id INTEGER PRIMARY KEY,"
+        "  ts REAL NOT NULL,"
+        "  role TEXT NOT NULL,"
+        "  text TEXT NOT NULL"
+        ");"
+    )
+    conn.execute(
+        "INSERT INTO assistant_log (ts, role, text) VALUES (?, ?, ?)",
+        (1.0, "user", "the old question"))
+    conn.execute(
+        "INSERT INTO assistant_log (ts, role, text) VALUES (?, ?, ?)",
+        (2.0, "assistant", "the old answer"))
+    conn.commit()
+
+    audit_store.ensure_schema(conn)
+    chats = ChatStore(conn)
+    assert chats.count() == 1
+    folded = chats.recent()[0]
+    assert folded["title"] == audit_store.FOLD_TITLE
+    assert [t["text"] for t in threadlog.turns(conn, chat=folded["id"])] == [
+        "the old question", "the old answer"]
+    # Nothing is left on the legacy default chat id.
+    assert threadlog.turns(conn, chat=0) == []
+    # Running the migration again folds nothing new.
+    audit_store.ensure_schema(conn)
+    assert chats.count() == 1
+
+
+def test_an_untitled_chat_titles_itself_from_the_first_message():
+    conn = sqlite3.connect(":memory:", check_same_thread=False)
+    chats = ChatStore(conn, clock=lambda: 1_000.0)
+    chat = chats.create()
+    assert chats.get(chat)["title"] == ""
+    titled = chats.auto_title(
+        chat, "What changed in the EU channel\nand what now?")
+    assert titled == "What changed in the EU channel and what now?"
+    assert chats.get(chat)["title"] == titled
+    # A chat that already carries a title keeps it.
+    named = chats.create("Named already")
+    assert chats.auto_title(named, "another ask") == "Named already"
+    assert chats.get(named)["title"] == "Named already"
+    # A long first message is cut.
+    long_chat = chats.create()
+    assert len(chats.auto_title(long_chat, "x" * 200)) == 60
+
+
+def test_deleting_a_chat_removes_its_turns():
+    conn = sqlite3.connect(":memory:", check_same_thread=False)
+    chats = ChatStore(conn, clock=lambda: 1_000.0)
+    chat = chats.create("Doomed")
+    threadlog.append(conn, "user", "gone soon", chat=chat)
+    assert chats.delete(chat)
+    assert threadlog.turns(conn, chat=chat) == []
+
+
+# -- the wire ---------------------------------------------------------------
+
+
+def test_a_new_chat_form_post_redirects_to_the_new_chat(booted, auth):
+    status, headers, _b = form_post(booted, "/assistant/new", {}, auth)
+    assert status == 303
+    assert headers["Location"] == "/assistant?chat=1"
+
+
+def test_a_new_chat_json_post_returns_the_chat_document(booted, auth):
+    status, _h, body = booted.post_json("/assistant/new", {}, auth)
+    assert status == 201
+    chat = json.loads(body)
+    assert chat["id"] == 1
+    assert chat["title"] == ""
+    assert chat["createdTs"] > 0
+
+
+def test_select_rename_delete_form_posts_redirect_back(booted, auth):
+    new_chat(booted, auth)
+    status, headers, _b = form_post(
+        booted, "/assistant/chats/1/select", {}, auth)
+    assert status == 303
+    assert headers["Location"] == "/assistant?chat=1"
+
+    status, headers, _b = form_post(
+        booted, "/assistant/chats/1/rename", {"title": "Berlin office"}, auth)
+    assert status == 303
+    assert headers["Location"].startswith("/assistant?chat=1")
+    page = booted.request("GET", "/assistant?chat=1", auth)[2].decode("utf-8")
+    assert "Berlin office" in page
+
+    status, headers, _b = form_post(
+        booted, "/assistant/chats/1/delete", {}, auth)
+    assert status == 303
+    assert headers["Location"].startswith("/assistant")
+    assert booted.request("GET", "/assistant?chat=1", auth)[0] == 200
+
+
+def test_select_rename_delete_json_posts_answer_documents(booted, auth):
+    new_chat(booted, auth)
+    status, _h, body = booted.post_json("/assistant/chats/1/select", {}, auth)
+    assert status == 200
+    assert json.loads(body)["id"] == 1
+
+    status, _h, body = booted.post_json(
+        "/assistant/chats/1/rename", {"title": "Renamed"}, auth)
+    assert status == 200
+    assert json.loads(body)["title"] == "Renamed"
+
+    status, _h, body = booted.post_json(
+        "/assistant/chats/1/delete", {}, auth)
+    assert status == 200
+    assert json.loads(body) == {"deleted": 1}
+
+    # A chat no row carries is a named refusal, not a crash.
+    assert booted.post_json(
+        "/assistant/chats/999/rename", {"title": "x"}, auth)[0] == 404
+    assert booted.post_json(
+        "/assistant/chats/999/delete", {}, auth)[0] == 404
+    assert booted.post_json(
+        "/assistant/chats/999/select", {}, auth)[0] == 404
+
+
+def test_a_rename_with_an_empty_title_is_refused_and_keeps_the_name(booted, auth):
+    new_chat(booted, auth)
+    status, _h, _b = booted.post_json(
+        "/assistant/chats/1/rename", {"title": "   "}, auth)
+    assert status == 400
+
+
+def test_the_ask_route_appends_to_the_active_chat_only(booted, auth):
+    chat_a = new_chat(booted, auth)
+    chat_b = new_chat(booted, auth)
+    booted.post_json("/assistant/ask",
+                     {"question": "about the A topic", "chat": chat_a}, auth)
+    booted.post_json("/assistant/ask",
+                     {"question": "about the B topic", "chat": chat_b}, auth)
+
+    page_a = booted.request(
+        "GET", "/assistant?chat=" + str(chat_a), auth)[2].decode("utf-8")
+    page_b = booted.request(
+        "GET", "/assistant?chat=" + str(chat_b), auth)[2].decode("utf-8")
+    thread_a = thread_of(page_a)
+    thread_b = thread_of(page_b)
+    assert "the A topic" in thread_a
+    assert "the B topic" not in thread_a
+    assert "the B topic" in thread_b
+    assert "the A topic" not in thread_b
+
+
+def test_an_ask_without_a_chat_lands_in_the_most_recent_chat(booted, auth):
+    first = new_chat(booted, auth)
+    second = new_chat(booted, auth)
+    booted.post_json("/assistant/ask", {"question": "where did I land?"}, auth)
+    page = booted.request(
+        "GET", "/assistant?chat=" + str(second), auth)[2].decode("utf-8")
+    assert "where did I land?" in thread_of(page)
+    other = booted.request(
+        "GET", "/assistant?chat=" + str(first), auth)[2].decode("utf-8")
+    assert "where did I land?" not in thread_of(other)
+
+
+def test_an_ask_with_an_unknown_chat_falls_back_to_the_most_recent(booted, auth):
+    chat = new_chat(booted, auth)
+    status, _h, _b = booted.post_json(
+        "/assistant/ask", {"question": "still answers", "chat": 4242}, auth)
+    assert status == 200
+    page = booted.request(
+        "GET", "/assistant?chat=" + str(chat), auth)[2].decode("utf-8")
+    assert "still answers" in page
+
+
+def test_the_ask_route_json_answer_shape_is_unchanged(booted, auth):
+    new_chat(booted, auth)
+    status, _h, body = booted.post_json(
+        "/assistant/ask", {"question": "what is due?"}, auth)
+    assert status == 200
+    assert json.loads(body)["status"] in ("ok", "degraded")
+
+
+def test_deleting_a_chat_removes_its_turns_from_the_store(booted, auth):
+    chat = new_chat(booted, auth)
+    booted.post_json("/assistant/ask", {"question": "about to vanish"}, auth)
+    assert threadlog.turns(booted.server.audit_conn, chat=chat)
+    booted.post_json("/assistant/chats/" + str(chat) + "/delete", {}, auth)
+    assert threadlog.turns(booted.server.audit_conn, chat=chat) == []
+
+
+# -- the page ---------------------------------------------------------------
+
+
+def test_the_page_renders_the_chat_list_with_the_active_chat_marked(booted, auth):
+    chat_a = new_chat(booted, auth)
+    chat_b = new_chat(booted, auth)
+    booted.post_json("/assistant/ask", {"question": "the active thread"}, auth)
+
+    status, _h, body = booted.request(
+        "GET", "/assistant?chat=" + str(chat_a), auth)
+    page = body.decode("utf-8")
+    assert status == 200
+    # The chat list block exists with a New chat control.
+    assert 'id="assistant-chats"' in page
+    assert 'action="/assistant/new"' in page
+    assert "New chat" in page
+    # Both chats are listed as links to their page.
+    assert 'href="/assistant?chat=' + str(chat_a) + '"' in page
+    assert 'href="/assistant?chat=' + str(chat_b) + '"' in page
+    # The active one is marked.
+    assert "aria-current" in page
+    # The active chat's thread is the one shown.
+    assert "the active thread" in page
+
+
+def test_a_fresh_chat_shows_an_honest_empty_state(booted, auth):
+    chat_a = new_chat(booted, auth)
+    booted.post_json("/assistant/ask", {"question": "belongs to chat A"}, auth)
+    chat_b = new_chat(booted, auth)
+    page = booted.request(
+        "GET", "/assistant?chat=" + str(chat_b), auth)[2].decode("utf-8")
+    assert "belongs to chat A" not in thread_of(page)
+    assert "empty" in thread_of(page).lower()
+
+
+def test_the_ask_form_carries_the_active_chat(booted, auth):
+    chat = new_chat(booted, auth)
+    page = booted.request(
+        "GET", "/assistant?chat=" + str(chat), auth)[2].decode("utf-8")
+    form = page.split('action="/assistant/ask"', 1)[1]
+    assert 'name="chat" value="' + str(chat) + '"' in form
+
+
+def test_a_new_chat_titles_itself_from_the_first_message_prefix(booted, auth):
+    chat = new_chat(booted, auth)
+    booted.post_json(
+        "/assistant/ask",
+        {"question": "What about the Berlin office renewal?"}, auth)
+    page = booted.request(
+        "GET", "/assistant?chat=" + str(chat), auth)[2].decode("utf-8")
+    assert "What about the Berlin office renewal?" in page
+
+
+# -- the page shows the desk's own activity (ticket 035-16) -----------------
+
+
+def assistant_page(booted, auth) -> str:
+    status, _headers, body = booted.request("GET", "/assistant", auth)
+    assert status == 200, body
+    return body.decode("utf-8")
+
+
+def test_the_page_shows_up_to_three_waiting_suggestions_linking_to_the_inbox(
+        booted, auth):
+    """Red first (035-16): the waiting suggestion cards surface on the
+    assistant page, capped at three, each a link into the inbox where
+    accept and dismiss live."""
+    from nexuusbot.inbox.core import KIND_SUGGESTION
+
+    for index in range(4):
+        booted.server.inbox.add(KIND_SUGGESTION, "The desk noticed",
+                                f"Suggestion {index}")
+    page = assistant_page(booted, auth)
+    # The slice between the suggestions block and the thread: the rail's
+    # own Inbox link must not count toward the cap.
+    block = (page.split('id="assistant-suggestions"', 1)[1]
+                 .split('id="assistant-thread"', 1)[0])
+    assert block.count('href="/inbox"') == 3
+    assert "Suggestion 0" in block
+    assert "Suggestion 2" in block
+    assert "Suggestion 3" not in block
+
+
+def test_the_page_without_waiting_suggestions_says_so(booted, auth):
+    page = assistant_page(booted, auth)
+    assert 'id="assistant-suggestions"' not in page
+
+
+def test_the_page_shows_the_latest_digest_line(booted, auth):
+    """Red first (035-16): the latest digest line sits above the thread,
+    so the desk's own summary shows where the owner looks."""
+    from nexuusbot.server.app import digest_step_run
+
+    digest_step_run(_digest_context(booted))
+    page = assistant_page(booted, auth)
+    assert "Desk digest" in page
+    assert "Inbox: 0 waiting." in page
+    # Above the thread: the digest line precedes the conversation.
+    assert (page.index('id="assistant-digest"')
+            < page.index('id="assistant-thread"'))
+
+
+def test_the_page_without_a_digest_has_no_digest_line(booted, auth):
+    page = assistant_page(booted, auth)
+    assert 'id="assistant-digest"' not in page
+
+
+def test_the_page_says_the_learning_engine_is_not_installed_when_it_is_not(
+        booted, auth):
+    """Red first (035-16): on a desk without the side-car, one plain
+    sentence says the fixed checks are what run."""
+    from nexuusbot.engine import available as engine_available
+
+    if engine_available():
+        pytest.skip("the side-car is installed on this machine")
+    page = assistant_page(booted, auth)
+    assert "learning engine is not installed" in page
+
+
+def test_the_page_drops_the_engine_sentence_when_the_side_car_serves(
+        booted, auth, monkeypatch):
+    import nexuusbot.server.app as server_app
+
+    monkeypatch.setattr(server_app, "engine_available", lambda: True)
+    page = assistant_page(booted, auth)
+    assert "learning engine is not installed" not in page
+
+
+def _digest_context(booted):
+    """A pass context for the digest step, bound to this boot."""
+    from datetime import datetime
+
+    from nexuusbot.agentloop.loop import LoopContext
+
+    return LoopContext(server=booted.server, ledger=booted.server.ledger,
+                       settings=booted.server.settings,
+                       now=datetime.now().astimezone())

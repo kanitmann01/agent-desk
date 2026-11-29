@@ -207,11 +207,18 @@ def guard_numbers(text: str, sources: list[dict], cited: list[int]) -> str:
 
 
 def _number_key(token: str) -> str:
-    """The token to compare. Commas drop; the decimal point stays.
+    """The token to compare: the number it spells, as text.
 
-    Dropping the point made 22.0 look like 220.
+    Commas drop, then the value is canonicalized numerically, so a
+    source written `220.0` admits deck text `220` and the reverse,
+    while `22.0` still never reads as `220` (different numbers). A
+    token float cannot read stays as the comma-stripped text.
     """
-    return token.replace(",", "").strip(".")
+    cleaned = token.replace(",", "").strip(".")
+    try:
+        return str(float(cleaned))
+    except ValueError:
+        return cleaned
 
 
 def plan_prompt(brief: str, recipe: dict) -> str:
@@ -361,11 +368,22 @@ def _one_fill(document: dict) -> dict | None:
     citations = document.get("citations") or []
     if not isinstance(citations, list):
         citations = []
+    ids = []
+    for item in citations:
+        # Many models emit citation ids as floats (`[1.0]`) or padded
+        # strings. Coerce each item on its own; junk drops and a bool is
+        # never a citation, without the slide losing its sources.
+        if isinstance(item, bool):
+            continue
+        try:
+            ids.append(int(float(item)))
+        except (TypeError, ValueError, OverflowError):
+            continue
     slide = {
         "role": str(document.get("role") or "").strip(),
         "title": str(document.get("title") or "").strip(),
         "bullets": [str(item).strip() for item in bullets if str(item).strip()],
-        "citations": [int(item) for item in citations if str(item).isdigit()],
+        "citations": ids,
     }
     for field in _BODY_FIELDS:
         if field in document:
@@ -481,8 +499,11 @@ def outline_from_fill(brief: str, recipe: dict, planned: list[dict],
     low, high = _repeat_bounds(recipe)
     for section, fills in zip(planned, filled):
         rows = fills if isinstance(fills, list) else [fills]
-        rows = [row for row in rows if isinstance(row, dict)]
-        cited = (rows[0].get("citations") or []) if rows else []
+        rows = _within_repeat([row for row in rows if isinstance(row, dict)], low, high)
+        # The section header is guarded with the union of the section's
+        # citations: a figure in the title survives when any slide of the
+        # section cites the source that carries it.
+        cited = sorted({number for row in rows for number in (row.get("citations") or [])})
         slides.append({
             "role": "section",
             "title": guard_numbers(str(section["title"]), sources, cited)[:40],

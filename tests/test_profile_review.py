@@ -414,9 +414,11 @@ def test_stated_preferences_untouched_by_a_run(tmp_path, monkeypatch):
 
 
 def test_the_step_is_registered_after_learn_topics():
+    # 035-16 slots the digest step into the declared gap between rank and
+    # the learning steps; the review still follows learn-topics.
     assert [step.name for step in STEPS] == [
-        "deskcheck", "recommend", "rank", "learn-topics", "profile-review",
-        "skills", "curator", "update", "engine"]
+        "deskcheck", "recommend", "rank", "digest", "learn-topics",
+        "profile-review", "skills", "curator", "update", "engine"]
     reviewer = next(step for step in STEPS if step.name == "profile-review")
     settings = SettingsStore(sqlite3.connect(":memory:", check_same_thread=False))
     settings.set("llm_base", "http://127.0.0.1:9/v1")

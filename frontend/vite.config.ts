@@ -13,7 +13,10 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 // the dev origin behaves like production (auth cookie included, because
 // Set-Cookie passes through the proxy onto localhost). /static/spa is
 // NOT listed: vite serves the live sources there itself.
-const BACKEND = 'http://127.0.0.1:8765';
+// The desk server the dev origin proxies to. AGENTDESK_DEV_BACKEND moves
+// it when another desk is already serving on 8765 (two worktrees, one
+// machine); the default is the launcher's port, unchanged.
+const BACKEND = process.env.AGENTDESK_DEV_BACKEND ?? 'http://127.0.0.1:8765';
 const backendPaths = [
   '/api', '/auth', '/sources', '/settings', '/research', '/assistant',
   '/inbox', '/skills', '/wizard', '/audit', '/health', '/walkthrough',

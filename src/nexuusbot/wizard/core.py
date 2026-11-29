@@ -180,6 +180,28 @@ describe permissions or how it is built.
 Reply with JSON only, one object:
 {{"title": "...", "description": "..."}}"""
 
+# The model-driven build branch's one ask (spec 035-12): the tile's copy
+# AND the manifest suggestion. Whatever the suggestion carries is only a
+# proposal: the sanitizer floors identity, permissions, vocabulary and
+# activation events exactly as it floors a repair suggestion, and the
+# shared validator, not the suggestion, has the final word.
+AUTHOR_PROMPT = """A manager wants a dashboard tile and described it like this:
+"{description}"
+
+Her chosen answers:
+{answers}
+
+Give the tile a short name, one sentence describing what it shows, and
+your suggestion for the manifest itself.
+
+Reply with JSON only, one object:
+{{"title": "...", "description": "...",
+  "manifest": {{...your manifest suggestion...}}}}
+
+The manifest may only shape what the vocabulary allows: never widen the
+permissions, the data source types, or the activation events; the desk
+floors anything wider."""
+
 REPAIR_PROMPT = """The plugin validator rejected this draft manifest.
 
 Validator failures:
@@ -255,6 +277,11 @@ class WizardSession:
     # True when the description filled at least one choice in, so the page can
     # say so instead of presenting the fill as the manager's own answers.
     autofilled: bool = False
+    # True when this session's draft came from the model-driven build
+    # branch (spec 035-12), so the approve path installs it with the one
+    # ledger entry and undo every AI-authored tile carries. An old
+    # document without the key reads as not authored.
+    authored: bool = False
     # The one-line why per filled field, for the fill screen. Copy only.
     reasons: dict = field(default_factory=dict)
 
@@ -272,6 +299,7 @@ class WizardSession:
             "questions": copy.deepcopy(self.questions),
             "answers": dict(self.answers),
             "autofilled": self.autofilled,
+            "authored": self.authored,
             "reasons": dict(self.reasons),
             "attempts": self.attempts,
             "draft": copy.deepcopy(self.draft),
@@ -336,6 +364,7 @@ class WizardStore:
                 "questions": session.questions,
                 "answers": session.answers,
                 "autofilled": session.autofilled,
+                "authored": session.authored,
                 "reasons": session.reasons,
                 "attempts": session.attempts,
                 "draft": session.draft,
@@ -369,6 +398,7 @@ def _session_from_document(document: dict) -> WizardSession:
         feature_request=document.get("feature_request"),
         created_ts=float(document.get("created_ts") or 0.0),
         autofilled=bool(document.get("autofilled") or False),
+        authored=bool(document.get("authored") or False),
         reasons=dict(document.get("reasons") or {}),
     )
 
@@ -982,7 +1012,14 @@ def _sanitize_manifest(raw: object, skeleton: dict) -> dict:
                     # the floor strips the file the suggestion named.
                     widget["dataSource"].pop("file", None)
                 kept.append(widget)
-            contributes["widgets"] = kept
+            if kept:
+                contributes["widgets"] = kept
+            else:
+                # Every suggested widget was out of vocabulary: the
+                # suggestion effectively omitted a usable widget, and the
+                # deterministic skeleton's own rides instead, so the ask
+                # still builds inside what the desk can read.
+                floored["contributes"] = copy.deepcopy(skeleton["contributes"])
     return floored
 
 
@@ -991,9 +1028,17 @@ class WizardCompiler:
     copywriter with no authority over permissions, data sources or
     identity; the validator is the only judge of the result."""
 
-    def __init__(self, llm: Callable[[str], str] | None) -> None:
-        """Hold the prompt-to-text callable; None keeps every step offline."""
+    def __init__(self, llm: Callable[[str], str] | None,
+                 author_llm: Callable[[str], str] | None = None) -> None:
+        """Hold the prompt-to-text callable; None keeps every step offline.
+
+        ``author_llm`` is the model-driven build branch's own callable
+        (spec 035-12), audited under its own kind by the server; absent
+        it is the same callable, so a test fake that branches on the
+        prompt markers answers both asks.
+        """
         self.llm = llm
+        self.author_llm = llm if author_llm is None else author_llm
 
     # -- questions and autofill -------------------------------------------
 
@@ -1089,11 +1134,68 @@ class WizardCompiler:
                 escalate("the wizard was asked to build before its choices were complete"),
             )
 
+        return self._build_choice(session, answers, choice, escalate)
+
+    def build_from_description(self, session: WizardSession,
+                               answers: dict) -> dict | None:
+        """The model-driven build branch (spec 035-12): the description's
+        answers in, a validated draft out, with the endpoint's manifest
+        suggestion floored like any repair suggestion.
+
+        The answers are the layered fill the caller already made (the
+        words first, the endpoint's checked labels over them), so the
+        branch spends exactly one authoring call. ``None`` comes back
+        when those answers do not complete a buildable choice, so the
+        caller falls back to the walk. An ask outside the vocabulary
+        raises the same refusal ``build`` raises, and a draft that still
+        fails validation after the bounded repair budget raises the same
+        honest escalation. State transitions stay with the caller.
+        """
+        answers = dict(answers or {})
+        escalate = _feature_request(session.description, answers)
+
+        label = _unbuildable_reason(session.description)
+        if label:
+            raise WizardError(
+                "wizard:unbuildable",
+                f"this tile cannot be built from what the desk can read: it needs {label}",
+                422,
+                escalate(
+                    f"the ask needs {label}, which the plugin vocabulary "
+                    f"({', '.join(VOCABULARY)}) cannot express"
+                ),
+            )
+
+        choice = resolve_choice(answers)
+        if choice is None:
+            return None
+
+        style, suggestion = self._consult_author(session.description, answers)
+        skeleton, ui_schema = self._compose(description=session.description,
+                                            answers=answers, choice=choice,
+                                            style=style)
+        manifest = (_sanitize_manifest(suggestion, skeleton)
+                    if suggestion is not None else skeleton)
+        return self._validate_and_repair(session, manifest, ui_schema,
+                                         skeleton, escalate)
+
+    def _build_choice(self, session: WizardSession, answers: dict,
+                      choice: Choice, escalate: Callable[[str], dict]) -> dict:
+        """The walk's own build: consult the copy, compose, validate,
+        repair, and either return the draft or raise the escalation."""
         style = self._consult_style(session.description, answers) or {}
         skeleton, ui_schema = self._compose(description=session.description,
                                             answers=answers, choice=choice, style=style)
-        manifest = skeleton
+        return self._validate_and_repair(session, skeleton, ui_schema,
+                                         skeleton, escalate)
 
+    def _validate_and_repair(self, session: WizardSession, manifest: dict,
+                             ui_schema: dict, skeleton: dict,
+                             escalate: Callable[[str], dict]) -> dict:
+        """The one gate both builds take: the shared validator with at
+        most MAX_REPAIRS endpoint repairs, each repair suggestion floored
+        by the sanitizer before it is tried again. A passing draft is
+        stored on the session; the cap raises the honest escalation."""
         failures: tuple = ()
         for attempt in range(1, MAX_REPAIRS + 1):
             session.attempts = attempt
@@ -1123,6 +1225,34 @@ class WizardCompiler:
             ),
         )
 
+    def _consult_author(self, description: str,
+                        answers: dict) -> tuple[dict, dict | None]:
+        """One authoring round trip: the tile's copy and, where the model
+        offered one, its manifest suggestion.
+
+        The suggestion is only a proposal; the caller floors it through
+        the sanitizer before the validator sees it. Any failure degrades
+        to the deterministic copy and no suggestion, so the branch never
+        costs the ask its buildability.
+        """
+        if self.author_llm is None:
+            return {}, None
+        try:
+            reply = self.author_llm(
+                AUTHOR_PROMPT.format(
+                    description=description,
+                    answers=json.dumps(answers, ensure_ascii=False),
+                )
+            )
+            data = _load_json_reply(reply)
+        except Exception:
+            return {}, None
+        if not isinstance(data, dict):
+            return {}, None
+        style = self._style_from(data)
+        suggestion = data.get("manifest")
+        return style, suggestion if isinstance(suggestion, dict) else None
+
     # -- steps -------------------------------------------------------------
 
     def _consult_style(self, description: str, answers: dict) -> dict | None:
@@ -1146,6 +1276,12 @@ class WizardCompiler:
             return None
         if not isinstance(data, dict):
             return None
+        return self._style_from(data)
+
+    @staticmethod
+    def _style_from(data: dict) -> dict:
+        """The usable copy (title, one-line blurb) of a reply, cleaned and
+        bounded; anything else in the reply is not the endpoint's to say."""
         style: dict = {}
         if isinstance(data.get("title"), str) and data["title"].strip():
             style["title"] = data["title"].strip()

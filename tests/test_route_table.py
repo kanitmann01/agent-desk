@@ -23,6 +23,10 @@ EXPECTED_GET_ROUTES = (
     ("GET", "/", "_send_index_or_dashboard", False, "none", ""),
     ("GET", "/health", "_send_health", False, "none", ""),
     ("GET", "/widgets/sales-24h", "_send_sales_status", False, "none", ""),
+    # 035-6: the sales mapping sheet's read (the sheet list plus one
+    # sheet's probed grid ride the query string).
+    ("GET", "/sources/excel-watch/mapping", "_excel_mapping_read", False,
+     "none", ""),
     ("GET", "/widgets/commitments", "_send_commitments_status", False, "none", ""),
     ("GET", "/walkthrough/calendar", "_send_walkthrough_calendar", False, "none", ""),
     ("GET", "/assistant", "_send_assistant_page", False, "none", ""),
@@ -82,6 +86,10 @@ EXPECTED_POST_ROUTES = (
     ("POST", "/sources/excel-watch/pick", "_excel_watch_pick", False, "none", ""),
     ("POST", "/sources/excel-watch", "_excel_watch_register", False, "none", ""),
     ("POST", "/sources/excel-watch/retest", "_excel_watch_retest", False, "none", ""),
+    # 035-6: the mapping save (a JSON mapping or null, validated against
+    # the chosen sheet's headers, then re-tested).
+    ("POST", "/sources/excel-watch/mapping", "_excel_mapping_save", False,
+     "none", ""),
     ("POST", "/widgets/commitments/check", "_commitment_check", False, "none", ""),
     ("POST", "/sources/calendar-bridge/retest", "_calendar_bridge_retest", False, "none", ""),
     ("POST", "/sources/calendar-bridge/pick", "_calendar_bridge_pick", False, "none", ""),
@@ -136,6 +144,7 @@ EXPECTED_POST_ROUTES = (
     ("POST", "/settings/mail/folder", "_mail_folder_save", False, "none", ""),
     ("POST", "/settings/mail/address", "_mail_address_save", False, "none", ""),
     ("POST", "/settings/mail/fetch-now", "_mail_fetch_now", False, "none", ""),
+    ("POST", "/settings/calendar/fetch-now", "_calendar_feeder_fetch_now", False, "none", ""),
     ("POST", "/settings/preferences", "_preferences_save", False, "none", ""),
     ("POST", "/settings/registry/path", "_registry_path_save", False, "none", ""),
     ("POST", "/settings/hosts/save", "_extra_hosts_save", False, "none", ""),
@@ -147,6 +156,10 @@ EXPECTED_POST_ROUTES = (
     ("POST", "/wizard", "_wizard_request", True, "none", ""),
     ("POST", "/api/marketplace/", "_marketplace_api_post", True, "none", ""),
     ("POST", "/api/plugins", "_plugin_api_post", True, "none", ""),
+    ("POST", "/assistant/new", "_assistant_chat_new", False, "none", ""),
+    ("POST", "/assistant/chats/", "_assistant_chat_select", True, "rest", "/select"),
+    ("POST", "/assistant/chats/", "_assistant_chat_rename", True, "rest", "/rename"),
+    ("POST", "/assistant/chats/", "_assistant_chat_delete", True, "rest", "/delete"),
     ("POST", "/assistant/ask", "_assistant_ask", False, "none", ""),
     ("POST", "/agents/run", "_agents_run", False, "none", ""),
     ("POST", "/api/presentation/tools", "_presentation_tool_run", False, "none", ""),
@@ -155,11 +168,14 @@ EXPECTED_POST_ROUTES = (
 )
 
 # Not worth pinning: these reach no response a client can depend on. The two
-# pick routes open a native Tk dialog, and the retest route only surfaces the
-# inert test watch raising (500 plus a traceback in the log).
+# pick routes open a native Tk dialog, and the two routes that always re-test
+# the workbook only surface the inert test watch raising (500 plus a
+# traceback in the log).
 SKIPPED_POST_ROUTES = {
     "/sources/excel-watch/pick": "opens a native Tk file dialog",
     "/sources/excel-watch/retest": "the inert test watch raises, answering 500",
+    "/sources/excel-watch/mapping": "the save's re-test raises on the inert "
+                                    "watch, answering 500 like retest",
     "/sources/calendar-bridge/pick": "opens a native Tk file dialog",
 }
 
@@ -199,6 +215,9 @@ EXPECTED_GET_STATUS = {
     "/plugins": 302,
     "/settings": 200,
     "/settings/activity": 200,
+    # 035-6: the mapping read on a fresh boot answers the empty payload
+    # (configured false, no sheets, the blank grid).
+    "/sources/excel-watch/mapping": 200,
     "/static/app.css": 200,
     "/static/app.js": 200,
     "/static/theme-boot.js": 200,
@@ -229,6 +248,7 @@ EXPECTED_POST_STATUS = {
     "/api/profile/learned/remove": 400,
     "/api/registry/install": 400,
     "/assistant/ask": 400,
+    "/assistant/new": 201,
     "/inbox/cards": 400,
     "/inbox/consolidate": 200,
     "/insight/press": 200,
@@ -249,6 +269,7 @@ EXPECTED_POST_STATUS = {
     "/settings/mail/folder": 400,
     "/settings/mail/address": 400,
     "/settings/mail/fetch-now": 200,
+    "/settings/calendar/fetch-now": 200,
     "/settings/preferences": 200,
     "/settings/registry/path": 303,
     "/settings/toggle": 400,

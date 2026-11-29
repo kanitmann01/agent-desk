@@ -14,7 +14,7 @@ from nexuusbot.plugins.suggest import (
     build_evaluation_request,
     build_suggestion_request,
     evaluate_choice,
-    heuristic,
+    heuristic_proposals,
     propose_columns,
 )
 
@@ -153,11 +153,14 @@ def evaluate(runtime, cap: int, instance_id: str, tracking: dict, *, complete,
 
 def suggest(runtime, cap: int, instance_id: str, *, headers_only: bool, complete,
             plugin_id: str) -> dict:
-    """Propose a label column, value column and aggregate for the open file.
+    """Propose two or three label/value readings for the open file.
 
-    With no model endpoint, or when the endpoint raises ``config:bad-*``, the
-    heuristic proposes instead and the call still succeeds, so Suggest never blocks
-    the step. ``headers_only`` trims the request to column names; the returned
+    With no model endpoint, or when the endpoint fails validation, the
+    offline readings answer instead and the call still succeeds, so Suggest
+    never blocks the step. ``proposals`` is the list the sheet renders as
+    choices; ``proposal`` keeps the first reading under the key the
+    endpoint has always returned, so existing consumers keep working.
+    ``headers_only`` trims the request to column names; the returned
     disclosure sentence says what actually left the machine.
     """
     store = store_for(runtime, cap)
@@ -174,12 +177,18 @@ def suggest(runtime, cap: int, instance_id: str, *, headers_only: bool, complete
         rows=table["rows"], headers_only=headers_only, path=source["path"],
     )
     if complete is None:
-        return {"disclosure": "", "proposal": None, "available": False, "error": ""}
+        return {"disclosure": "", "proposals": [], "proposal": None, "available": False, "error": ""}
     try:
-        proposal = propose_columns(request, complete)
+        proposals = propose_columns(request, complete)
     except ConfigError:
-        proposal = heuristic(table["headers"], table["rows"])
-    return {"disclosure": note, "proposal": proposal, "error": ""}
+        proposals = heuristic_proposals(table["headers"], table["rows"])
+    return {
+        "disclosure": note,
+        "proposals": proposals,
+        "proposal": proposals[0] if proposals else None,
+        "available": True,
+        "error": "",
+    }
 
 
 def confirm(runtime, cap: int, instance_id: str, tracking: dict, *, suggested: bool,

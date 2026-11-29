@@ -139,7 +139,10 @@ class DashboardState:
     custom_titles: dict[str, str]
     desk_check: dict
     agent_loop: dict
+    digest: dict
+    ledger_state: dict
     recommendations: tuple[dict, ...]
+    decks: tuple[dict, ...]
     update: dict
     setup: dict
     now: dt.datetime
@@ -149,8 +152,8 @@ class DashboardState:
 
         The key set is part of the API contract: version, sample,
         deskNetwork, flags, sources, sales, commitments, research, inbox,
-        deskCheck, skills, layout, plugins, recommendations, update and
-        setup, each with the nested shape the SPA reads.
+        deskCheck, decks, skills, layout, plugins, recommendations, update
+        and setup, each with the nested shape the SPA reads.
         """
         return {
             "version": self.version,
@@ -182,7 +185,10 @@ class DashboardState:
             "inbox": {"waiting": self.inbox_waiting},
             "learned": {"interactions": self.learned_count},
             "deskCheck": dict(self.desk_check),
+            "decks": [dict(row) for row in self.decks],
             "agentLoop": dict(self.agent_loop),
+            "digest": dict(self.digest),
+            "ledger": dict(self.ledger_state),
             "recommendations": [dict(item) for item in self.recommendations],
             "update": dict(self.update),
             "skills": [
@@ -295,6 +301,35 @@ NO_WIDGET_CAUSES = (
 UNRUNNABLE_SOURCE_REASONS = ("no-transport",)
 
 
+def deck_rows(runs: list[dict]) -> list[dict]:
+    """Project the recent runs that wrote a deck onto the decks shape.
+
+    A row is a presentation run whose artifact carries a file; a degraded
+    run has no deck to open, and a run for another agent was never a deck.
+    The projection is small on purpose: id, title (the deck's own title,
+    else the brief that asked for it), template, variant, status, file and
+    createdAt. It is the one shape both the dashboard payload and the
+    marketplace decks read serve, so the two surfaces cannot drift.
+    """
+    rows = []
+    for run in runs:
+        if run.get("agentId") != "presentation":
+            continue
+        artifact = run.get("artifact")
+        if not isinstance(artifact, dict) or not artifact.get("file"):
+            continue
+        rows.append({
+            "id": run["id"],
+            "title": artifact.get("title") or run.get("brief") or "",
+            "template": artifact.get("templateId") or "",
+            "variant": artifact.get("variant") or "",
+            "status": run.get("status") or "",
+            "file": artifact.get("file") or "",
+            "createdAt": run.get("createdTs"),
+        })
+    return rows
+
+
 def dashboard_plugin_cards(cards: list[dict]) -> list[dict]:
     """The plugin cards the dashboard shows.
 
@@ -405,8 +440,10 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
         desk_check = {"attention": 0, "top": None}
 
     # The agent loop's summary is one more read of the same shape: when it
-    # last ran a pass, when the next one is due, and whether it is on. A
-    # loop that cannot answer must not break the dashboard either.
+    # last ran a pass, when the next one is due, whether it is on, and
+    # whether a pass is running right now (the face's background-pass
+    # activity reads that flag; ticket 035-16). A loop that cannot answer
+    # must not break the dashboard either.
     try:
         loop = getattr(server, "agent_loop", None)
         full = loop.status() if loop is not None else {}
@@ -422,6 +459,33 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
         agent_loop = {"lastRunTs": None, "nextRunTs": None, "enabled": False,
                       "running": False, "currentStep": None, "lastOk": None}
 
+    # The pass digest's freshness (ticket 035-16): when the digest step
+    # last wrote its daily summary, so a tile can prefer it over the
+    # calendar-only view. A desk with no digest yet answers the honest
+    # absence, and a broken store never breaks the dashboard.
+    digest = {"ts": None, "day": None}
+    try:
+        digests = getattr(server, "digests", None)
+        latest_digest = digests.latest() if digests is not None else None
+        if latest_digest is not None:
+            digest = {"ts": latest_digest["ts"], "day": latest_digest["day"]}
+    except Exception:  # noqa: BLE001 - the digest never breaks the dashboard
+        digest = {"ts": None, "day": None}
+
+    # The ledger's change count (ticket 035-16): how many recorded desk
+    # changes the What changed card and its count line describe, with the
+    # newest entry's time so a surface can say "since your last look".
+    ledger_state = {"count": 0, "latestTs": None}
+    try:
+        ledger_store = getattr(server, "ledger", None)
+        ledger_entries = (ledger_store.entries(limit=200)
+                          if ledger_store is not None else [])
+        if ledger_entries:
+            ledger_state = {"count": len(ledger_entries),
+                            "latestTs": ledger_entries[0].ts}
+    except Exception:  # noqa: BLE001 - the ledger never breaks the dashboard
+        ledger_state = {"count": 0, "latestTs": None}
+
     # Recommendations are an enrichment of the same payload: a desk without a
     # builder (or a broken one) still renders every other decision.
     recommender = getattr(server, "recommender", None)
@@ -433,6 +497,15 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
             )
         except Exception:  # noqa: BLE001 - a card never breaks the dashboard
             recommendations = ()
+
+    # The decks are one read of the run store the /agents page already
+    # keeps: the recent presentation runs that wrote a file. A desk
+    # without the store (or a broken one) has no decks, and says so.
+    agents = getattr(server, "agents", None)
+    try:
+        decks = tuple(deck_rows(agents.recent() if agents is not None else []))
+    except Exception:  # noqa: BLE001 - a broken run store never breaks the dashboard
+        decks = ()
 
     try:
         from nexuusbot.server.app import update_payload
@@ -464,7 +537,10 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
         custom_titles=custom_titles,
         desk_check=desk_check,
         agent_loop=agent_loop,
+        digest=digest,
+        ledger_state=ledger_state,
         recommendations=recommendations,
+        decks=decks,
         update=update_state,
         setup=setup,
         now=instant,

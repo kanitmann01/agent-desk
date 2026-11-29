@@ -48,6 +48,13 @@ _FACTS_HEADER_MARKER = "Known facts about the user"
 _SKILL_REFINE_MARKER = "Refine one saved skill of this desk."
 _SKILL_PROMPT_MARKER = "The skill's current prompt:"
 _SKILL_FEEDBACK_MARKER = "The user's feedback:"
+# The wizard's two JSON asks: the fill prompt's instruction line and the
+# model-driven build branch's authoring ask (spec 035-12). The answers
+# are canned for a CSV exports ask; the flooring and the validator are
+# the desk's own, so a suggestion that left the vocabulary would be
+# floored or refused exactly as a real endpoint's would be.
+_WIZARD_AUTOFILL_MARKER = "Fill in the four choices"
+_WIZARD_AUTHOR_MARKER = "your suggestion for the manifest itself"
 
 # Names the entity miner refuses: sentence starters and calendar words,
 # the rules extractor's own stoplist spirit, so "My manager Dana" yields
@@ -347,6 +354,51 @@ def _skill_refine_reply(prompt: str) -> str:
     return json.dumps({"prompt": refined})
 
 
+def _wizard_autofill_reply() -> str:
+    """The checked labels a careful fill model would return for the CSV
+    exports ask: every value an exact label the questions already offer."""
+    return json.dumps({
+        "source": "A CSV file",
+        "detail": "reports/*.csv",
+        "show": "The rows behind it",
+        "look": "A table",
+        "update": "Monday morning",
+        "reasons": {
+            "source": "It reads the CSV exports you described.",
+            "detail": "It watches the CSV files in your reports folder.",
+            "show": "It lists the rows behind the file.",
+            "update": "It refreshes on Monday mornings.",
+        },
+    })
+
+
+def _wizard_author_reply() -> str:
+    """The tile's copy and one manifest suggestion for the same ask. The
+    desk floors identity, permissions and activation events itself, so
+    the suggestion only shapes the copy and the widget it can read."""
+    return json.dumps({
+        "title": "Export row counter",
+        "description": "The rows behind your CSV exports, refreshed on Mondays.",
+        "manifest": {
+            "schemaVersion": 1,
+            "id": "wizard-export-row-counter",
+            "name": "Export row counter",
+            "version": "0.1.0",
+            "publisher": "someone-else",
+            "class": "declarative",
+            "license": "MIT",
+            "activationEvents": [
+                "onWidget:export-row-counter", "onSchedule:0 8 * * 1"],
+            "contributes": {"widgets": [{
+                "id": "export-row-counter", "size": "2x1",
+                "dataSource": {"type": "csv-watch",
+                               "file": "${workspace}/reports/*.csv"},
+                "render": {"type": "ui-schema", "file": "widget.ui.json"},
+            }]},
+        },
+    })
+
+
 def reply_for(prompt: str) -> str:
     """The deterministic answer for one prompt, by its stable markers.
 
@@ -355,6 +407,10 @@ def reply_for(prompt: str) -> str:
     """
     if _ENGINE_MARKER in prompt:
         return _engine_reply(prompt)
+    if _WIZARD_AUTHOR_MARKER in prompt:
+        return _wizard_author_reply()
+    if _WIZARD_AUTOFILL_MARKER in prompt:
+        return _wizard_autofill_reply()
     if _EXTRACTION_MARKER in prompt:
         return _extraction_reply(prompt)
     if _SKILL_REFINE_MARKER in prompt:

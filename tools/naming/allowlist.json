@@ -175,6 +175,15 @@
     },
     {
       "category": "environment-and-tooling",
+      "identifier": "AGENTDESK_DEV_BACKEND",
+      "context_paths": ["frontend/vite.config.ts"],
+      "context": "The dev-server backend override variable in the vite config: it moves the proxied desk server the dev origin talks to.",
+      "purpose": "Existing environments keep working.",
+      "owner": "Ticket 035-11 (the dev server's proxy target), Spec 032 out-of-scope item 2",
+      "review_trigger": "A founder-approved migration spec."
+    },
+    {
+      "category": "environment-and-tooling",
       "identifier": "AGENTDESK_CALENDAR_FILE",
       "context_paths": ["src/*", "tools/*", "scripts/*", "README.md", "docs/ops/*"],
       "context": "The calendar-file override variable: name and precedence kept.",

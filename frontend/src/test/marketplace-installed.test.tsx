@@ -181,4 +181,41 @@ describe('installed plugins', () => {
     expect(await screen.findByText('AR Aging data purged.')).toBeInTheDocument();
     expect(await screen.findByText('Nothing is installed yet.')).toBeInTheDocument();
   });
+
+  it('lists the decks section beside the installed pack, from the decks endpoint', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/marketplace/decks') {
+        return jsonResponse({
+          decks: [{
+            id: 7, title: 'The Q3 Review', template: 'starter', variant: 'dark',
+            status: 'ok', file: 'abc123/deck.pptx', createdAt: 1_766_000_000,
+          }],
+        });
+      }
+      return jsonResponse(installedResponse([installed()]));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MarketplaceApp />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Installed plugins' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Decks' })).toBeInTheDocument();
+    const row = screen.getByRole('link', { name: /Open The Q3 Review/ });
+    expect(row).toHaveAttribute('href', '/agents/runs/7/download');
+    expect(screen.getByText('starter · dark')).toBeInTheDocument();
+  });
+
+  it('says so plainly when no deck has been written', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/marketplace/decks') return jsonResponse({ decks: [] });
+      return jsonResponse(installedResponse([installed()]));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MarketplaceApp />);
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Decks' })).toBeInTheDocument();
+    expect(screen.getByText('No decks yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Open (?!Agents)/ })).toBeNull();
+  });
 });

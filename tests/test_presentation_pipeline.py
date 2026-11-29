@@ -604,6 +604,28 @@ def test_the_digit_guard_replaces_only_unsourced_numbers():
     for token in ("20", "202", "6", "0.2", "22.0"):
         assert guard_numbers(f"figure {token}", sources, [1]) == "figure [data needed]"
     assert guard_numbers("figure 22.0", [{"id": 1, "text": "about 22.0"}], [1]) == "figure 22.0"
+    # The same number in either spelling passes: a source written `220.0`
+    # admits deck text `220` and the reverse. `1,200` still passes.
+    assert guard_numbers(
+        "revenue is 220", [{"id": 1, "text": "Q3 revenue was 220.0"}], [1],
+    ) == "revenue is 220"
+    assert guard_numbers(
+        "revenue is 220.0", [{"id": 1, "text": "revenue 220"}], [1],
+    ) == "revenue is 220.0"
+    assert guard_numbers(
+        "revenue is 1,200", [{"id": 1, "text": "orders: 1,200"}], [1],
+    ) == "revenue is 1,200"
+    # Different numbers stay denied: the old 22.0-looks-like-220 read, the
+    # prefix `22` against `220`, and the scale `220,000` against `220K`.
+    assert guard_numbers(
+        "revenue is 220", [{"id": 1, "text": "revenue 22.0"}], [1],
+    ) == "revenue is [data needed]"
+    assert guard_numbers(
+        "revenue is 22", [{"id": 1, "text": "revenue 220"}], [1],
+    ) == "revenue is [data needed]"
+    assert guard_numbers(
+        "revenue is 220,000", [{"id": 1, "text": "sales of 220K"}], [1],
+    ) == "revenue is [data needed]"
     outline = outline_from_fill(
         "review",
         {"sections": [{"id": "context"}]},
@@ -613,6 +635,40 @@ def test_the_digit_guard_replaces_only_unsourced_numbers():
     )
     assert outline["slides"][1]["title"] == "Up [data needed]"
     assert "220" in outline["slides"][2]["bullets"][0]
+
+
+def test_a_fill_keeps_float_and_padded_citations_and_drops_junk():
+    """Many models emit citation ids as floats. The slide keeps the source
+    each id names: `1.0` cites source 1, a padded string cites too, junk
+    drops without raising, and a bool is never a citation. A slide whose
+    citation vanished used to lose every number on it to the guard."""
+    from nexuusbot.presentations.pipeline import parse_fill
+
+    slides = parse_fill(json.dumps({
+        "title": "The quarter",
+        "bullets": ["North revenue was 1234.5 against target 1500."],
+        "citations": [1.0, " 1 ", "x", None, True, 2.4, 2],
+    }))
+    assert slides[0]["title"] == "The quarter"
+    assert slides[0]["citations"] == [1, 1, 2, 2]
+
+
+def test_the_section_header_guard_uses_the_union_of_its_rows_citations():
+    """A figure in the planned section title survives when any slide of
+    the section cites the source that carries it, not only the first."""
+    sources = [{"id": 1, "text": "220 in Q3 2026", "kind": "memory", "label": "Memory", "at": ""}]
+    outline = outline_from_fill(
+        "review",
+        {"sections": [{"id": "context"}]},
+        [{"id": "context", "title": "Up 220"}],
+        [[
+            {"title": "First", "bullets": ["no figures here"], "citations": []},
+            {"title": "Second", "bullets": ["220 held"], "citations": [1]},
+        ]],
+        sources,
+    )
+    assert outline["slides"][1]["title"] == "Up 220"
+    assert "220" in outline["slides"][3]["bullets"][0]
 
 
 def test_a_wrong_shaped_slide_is_retried_once_then_falls_back_to_bullets(tmp_path):
@@ -816,6 +872,83 @@ def test_an_unticked_form_source_stays_off_and_the_watch_file_is_read():
         booted.close()
 
 
+def _planning_llm(seen):
+    """A stub endpoint that records every prompt and answers a valid deck."""
+
+    def llm(prompt, timeout=30):
+        seen.append(prompt)
+        if "Presentation plan" in prompt:
+            return json.dumps({"sections": [
+                {"id": "context", "title": "Context"},
+                {"id": "findings", "title": "Findings"},
+                {"id": "next", "title": "What we do next"},
+            ]})
+        return json.dumps({"title": "Noted", "bullets": ["No figure was supplied."], "citations": []})
+
+    return llm
+
+
+def test_typed_ideas_ride_the_plan_and_fill_prompts():
+    seen = []
+    booted = server_harness.Booted(llm=_planning_llm(seen))
+    booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
+
+    def fake_renderer(argv, timeout):
+        out = Path(argv[argv.index("--outdir") + 1])
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "deck.pdf").write_bytes(b"%PDF-1.4")
+        (out / "slide1.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        return SimpleNamespace(returncode=0, renderer="libreoffice")
+
+    booted.server.presentation_runner = fake_renderer
+    try:
+        auth = booted.exchange()
+        status, _h, body = booted.post_json(
+            "/agents/run",
+            {"agent": "presentation", "brief": "the Q3 review",
+             "template": "starter", "variant": "dark", "recipe": "briefing",
+             "ideas": "  keep it to five slides, audience is the board  "},
+            auth,
+        )
+        assert status == 200, body
+        payload = json.loads(body)
+        assert payload["status"] == "ok", payload
+        direction = "Direction: keep it to five slides, audience is the board"
+        plan = next(p for p in seen if "Presentation plan" in p)
+        assert direction in plan
+        assert "the Q3 review" in plan
+        fill = next(p for p in seen if "Presentation fill" in p)
+        assert direction in fill
+    finally:
+        booted.close()
+
+
+def test_a_run_without_ideas_sends_the_prompt_text_from_before():
+    seen = []
+    booted = server_harness.Booted(llm=_planning_llm(seen))
+    booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    try:
+        auth = booted.exchange()
+        status, _h, body = booted.post_json(
+            "/agents/run",
+            {"agent": "presentation", "brief": "the Q3 review",
+             "template": "starter", "variant": "dark", "recipe": "briefing"},
+            auth,
+        )
+        assert status == 200, body
+        assert json.loads(body)["status"] == "ok"
+        recipe = json.loads(
+            (ROOT / "registry/plugins/presentation-starter/recipes/briefing.json")
+            .read_text(encoding="utf-8"))
+        assert seen[0] == plan_prompt("the Q3 review", recipe)
+        for prompt in seen:
+            assert "Direction:" not in prompt
+        fill = next(p for p in seen if "Presentation fill" in p)
+        assert "Topic: the Q3 review\n" in fill
+    finally:
+        booted.close()
+
+
 def test_a_presentation_timeout_outside_the_range_is_refused():
     booted = server_harness.Booted()
     try:
@@ -964,7 +1097,8 @@ def test_the_guard_keeps_tracker_figures_and_flags_a_planted_one(tmp_path):
 
 def test_the_form_path_keeps_a_quoted_workbook_figure(tmp_path):
     """A deck built through the form path keeps the tracker figure the
-    model quotes; with the tracker box unticked the same figure has no
+    model quotes even when the model writes its citation as a float
+    (`[1.0]`); with the tracker box unticked the same figure has no
     source and becomes data needed."""
     def llm(prompt, timeout=30):
         if prompt.startswith("Shorten this"):
@@ -978,7 +1112,7 @@ def test_the_form_path_keeps_a_quoted_workbook_figure(tmp_path):
         return json.dumps({
             "title": "Quarter",
             "bullets": ["North revenue was 1234.5 against target 1500."],
-            "citations": [1],
+            "citations": [1.0],
         })
 
     booted = server_harness.Booted(llm=llm, excel=_tracker_watch(tmp_path))

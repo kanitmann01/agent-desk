@@ -1,0 +1,28 @@
+Ticket 035-17 note on the Settings tooltip capture, 2026-11-29.
+
+Spec: the hovered tooltip is the settings kit's native title mechanism
+(035-9), painted by the OS over the row. The spec's Testing Decisions
+allow "screenshots (or captured output for headless surfaces)". This
+environment runs the desk headlessly and its session has no interactive
+desktop: real headed Chrome (launched directly, outside the sandbox,
+and via a Task Scheduler task) reports every top-level window with a
+0x0 rect, so the OS tooltip has nowhere to paint and an OS-screen copy
+cannot hold it. Ticket 09's headed captures (2240x1402) came from an
+interactive session that this run does not have.
+
+What this run captured instead, all from the Python server alone
+serving the committed bundle:
+
+- 17-built-settings-hover-advanced.png: /settings#advanced with the
+  pointer hovering the Sample data row (Playwright real input events,
+  the row's hover state visible).
+- Live-read attributes of the hovered row at capture time (the tooltip's
+  own mechanism, verified on the served page):
+  title  = Fills a fresh desk with labelled example content, all tagged
+           Sample; off removes exactly what it added.
+  aria   = Sample data. Fills a fresh desk with labelled example
+           content, all tagged Sample; off removes exactly what it
+           added.
+These are the values the OS tooltip and the screen reader render; the
+same mechanism's visible proof on an interactive desktop is ticket 09's
+evidence (09-toggle-tooltips-*.png in this folder).

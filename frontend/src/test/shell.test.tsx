@@ -4,6 +4,9 @@
 // honest copy and the keyboard behaviors stay.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import CommandBar from '../components/CommandBar';
@@ -12,6 +15,20 @@ import Shell from '../shell/Shell';
 import { dateLineFor, greetingFor } from '../fmt';
 import { AGENT_INITIALS, AGENT_NAME } from '../face/name';
 import type { DashboardData, SetupData } from '../types';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(here, '..', '..', '..');
+const navigation = JSON.parse(readFileSync(
+  resolve(repoRoot, 'src', 'nexuusbot', 'server', 'static', 'navigation.json'),
+  'utf8',
+)) as Array<{ href: string; mark: string }>;
+const spaSheet = readFileSync(resolve(here, '..', 'index.css'), 'utf8');
+const shellSheet = readFileSync(resolve(here, '..', 'shell', 'shell.css'), 'utf8');
+const serverPages = readFileSync(
+  resolve(repoRoot, 'src', 'nexuusbot', 'server', 'pages.py'),
+  'utf8',
+);
+const serverSheet = /STYLES = """(.*?)"""/s.exec(serverPages)?.[1] ?? '';
 
 const DATA: DashboardData = {
   version: '0.0.0-test',
@@ -123,12 +140,13 @@ describe('the rail', () => {
     const link = screen.getByRole('link', { name: 'Agents' });
     expect(link).toHaveAttribute('href', '/agents');
     expect(nav).toContainElement(link);
-    // The entry sits directly after its neighbour Assistant, keeps the
-    // single-letter mark the collapsed rail shows, and like Assistant
-    // is a server page: the SPA never marks it current.
+    // The entry sits directly after its neighbour Assistant, keeps its
+    // distinct two-letter mark, and like Assistant is a server page:
+    // the SPA never marks it current.
     const assistant = screen.getByRole('link', { name: 'Assistant' });
     expect(link.previousElementSibling).toBe(assistant);
-    expect(link.querySelector('.sh-rail-mark')).toHaveTextContent('A');
+    expect(link.querySelector('.sh-rail-mark')).toHaveTextContent('Ag');
+    expect(assistant.querySelector('.sh-rail-mark')).toHaveTextContent('As');
     expect(link).not.toHaveAttribute('aria-current');
   });
 
@@ -179,6 +197,55 @@ describe('the rail', () => {
     expect(document.querySelector('.app')).toHaveClass('rail-collapsed');
     const toggle = screen.getByRole('button', { name: 'Expand navigation' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+// Ticket 035-15: the shared shell keeps distinct collapsed marks and a
+// theme footer that fits the narrow column, on SPA and server surfaces.
+describe('the collapsed rail reads at a glance', () => {
+  it('gives every entry its own two-letter mark in the shared navigation', () => {
+    render(<Shell inboxWaiting={2} />);
+    const marks = Array.from(document.querySelectorAll('.sh-rail .sh-rail-mark')).map(
+      (mark) => mark.textContent,
+    );
+    expect(marks).toHaveLength(navigation.length);
+    expect(marks).toEqual(navigation.map((entry) => entry.mark));
+    expect(new Set(marks).size, `duplicate marks: ${marks.join(' ')}`).toBe(marks.length);
+    for (const mark of marks) expect(mark).toMatch(/^[A-Z][a-z]$/);
+  });
+
+  it('pins the shared navigation order used by the server fallback', () => {
+    expect(navigation.map((entry) => entry.href)).toEqual([
+      '/', '/inbox', '/assistant', '/agents', '/memory', '/mail', '/marketplace', '/settings',
+    ]);
+    expect(serverPages).toContain('with_name("static") / "navigation.json"');
+    expect(serverPages).toContain('for item in _NAVIGATION:');
+  });
+
+  it('collapses the theme footer in the SPA and server sheets', () => {
+    const footerRules = [
+      '.rail-collapsed .sh-rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}',
+      '.rail-collapsed .sh-rail-theme-label{display:none}',
+      '.rail-collapsed .sh-rail .theme-strip{flex-direction:column;align-items:center;gap:8px}',
+    ];
+    for (const [name, sheet] of [
+      ['the SPA sheet', spaSheet],
+      ['the shell sheet', shellSheet],
+      ['the server sheet', serverSheet],
+    ] as Array<[string, string]>) {
+      for (const rule of footerRules) expect(sheet, `${name} misses ${rule}`).toContain(rule);
+    }
+  });
+
+  it('keeps the collapsed column at 68px in both sheets', () => {
+    for (const [name, sheet] of [
+      ['the SPA sheet', spaSheet],
+      ['the server sheet', serverSheet],
+    ] as Array<[string, string]>) {
+      expect(sheet, `${name} moved the collapsed width`).toContain(
+        '.app.rail-collapsed{grid-template-columns:68px 1fr}',
+      );
+    }
   });
 });
 

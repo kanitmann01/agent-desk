@@ -1,0 +1,33 @@
+035-12: define lets the AI build the plugin
+Test evidence, captured 2026-11-29
+
+== python: tests/test_wizard_core.py tests/test_server_wizard.py tests/test_repetition.py ==
+........................................................................ [ 90%]
+...............                                                          [100%]
+159 passed in 33.31s
+
+== python: engine suites (tests/test_engine_boundary.py tests/test_engine_tools_route.py tests/test_engine_sidecar_smoke.py) ==
+................................................................         [100%]
+64 passed in 21.43s
+
+== python: collateral suites (test_wizard_view.py test_plugins_runtime.py test_ledger.py test_server_ledger_api.py) ==
+.......................................................................  [100%]
+71 passed in 7.26s
+
+== browser evidence, real desk boot on a private port with the repo's mock endpoint ==
+desk: AGENTDESK_DATA=temp dir (deleted after capture), AGENTDESK_LLM_BASE=http://127.0.0.1:18788/v1 (tools/mock_endpoint.py, no real AI service)
+description typed into the describe door: 'A count of the rows in my CSV exports in reports every monday'
+flow: describe door fill dialog -> authored draft lands on the preview with the model's copy
+      (Export row counter) -> Add widget -> Added in pilot mode -> dashboard tile
+      -> Settings Activity ledger entry (plugin.authored, undo kind plugin-install) -> Undo -> uninstalled
+
+12-wizard-agentic-authored-preview.png: the authored draft/preview built from the plain description
+12-wizard-agentic-added.png: the Added screen (wizard-a-count-... 0.1.0 Pilot)
+12-wizard-agentic-added-dashboard.png: the added tile on the dashboard, pilot badge, honest empty state
+12-wizard-agentic-ledger-entry.png: the Activity ledger with the plugin.authored entry and its Undo button
+12-wizard-agentic-ledger-undone.png: the same entry after Undo (Undone timestamp); lockfile then reads
+  state: uninstalled, source: wizard, maker: wizard
+
+honest note: the committed SPA bundle predates ticket 035-11's walk sheet, and this ticket does not
+rebuild the bundle (spec 035 rebuilds it once at integration; npm is out of scope here), so the
+preview renders on the no-JS server page from the same session document the modal reads.

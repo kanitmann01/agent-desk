@@ -1,0 +1,13 @@
+Nexuus Bot local CI  (data dir: C:\Users\mannk\AppData\Local\Temp\agentdesk-ci-ysp6a6nh)
+checkout: D:\20-projects\Personal Agents\agent-desk\.worktrees\035-merge
+------------------------------------------------------------------------
+PASS  py-grammar          0.7s  507 files parse under 3.10
+PASS  pytest            114.2s  parallel -n 8: 4367 passed, 4 skipped, 12 warnings in 112.42s (0:01:52)
+PASS  frontend-check      3.5s  tsc --noEmit clean
+PASS  frontend-tests      9.8s  [2m      Tests [22m [1m[32m797 passed[39m[22m[90m (797)[39m
+PASS  licenses            0.3s  sbom, license gate and notices all clean
+PASS  registry-ci         0.2s  REGISTRY-CI PASS
+PASS  brand-leak          0.1s  BRAND-LEAK PASS (2 pack(s), 0 hash(es))
+------------------------------------------------------------------------
+7/7 gates passed in 129s
+CI PASS

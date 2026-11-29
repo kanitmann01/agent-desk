@@ -6,6 +6,7 @@ a frozen clock, exactly like the probe's gates. Polling is a daemon timer
 loop; tests drive poll() directly and never sleep.
 """
 
+import json
 import logging
 import threading
 import time
@@ -38,6 +39,11 @@ DEFAULT_INTERVAL_S = 3600.0  # hourly, matching the widget's own footnote
 GRID_MAX_ROWS = 50
 GRID_MAX_COLUMNS = 12
 
+# The five roles a saved mapping names (035-6): the fixed positional
+# contract, written down so the mapping UI, the validation and the
+# projection all spell it once.
+ROLE_COLUMNS = ("deal", "region", "stage", "amount", "close")
+
 
 def _grid_cell(value):
     """One grid cell: a plain string or number, never a Python object."""
@@ -52,21 +58,53 @@ def _grid_cell(value):
     return str(value).strip()
 
 
+def _project_rows(rows: list, mapping: dict) -> list:
+    """Read parsed rows through a saved mapping.
+
+    The sheet's first row is its header; every data row is rebuilt in the
+    fixed positional order (deal, region, stage, amount, close) from the
+    columns the mapping names. A mapped name the header row does not
+    carry is the unreadable cause: the watch says so instead of reading
+    the wrong column as pipeline data.
+    """
+    columns = mapping.get("columns") if isinstance(mapping, dict) else None
+    if not isinstance(columns, dict):
+        raise WorkbookUnreadable("the saved column mapping is not usable")
+    header = [_grid_cell(cell) for cell in rows[0]] if rows else []
+    indexes = []
+    for role in ROLE_COLUMNS:
+        name = _grid_cell(columns.get(role))
+        if not name or name not in header:
+            raise WorkbookUnreadable(
+                f'the mapped {role} column ("{name or "unnamed"}") is not on the sheet')
+        indexes.append(header.index(name))
+    return [
+        [row[i] if i < len(row) else "" for i in indexes]
+        for row in rows[1:]
+    ]
+
+
 @dataclass
 class Adapters:
-    """The side effects a poll needs; swap for fakes in tests."""
+    """The side effects a poll needs; swap for fakes in tests.
+
+    sheet_names stays optional: a watch wired without it simply reports
+    no sheet list, and only the real bundle reads the workbook's tabs.
+    """
 
     copy_shadow: Callable[[str], Path]
-    parse_workbook: Callable[[Path], list]
+    parse_workbook: Callable[..., list]
     clock: Callable[[], float]
+    sheet_names: Callable[[Path], list] | None = None
 
 
 def default_adapters() -> Adapters:
-    """The adapter bundle a real watch uses: shadow copy, parser, wall clock."""
+    """The adapter bundle a real watch uses: shadow copy, parser, clock, tabs."""
     return Adapters(
         copy_shadow=lambda path: shadow_mod.copy_to_shadow(path),
         parse_workbook=xlsx.parse_workbook_file,
         clock=time.time,
+        sheet_names=xlsx.sheet_names_file,
     )
 
 
@@ -97,6 +135,14 @@ class ExcelWatch:
         self._last_ok_ts: float | None = None
         self._last_reference_ts: float | None = None
         self._last_rows: list = []
+        # The saved sheet/column mapping (035-6): which sheet to parse and
+        # which named columns feed the five positional roles. None reads
+        # the first sheet positionally, byte-identical to before mappings
+        # existed. Loaded from the store meta below (after the schema
+        # exists), so a restart keeps its mapping.
+        self._mapping: dict | None = None
+        # The workbook's declared sheet names, from the last good poll.
+        self._last_sheets: list = []
         self.audit_hook = audit_hook
         # Called with (workbook file name, header row, delta) after a poll
         # that found changed rows, outside the lock (the memory loop's
@@ -109,11 +155,128 @@ class ExcelWatch:
         # retest and resume end up inside poll while holding it.
         self._lock = threading.RLock()
         store.ensure_schema(conn)
+        self._mapping = self._load_mapping()
 
     @property
     def registered_path(self) -> str | None:
         """The workbook path this watch points at, or None before a register."""
         return self._path
+
+    @property
+    def mapping(self) -> dict | None:
+        """The saved sheet/column mapping, or None for the positional default."""
+        return self._mapping
+
+    @property
+    def sheets(self) -> list:
+        """The workbook's declared sheet names, from the last good poll."""
+        return list(self._last_sheets)
+
+    def _load_mapping(self) -> dict | None:
+        """The mapping the store kept for a restart, or None."""
+        raw = store.get_meta(self.conn, store.SALES_MAPPING_KEY)
+        if not raw:
+            return None
+        try:
+            mapping = json.loads(raw)
+        except ValueError:
+            return None
+        return mapping if isinstance(mapping, dict) else None
+
+    def set_mapping(self, mapping: dict | None) -> None:
+        """Persist the mapping (None clears it) without polling.
+
+        The next poll reads through it; an unsaved change in the mapping
+        sheet never reaches this method, so it never re-tests.
+        """
+        if mapping is None:
+            store.clear_meta(self.conn, store.SALES_MAPPING_KEY)
+        else:
+            store.set_meta(
+                self.conn, store.SALES_MAPPING_KEY,
+                json.dumps(mapping, ensure_ascii=False))
+        self._mapping = mapping
+
+    def validate_mapping(self, mapping) -> str | None:
+        """A mapping's own shape, then its names against the live workbook.
+
+        The sheet must be one the workbook declares, and every column name
+        must sit on that sheet's header row. None when the mapping would
+        read; otherwise the plain-language reason the save is refused.
+        """
+        if not isinstance(mapping, dict):
+            return "expected a mapping with a sheet and the five columns"
+        sheet = mapping.get("sheet")
+        columns = mapping.get("columns")
+        if not isinstance(sheet, str) or not sheet.strip():
+            return "the mapping needs a sheet name"
+        if not isinstance(columns, dict):
+            return "the mapping needs the five columns"
+        for role in ROLE_COLUMNS:
+            name = columns.get(role)
+            if not isinstance(name, str) or not name.strip():
+                return f"the {role} column is not chosen"
+        if self._path is None:
+            return "connect a workbook before saving a mapping"
+        try:
+            shadow_path = self.adapters.copy_shadow(self._path)
+        except (WorkbookLocked, WorkbookUnreadable) as exc:
+            return f"could not read the workbook: {exc}"
+        try:
+            if self.adapters.sheet_names is not None:
+                names = self.adapters.sheet_names(shadow_path)
+                if sheet not in names:
+                    return f'no sheet named "{sheet}" in the workbook'
+            rows = (
+                self.adapters.parse_workbook(shadow_path, sheet)
+                if sheet else self.adapters.parse_workbook(shadow_path)
+            )
+        except (WorkbookLocked, WorkbookUnreadable) as exc:
+            return f"could not read the workbook: {exc}"
+        finally:
+            shadow_mod.remove_shadow(shadow_path)
+        header = [_grid_cell(cell) for cell in rows[0]] if rows else []
+        for role in ROLE_COLUMNS:
+            name = columns[role]
+            if _grid_cell(name) not in header:
+                return f'no column named "{name}" on sheet "{sheet}"'
+        return None
+
+    def probe_sheet(self, sheet: str | None) -> dict:
+        """A bounded grid read from the workbook right now, for one sheet.
+
+        The mapping sheet shows the chosen sheet's own headers before
+        anything is saved. No workbook connected, a locked one or an
+        unknown sheet name raises, so the route answers with the cause
+        instead of a stale or invented grid.
+        """
+        if self._path is None:
+            raise WorkbookUnreadable("no workbook is connected")
+        shadow_path = self.adapters.copy_shadow(self._path)
+        try:
+            rows = (
+                self.adapters.parse_workbook(shadow_path, sheet)
+                if sheet else self.adapters.parse_workbook(shadow_path)
+            )
+        finally:
+            shadow_mod.remove_shadow(shadow_path)
+        columns = [_grid_cell(cell) for cell in (rows[0] if rows else [])[:GRID_MAX_COLUMNS]]
+        body = [
+            [_grid_cell(cell) for cell in row[:GRID_MAX_COLUMNS]]
+            for row in rows[1:GRID_MAX_ROWS + 1]
+        ]
+        return {"columns": columns, "rows": body, "sheet": sheet or ""}
+
+    def mapping_status(self) -> dict:
+        """The mapping sheet's payload: the saved mapping, sheets, the grid."""
+        with self._lock:
+            return {
+                "configured": self._path is not None,
+                "path": self._path,
+                "mapping": self._mapping,
+                "sheets": list(self._last_sheets),
+                "grid": self._grid_locked(),
+            }
 
     def clear_registered_path(self) -> None:
         """Forget the registered workbook and go back to not configured.
@@ -174,19 +337,32 @@ class ExcelWatch:
     def _poll_locked(self) -> PollResult:
         """One poll with the lock held: shadow copy, parse, diff, snapshot.
 
-        A locked or unreadable workbook becomes a state and a plain-language cause
-        instead of an exception, and the stored snapshot is left untouched. A
-        healthy poll always overwrites it, so the next diff is against this read.
-        The shadow copy lives exactly as long as the poll: it is removed
-        after the parse, inside the poll, so copies never accumulate.
+        A saved mapping names the sheet to parse and the columns to read;
+        without one the first sheet is parsed and read positionally, exactly
+        as before mappings existed. A locked or unreadable workbook (a
+        mapping whose column left the sheet included) becomes a state and a
+        plain-language cause instead of an exception, and the stored
+        snapshot is left untouched. A healthy poll always overwrites it, so
+        the next diff is against this read. The shadow copy lives exactly as
+        long as the poll: it is removed after the parse, inside the poll, so
+        copies never accumulate.
         """
         if self._path is None:
             raise RuntimeError("no workbook registered")
         ts = self.adapters.clock()
+        mapping = self._mapping
         shadow_path = None
         try:
             shadow_path = self.adapters.copy_shadow(self._path)
-            rows = self.adapters.parse_workbook(shadow_path)
+            sheet = mapping.get("sheet") if isinstance(mapping, dict) else None
+            rows_raw = (
+                self.adapters.parse_workbook(shadow_path, sheet)
+                if sheet else self.adapters.parse_workbook(shadow_path)
+            )
+            # The delta and the snapshot read the projected layout; the grid
+            # and the examples keep the sheet's own rows, so header clicks
+            # map by the workbook's names.
+            rows = _project_rows(rows_raw, mapping) if isinstance(mapping, dict) else rows_raw
         except WorkbookLocked:
             self._last_reference_ts = None
             result = PollResult(
@@ -205,6 +381,12 @@ class ExcelWatch:
             )
             self._audit("excel.poll", "error")
         else:
+            if self.adapters.sheet_names is not None:
+                try:
+                    self._last_sheets = list(self.adapters.sheet_names(shadow_path))
+                except Exception:  # noqa: BLE001 - a tab-list read must never break a poll
+                    LOG.exception("sheet name read failed")
+                    self._last_sheets = []
             reference = store.load_reference(self.conn, self._source, ts)
             if reference is None:
                 self._last_reference_ts = None
@@ -218,7 +400,7 @@ class ExcelWatch:
                 )
             store.save_snapshot(self.conn, self._source, ts, rows, row_hash)
             self._last_ok_ts = ts
-            self._last_rows = rows
+            self._last_rows = rows_raw
             self._audit("excel.poll", "ok")
         finally:
             if shadow_path is not None:
@@ -250,15 +432,27 @@ class ExcelWatch:
             return self._status_locked()
 
     def _grid_locked(self) -> dict:
-        """A bounded header + rows preview, columns mapped by name later."""
+        """A bounded header + rows preview of the sheet a mapping names.
+
+        The columns are the sheet's own header cells, so the mapping sheet
+        assigns roles by header click; `sheet` names the sheet the rows
+        came from ("" while the first-sheet default is in force).
+        """
         if not self._last_rows:
-            return {"columns": [], "rows": []}
+            return {
+                "columns": [], "rows": [],
+                "sheet": (self._mapping or {}).get("sheet", "") if isinstance(self._mapping, dict) else "",
+            }
         columns = [_grid_cell(cell) for cell in self._last_rows[0][:GRID_MAX_COLUMNS]]
         rows = [
             [_grid_cell(cell) for cell in row[:GRID_MAX_COLUMNS]]
             for row in self._last_rows[1:GRID_MAX_ROWS + 1]
         ]
-        return {"columns": columns, "rows": rows}
+        return {
+            "columns": columns,
+            "rows": rows,
+            "sheet": (self._mapping or {}).get("sheet", "") if isinstance(self._mapping, dict) else "",
+        }
 
     def _status_locked(self) -> dict:
         """The status payload with the lock held, staleness included.
@@ -292,6 +486,8 @@ class ExcelWatch:
             "rowsSeen": result.rows_seen,
             "examples": [list(r[:4]) for r in self._last_rows[:3]],
             "grid": self._grid_locked(),
+            "mapping": self._mapping,
+            "sheets": list(self._last_sheets),
             "last_ok_ts": self._last_ok_ts,
             "reference_ts": self._last_reference_ts,
         }

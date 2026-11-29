@@ -1,9 +1,10 @@
 // The tracker setup sheet: the shared instance walk (open a workbook,
 // choose columns and rows, confirm) with the tracker's own slots: the
-// chart skeleton, the time/chart/aggregate controls, and the one
-// suggestion the default model fills. The walk owns the guarded
-// requests, the picker recovery and the outside-workspace acceptance;
-// this file only adapts the dashboard's API envelope onto its answers.
+// chart skeleton, the time/chart/aggregate controls, and the column
+// readings the default model proposes as choices. The walk owns the
+// guarded requests, the picker recovery and the outside-workspace
+// acceptance; this file only adapts the dashboard's API envelope onto
+// its answers.
 import { useEffect, useRef, useState } from 'react';
 import { postFile, postJson, type ApiResult } from '../api';
 import Button from '../components/Button';
@@ -44,6 +45,21 @@ type ChartKind = 'line' | 'column' | 'area';
 /** A chart name the sheet can store, or line when the value is anything else. */
 function asChart(value: string | undefined): ChartKind {
   return value === 'column' || value === 'area' ? value : 'line';
+}
+
+/** The aggregate's word in a reading's label: "value by label, summed". */
+const AGGREGATE_WORDS: Record<string, string> = {
+  sum: 'summed',
+  count: 'counted',
+  latest: 'the latest',
+  min: 'the lowest',
+  max: 'the highest',
+};
+
+/** One proposal button's label: the pairing and the reading, in that order. */
+function optionLabel(option: Proposal): string {
+  const word = AGGREGATE_WORDS[option.aggregate || 'sum'] || 'summed';
+  return `${option.valueColumn} by ${option.labelColumn}, ${word}`;
 }
 
 /** The skeleton's one line: the metric, the time column or each reading, and the chart. */
@@ -88,7 +104,7 @@ export default function TrackerSetup({
   const [timeColumn, setTimeColumn] = useState('');
   const [chart, setChart] = useState<ChartKind>('line');
   const [aggregate, setAggregate] = useState('sum');
-  const [proposal, setProposal] = useState<Proposal | null>(null);
+  const [proposals, setProposals] = useState<Proposal[]>([]);
   const asked = useRef('');
   const [disclosure, setDisclosure] = useState('');
   const [suggested, setSuggested] = useState(false);
@@ -113,7 +129,7 @@ export default function TrackerSetup({
     mood: 'done',
     scope: 'modal',
     label: 'A proposal is ready',
-    active: proposal !== null,
+    active: proposals.length > 0,
   });
 
   const base = `/api/plugins/${encodeURIComponent(pluginId)}/instances/${encodeURIComponent(instanceId)}`;
@@ -129,7 +145,15 @@ export default function TrackerSetup({
   /** The dashboard's envelope as the walk's open answer. */
   function openAnswer(res: ApiResult): WalkOpen {
     if (res.status === 200) {
-      const next = (res.data as { preview: Preview }).preview;
+      // A 200 without the preview envelope is a failure, not a crash:
+      // the walk is told so and stays on the Open step with its retry.
+      const next = (res.data as { preview?: Preview } | null)?.preview;
+      if (!next || !Array.isArray(next.headers) || !Array.isArray(next.rows)) {
+        return {
+          ok: false,
+          message: 'The file opened, but its preview did not arrive intact. Try opening it again.',
+        };
+      }
       return { ok: true, preview: next };
     }
     if (res.status === 401) { onExpired(); return { ok: false }; }
@@ -202,8 +226,10 @@ export default function TrackerSetup({
   };
 
   /**
-   * Ask once for this preview. No proposal is the manual sheet, not an error.
-   * A network failure still fills the sheet's error slot.
+   * Ask once for this preview. A refusal or a network failure is not
+   * swallowed: the failure reaches the sheet's error slot and the failure
+   * card, so the retry shows. No readings at all is the manual sheet, not
+   * an error, and says the model is missing when the server says so.
    */
   async function suggest(ctx: ChooseCtx) {
     const token = ctx.preview.headers.join('\n');
@@ -225,7 +251,10 @@ export default function TrackerSetup({
       }
       if (res.status === 401) { onExpired(); return { ok: false }; }
       const data = res.data as {
-        proposal?: Proposal | null; disclosure?: string; available?: boolean;
+        proposals?: Proposal[] | null;
+        proposal?: Proposal | null;
+        disclosure?: string;
+        available?: boolean;
         message?: string;
       } | null;
       if (!res.ok) {
@@ -236,26 +265,31 @@ export default function TrackerSetup({
           message: data?.message || 'The suggestion did not run.',
         };
       }
-      if (!data?.proposal) {
+      // The list is the endpoint's shape; a single proposal (an older
+      // server) is that same list of one.
+      const readings = Array.isArray(data?.proposals)
+        ? data.proposals.filter((entry): entry is Proposal => Boolean(entry))
+        : (data?.proposal ? [data.proposal] : []);
+      if (readings.length === 0) {
         if (data?.message) return { ok: false, message: data.message };
-        setNoModel(true);
+        if (data?.available !== true) setNoModel(true);
         return { ok: true };
       }
-      setDisclosure(data.disclosure || '');
-      setProposal(data.proposal);
+      setDisclosure(data?.disclosure || '');
+      setProposals(readings.slice(0, 3));
       return { ok: true };
     });
-    setSuggestFailed(answer === undefined);
+    setSuggestFailed(answer === undefined || answer.ok === false);
     setSuggesting(false);
     setSuggestRunning(false);
   }
 
-  /** Fill the controls from the suggestion and move to the naming step. */
+  /** Fill the controls from the chosen reading and move to the naming step. */
   function acceptSuggestion(ctx: ChooseCtx, next: Proposal) {
     setChart(asChart(next.chart));
     setTimeColumn(next.dateColumn || '');
     setAggregate(next.aggregate || 'sum');
-    setProposal(null);
+    setProposals([]);
     setSuggested(true);
     ctx.adopt({
       labelColumn: next.labelColumn,
@@ -265,9 +299,9 @@ export default function TrackerSetup({
     ctx.toConfirm();
   }
 
-  /** Drop a pending suggestion once the person edits a control. */
+  /** Drop the pending readings: a declined proposal or an edited control. */
   function clearSuggestion() {
-    setProposal(null);
+    setProposals([]);
     setSuggested(false);
   }
 
@@ -325,38 +359,48 @@ export default function TrackerSetup({
       )}
       allowEmptyRows
       onChoiceChanged={() => {
-        setProposal(null);
+        setProposals([]);
         setSuggested(false);
       }}
       chooseLead={(ctx) => (
-        <ChartSketch
-          chart={proposal?.chart || chart}
-          caption={sketchCaption(
-            proposal?.valueColumn || ctx.choice.valueColumn,
-            proposal ? (proposal.dateColumn || '') : timeColumn,
-            proposal?.chart || chart,
-          )}
-        />
+        <>
+          {/* The working line leads the step, above the toolbar and the
+            * grid, so it is visible while the headers are being scanned. */}
+          {suggesting ? (
+            <p className="setup-picking" role="status">
+              <span className="setup-picking-dot" aria-hidden="true" />
+              Choosing the columns
+            </p>
+          ) : null}
+          <ChartSketch
+            chart={proposals[0]?.chart || chart}
+            caption={sketchCaption(
+              proposals[0]?.valueColumn || ctx.choice.valueColumn,
+              proposals[0] ? (proposals[0].dateColumn || '') : timeColumn,
+              proposals[0]?.chart || chart,
+            )}
+          />
+        </>
       )}
       chooseFooter={(ctx) => (
         <>
           <AskOnce run={() => void suggest(ctx)} />
           <div className="setup-suggest">
             <label className="setup-field">Time column
-              <select aria-label="Time column" value={proposal ? (proposal.dateColumn || '') : timeColumn} onChange={(event) => { setTimeColumn(event.target.value); clearSuggestion(); }}>
+              <select aria-label="Time column" value={proposals[0] ? (proposals[0].dateColumn || '') : timeColumn} onChange={(event) => { setTimeColumn(event.target.value); clearSuggestion(); }}>
                 <option value="">Each reading of the total</option>
                 {ctx.preview.headers.map((header) => <option key={header} value={header}>{header}</option>)}
               </select>
             </label>
             <label className="setup-field">Chart
-              <select aria-label="Chart" value={asChart(proposal?.chart || chart)} onChange={(event) => { setChart(asChart(event.target.value)); clearSuggestion(); }}>
+              <select aria-label="Chart" value={asChart(proposals[0]?.chart || chart)} onChange={(event) => { setChart(asChart(event.target.value)); clearSuggestion(); }}>
                 <option value="line">Line</option>
                 <option value="column">Columns</option>
                 <option value="area">Area</option>
               </select>
             </label>
             <label className="setup-field">Aggregate
-              <select aria-label="Aggregate" value={proposal?.aggregate || aggregate} onChange={(event) => { setAggregate(event.target.value); clearSuggestion(); }}>
+              <select aria-label="Aggregate" value={proposals[0]?.aggregate || aggregate} onChange={(event) => { setAggregate(event.target.value); clearSuggestion(); }}>
                 <option value="sum">Sum</option>
                 <option value="count">Count</option>
                 <option value="latest">Latest</option>
@@ -365,12 +409,7 @@ export default function TrackerSetup({
               </select>
             </label>
           </div>
-          {suggesting ? (
-            <p className="setup-picking" role="status">
-              <span className="setup-picking-dot" aria-hidden="true" />
-              Choosing the columns
-            </p>
-          ) : (
+          {!suggesting ? (
             <>
           {suggestFailed ? (
             <div className="setup-proposal" role="alert">
@@ -395,29 +434,45 @@ export default function TrackerSetup({
               Add a model in <a href="/settings">Your AI</a> to fill this in next time.
             </p>
           ) : null}
-          {proposal ? (
+          {proposals.length ? (
             <div className="setup-proposal" role="status">
               {disclosure ? <p className="setup-reason">{disclosure}</p> : null}
-              <p className="setup-reason">
-                {proposal.source === 'heuristic' ? 'Suggested on this machine. ' : ''}
-                {proposal.reason}
-              </p>
+              {proposals[0]?.source === 'heuristic' ? (
+                <p className="setup-note">Suggested on this machine.</p>
+              ) : null}
+              {/* Each reading is one choice: the pairing as the label,
+                * its reason as the sub-line. Picking adopts it and
+                * advances; declining puts them away right here. */}
+              <div className="setup-choices">
+                {proposals.map((option, index) => (
+                  <button
+                    type="button"
+                    key={`${option.valueColumn}|${option.labelColumn}|${option.aggregate}|${index}`}
+                    className="setup-choice"
+                    onClick={() => acceptSuggestion(ctx, option)}
+                  >
+                    <span className="setup-choice-label">{optionLabel(option)}</span>
+                    {option.reason ? <span className="setup-choice-reason">{option.reason}</span> : null}
+                  </button>
+                ))}
+              </div>
               <div className="setup-actions">
-                <Button tone="primary" onClick={() => acceptSuggestion(ctx, proposal)}>Accept</Button>
+                <Button tone="secondary" onClick={() => clearSuggestion()}>I'll choose the columns</Button>
               </div>
             </div>
-          ) : (
-            <Button
-              tone="primary"
-              className="setup-continue"
-              onClick={() => ctx.toConfirm()}
-              disabled={ctx.busy || !ctx.ready}
-            >
-              Continue
-            </Button>
-          )}
+          ) : null}
+          {/* Continue stays reachable beside any proposal, so no reading
+            * ever takes over the step's only way forward. */}
+          <Button
+            tone="primary"
+            className="setup-continue"
+            onClick={() => ctx.toConfirm()}
+            disabled={ctx.busy || !ctx.ready}
+          >
+            Continue
+          </Button>
             </>
-          )}
+          ) : null}
         </>
       )}
       confirmBody={confirmBody}

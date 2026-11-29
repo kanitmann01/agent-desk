@@ -15,6 +15,8 @@ import { AGENT_NAME } from '../face/name';
 import type { DashboardData } from '../types';
 import Shell from '../shell/Shell';
 import Brief from './Brief';
+import DecksCell from './DecksCell';
+import WhatChanged from './WhatChanged';
 import CommandBar from '../components/CommandBar';
 import { useAnnouncement, usePhase } from '../components/feedback';
 import { useFaceActivity } from '../face/useFaceActivity';
@@ -281,6 +283,12 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
           onDismissSetup={dismissSetup}
           skillBusyId={skillBusyId}
           onRunSkill={(id) => void runSkill(id)}
+        />
+        <DecksCell decks={data.decks ?? []} />
+        <WhatChanged
+          onRefetch={onRefetch}
+          onExpired={onExpired}
+          count={data.ledger?.count}
         />
         {answer || answerPending.shown || answerError ? (
           <section className="brief-answer" aria-label="Research answer">

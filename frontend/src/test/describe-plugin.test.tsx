@@ -5,9 +5,9 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import MarketplaceApp from '../marketplace/MarketplaceApp';
 import { getSnapshot, resetFaceStore } from '../face/store';
 import { AGENT_NAME } from '../face/name';
-import MarketplaceApp from '../marketplace/MarketplaceApp';
 import { catalog } from './marketplace-fixtures';
 
 /** The dialog's own face, beside its heading (spec 029/030). */
@@ -45,8 +45,27 @@ const FILLED = {
   draft: null,
 };
 
+const EMPTY = {
+  id: 'wiz-empty',
+  state: 'questions',
+  description: 'team mood tracker',
+  answers: {},
+  reasons: {},
+  questions: [
+    { id: 'source', question: 'What should this tile watch?',
+      options: ['An Excel workbook', 'My mail'], default: 'An Excel workbook' },
+    { id: 'show', question: 'What should the tile show?',
+      options: ['The latest figure', 'The rows behind it'],
+      default: 'The latest figure' },
+    { id: 'update', question: 'When should it update?',
+      options: ['When I open the desk', 'Each morning at 8'],
+      default: 'When I open the desk' },
+  ],
+  draft: null,
+};
+
 /** Stub the server: the probe answers, the describe post answers the fill. */
-function stubServer(available: boolean, fill: unknown = FILLED) {
+function stubServer(available: boolean, fill: unknown = FILLED, walked: unknown = EMPTY) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.includes('/api/wizard/availability')) {
@@ -56,6 +75,9 @@ function stubServer(available: boolean, fill: unknown = FILLED) {
     }
     if (url.includes('/wizard/start')) {
       return jsonResponse(fill, 201);
+    }
+    if (url.includes('/answer')) {
+      return jsonResponse(walked);
     }
     return jsonResponse(catalog());
   });
@@ -74,6 +96,7 @@ describe('describing a plugin (spec 024)', () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.history.replaceState({}, '', '/marketplace');
+    resetFaceStore();
   });
   afterEach(() => {
     cleanup();
@@ -251,6 +274,36 @@ describe('describing a plugin (spec 024)', () => {
       .toHaveAttribute('href', '/wizard');
   });
 
+  it('says the questions are ready when the fill comes back empty, and opens the walk', async () => {
+    // A description outside the word tables fills nothing, but the start
+    // succeeded: the walk is ready, never a failure (spec 035-11).
+    stubServer(true, EMPTY, EMPTY);
+    const form = await openDescribe();
+    await userEvent.click(within(form).getByRole('button'));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Describe the plugin you want'),
+                         'team mood tracker');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fill it in for me' }));
+
+    const note = await within(dialog).findByRole('status');
+    expect(note).toHaveTextContent('nothing was preselected');
+    // Not a failure: no alert, and the walk is one click away.
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(within(dialog).queryByText('The fill did not run')).toBeNull();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Open the walk' }));
+
+    // The walk sheet opens over the marketplace surface: the first
+    // question shows, the describe sheet is gone, and the page never
+    // navigated away.
+    const walk = await screen.findByRole('dialog');
+    expect(await within(walk).findByText('What should this tile watch?')).toBeInTheDocument();
+    expect(within(walk).getByRole('radio', { name: 'An Excel workbook' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Find plugins' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/marketplace');
+    expect(within(walk).getByRole('button', { name: 'Next' })).toBeInTheDocument();
+  });
+
   // The dialog's own face (spec 029 user story 21, spec 030 "the two
   // working dialogs"). One test per mood the ticket names.
   it('gives the dialog face listening, looking at the words field, while words are typed', async () => {
@@ -265,7 +318,6 @@ describe('describing a plugin (spec 024)', () => {
     await waitFor(() => expect(dialogMood()).toBe('listening'));
     expect(dialogFace()).toHaveAttribute(
       'title', `${AGENT_NAME}: Listening to your description`);
-    // The face looks toward the field the manager is writing in.
     expect(getSnapshot().lookTarget).not.toBeNull();
     expect(dialogFace()).toHaveAttribute('aria-hidden', 'true');
   });
@@ -290,8 +342,6 @@ describe('describing a plugin (spec 024)', () => {
     await waitFor(() => expect(dialogMood()).toBe('working'));
     const firstStep = dialogFace()?.getAttribute('data-step');
     expect(firstStep).toBe('0');
-    // A simulated waiting animation: the eyes step down the rows while the
-    // model fills all five at once. It is not a per-row reveal.
     await waitFor(() => expect(dialogFace()?.getAttribute('data-step')).not.toBe(firstStep));
 
     release(jsonResponse(FILLED, 201));
@@ -314,13 +364,10 @@ describe('describing a plugin (spec 024)', () => {
                          'A morning list of my mail');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Fill it in for me' }));
 
-    // Outlast the tenth-of-a-second gate, so the fill wait holds a claim
-    // and its own done pulse is in play when the rows land.
     await waitFor(() => expect(dialogMood()).toBe('working'));
     release(jsonResponse(FILLED, 201));
     expect(await within(dialog).findByText('My mail')).toBeInTheDocument();
     await waitFor(() => expect(dialogMood()).toBe('done'));
-    // The held done is the explicit one, not the fill wait's own pulse.
     expect(dialogFace()).toHaveAttribute('title', `${AGENT_NAME}: The choices are filled in`);
   });
 
@@ -343,8 +390,6 @@ describe('describing a plugin (spec 024)', () => {
     release(jsonResponse(FILLED, 201));
     expect(await within(dialog).findByText('My mail')).toBeInTheDocument();
 
-    // Close at once, then reopen inside the 1.6 s window a done pulse
-    // would hold; typing must show listening, never the fill's stale done.
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await userEvent.click(within(form).getByRole('button',
@@ -375,7 +420,6 @@ describe('describing a plugin (spec 024)', () => {
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('The fill did not run');
     await waitFor(() => expect(dialogMood()).toBe('blocked'));
-    // The cause is the visible refusal, not a generic stuck pose.
     expect(dialogFace()).toHaveAttribute('title', expect.stringContaining('The fill did not run'));
   });
 });

@@ -401,3 +401,102 @@ def test_settings_toggle_cycles_the_interval(env, auth):
     assert seen == expected
     payload = _get_json(env, auth, "/api/agent-loop")
     assert payload["intervalMinutes"] == 60
+
+
+# ---- the digest step and the payload keys that surface it (035-16) --------
+
+
+def _loop_context(env):
+    """A pass context bound to the booted server, stamped today."""
+    from datetime import datetime
+
+    from nexuusbot.agentloop.loop import LoopContext
+
+    return LoopContext(server=env.server, ledger=env.server.ledger,
+                       settings=env.server.settings,
+                       now=datetime.now().astimezone())
+
+
+def test_the_digest_step_writes_one_row_and_a_same_day_rerun_replaces_it(env):
+    """Red first (035-16): the digest step builds one deterministic daily
+    summary into the digest store, and a second call the same day replaces
+    the row instead of adding one."""
+    from nexuusbot.server.app import digest_step_run
+
+    counts = digest_step_run(_loop_context(env))
+    assert counts.get("wrote") == 1
+    latest = env.server.digests.latest()
+    assert latest is not None
+    today = latest["day"]
+    assert today in latest["text"]
+    first_ts = latest["ts"]
+    counts = digest_step_run(_loop_context(env))
+    assert counts.get("wrote") == 1
+    replaced = env.server.digests.latest()
+    assert replaced is not None
+    assert replaced["day"] == today
+    assert replaced["ts"] >= first_ts
+    # Still exactly one row in the store.
+    count = env.server.digests.conn.execute(
+        "SELECT COUNT(*) FROM agent_digest").fetchone()[0]
+    assert count == 1
+
+
+def test_the_digest_step_summary_is_built_from_pass_knowledge(env):
+    """The deterministic summary names the pass's steps, the inbox count,
+    and the ledger changes since the last digest, with no model call."""
+    from nexuusbot.inbox.core import KIND_SUGGESTION
+    from nexuusbot.server.app import digest_step_run
+
+    env.server.inbox.add(KIND_SUGGESTION, "The desk noticed", "File the VAT receipt")
+    env.server.ledger.record(actor="test", action="wiring.updated",
+                             subject="test wiring", why="testing")
+    first = digest_step_run(_loop_context(env))
+    assert first.get("wrote") == 1
+    env.server.ledger.record(actor="test", action="card.added",
+                             subject="a second change", why="testing")
+    second = digest_step_run(_loop_context(env))
+    text = env.server.digests.latest()["text"]
+    assert "Inbox: 1 waiting." in text
+    # The rerun's own text counts the change recorded after the last
+    # digest, which is the point of "since the last digest".
+    assert "Changes since the last digest: 1" in text
+    assert "card.added" in text
+    assert second.get("wrote") == 1
+
+
+def test_a_real_pass_runs_the_digest_step(env, tmp_path):
+    """The digest step is in the registry, so a real pass runs it and its
+    row lands in the pass's step list."""
+    fast = AgentLoop(env.server, startup_delay=0.02, wake_seconds=3600,
+                     data_dir=tmp_path / "claim-digest")
+    env.server.agent_loop = fast
+    server_app.start_background_polls(env.server)
+    try:
+        assert _wait_until(lambda: fast.status()["lastRunTs"] is not None
+                           and fast.status()["running"] is False)
+        names = [row["name"] for row in fast.status()["lastSteps"]]
+        assert "digest" in names
+        assert env.server.digests.latest() is not None
+    finally:
+        fast.stop()
+
+
+def test_dashboard_payload_carries_digest_freshness_and_ledger_count(env, auth):
+    """Red first (035-16): the dashboard payload carries the digest
+    freshness and the ledger change count as additive keys, and the
+    loop summary gains the running flag the face's pass activity reads."""
+    payload = _get_json(env, auth, "/api/dashboard")
+    assert payload["digest"] == {"ts": None, "day": None}
+    assert payload["ledger"] == {"count": 0, "latestTs": None}
+
+    from nexuusbot.server.app import digest_step_run
+
+    env.server.ledger.record(actor="test", action="card.added",
+                             subject="a change", why="testing")
+    digest_step_run(_loop_context(env))
+    payload = _get_json(env, auth, "/api/dashboard")
+    assert payload["digest"]["ts"] is not None
+    assert payload["digest"]["day"]
+    assert payload["ledger"]["count"] == 1
+    assert payload["ledger"]["latestTs"] is not None

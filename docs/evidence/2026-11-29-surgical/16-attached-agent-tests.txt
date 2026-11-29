@@ -1,0 +1,38 @@
+Ticket 035-16 test evidence, 2026-11-29.
+Branch ticket/035-16-attached-agent, worktree .worktrees/035-16-attached.
+
+== Python (pytest), the loop, server agent-loop, digest, chat, ledger, route, dashboard and face families ==
+$ python -m pytest tests/test_agentloop.py tests/test_server_agentloop_api.py tests/test_digest_store.py tests/test_llm_chat.py tests/test_assistant_sessions.py tests/test_ledger.py tests/test_server_ledger_api.py tests/test_route_table.py tests/test_server_dashboard_api.py tests/test_dashboard_state.py tests/test_dashboard_decks.py tests/test_server_dashboard.py tests/test_face_walkthrough.py tests/test_inbox_view_actions.py tests/test_server_settings_api.py -q
+........................................................................ [ 88%]
+...........................                                              [100%]
+243 passed in 95.45s (0:01:35)
+
+== Frontend (vitest), the What changed card, the dashboard poll fixture, and the face pass ==
+ [32m✓[39m src/test/face-pass.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[32m 69[2mms[22m[39m
+ [32m✓[39m src/test/dashboard-poll.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[32m 210[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m3 passed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[32m12 passed[39m[22m[90m (12)[39m
+[2m   Start at [22m 16:03:20
+[2m   Duration [22m 1.93s[2m (transform 507ms, setup 421ms, collect 1.52s, tests 485ms, environment 1.65s, prepare 269ms)[22m
+
+
+== TypeScript check ==
+> tsc --noEmit
+
+
+== The full frontend suite ==
+$ npm test
+[2m      Tests [22m [1m[32m717 passed[39m[22m[90m (717)[39m
+[2m   Start at [22m 16:03:32
+[2m   Duration [22m 9.45s[2m (transform 2.50s, setup 10.47s, collect 23.27s, tests 66.57s, environment 48.16s, prepare 5.90s)[22m
+
+
+== Post-merge confirmation (integration/2026-11-29-surgical merged at 2fac2425) ==
+$ python -m pytest <the same families plus tests/test_activity_page.py> -q
+258 passed in 103.75s
+$ npm test
+ Test Files  52 passed (52)
+      Tests  732 passed (732)
+$ npm run check
+(clean: no output from tsc --noEmit)

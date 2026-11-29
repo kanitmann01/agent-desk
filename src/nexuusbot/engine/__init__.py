@@ -72,8 +72,10 @@ MAX_ACTIONS_PER_TURN = 5
 # The longest value each argument may carry. A write's text lands on a
 # card, in memory and in the ledger's capture, so an unbounded value is
 # an unbounded write; an overlong call is refused rather than silently
-# truncated.
-ARG_MAX_CHARS = {"title": 500, "body": 2000, "why": 500, "text": 2000}
+# truncated. A description authors a tile whose files carry it, so it
+# is bounded the same way.
+ARG_MAX_CHARS = {"title": 500, "body": 2000, "why": 500, "text": 2000,
+                 "description": 2000}
 
 # The context the prompt may carry, and the whole prompt's ceiling. The
 # CLI has no stdin prompt mode, so the prompt rides argv; 14,000

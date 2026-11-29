@@ -131,21 +131,24 @@ def test_the_whole_chain_wizard_to_live_card(walk):
     assert location.startswith("/wizard/wiz-")
     sid = location.rsplit("/", 1)[-1]
 
-    # (c) The session page renders the standard questions.
+    # (c) The session page asks the walk's one open question: the
+    # words filled the source, so the show question is what renders
+    # (spec 035-11, one question at a time).
     status, headers, body = walk.request("GET", f"/wizard/{sid}", auth)
     assert status == 200
     assert "text/html" in _content_type(headers)
     questions_page = body.decode("utf-8")
-    assert "What should this tile watch?" in questions_page
+    assert "What should the tile show?" in questions_page
+    assert "What should this tile watch?" not in questions_page
     assert f'action="/wizard/{sid}/answer"' in questions_page
 
     # (d) The whole path answered at once: a workbook, its first figure, a big
-    # number, and a tile read when the desk is opened. The post answers 303
-    # back to the session page, now in preview.
+    # number, and a tile read when the desk is opened. The JSON post reads
+    # the session document back (spec 035-11); the session is in preview.
     status, headers, body = walk.post_json(
         f"/wizard/{sid}/answer", {"answers": WORKBOOK_ANSWERS}, auth)
-    assert status == 303
-    assert headers["Location"] == f"/wizard/{sid}"
+    assert status == 200
+    assert json.loads(body)["state"] == "preview"
     session = walk.server.wizard_store.get(sid)
     assert session.state == "preview"
     manifest = session.draft["manifest"]

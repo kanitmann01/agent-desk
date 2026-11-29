@@ -10,7 +10,9 @@
 import { useRef, useState, type ReactNode } from 'react';
 import type { DashboardData, PluginCard } from '../types';
 import Button from '../components/Button';
+import SalesMappingSheet from '../components/SalesMappingSheet';
 import { postJson } from '../api';
+import { PhaseLine } from '../components/feedback';
 import { useBusy } from '../components/useBusy';
 import TrackerCard from './TrackerCard';
 import PluginCardView from './PluginCardView';
@@ -143,8 +145,19 @@ export default function Brief({
   const [retestNote, setRetestNote] = useState('');
   const [now] = useState(() => new Date());
   // The workbook connect walk lives here because the strip's workbook step
-  // and nothing else on this surface uses it.
+  // and the sales tiles' Connect and Change controls share it: one walk for
+  // the surface, never a second one per tile.
   const workbook = useWorkbookConnect(onExpired, onRefetch);
+  // Nothing shows under 100 ms; the control that started the walk says so
+  // on itself, and a phase line names the step (the strip's pattern).
+  const pickShown = useBusy(workbook.busy && workbook.busyKind === 'pick', 100, { quiet: true });
+  const connectShown = useBusy(workbook.busy && workbook.busyKind === 'connect', 100, { quiet: true });
+  // The tile whose control started the walk hosts its feedback (the phase
+  // line, the note and the typed-path well) while it runs.
+  const [connectFrom, setConnectFrom] = useState<'pipeline' | 'moves' | null>(null);
+  // The mapping sheet (035-6): the configured Pipeline head's Change data
+  // control opens it, over the watch's bounded grid preview.
+  const [mappingOpen, setMappingOpen] = useState(false);
   // The hero retest owns the face itself: there is no phase line beside
   // this control, so its reading claim must not be quiet (unlike the
   // cards' gates, whose phase lines carry the face).
@@ -232,6 +245,78 @@ export default function Brief({
   /** Focus the command bar so the user can ask a first research question. */
   function askFirst() {
     document.querySelector<HTMLTextAreaElement>('.cmd-field')?.focus();
+  }
+
+  // ---- the sales tiles' workbook controls (spec 035-5) -----------------
+  // The tiles keep their own way in only while the strip is out of the way
+  // (the digest cell's rule): an unconfigured tile offers Connect a
+  // workbook, the configured Pipeline head offers Change workbook. Both go
+  // through the one walk above; registering a new path re-points the watch,
+  // so change needs no new endpoint, and the register's poll plus the
+  // reload after a success is the re-test.
+  const workbookPhase = workbook.busyKind === 'pick'
+    ? 'Opening the file dialog'
+    : 'Connecting the workbook';
+
+  /** The tile's connect control: the server's picker first. */
+  function workbookButton(origin: 'pipeline' | 'moves', label: string) {
+    return (
+      <Button
+        tone="secondary"
+        className="btn-sm"
+        disabled={workbook.busy}
+        pending={pickShown}
+        pendingLabel="Opening..." quiet
+        onClick={() => {
+          setConnectFrom(origin);
+          void workbook.pick();
+        }}
+      >
+        {label}
+      </Button>
+    );
+  }
+
+  /**
+   * The shared walk's live feedback, rendered inside the tile whose control
+   * started it: the phase line, the note and the typed-path well.
+   */
+  function workbookWalk(origin: 'pipeline' | 'moves') {
+    if (showSetup || connectFrom !== origin) return null;
+    if (!workbook.busy && !workbook.note && !workbook.manualOpen) return null;
+    return (
+      <>
+        {workbook.busy ? (
+          <PhaseLine active text={workbookPhase} phaseKey={workbook.busyKind ?? ''} mood="reading" failed={workbook.note} />
+        ) : null}
+        {workbook.note ? <p className="alert" role="status">{workbook.note}</p> : null}
+        {workbook.manualOpen ? (
+          <div className="well">
+            <input
+              className="well-input"
+              type="text"
+              name="workbook-path"
+              autoComplete="off"
+              aria-label="Workbook path"
+              placeholder="Full path to the workbook…"
+              value={workbook.pathInput}
+              onChange={(e) => workbook.setPathInput(e.target.value)}
+              onKeyDown={workbook.onPathKey}
+            />
+            <Button
+              tone="primary"
+              className="btn-sm"
+              disabled={workbook.busy}
+              pending={connectShown}
+              pendingLabel="Connecting..." quiet
+              onClick={() => void workbook.connect(workbook.pathInput.trim())}
+            >
+              Connect
+            </Button>
+          </div>
+        ) : null}
+      </>
+    );
   }
 
   /** Re-read the connected workbook and refresh the pipeline once. */
@@ -569,33 +654,56 @@ export default function Brief({
   const mainColumn = salesShown ? (
     <div className={columnClass('brief-main')} key="sales">
         <article className="cell cell-hero" aria-labelledby="cell-brief">
-          <CellHead id="cell-brief" tag="PIPELINE" label={layoutTitleFor('sales')} sample={salesIsSample} meta={configured && status?.path ? <span className="mono">{status.path.split(/[\\/]/).pop()}</span> : undefined} />
+          <CellHead
+            id="cell-brief"
+            tag="PIPELINE"
+            label={layoutTitleFor('sales')}
+            sample={salesIsSample}
+            meta={configured && status?.path ? <span className="mono">{status.path.split(/[\\/]/).pop()}</span> : undefined}
+            action={configured && !showSetup ? (
+              <>
+                {workbookButton('pipeline', 'Change workbook')}
+                {/* 035-6: the sheet and columns feeding the tiles. */}
+                <Button tone="secondary" className="btn-sm" onClick={() => setMappingOpen(true)}>
+                  Change data
+                </Button>
+              </>
+            ) : undefined}
+          />
           {configured ? (
-            <div className="hero-grid">
-              <div className="hero-figure">
-                <div className="kpi">
-                  <div className={`value${delta && net < 0 ? ' down' : ''}${!delta || net === 0 ? ' flat' : ''}`}>
-                    {delta ? formatSigned(net) : (status?.rowsSeen ?? 0).toLocaleString('en-US')}
+            <>
+              <div className="hero-grid">
+                <div className="hero-figure">
+                  <div className="kpi">
+                    <div className={`value${delta && net < 0 ? ' down' : ''}${!delta || net === 0 ? ' flat' : ''}`}>
+                      {delta ? formatSigned(net) : (status?.rowsSeen ?? 0).toLocaleString('en-US')}
+                    </div>
                   </div>
+                  <p className="brief-label">{delta ? 'Net pipeline, last 24 hours' : 'Rows in the workbook'}</p>
+                  {delta ? (
+                    <dl className="hero-stats">
+                      {[
+                        { label: 'Changed', count: changedCount },
+                        { label: 'Added', count: addedCount },
+                        { label: 'Removed', count: removedCount },
+                      ].map((stat) => (
+                        <div key={stat.label}>
+                          <dt>{stat.label}</dt>
+                          <dd title={`${stat.label}: ${stat.count.toLocaleString('en-US')}`}>
+                            {stat.count.toLocaleString('en-US')}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : (
+                    <p className="brief-quiet">First snapshot taken. The 24-hour change starts at the next read.</p>
+                  )}
                 </div>
-                <p className="brief-label">{delta ? 'Net pipeline, last 24 hours' : 'Rows in the workbook'}</p>
-                {delta ? (
-                  <dl className="hero-stats">
-                    {[
-                      { label: 'Changed', count: changedCount },
-                      { label: 'Added', count: addedCount },
-                      { label: 'Removed', count: removedCount },
-                    ].map((stat) => (
-                      <div key={stat.label}>
-                        <dt>{stat.label}</dt>
-                        <dd title={`${stat.label}: ${stat.count.toLocaleString('en-US')}`}>
-                          {stat.count.toLocaleString('en-US')}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                ) : (
-                  <p className="brief-quiet">First snapshot taken. The 24-hour change starts at the next read.</p>
+                {delta && stages.length > 0 ? <StageChart stages={stages} /> : (
+                  <div className="stage-chart">
+                    <p className="chart-cap">Net change by stage</p>
+                    <WireChart bars={5} label="No change yet; the chart fills after the next read" />
+                  </div>
                 )}
                 <Button
                   tone="secondary"
@@ -608,25 +716,24 @@ export default function Brief({
                   Retest
                 </Button>
               </div>
-              {delta && stages.length > 0 ? <StageChart stages={stages} /> : (
+              {workbookWalk('pipeline')}
+            </>
+          ) : (
+            <>
+              <div className="hero-grid">
+                <div className="hero-figure">
+                  <div className="kpi"><div className="value flat ghost">-</div></div>
+                  <p className="brief-label">Net pipeline, last 24 hours</p>
+                  <p className="brief-quiet">No sales workbook is connected, so there is no pipeline figure yet.</p>
+                  {!showSetup ? workbookButton('pipeline', 'Connect a workbook') : null}
+                </div>
                 <div className="stage-chart">
                   <p className="chart-cap">Net change by stage</p>
-                  <WireChart bars={5} label="No change yet; the chart fills after the next read" />
+                  <WireChart bars={5} />
                 </div>
-              )}
-            </div>
-          ) : (
-            <div className="hero-grid">
-              <div className="hero-figure">
-                <div className="kpi"><div className="value flat ghost">-</div></div>
-                <p className="brief-label">Net pipeline, last 24 hours</p>
-                <p className="brief-quiet">No sales workbook is connected, so there is no pipeline figure yet.</p>
               </div>
-              <div className="stage-chart">
-                <p className="chart-cap">Net change by stage</p>
-                <WireChart bars={5} />
-              </div>
-            </div>
+              {workbookWalk('pipeline')}
+            </>
           )}
           {retestNote ? <p className="alert" role="status">{retestNote}</p> : null}
         </article>
@@ -694,6 +801,12 @@ export default function Brief({
                 ))}
               </div>
               <p className="cell-foot">{configured ? 'No deal has moved in the last 24 hours.' : 'Deals that move show here once a sales workbook is connected.'}</p>
+              {!showSetup && !configured ? (
+                <>
+                  {workbookButton('moves', 'Connect a workbook')}
+                  {workbookWalk('moves')}
+                </>
+              ) : null}
             </>
           )}
         </article>
@@ -753,6 +866,14 @@ export default function Brief({
 
   return (
     <div className="brief">
+      {mappingOpen && configured && status ? (
+        <SalesMappingSheet
+          status={status}
+          onClose={() => setMappingOpen(false)}
+          onSaved={onRefetch}
+          onExpired={onExpired}
+        />
+      ) : null}
       {data.update?.banner ? (
         <div className="alert" role="status">{data.update.banner}</div>
       ) : null}

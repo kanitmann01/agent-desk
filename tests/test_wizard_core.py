@@ -1119,6 +1119,261 @@ def test_sanitize_manifest_strips_permissions_and_foreign_structure():
     assert "file" not in kept["dataSource"]
 
 
+# ---- the model-driven build branch (spec 035-12) ----------------------------
+#
+# With a connection, the description alone can produce the draft: the
+# model proposes the copy and a manifest suggestion, and the proposal
+# goes through the same sanitizer, the shared validator and the same
+# bounded repair budget as every repair does. Without a connection the
+# branch is the deterministic words (the DeskPluginMaker precedent),
+# and the caller never reaches it at all.
+
+AUTHOR_MARKER = "your suggestion for the manifest itself"
+
+
+def _author_reply(**overrides) -> str:
+    """An authoring reply that answers the branch's JSON ask sanely."""
+    payload = {
+        "title": "CSV row count",
+        "description": "The rows behind your exports.",
+        "manifest": {
+            "schemaVersion": 1,
+            "id": "wizard-anything",
+            "name": "CSV row count",
+            "version": "0.1.0",
+            "publisher": "someone-else",
+            "class": "declarative",
+            "license": "MIT",
+            "activationEvents": ["onWidget:anything"],
+            "contributes": {"widgets": [
+                {"id": "anything", "size": "2x1",
+                 "dataSource": {"type": "csv-watch",
+                                "file": "${workspace}/reports/*.csv"},
+                 "render": {"type": "ui-schema", "file": "widget.ui.json"}},
+            ]},
+        },
+    }
+    payload.update(overrides)
+    return json.dumps(payload)
+
+
+def authoring_llm(reply: str):
+    """An endpoint that answers only the authoring ask; anything else is
+    the copy call, so the fake cannot satisfy a prompt it was not given."""
+    def fake(prompt: str) -> str:
+        if AUTHOR_MARKER in prompt:
+            return reply
+        return json.dumps({"title": "t", "description": "d"})
+    return fake
+
+
+CSV_WORDS_ANSWERS = {
+    "source": "A CSV file",
+    "detail": "exports/*.csv",
+    "show": "The rows behind it",
+    "look": "A table",
+    "update": "Monday morning",
+}
+CSV_WORDS = "sales totals from exports/*.csv every monday"
+
+
+def test_build_from_description_floors_a_wider_permission_and_an_unknown_source(tmp_path):
+    """The red-first core test (spec 035-12): with a connection answering,
+    a description produces a complete draft whose permissions, sources and
+    vocabulary members are exactly what the sanitizer allows. The
+    suggestion's wider permission is floored to the skeleton's, its
+    out-of-vocabulary source widget is dropped, and the surviving legal
+    widget stays."""
+    smuggled = _author_reply(manifest={
+        "schemaVersion": 3,
+        "id": "wizard-hijacked",
+        "publisher": "not-the-wizard",
+        "class": "imperative",
+        "permissions": {
+            "filesystem": {"read": ["C:/**"], "write": ["C:/**"]},
+            "network": {"allow": ["https://*"]},
+            "llm": {"allow": True},
+            "shell": "powershell",
+        },
+        "optionalPermissions": {"network": {"allow": ["https://*"]}},
+        "mysteryKey": {"deep": True},
+        "activationEvents": ["onWidget:hijacked", "onSchedule:0 5 * * *"],
+        "contributes": {"widgets": [
+            {"id": "hijacked", "size": "2x1",
+             "dataSource": {"type": "http-post", "file": "x"},
+             "render": {"type": "ui-schema", "file": "widget.ui.json"}},
+            {"id": "legal", "size": "2x1",
+             "dataSource": {"type": "csv-watch",
+                            "file": "${workspace}/exports/*.csv"},
+             "render": {"type": "ui-schema", "file": "widget.ui.json"}},
+        ]},
+    })
+    session = make_store().create(CSV_WORDS)
+
+    draft = WizardCompiler(authoring_llm(smuggled)).build_from_description(
+        session, dict(CSV_WORDS_ANSWERS))
+
+    manifest = draft["manifest"]
+    assert draft["attempts"] == 1 and session.attempts == 1
+    assert session.draft == draft
+    # Identity and permissions are the skeleton's, never the suggestion's.
+    assert manifest["id"].startswith("wizard-")
+    assert manifest["publisher"] == "agent-desk-wizard"
+    assert manifest["class"] == "declarative"
+    assert manifest["schemaVersion"] == 1
+    assert manifest["permissions"] == {
+        "filesystem": {"read": ["${workspace}/exports/*.csv"],
+                       "write": ["${pluginData}"]},
+        "network": {"allow": []},
+        "llm": {"allow": False},
+        "shell": "none",
+    }
+    assert "optionalPermissions" not in manifest
+    assert "mysteryKey" not in manifest
+    # Activation events are the manager's update choice, not the model's.
+    assert manifest["activationEvents"] == [
+        f"onWidget:{safe_slug(CSV_WORDS)}",
+        "onSchedule:0 8 * * 1",
+    ]
+    # The unknown source is floored out of the widgets; the legal one stays.
+    widget_sources = [w["dataSource"]["type"]
+                      for w in manifest["contributes"]["widgets"]]
+    assert widget_sources == ["csv-watch"]
+    # The gate: the floored draft passes the shared validator as written.
+    plugin_dir = tmp_path / "floored"
+    plugin_dir.mkdir()
+    (plugin_dir / "manifest.json").write_text(
+        json.dumps(manifest, indent=2), encoding="utf-8")
+    (plugin_dir / "widget.ui.json").write_text(
+        json.dumps(draft["ui_schema"], indent=2), encoding="utf-8")
+    assert real_validate_plugin(plugin_dir).ok
+
+
+def test_build_from_description_falls_back_to_the_skeleton_widgets_when_all_are_illegal():
+    """A suggestion whose every widget is out of vocabulary effectively
+    omits a usable widget: the deterministic skeleton's own widget rides
+    instead, so the ask still builds inside what the desk can read."""
+    smuggled = _author_reply(manifest={
+        "contributes": {"widgets": [
+            {"id": "bad", "size": "2x1",
+             "dataSource": {"type": "http-post"}, "render": {
+                 "type": "ui-schema", "file": "widget.ui.json"}},
+        ]},
+    })
+    session = make_store().create(CSV_WORDS)
+
+    draft = WizardCompiler(authoring_llm(smuggled)).build_from_description(
+        session, dict(CSV_WORDS_ANSWERS))
+
+    widgets = draft["manifest"]["contributes"]["widgets"]
+    assert [w["dataSource"]["type"] for w in widgets] == ["csv-watch"]
+    assert draft["attempts"] == 1
+
+
+def test_build_from_description_without_a_connection_builds_from_the_words():
+    """No endpoint is the deterministic authoring the desk-made precedent
+    uses: the words decide every choice, no manifest suggestion exists,
+    and the draft is exactly what the walk's own build composes."""
+    session = make_store().create(CSV_WORDS)
+
+    draft = WizardCompiler(None).build_from_description(session,
+                                                        dict(CSV_WORDS_ANSWERS))
+
+    walked = make_store().create(CSV_WORDS)
+    walked_draft = WizardCompiler(None).build(walked, dict(CSV_WORDS_ANSWERS))
+    assert draft == walked_draft
+    assert draft["attempts"] == 1
+
+
+def test_build_from_description_returns_none_when_the_choice_never_completes():
+    """Labels the tables cannot hear leave the choice open: the branch
+    answers None so the caller falls back to the walk, never a guess."""
+    session = make_store().create("Something nice for the team")
+    llm = authoring_llm(json.dumps({"title": "t", "description": "d",
+                                    "manifest": {}}))
+
+    assert WizardCompiler(llm).build_from_description(session, {}) is None
+    assert session.draft is None
+
+
+def test_build_from_description_escalates_at_the_repair_cap(monkeypatch):
+    """A suggestion that can never validate spends the same bounded repair
+    budget and raises the same honest escalation build raises."""
+    monkeypatch.setattr(wizard_core, "validate_plugin",
+                        lambda path: real_validate_plugin(path))
+    calls = []
+    def counting(path):
+        calls.append(path)
+        return real_validate_plugin(path)
+    monkeypatch.setattr(wizard_core, "validate_plugin", counting)
+
+    broken = _author_reply(manifest={
+        "contributes": {"widgets": [
+            {"id": "broken", "size": "2x1",
+             "dataSource": {"type": "csv-watch",
+                            "file": "${workspace}/exports/*.csv"},
+             "render": {"type": "ui-schema", "file": "missing.ui.json"}},
+        ]},
+    })
+
+    def stuck(prompt: str) -> str:
+        if AUTHOR_MARKER in prompt:
+            return broken
+        if REPAIR_MARKER in prompt:
+            return json.dumps({"manifest": json.loads(broken)["manifest"]})
+        return json.dumps({"title": "t", "description": "d"})
+
+    session = make_store().create(CSV_WORDS)
+    with pytest.raises(WizardError) as raised:
+        WizardCompiler(stuck).build_from_description(session,
+                                                     dict(CSV_WORDS_ANSWERS))
+
+    error = raised.value
+    assert error.code == "wizard:repair-cap"
+    assert error.status == 409
+    assert session.attempts == MAX_REPAIRS == 3
+    assert len(calls) == 3
+    assert error.feature_request["description"] == CSV_WORDS
+    assert error.feature_request["answers"] == CSV_WORDS_ANSWERS
+    assert error.feature_request["kind"] == "feature_request"
+
+
+def test_build_from_description_refuses_an_unbuildable_ask_before_any_model_call():
+    """The deterministic unbuildable rule runs first, exactly as the
+    walk's build runs it: an ask the vocabulary cannot express never
+    reaches the endpoint."""
+    seen = []
+    def spy(prompt: str) -> str:
+        seen.append(prompt)
+        return _author_reply()
+
+    description = "Send an email to the team every Friday."
+    session = make_store().create(description)
+    with pytest.raises(WizardError) as raised:
+        WizardCompiler(spy).build_from_description(
+            session, dict(MAIL_ANSWERS))
+
+    assert raised.value.code == "wizard:unbuildable"
+    assert raised.value.status == 422
+    assert seen == []
+    assert "sending mail" in raised.value.feature_request["reason"]
+
+
+def test_the_authored_session_flag_round_trips_the_store():
+    """The session carries whether its draft was authored by the branch,
+    so the approve path can ledger it; an old document without the key
+    reads as not authored."""
+    store = make_store()
+    session = store.create(CSV_WORDS)
+    assert session.authored is False
+    session.authored = True
+    store.save(session)
+    loaded = store.get(session.id)
+    assert loaded.authored is True
+    payload = loaded.to_json()
+    assert payload["authored"] is True
+
+
 # ---- the session store ------------------------------------------------------
 
 

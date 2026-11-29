@@ -245,6 +245,10 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
    squeezed. */
 .setting-row > span{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
 .setting-row > .btn,.setting-row > form{flex:none;max-width:100%}
+/* The hint mark on settings rows (035-9): quiet ink and a hairline edge,
+   no new chrome. The sentence itself rides in the label's native title,
+   so the mark only says one is there; it moves with the label's wrap. */
+.setting-hint{margin-left:8px;color:var(--ink-4);border:1px solid var(--hairline);border-radius:var(--r-control);font-size:11px;font-weight:700;padding:1px 6px}
 .rail .user{margin-top:auto;display:flex;gap:10px;align-items:center;padding:10px 8px;border-top:1px solid var(--hairline);min-width:0}
 /* The avatar is a 30px mark: its initials stay on one line and clip
    inside the circle if they somehow outgrow it, so the mark never widens
@@ -278,6 +282,12 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
 .rail-collapsed .brand b,.rail-collapsed .brand-name{display:none}
 .rail-collapsed .rail .user{justify-content:center;padding:10px 0}
 .rail-collapsed .rail .user > div{display:none}
+.rail-collapsed .rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}
+.rail-collapsed .rail-theme-label{display:none}
+.rail-collapsed .rail .theme-strip{flex-direction:column;align-items:center;gap:8px}
+.rail-collapsed .sh-rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}
+.rail-collapsed .sh-rail-theme-label{display:none}
+.rail-collapsed .sh-rail .theme-strip{flex-direction:column;align-items:center;gap:8px}
 }
 main{padding:28px 36px 60px;max-width:1200px;width:100%;min-width:0;margin:0 auto}
 .topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}

@@ -100,7 +100,9 @@ def test_sample_data_is_off_by_default_and_answers_the_toggle(env, auth):
 
 def test_the_settings_page_renders_the_plain_sample_data_switch(env, auth):
     page = env.request("GET", "/settings", auth)[2].decode("utf-8")
-    assert ">Sample data</span>" in page
+    # 035-9: the hinted toggle row wraps the label in a span carrying the
+    # hint as its native title, with the quiet glyph inside it.
+    assert ">Sample data<span class='setting-hint'" in page
     assert "data-setting='sample_data'" in page
 
 

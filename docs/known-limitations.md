@@ -88,6 +88,14 @@ Honest gaps in the marketplace branch as of 2026-11-24. Each item is verified in
 - The macOS reader is verified against a synthetic Notification Center store and a written manual procedure, not on a real Mac in this build's evidence. Treat the macOS automatic path as unverified until that procedure is run and recorded.
 - When the platform reader is unavailable, the Settings card shows the reader's own cause (for example Full Disk Access) and names the reader; the manual folder sentence appears as the fallback. On a platform with no reader, the generic manual sentence is the whole state.
 
+## Calendar reminders (the reminder feeder)
+
+- The automatic calendar feed is reminders only, not a calendar. An event exists there only when Outlook raised a reminder for it, within the notification store's own short retention (about 20 toasts per app on Windows), so the feed never shows a whole calendar and a quiet week shows gaps.
+- A reminder's start time comes from the reminder toast text ("10:00 AM, 11/25/2026", the en-US shape). That shape is parsed strictly: a reminder whose time cannot be read is skipped and counted in the Settings card, never invented. Non-English reminder formats are not parsed yet.
+- Reminders carry no end time, location or attendees; end equals start and the other fields stay empty. The cloud flow file, when the user sets one up, still wins over the reminder feed and remains the full-fidelity source (the bridge reads the flow file first, then the reminder feed's own document in the data folder).
+- The reminder reader ships Windows only. The macOS notification reader maps alert titles, and no macOS reminder shape has been verified on a real Mac, so macOS has no automatic reminder path in this build.
+- The reminder pass runs only while the app is open, beside the calendar bridge's own poll (every half hour) or on Fetch now. No OS task, service, login item or autostart entry is created, and the OneDrive calendar file is never read or written by the feeder.
+
 ## Operations
 
 - No autostart, no Windows service, no scheduled task and no tray helper. The app starts when the user launches it.

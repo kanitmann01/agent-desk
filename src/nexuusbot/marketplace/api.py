@@ -480,6 +480,8 @@ class _API:
             self.get_plugin(route[len("/plugin/"):], query)
         elif route == "/installed":
             self.get_installed()
+        elif route == "/decks":
+            self.get_decks()
         elif route == "/packs":
             self.get_packs()
         elif route.startswith("/publisher/"):
@@ -619,6 +621,26 @@ class _API:
             "policy": {"mode": policy.mode, "source": policy.source,
                        "signatureStatus": policy.signatureStatus},
         })
+
+    def get_decks(self) -> None:
+        """The recent decks this desk's presentation runs wrote, newest first.
+
+        One small read for the Installed page's decks section: the same
+        projection the dashboard payload carries (dashboard_state.deck_rows),
+        read from the run store once here. A store-less desk answers an
+        empty list, because an empty list is the truth there; a broken one
+        answers 500 through the standard envelope, like any other route.
+        """
+        from ..server.dashboard_state import deck_rows
+
+        runs_store = getattr(self.server, "agents", None)
+        try:
+            decks = deck_rows(runs_store.recent() if runs_store is not None else [])
+        except Exception:  # noqa: BLE001 - a broken run store is a read failure
+            raise MarketplaceError(
+                500, "marketplace:decks-unavailable",
+                "the deck list could not be read from the run store") from None
+        self.send(200, {"decks": decks})
 
     def _rendered_sample(self, entry: dict):
         """Render a plugin's sample card from its folder, or None when it fails.
