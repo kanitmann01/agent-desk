@@ -16,7 +16,6 @@ import json
 import re
 import sqlite3
 import sys
-import time
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -677,21 +676,22 @@ def _fresh_calendar():
     """A calendar bridge pointed at a current document, never polled."""
     from datetime import datetime, timedelta
 
-    now = datetime.now().astimezone()
+    anchor = datetime.now().astimezone().replace(
+        hour=9, minute=0, second=0, microsecond=0)
     document = json.dumps({
-        "generatedAt": now.isoformat(),
+        "generatedAt": anchor.isoformat(),
         "events": [{
             "id": "evt-1",
             "subject": "Q4 pipeline review",
-            "start": (now + timedelta(hours=2)).isoformat(),
-            "end": (now + timedelta(hours=3)).isoformat(),
+            "start": (anchor + timedelta(hours=2)).isoformat(),
+            "end": (anchor + timedelta(hours=3)).isoformat(),
             "location": "Room Beaufort",
             "attendees": 6,
         }],
     }).encode("utf-8")
     adapters = CalendarAdapters(
         read_calendar=lambda: ("onedrive/agent-desk/calendar_sync.json", document),
-        clock=time.time,
+        clock=lambda: anchor.timestamp(),
     )
     return CalendarBridge(sqlite3.connect(":memory:", check_same_thread=False),
                           adapters)
