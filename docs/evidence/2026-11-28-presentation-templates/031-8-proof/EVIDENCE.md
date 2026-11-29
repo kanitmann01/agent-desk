@@ -79,8 +79,9 @@ committed images on main; their pixel instruments were re-run against
 the committed bytes and returned 56 PASS each. The restructure commit
 `226f517b` removed the Executive review evidence (it kept only
 `slide-08.png`, which the thumbnail test reads, and the two thumbnails).
-Those 56 images were re-rendered at the final head through the same tool
-path, so the deck they show includes #437's explicit text ink:
+Those 56 images were re-rendered at `fdc04683` (the branch head when the
+render ran) through the same tool path, so the deck they show includes
+#437's explicit text ink:
 
 ```bash
 python -I docs/evidence/2026-11-28-presentation-templates/031-3-executive/specimen.py \
@@ -99,9 +100,12 @@ python -I docs/evidence/2026-11-28-presentation-templates/working-session/check_
 
 `working-session/check_working_images.py` writes its own `image-verdicts.txt`
 and prints the summary, so it is run without a redirect.
-`working-session/check_working_images.py` was inherited with a local copy
-of the four helpers it used to import from the deleted Executive
-checker; that is the only change to the two older passes.
+`working-session/check_working_images.py` was inherited with local copies
+of the three helpers and three constants it used to import from the
+deleted Executive checker (`_hex_rgb`, `_near`, `_far`, `DPI`,
+`MARGIN_PX`, `WIDTH`). `_near` keeps the Executive checker's tolerance of
+14; the local copy had drifted to 12 and is corrected here. That is the
+only change to the two older passes.
 
 ## 3. Contact sheets and the one-brief before and after
 
@@ -188,8 +192,43 @@ The two docs that describe the presentation packs are updated instead.
 python tools/ci_local.py
 ```
 
-prints `7/7 gates passed` and `CI PASS` on the final head. The hosted
-workflow is expected green on the same commit.
+```
+Nexuus Bot local CI  (data dir: C:\Users\mannk\AppData\Local\Temp\agentdesk-ci-mnkvp5bs)
+checkout: D:\20-projects\Personal Agents\.worktrees\031-8-proof
+------------------------------------------------------------------------
+PASS  py-grammar          2.7s  499 files parse under 3.10
+PASS  pytest            122.4s  parallel -n 8: 4200 passed, 4 skipped, 13 warnings in 117.36s (0:01:57)
+PASS  frontend-check      5.2s  tsc --noEmit clean
+PASS  frontend-tests     13.0s  Tests 725 passed (725)
+PASS  licenses            0.5s  sbom, license gate and notices all clean
+PASS  registry-ci         0.2s  REGISTRY-CI PASS
+PASS  brand-leak          0.1s  BRAND-LEAK PASS (2 pack(s), 0 hash(es))
+------------------------------------------------------------------------
+7/7 gates passed in 144s
+CI PASS
+```
+
+Gate provenance. The first full run of this branch overlapped two other
+worktrees' full local suites on this machine (`030-5-memory-waits` and
+`h3-plugins`). It failed the pytest gate with 98 failed, 4083 passed, 5
+skipped and 17 errors in 143.75s. The failures were server tests under
+CPU load and ephemeral-port pressure (thousands of loopback sockets in
+TIME_WAIT), not assertions in the code this branch changes; the same
+tests pass one at a time and in their own files. A quiet rerun with no
+other suite running passed 4199 tests with 4 skipped and printed
+`7/7 gates passed` / `CI PASS`. A second quiet rerun, after the
+readiness temp-folder race fix, also printed `7/7 gates passed` /
+`CI PASS` with 4199 passed and 4 skipped in 120.55s. The review round
+hit the same shared-machine variance twice: one run passed pytest (4200
+passed, 4 skipped) but the Vitest leg reported 1 failed of 725 while
+another full suite ran; Vitest passed 725/725 when run alone. Another
+run passed Vitest but one presentation pipeline test
+(`test_every_recipe_builds_through_the_form_path_on_each_new_template`)
+failed while a foreign suite ran with two workers; the same test passed
+alone in 2.14s. The final run above had no other full suite running;
+the only foreign process was a targeted server test. It ran on the code
+and test content this commit contains; the only edits after it are this
+paragraph and the quoted tail.
 
 ## Skipped, and the smaller option
 

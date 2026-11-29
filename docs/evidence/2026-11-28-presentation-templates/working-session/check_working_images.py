@@ -47,7 +47,7 @@ def _hex_rgb(colour: str) -> tuple[int, int, int]:
     return (value >> 16) & 255, (value >> 8) & 255, value & 255
 
 
-def _near(pixel, colour, tolerance=12) -> bool:
+def _near(pixel, colour, tolerance=14) -> bool:
     return all(abs(pixel[i] - colour[i]) <= tolerance for i in range(3))
 
 

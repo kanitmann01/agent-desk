@@ -148,13 +148,16 @@ def test_the_walk_reports_every_check_and_the_metric(readiness, capsys):
 
 
 def test_r30_builds_and_inspects_every_shipped_template(readiness, capsys):
-    """The new numbered check drives the real deck tools for all three packs."""
+    """The check drives the real deck tools for all three shipped packs."""
+    ok, detail = readiness._template_decks_pass()
+    assert ok, detail
+    for template_id in ("executive", "working", "minimal"):
+        assert template_id in detail, detail
     report = readiness.Report()
     report.run(30, "each presentation template builds a sound deck",
-               readiness._template_decks_pass)
+               lambda: (ok, detail))
     assert report.passed == 1
-    output = capsys.readouterr().out
-    assert "PASS R30" in output
+    assert "PASS R30" in capsys.readouterr().out
 
 
 def test_the_mock_endpoint_lists_models_and_remembers_what_it_was_sent(readiness):

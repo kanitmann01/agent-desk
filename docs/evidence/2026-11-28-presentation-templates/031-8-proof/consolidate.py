@@ -85,7 +85,8 @@ def _parts(line: str, template: dict) -> dict | None:
     else:
         raise SystemExit(f"cannot place {path}")
     detail = match.group("detail").strip()
-    checks = [piece for piece in detail.split("; ") if piece.endswith(": PASS")]
+    pieces = [piece for piece in detail.split("; ") if piece]
+    checks = [piece for piece in pieces if piece.endswith(": PASS")]
     stamp = f"slide-{number:02d}.png"
     if path.startswith("specimen/"):
         actual = path
@@ -102,17 +103,25 @@ def _parts(line: str, template: dict) -> dict | None:
         "layout": template["layouts"][number - 1],
         "verdict": match.group("verdict"),
         "checks": len(checks),
+        "expected": len(pieces),
         "detail": detail,
         "image": actual,
     }
 
 
-def main() -> int:
-    """Read the three verdict files, check the matrix, write the table."""
+def main(evidence_root: Path | None = None,
+         out_dir: Path | None = None) -> int:
+    """Read the three verdict files, check the matrix, write the table.
+
+    `evidence_root` and `out_dir` exist for the test that corrupts a copy;
+    the command uses this script's own folder for both.
+    """
+    evidence = EVIDENCE if evidence_root is None else Path(evidence_root)
+    target = HERE if out_dir is None else Path(out_dir)
     rows: list[dict] = []
     contrast: list[str] = []
     for template in TEMPLATES:
-        folder = EVIDENCE / template["dir"]
+        folder = evidence / template["dir"]
         verdict_file = folder / "image-verdicts.txt"
         if not verdict_file.is_file():
             raise SystemExit(f"missing {verdict_file}")
@@ -122,8 +131,9 @@ def main() -> int:
             row = _parts(line, template)
             if row is not None:
                 rows.append(row)
-                if not (folder / row["image"].replace("/", "\\")).is_file():
-                    raise SystemExit(f"missing image {folder / row['image']}")
+                image = folder.joinpath(*row["image"].split("/"))
+                if not image.is_file():
+                    raise SystemExit(f"missing image {image}")
         count = sum(1 for row in rows if row["template"] == template["id"])
         if count != 56:
             raise SystemExit(
@@ -165,7 +175,7 @@ def main() -> int:
         lines.append(
             f"| {row['template_name']} | {row['variant']} | {row['renderer']} "
             f"| {row['slide']} | {row['layout']} | {row['verdict']} "
-            f"| {row['checks']}/{row['checks']} |")
+            f"| {row['checks']}/{row['expected']} |")
     lines += [
         "",
         "## Totals",
@@ -198,15 +208,15 @@ def main() -> int:
         "this chain.",
         "",
     ]
-    (HERE / "verdicts.md").write_text("\n".join(lines), encoding="utf-8")
-    with (HERE / "verdicts.csv").open("w", newline="", encoding="utf-8") as handle:
+    (target / "verdicts.md").write_text("\n".join(lines), encoding="utf-8")
+    with (target / "verdicts.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=[
             "template", "template_name", "variant", "renderer", "slide",
-            "layout", "verdict", "checks", "image", "detail"])
+            "layout", "verdict", "checks", "expected", "image", "detail"])
         writer.writeheader()
         writer.writerows(rows)
     print(f"{len(rows)} verdict rows, {len(cells)} unique cells, 0 FAIL")
-    print(f"wrote {HERE / 'verdicts.md'} and {HERE / 'verdicts.csv'}")
+    print(f"wrote {target / 'verdicts.md'} and {target / 'verdicts.csv'}")
     return 0
 
 
