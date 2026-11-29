@@ -197,7 +197,7 @@ from nexuusbot.peers.discovery import (
 )
 from nexuusbot.peers.store import PeerStore
 from nexuusbot.registry.install import RegistryError
-from nexuusbot.repetition.activity import ActivityLog
+from nexuusbot.repetition.activity import ASK_KINDS, ActivityLog
 from nexuusbot.repetition.cluster import cluster_requests, pattern_hash
 from nexuusbot.repetition.service import Consolidator, PROPOSAL_THRESHOLD
 from nexuusbot.recommend.builder import RecommendationBuilder
@@ -4164,7 +4164,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         total count, because the page shows a sample and the true size side by side.
         """
         server = self.server  # type: ignore[attr-defined]
-        entries = server.activity_log.entries() if server.activity_log is not None else []
+        entries = (server.activity_log.entries(kinds=ASK_KINDS)
+                   if server.activity_log is not None else [])
         skills = server.skills.all_skills() if server.skills is not None else []
         histories = {s["id"]: server.skills.history(s["id"]) for s in skills}
         audit_entries = (
@@ -5368,9 +5369,22 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             if not self._write_mail_reply(current):
                 return
         try:
-            card = inbox.accept(card_id) if decision == "accept" else inbox.dismiss(card_id)
+            card = (inbox.accept(card_id, waiting_only=True)
+                    if decision == "accept"
+                    else inbox.dismiss(card_id, waiting_only=True))
         except UnknownCard as exc:
             self._send_json(404, {"error": str(exc)})
+            return
+        if card is None:
+            try:
+                current = inbox.get(card_id)
+            except UnknownCard as exc:
+                self._send_json(404, {"error": str(exc)})
+                return
+            self._respond_form_or_json("/inbox", {
+                "error": "that card was already decided",
+                "card": current.to_json(inbox.now_ts()),
+            }, 409)
             return
         if card.kind == "skill_proposal":
             self._on_skill_proposal_decided(card, decision)
@@ -5557,9 +5571,17 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         until = snooze_until(datetime.fromtimestamp(inbox.now_ts()).astimezone(),
                              str(choice))
         try:
-            card = inbox.snooze(card_id, until)
+            card = inbox.snooze(card_id, until, waiting_only=True)
+            if card is None:
+                current = inbox.get(card_id)
         except UnknownCard as exc:
             self._send_json(404, {"error": str(exc)})
+            return
+        if card is None:
+            self._respond_form_or_json("/inbox", {
+                "error": "that card was already decided",
+                "card": current.to_json(inbox.now_ts()),
+            }, 409)
             return
         self._audit("inbox.snoozed", target=card.id,
                     detail="until " + datetime.fromtimestamp(until).strftime("%Y-%m-%d %H:%M"))
@@ -5596,7 +5618,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             if self.server.audit_conn is not None else []  # type: ignore[attr-defined]
         )
         questions = (
-            self.server.activity_log.entries()  # type: ignore[attr-defined]
+            self.server.activity_log.entries(kinds=ASK_KINDS)  # type: ignore[attr-defined]
             if self.server.activity_log is not None else []  # type: ignore[attr-defined]
         )
         _, _sep, query = self.path.partition("?")
@@ -8048,8 +8070,7 @@ def learn_focus_topics(server, ledger, settings, audit_conn=None) -> dict:
     memory = getattr(server, "memory", None)
     if store is None or activity is None or memory is None or ledger is None:
         return {"topics": 0}
-    asks = [e for e in activity.entries(_LEARN_TOPICS_WINDOW)
-            if e["kind"] in ("research", "assistant")]
+    asks = activity.entries(_LEARN_TOPICS_WINDOW, kinds=ASK_KINDS)
     names = _entity_names(memory)
     if not asks or not names:
         return {"topics": 0}
@@ -8185,9 +8206,9 @@ def _profile_review_client(server, settings, audit_conn=None):
 
 
 def review_profile(server, ledger, settings, audit_conn=None) -> dict:
-    """One profile-review pass: the last 24 activity rows and the
-    current learned lines go to the company endpoint once ten or more
-    new rows have arrived (spec 016 section 6.5).
+    """One profile-review pass: the last 24 asks and the current learned
+    lines go to the company endpoint once ten or more new asks have
+    arrived (spec 016 section 6.5).
 
     The endpoint's reply is the least trusted text on the desk, so it
     only ever reaches the store through profile_review.apply, which
@@ -8204,7 +8225,7 @@ def review_profile(server, ledger, settings, audit_conn=None) -> dict:
     activity = getattr(server, "activity_log", None)
     if store is None or activity is None or ledger is None:
         return {"applied": 0}
-    rows = activity.entries(profile_review.TAIL)
+    rows = activity.entries(profile_review.TAIL, kinds=ASK_KINDS)
     if not rows:
         return {"applied": 0}
     max_id = max(int(row["id"]) for row in rows)

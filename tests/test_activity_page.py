@@ -96,6 +96,33 @@ def test_the_questions_you_asked_sit_on_the_same_screen(env, auth):
     assert "what changed in the margin?" in page
 
 
+def test_ask_tables_exclude_inbox_decision_titles(env, auth):
+    env.server.activity_log.record("research", "what changed in the margin?")
+    env.server.activity_log.record("assistant", "draft the customer follow-up")
+    title = "Harborlight Freight renewal for Kestrel Foods"
+    status, _h, body = env.post_json("/inbox/cards", {
+        "kind": "suggestion", "origin": "origin line", "title": title,
+        "body": "private body", "actionLabel": "Accept"}, auth)
+    assert status == 201
+    card = json.loads(body)
+    status, _h, _b = env.post_json(
+        f"/inbox/cards/{card['id']}/dismiss", {}, auth)
+    assert status == 200
+
+    settings = env.request("GET", "/settings", auth)[2].decode("utf-8")
+    assert "what changed in the margin?" in settings
+    assert "draft the customer follow-up" in settings
+    assert title not in settings
+
+    activity = env.request("GET", "/settings/activity", auth)[2].decode("utf-8")
+    questions = activity.split("<h2>Questions you asked</h2>", 1)[1]
+    assert "what changed in the margin?" in questions
+    assert "draft the customer follow-up" in questions
+    assert title not in questions
+    assert "inbox.dismissed" not in questions
+    assert title in activity.split("<h2>Questions you asked</h2>", 1)[0]
+
+
 def test_the_trail_keeps_older_rows_inside_its_window(env, auth):
     # The trail asks the store for 300 rows; the background polls (hourly
     # excel, half-hourly calendar) would fill a 100-row window in days.
