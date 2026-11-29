@@ -345,6 +345,8 @@ function useBackgroundTruth(
  */
 function useBackgroundMood(reading: BackgroundReading): void {
   const actions = useFaceActions();
+  // undefined before any reading; null after one whose loop has not
+  // completed a pass yet, so the first run time a page sees is news.
   const lastRun = useRef<number | null | undefined>(undefined);
   const { loop, check, inbox, broken } = reading;
 
@@ -394,13 +396,15 @@ function useBackgroundMood(reading: BackgroundReading): void {
     if (loop?.enabled) {
       const next = typeof loop.lastRunTs === 'number' ? loop.lastRunTs : null;
       const previous = lastRun.current;
-      if (
-        previous !== undefined && previous !== null && next !== null
-        && next > previous && loop.lastOk === true
-      ) {
-        actions.notifyDone();
+      if (previous !== undefined) {
+        // null is an observed run time awaiting the first completion; the
+        // first number after it is the done this visible page witnessed.
+        const from = previous ?? Number.NEGATIVE_INFINITY;
+        if (next !== null && next > from && loop.lastOk === true) {
+          actions.notifyDone();
+        }
       }
-      if (next !== null) lastRun.current = next;
+      lastRun.current = next;
     }
   }, [actions, loop, check, inbox, broken]);
 

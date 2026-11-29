@@ -157,6 +157,39 @@ describe('the shell reads the background truth', () => {
     expect(face).toHaveAttribute('data-mood', 'idle');
   });
 
+  it('gives one done when the first pass the page witnesses completes', async () => {
+    // A fresh desk has no run time while its first pass runs (the
+    // endpoint's fallback is null), so the page's first visible reading
+    // is null and the completion is the first number it ever sees.
+    let first = true;
+    stubFetch(() => {
+      if (first) {
+        first = false;
+        return {
+          body: loop({
+            lastRunTs: null, running: true, currentStep: 'deskcheck', lastOk: null,
+          }),
+        };
+      }
+      return { body: loop({ lastRunTs: 101, running: false, lastOk: true }) };
+    });
+    const face = await mount();
+    expect(face).toHaveAttribute('data-mood', 'working');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    expect(face).toHaveAttribute('data-mood', 'done');
+
+    act(() => vi.advanceTimersByTime(DONE_DURATION_MS));
+    expect(face).toHaveAttribute('data-mood', 'idle');
+    // The same run time on the next visible poll is not a second done.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(8000);
+    });
+    expect(face).toHaveAttribute('data-mood', 'idle');
+  });
+
   it('shows waiting for items waiting in Inbox', async () => {
     stubFetch(
       () => ({ body: loop() }),

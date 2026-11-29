@@ -1,4 +1,4 @@
-5dfe2381ea42efb7440af8e9a8474f203540cb5a0384a222a1557aaf24c97f53 *src/nexuusbot/server/static/spa/assets/Shell-D7C9u6Q5.js
+4d5dcb5a68fdb8abb75d0b19a6545b171873201b2ad836f2b7859772a371d8bb *src/nexuusbot/server/static/spa/assets/Shell-CLcOFJqu.js
 6551613a5f77e1dc0087df1cc8448bc7daed4ecc46cd5915497d38ce21348737 *src/nexuusbot/server/static/spa/assets/geist-cyrillic-400-normal-DnEqMUkt.woff2
 d8fe539cfec5d7a8fdcfdbe971b62bb6a0874fce2f5eca8a95923aa1aed707cc *src/nexuusbot/server/static/spa/assets/geist-cyrillic-400-normal-DoYExElg.woff
 ac178f519a55dbe39328556fe6af48018335994fea06ad850f951e0dadcc4638 *src/nexuusbot/server/static/spa/assets/geist-cyrillic-500-normal-C6JjjZZ1.woff2
@@ -29,7 +29,7 @@ f1bb62c2afc4d11971ce14215efb12b012f6cd42a570161935fb2136e8dce26e *src/nexuusbot/
 9f73a257660b9605fd3fae18eec73f1813da5d4e06638f5f7d2b155750530185 *src/nexuusbot/server/static/spa/assets/geist-mono-latin-ext-400-normal-CxNRRMGd.woff
 a27469c0e3da3e5eef1ca0b9bfea9385581e8d21d46e80f75da40d8d4af23a58 *src/nexuusbot/server/static/spa/assets/geist-mono-latin-ext-500-normal-CQcGuCNt.woff2
 f43106c7a10dad51d3707aaf6fda997f707a6ec80dd217297f31cd6c86c4b010 *src/nexuusbot/server/static/spa/assets/geist-mono-latin-ext-500-normal-diTenJ8L.woff
-14b9acf423fdfa68560e2fe3b6217f9f6b9881f4a41ae7161bec99deb3de2303 *src/nexuusbot/server/static/spa/assets/index-CFaL5wyU.js
+c6aedbb7867cccc7be708b4e0cb471ae26b590dd5206645caa2e266a14563b54 *src/nexuusbot/server/static/spa/assets/index-CDUMwJ58.js
 9bf6ef31aa11155d7cf71d81051397ff132d3308ae3021a75a4ff01739ccea34 *src/nexuusbot/server/static/spa/assets/index-JJAG0pyG.css
 63d9fa052cae37f0395de86e9dfec36f30b11af45a15eefae14908aa597b48e9 *src/nexuusbot/server/static/spa/assets/memory-graph-CWX8uqFB.js
 8bab2b78667b42ba7415751c43c149a8ed709a1049ba3f3592a711b09b8f6bcd *src/nexuusbot/server/static/spa/assets/memory-graph.css
@@ -57,11 +57,11 @@ b2038f48f2a9968cca1728140bd16fbed6170973909ba91d391e6c3e5e1449a4 *src/nexuusbot/
 da6ed50e8a351c07e86d912207c8dd7a336c644ff6dbf2a40555a08f2406519e *src/nexuusbot/server/static/spa/assets/montserrat-vietnamese-700-normal-C0x1De3p.woff2
 9b38aecdaa108e02cd2b16e8b4831c9b1e298cb560e69cad38c0f6c37b28223e *src/nexuusbot/server/static/spa/assets/montserrat-vietnamese-700-normal-DnwGT2D9.woff
 8bd1dfa7bf204835e83e5161624eab90a5aeec58611b8642505f12fd9d072ea6 *src/nexuusbot/server/static/spa/assets/server-shell.css
-0ef4da685293ff96b892df3f4e0e146b05e5444e695c4cf8ee058fbc0c097860 *src/nexuusbot/server/static/spa/assets/server-shell.js
+ed7d588393892c0cb5559d5eea08c8054fdb8560aedb44524dfa8462254b2363 *src/nexuusbot/server/static/spa/assets/server-shell.js
 8ca1a97a81c0fdea849fb56b9ce20fbab8b7e2cddbce68853d95dcf37464daca *src/nexuusbot/server/static/spa/assets/store-BLmLYm5L.js
 336aeab7ddcbd576111f62d8eb649830f124964b2f48e2a0178fac16512aa2c1 *src/nexuusbot/server/static/spa/assets/useBusy-DDfsdTaM.js
 9b6cbc4359e88773dd8ea15f4c0a32c00c25eef171681bc9e047df08b55b9f0e *src/nexuusbot/server/static/spa/favicon.svg
-48db04887bd66c86da4d62b65adc83d1253072b733b03da1c194f51be9616c97 *src/nexuusbot/server/static/spa/index.html
+c2322b05da05d423563efd7d7ebfe72b3b9b29100abb97e1d616c4fc447c4a36 *src/nexuusbot/server/static/spa/index.html
 cc27b0f563500a9e0658866241d06d05ef20a9efbf8bac47fe0499a65ede5952 *src/nexuusbot/server/static/spa/licenses/OFL-Geist.txt
 cc27b0f563500a9e0658866241d06d05ef20a9efbf8bac47fe0499a65ede5952 *src/nexuusbot/server/static/spa/licenses/OFL-GeistMono.txt
 23b0a9d0c6d3f140a0b77e483c5cfa6bba574325ef5cb189ed9f2fec4884533f *src/nexuusbot/server/static/spa/licenses/OFL-IBMPlexMono.txt

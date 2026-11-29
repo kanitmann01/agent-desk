@@ -163,9 +163,9 @@ def _run_browser(audit, tmp_root, browser):
                 '.face-slot-rail .face-box[data-mood="idle"]').wait_for(timeout=15000)
             idle = _face(page)
             assert idle is not None and idle["mood"] == "idle", idle
-            # One quiet tick is enough to expose a failing request or an
-            # error mood; the face stays idle and the console stays clean.
-            page.wait_for_timeout(2500)
+            # Wait past one full no-pass cadence (8 s), so the second
+            # visible read is covered too: no error mood, clean console.
+            page.wait_for_timeout(8500)
             after_wait = _face(page)
             assert after_wait == idle, after_wait
             status_after = loop.status()
@@ -182,7 +182,7 @@ def _run_browser(audit, tmp_root, browser):
                 "working": working,
                 "status_after_loop_off": status_after,
                 "idle": idle,
-                "idle_after_one_quiet_tick_ms": 2500,
+                "idle_after_full_cadence_ms": 8500,
                 "console_errors": console_errors,
                 "external_requests": external,
                 "photograph": SCREENSHOT.name,

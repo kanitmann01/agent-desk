@@ -1,4 +1,4 @@
-=== frontend typecheck ===
+=== frontend typecheck (review round) ===
 command: cd frontend && npm run check
 
 > nexuusbot-dashboard-spa@0.1.0 check

@@ -1,64 +1,17 @@
-=== isolated browser proof: background truth on a server page ===
+=== isolated browser proof: background truth on a server page (review round) ===
 command: uv run --no-project --with playwright --with keyring --with cryptography python docs/evidence/2026-11-28-background-truth/run_browser_proof.py
 taking render lock
+render lock is held; waiting 5s
+render lock is held; waiting 5s
+render lock is held; waiting 5s
+render lock is held; waiting 5s
+render lock is held; waiting 5s
+render lock is held; waiting 5s
+render lock is held; waiting 5s
+render lock is held; waiting 5s
 booting isolated desk
 launching browser (attempt 1)
 opening authenticated agents page
-GET failed
-Traceback (most recent call last):
-  File "D:\20-projects\Personal Agents\.worktrees\030-6-background\src\nexuusbot\server\app.py", line 1692, in do_GET
-    self._route_get()
-    ~~~~~~~~~~~~~~~^^
-  File "D:\20-projects\Personal Agents\.worktrees\030-6-background\src\nexuusbot\server\app.py", line 1823, in _route_get
-    self._dispatch("GET", path, "No page lives at this address.")
-    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "D:\20-projects\Personal Agents\.worktrees\030-6-background\src\nexuusbot\server\app.py", line 1886, in _dispatch
-    handler()
-    ~~~~~~~^^
-  File "D:\20-projects\Personal Agents\.worktrees\030-6-background\src\nexuusbot\server\app.py", line 2021, in _send_dashboard_api
-    self._send_json(200, dashboard_payload(self.server))
-    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "D:\20-projects\Personal Agents\.worktrees\030-6-background\src\nexuusbot\server\app.py", line 7640, in _send_json
-    self._send_bytes(
-    ~~~~~~~~~~~~~~~~^
-        status,
-        ^^^^^^^
-        json.dumps(payload, indent=2).encode("utf-8"),
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-        "application/json; charset=utf-8",
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "D:\20-projects\Personal Agents\.worktrees\030-6-background\src\nexuusbot\server\app.py", line 7727, in _send_bytes
-    self.wfile.write(body)
-    ~~~~~~~~~~~~~~~~^^^^^^
-  File "C:\Users\mannk\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\socketserver.py", line 845, in write
-    self._sock.sendall(b)
-    ~~~~~~~~~~~~~~~~~~^^^
-ConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine
-----------------------------------------
-Exception occurred during processing of request from ('127.0.0.1', 49516)
-Traceback (most recent call last):
-  File "C:\Users\mannk\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\socketserver.py", line 697, in process_request_thread
-    self.finish_request(request, client_address)
-    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\Users\mannk\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\socketserver.py", line 362, in finish_request
-    self.RequestHandlerClass(request, client_address, self)
-    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\Users\mannk\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\socketserver.py", line 766, in __init__
-    self.handle()
-    ~~~~~~~~~~~^^
-  File "C:\Users\mannk\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\http\server.py", line 502, in handle
-    self.handle_one_request()
-    ~~~~~~~~~~~~~~~~~~~~~~~^^
-  File "C:\Users\mannk\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\http\server.py", line 468, in handle_one_request
-    self.raw_requestline = self.rfile.readline(65537)
-                           ~~~~~~~~~~~~~~~~~~~^^^^^^^
-  File "C:\Users\mannk\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\socket.py", line 729, in readinto
-    return self._sock.recv_into(b)
-           ~~~~~~~~~~~~~~~~~~~~^^^
-ConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine
-----------------------------------------
 agents page ready; waiting for the working face
 working photographed
 loop off; opening a fresh server page
@@ -74,7 +27,7 @@ loop off; opening a fresh server page
     "enabled": true,
     "intervalMinutes": 60,
     "lastRunTs": null,
-    "nextRunTs": 1795941220.631201,
+    "nextRunTs": 1795942910.207226,
     "running": true,
     "currentStep": "slow",
     "lastOk": null,
@@ -87,7 +40,7 @@ loop off; opening a fresh server page
   "status_after_loop_off": {
     "enabled": false,
     "intervalMinutes": 0,
-    "lastRunTs": 1795937620.34062,
+    "lastRunTs": 1795939309.9688313,
     "nextRunTs": null,
     "running": false,
     "currentStep": null,
@@ -96,7 +49,7 @@ loop off; opening a fresh server page
       {
         "name": "slow",
         "ok": true,
-        "ms": 445,
+        "ms": 381,
         "note": "ok True",
         "detail": {
           "ok": true
@@ -108,25 +61,25 @@ loop off; opening a fresh server page
     "mood": "idle",
     "title": "Nexuus Bot"
   },
-  "idle_after_one_quiet_tick_ms": 2500,
+  "idle_after_full_cadence_ms": 8500,
   "console_errors": [],
   "external_requests": [],
   "photograph": "server-page-working.png",
   "face_photograph": "server-page-working-face.png",
   "result": "PASS",
-  "base_head": "6ed13721ff971fe570cf2e44a23051cdbb49dff6",
+  "base_head": "106cc2ef3c59e8c6b0ce64ad8e13a18f3e4ca115",
   "source_state": "working tree with ticket 030-6 changes",
   "source_sha256": {
-    "frontend/src/shell/Shell.tsx": "e84e1dded4f0e94292fc7e7de3d076612f547e898a16b166316aa57418ac328d",
+    "frontend/src/shell/Shell.tsx": "54967cce3a80d714378bbfc416064aec6566aa35c40c44b5f952c2c4fc7cff69",
     "frontend/src/dashboard/Dashboard.tsx": "51946a920b58db7b40c21cce85be2516a0aa411de5118257124b42a793ba9917",
     "frontend/src/App.tsx": "e1cd4a8574c82dffe1172264f5f95e648ede82013d2a4f39956db51caf07a3ff",
     "src/nexuusbot/agentloop/loop.py": "7b09570335fd0075c2d5104e37bbdb32d3f67f4fa76386c5f588c80beb2cf14e",
-    "src/nexuusbot/server/static/spa/assets/server-shell.js": "0ef4da685293ff96b892df3f4e0e146b05e5444e695c4cf8ee058fbc0c097860"
+    "src/nexuusbot/server/static/spa/assets/server-shell.js": "ed7d588393892c0cb5559d5eea08c8054fdb8560aedb44524dfa8462254b2363"
   },
   "isolation": {
-    "data_folder": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-background-truth-umi8tpq0\\data",
-    "keychain": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-background-truth-umi8tpq0\\keychain.json",
-    "model_base": "http://127.0.0.1:49437/v1",
+    "data_folder": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-background-truth-w35g8qdn\\data",
+    "keychain": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-background-truth-w35g8qdn\\keychain.json",
+    "model_base": "http://127.0.0.1:60410/v1",
     "real_desk_read": false,
     "real_keychain_read": false,
     "real_model_key_read": false
