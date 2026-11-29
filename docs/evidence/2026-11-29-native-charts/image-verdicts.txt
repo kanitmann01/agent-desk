@@ -1,0 +1,5 @@
+specimen/chart/powerpoint/slide-1.png PASS  margin=ok baseline=ok bars=7/7 labels=8 values=ok marker=ok
+specimen/chart/libreoffice/slide-1.png PASS  margin=ok baseline=ok bars=7/7 labels=8 values=ok marker=ok
+specimen/fallback/powerpoint/slide-1.png PASS  margin=ok baseline=ok bars=8/8 labels=8 values=ok
+specimen/fallback/libreoffice/slide-1.png PASS  margin=ok baseline=ok bars=8/8 labels=8 values=ok
+4/4 images pass
