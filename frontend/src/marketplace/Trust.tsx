@@ -19,7 +19,7 @@ export default function TrustPage() {
   const [snapshot, setSnapshot] = useState<TrustSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const retryBusy = useBusy(loading);
+  const retryBusy = useBusy(loading, 100, { quiet: true });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -64,7 +64,7 @@ export default function TrustPage() {
         <section className="mkt-error-panel" role="alert">
           <h2>The trust snapshot could not be loaded</h2>
           <p>{error}</p>
-          <Button disabled={loading} pending={retryBusy} pendingLabel="Trying again…"
+          <Button disabled={loading} pending={retryBusy} pendingLabel="Trying again…" failed={error}
                   onClick={() => void load()}>
             Try again
           </Button>

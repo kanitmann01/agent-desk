@@ -30,7 +30,6 @@ import CommandBar from '../components/CommandBar';
 import Button from '../components/Button';
 import { PhaseText, useAnnouncement, usePhase } from '../components/feedback';
 import { useBusy } from '../components/useBusy';
-import { useFaceActions } from '../face/FaceProvider';
 import { useFaceActivity } from '../face/useFaceActivity';
 import { PendingBody } from './pending';
 
@@ -110,23 +109,16 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
   const answerBusy = researchBusy || skillBusyId !== null;
   const answerPhase = researchBusy ? RESEARCH_BUSY : 'Running the saved ask';
   // The answer's own box is reserved while the placeholder is up, so the
-  // real answer replaces it in place. Nothing shows under 100 ms.
-  const answerPending = usePhase(answerBusy, answerPhase);
+  // real answer replaces it in place. Nothing shows under 100 ms. The wait
+  // is a model call, so the face thinks; its failure line holds the face
+  // blocked until it is cleared (spec 030: the ask rides the primitives).
+  const answerPending = usePhase(answerBusy, answerPhase, 100, 10000, {
+    mood: 'thinking',
+    failed: answerError,
+  });
   // A sheet that closed mid-request still reports its outcome here.
   const liveOutcome = useAnnouncement();
-  const faceActions = useFaceActions();
 
-  useFaceActivity({
-    mood: 'thinking',
-    source: 'request',
-    label: researchBusy ? RESEARCH_BUSY : 'Running the saved ask',
-    active: answerBusy,
-  });
-  useFaceActivity({
-    mood: 'blocked',
-    label: answerError || undefined,
-    active: Boolean(answerError),
-  });
   useFaceActivity({
     mood: 'waiting',
     label: `${data.inbox.waiting} waiting in Inbox`,
@@ -151,14 +143,20 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
   const [layoutPending, setLayoutPending] = useState<{ key: string; action: CustomizePending } | null>(null);
   // The control that started a layout save is inert at once; its pending
   // verb and aria-busy wait out the 100 ms gate (F1), and its phase line
-  // owns the ten-second honesty rule (F4) on a slow disk.
-  const layoutPendingShown = useBusy(layoutBusy);
-  const layoutPhase = usePhase(layoutBusy, customizeNote);
+  // owns the ten-second honesty rule (F4) on a slow disk. The save's own
+  // note line carries the face (its failure sentences hold blocked); the
+  // dim gate stays quiet so the wait holds one activity.
+  const layoutPendingShown = useBusy(layoutBusy, 100, { quiet: true });
+  const layoutSaveFailed = customizeNote === SAVE_UNREACHABLE || customizeNote === SAVE_REFUSED
+    ? customizeNote
+    : false;
+  const layoutPhase = usePhase(layoutBusy, customizeNote, 100, 10000, { failed: layoutSaveFailed });
   const [dragKey, setDragKey] = useState<string | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   // Nothing shows under 100 ms: the Customize control and the panel both
-  // wait out the same gate before they show the opening.
-  const customizeOpening = usePhase(customizeBusy, 'customize-open');
+  // wait out the same gate before they show the opening. The panel's
+  // arrival is its own confirmation, so the opening is quiet on the face.
+  const customizeOpening = usePhase(customizeBusy, 'customize-open', 100, 10000, { quiet: true });
   // The Get started strip: "Not now" hides it for this sitting only (the
   // key lives in session storage), so the desk asks again tomorrow until
   // the three steps are done.
@@ -303,8 +301,7 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
       summary: d.summary || '',
       sources: d.sources || [],
     });
-    faceActions?.notifyDone('Answered');
-    void onRefetch(); // the stamp moves to Answered HH:MM
+    void onRefetch(); // the stamp moves to Answered HH:MM; the primitives give the face done
     return true;
   }
 
@@ -330,7 +327,6 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
         summary: d.summary || d.reply || '',
         sources: [],
       });
-      faceActions?.notifyDone('Saved ask finished');
       return;
     }
     showAnswer(null);
@@ -720,6 +716,7 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
                   disabled={customizeBusy}
                   pending={customizeOpening.shown}
                   pendingLabel="Opening..."
+                  quiet
                 >
                   Customize
                 </Button>
@@ -791,6 +788,7 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
                     slow={answerPending.slow}
                     lines={4}
                     className="brief-answer-copy"
+                    quiet
                   />
                 ) : answerError ? (
                   <p className="alert" role="alert">{answerError}</p>

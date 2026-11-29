@@ -43,8 +43,10 @@ export function ConsentSheet({
 }: ConsentSheetProps) {
   const { sheetRef, firstRef } = useDialogFocus<HTMLButtonElement>(open, onCancel);
   // The same 100 ms gate every control on the desk uses: quiet under it,
-  // then the continuous verb and aria-busy on the confirm button.
-  const busyShown = useBusy(busy);
+  // then the continuous verb and aria-busy on the confirm button. The
+  // button itself carries the face (its failure holds blocked), so the
+  // gate stays quiet (spec 030).
+  const busyShown = useBusy(busy, 100, { quiet: true });
 
   if (!open) return null;
   const added = new Set(addedScopes);
@@ -119,7 +121,7 @@ export function ConsentSheet({
         <div className="mkt-sheet-foot">
           <button type="button" className="btn btn-secondary" onClick={onCancel}>Cancel</button>
           <Button tone="primary" disabled={busy} pending={busyShown}
-                  pendingLabel={pendingLabel} onClick={onConfirm}>
+                  pendingLabel={pendingLabel} failed={error} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </div>

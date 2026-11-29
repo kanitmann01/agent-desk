@@ -21,7 +21,8 @@ function WireLines({ widths }: { widths: number[] }) {
  * and the brief's columns and cells, all in the app's own layout.
  */
 export default function DashboardSkeleton() {
-  const load = usePhase(true, 'dashboard-load');
+  // A first load's end is not news, so it never reaches the face (spec 030).
+  const load = usePhase(true, 'dashboard-load', 100, 10000, { quiet: true });
   if (!load.shown) return null;
   return (
     <div className="app">

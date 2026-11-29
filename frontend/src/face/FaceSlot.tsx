@@ -19,41 +19,35 @@ export interface FaceSlotProps {
  * Mount point for the agent face in either the navigation rail or a modal header.
  *
  * When a modal slot is mounted, the rail slot hides automatically so only one
- * face is visible and only the modal's activity drives it. Safe when rendered
- * outside FaceProvider (renders a calm idle face for rail).
+ * face is visible and only the modal's activity drives it. The face state
+ * comes from the shared store (spec 030), so a slot works in any root,
+ * provider or not.
  */
 export default function FaceSlot({ slot, size = 'md', config, className }: FaceSlotProps) {
   const slotId = useId();
   const state = useFaceState();
   const actions = useFaceActions();
-  const registerModal = actions?.registerModalSlot;
-  const unregisterModal = actions?.unregisterModalSlot;
 
   useEffect(() => {
-    if (slot !== 'modal' || !registerModal || !unregisterModal) return undefined;
-    registerModal(slotId);
-    return () => unregisterModal(slotId);
-  }, [slot, slotId, registerModal, unregisterModal]);
+    if (slot !== 'modal') return undefined;
+    actions.registerModalSlot(slotId);
+    return () => actions.unregisterModalSlot(slotId);
+  }, [slot, slotId, actions]);
 
-  if (slot === 'rail' && state?.hasModalSlot) {
+  if (slot === 'rail' && state.hasModalSlot) {
     return null;
   }
-
-  const mood = state?.mood ?? 'idle';
-  const label = state?.label;
-  const stepIndex = state?.stepIndex;
-  const lookTarget = state?.lookTarget ?? null;
 
   return (
     <span className={`face-slot face-slot-${slot}`} data-face-slot={slot}>
       <AgentFace
         size={size}
-        mood={mood}
-        label={label}
-        stepIndex={stepIndex}
-        lookTarget={lookTarget}
-        subscribePointer={actions?.subscribePointer}
-        config={config ?? state?.config}
+        mood={state.mood}
+        label={state.label}
+        stepIndex={state.stepIndex}
+        lookTarget={state.lookTarget ?? null}
+        subscribePointer={actions.subscribePointer}
+        config={config ?? state.config}
         className={className}
       />
     </span>
