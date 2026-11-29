@@ -67,7 +67,7 @@ function scanFile(rel: string, source: ts.SourceFile): { missing: Site[]; seen: 
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
       const name = node.expression.text;
-      if (name === 'useBusy' || name === 'usePhase') {
+      if (name === 'useBusy' || name === 'usePhase' || name === 'useFaceWait') {
         seen += 1;
         const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
         if (!hasOutcomeArgument(node.arguments)) {
@@ -77,7 +77,8 @@ function scanFile(rel: string, source: ts.SourceFile): { missing: Site[]; seen: 
     }
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText();
-      const isPrimitive = tag === 'PhaseLine' || tag === 'PendingBody' || tag === 'PendingShape';
+      const isPrimitive = tag === 'PhaseLine' || tag === 'PendingBody' || tag === 'PendingShape'
+        || tag === 'WaitLine' || tag === 'WaitButton';
       const isButtonPending = tag === 'Button'
         && node.attributes.properties.some(
           (property) => ts.isJsxAttribute(property) && property.name.getText() === 'pending',
@@ -103,7 +104,20 @@ describe('every busy primitive call site names its outcome', () => {
     expect(files.length).toBeGreaterThan(30);
   });
 
-  it('sets failed or quiet at every useBusy(, usePhase(, PhaseLine, PendingBody, PendingShape and shared Button pending call site', () => {
+  it('covers both Memory islands, including their own wait line and wait button', () => {
+    for (const rel of ['memory/MemoryGraph.tsx', 'memory/loop/MemoryLoop.tsx']) {
+      const source = ts.createSourceFile(
+        rel,
+        readFileSync(join(srcRoot, rel), 'utf8'),
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TSX,
+      );
+      expect(scanFile(rel, source).seen, rel).toBeGreaterThan(1);
+    }
+  });
+
+  it('sets failed or quiet at every useBusy(, usePhase(, useFaceWait(, PhaseLine, PendingBody, PendingShape, WaitLine, WaitButton and shared Button pending call site', () => {
     const missing: Site[] = [];
     let seen = 0;
     for (const rel of files) {

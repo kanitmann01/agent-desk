@@ -1,0 +1,4 @@
+# GREEN RUN after the fixes: the sweep declares its wait, the stale approve-all failure clears
+# command: python -m pytest tests/test_server_memory_api.py::test_memory_sweep_form_declares_its_wait tests/test_server_memory_api.py::test_get_memory_sweep_lists_candidates_with_reasons -q --no-header
+..                                                                       [100%]
+2 passed in 1.27s

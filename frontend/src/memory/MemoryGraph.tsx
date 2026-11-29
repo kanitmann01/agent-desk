@@ -13,6 +13,7 @@
 // selects, Escape clears. Below 560px the picture becomes a list.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { getJson } from '../api';
+import { useFaceWait } from '../face/useFaceWait';
 import { SkeletonLine, useBusy, useWaitPhase } from './feedback';
 import { Glyph, GlyphShape } from './Glyph';
 import { STEP_GLYPH, STEP_LABEL, glyphFor, kindWord, relation, stepUnit, when } from './copy';
@@ -65,6 +66,14 @@ export default function MemoryGraph({
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
+  useFaceWait('graph-first-read', {
+    active: load.state === 'loading',
+    delayMs: 1000,
+    label: 'Reading the graph…',
+    mood: 'reading',
+    quiet: true,
+    failed: load.state === 'failed' ? load.message : false,
+  });
 
   useEffect(() => {
     if (focusId) setSelected(focusId);
@@ -134,8 +143,10 @@ export default function MemoryGraph({
 
 /** One quiet refresh line, never a wipe of the picture that is already there. */
 function GraphRefreshLine({ active, error, onRetry }: { active: boolean; error: string | null; onRetry: () => void }) {
-  // A refresh's end is not news, so it never reaches the face (spec 030).
-  const busy = useBusy(active, 100, { quiet: true });
+  // A refresh's end is not news, but its read still holds the face.
+  const busy = useBusy(active, 100, {
+    quiet: true, label: 'Refreshing the graph…', mood: 'reading', failed: error ?? false,
+  });
   if (error) {
     return (
       <p className="mg-refresh-line" role="alert">

@@ -1,0 +1,203 @@
+
+> nexuusbot-dashboard-spa@0.1.0 test
+> vitest run --run
+
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mD:/20-projects/Personal Agents/.worktrees/030-5-memory-waits/frontend[39m
+
+[90mstderr[2m | src/test/describe-plugin.test.tsx[2m > [22m[2mdescribing a plugin (spec 024)[2m > [22m[2mstays a plain form post when no AI connection is saved
+[22m[39mError: Not implemented: HTMLFormElement.prototype.submit
+    at module.exports (D:\20-projects\Personal Agents\.worktrees\030-5-memory-waits\frontend\node_modules\jsdom\lib\jsdom\browser\not-implemented.js:9:17)
+    at HTMLFormElementImpl.submit (D:\20-projects\Personal Agents\.worktrees\030-5-memory-waits\frontend\node_modules\jsdom\lib\jsdom\living\nodes\HTMLFormElement-impl.js:104:5)
+    at Proxy.submit (D:\20-projects\Personal Agents\.worktrees\030-5-memory-waits\frontend\node_modules\jsdom\lib\jsdom\living\generated\HTMLFormElement.js:121:34)
+    at onClick (D:\20-projects\Personal Agents\.worktrees\030-5-memory-waits\frontend\src\marketplace\DescribePlugin.tsx:100:24) [90mundefined[39m
+
+[90mstderr[2m | src/test/marketplace-installed.test.tsx[2m > [22m[2minstalled plugins[2m > [22m[2mnames the desk only on a plugin the desk made
+[22m[39mEncountered two children with the same key, `ar-aging`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.
+
+[90mstderr[2m | src/test/describe-plugin.test.tsx[2m > [22m[2mdescribing a plugin (spec 024)[2m > [22m[2mstill submits the plain form when the availability probe fails
+[22m[39mError: Not implemented: HTMLFormElement.prototype.submit
+    at module.exports (D:\20-projects\Personal Agents\.worktrees\030-5-memory-waits\frontend\node_modules\jsdom\lib\jsdom\browser\not-implemented.js:9:17)
+    at HTMLFormElementImpl.submit (D:\20-projects\Personal Agents\.worktrees\030-5-memory-waits\frontend\node_modules\jsdom\lib\jsdom\living\nodes\HTMLFormElement-impl.js:104:5)
+    at Proxy.submit (D:\20-projects\Personal Agents\.worktrees\030-5-memory-waits\frontend\node_modules\jsdom\lib\jsdom\living\generated\HTMLFormElement.js:121:34)
+    at onClick (D:\20-projects\Personal Agents\.worktrees\030-5-memory-waits\frontend\src\marketplace\DescribePlugin.tsx:100:24) [90mundefined[39m
+
+ [32m✓[39m src/test/cards.test.tsx [2m([22m[2m30 tests[22m[2m)[22m[33m 2052[2mms[22m[39m
+ [32m✓[39m src/test/feedback-memory.test.tsx [2m([22m[2m13 tests[22m[2m)[22m[33m 2247[2mms[22m[39m
+   [33m[2m✓[22m[39m loop feedback[2m > [22mdisables Undo while it runs and says a failure in the bar [33m 311[2mms[22m[39m
+ [32m✓[39m src/test/marketplace-cannot-run.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 1661[2mms[22m[39m
+   [33m[2m✓[22m[39m a plugin that asks for the web[2m > [22msays it cannot run when the desk has no web access, and leaves Install enabled [33m 385[2mms[22m[39m
+   [33m[2m✓[22m[39m an installed plugin that cannot run[2m > [22mshows the state with Uninstall as the primary action and no Re-test [33m 429[2mms[22m[39m
+ [32m✓[39m src/test/marketplace-installed.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 1818[2mms[22m[39m
+   [33m[2m✓[22m[39m installed plugins[2m > [22mrenders pinned version, digest, pilot and shared flags, then disables from the response [33m 470[2mms[22m[39m
+   [33m[2m✓[22m[39m installed plugins[2m > [22mreviews an update, shows the added scope, then accepts the staged consent [33m 328[2mms[22m[39m
+   [33m[2m✓[22m[39m installed plugins[2m > [22mrequires the typed delete-data confirmation before purging [33m 749[2mms[22m[39m
+ [32m✓[39m src/test/face-rail.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[33m 1831[2mms[22m[39m
+   [33m[2m✓[22m[39m Dashboard waits, inbox waiting, poll errors, and priority[2m > [22mdrives thinking -> done -> waiting across ask() and respects priority over listening [33m 327[2mms[22m[39m
+   [33m[2m✓[22m[39m Dashboard waits, inbox waiting, poll errors, and priority[2m > [22mdrives thinking -> done for runSkill success and blocked for runSkill failure [33m 404[2mms[22m[39m
+ [32m✓[39m src/test/setup-strip.test.tsx [2m([22m[2m14 tests[22m[2m)[22m[33m 2405[2mms[22m[39m
+   [33m[2m✓[22m[39m the Get started strip (R24)[2m > [22mrenders above the tiles with the three steps in order, none done [33m 372[2mms[22m[39m
+   [33m[2m✓[22m[39m the Get started strip (R24)[2m > [22moffers sample data while nothing is connected, and a way to hide it while it is in use [33m 415[2mms[22m[39m
+   [33m[2m✓[22m[39m the Get started strip (R24)[2m > [22mhides on Not now for this sitting, and the header brings it back with focus [33m 339[2mms[22m[39m
+ [32m✓[39m src/test/review-dashboard.test.tsx [2m([22m[2m20 tests[22m[2m)[22m[33m 2528[2mms[22m[39m
+   [33m[2m✓[22m[39m the layout save shows its wait only after 100 ms[2m > [22mis inert at 30 ms and shows the pending verb at 100 ms [33m 716[2mms[22m[39m
+ [32m✓[39m src/test/marketplace-discover.test.tsx [2m([22m[2m9 tests[22m[2m)[22m[33m 2273[2mms[22m[39m
+   [33m[2m✓[22m[39m the marketplace catalog surface[2m > [22mrenders the server card contract, including the plain-English ineligible reason [33m 382[2mms[22m[39m
+   [33m[2m✓[22m[39m the marketplace catalog surface[2m > [22msends every filter to the catalog API instead of filtering a stale list [33m 510[2mms[22m[39m
+   [33m[2m✓[22m[39m the marketplace catalog surface[2m > [22mdisables Search until the question has a word, and does nothing while empty [33m 374[2mms[22m[39m
+ [32m✓[39m src/test/setup-sheet-selection.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 3478[2mms[22m[39m
+   [33m[2m✓[22m[39m the setup sheet row selection[2m > [22mselects a drag sweep across ten rows and the count follows [33m 510[2mms[22m[39m
+   [33m[2m✓[22m[39m the setup sheet row selection[2m > [22mselect all and clear bound the selection, and checkboxes share the state [33m 349[2mms[22m[39m
+   [33m[2m✓[22m[39m the setup sheet row selection[2m > [22mcarries the gesture selection through the confirm payload and honors the dialog contract [33m 1599[2mms[22m[39m
+   [33m[2m✓[22m[39m the setup sheet row selection[2m > [22ma pointer-down on the scrim closes the sheet and a failed confirm surfaces the error slot [33m 601[2mms[22m[39m
+ [32m✓[39m src/test/memory-graph.test.tsx [2m([22m[2m17 tests[22m[2m)[22m[33m 754[2mms[22m[39m
+ [32m✓[39m src/test/brief-decisions.test.tsx [2m([22m[2m17 tests[22m[2m)[22m[33m 954[2mms[22m[39m
+ [32m✓[39m src/test/marketplace-digest.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 407[2mms[22m[39m
+ [32m✓[39m src/test/describe-plugin.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 3948[2mms[22m[39m
+   [33m[2m✓[22m[39m describing a plugin (spec 024)[2m > [22mstays a plain form post when no AI connection is saved [33m 431[2mms[22m[39m
+   [33m[2m✓[22m[39m describing a plugin (spec 024)[2m > [22menables the fill after text is typed and starts one request when pressed [33m 808[2mms[22m[39m
+   [33m[2m✓[22m[39m describing a plugin (spec 024)[2m > [22mshows the fill happening, then says the choices were filled in [33m 752[2mms[22m[39m
+   [33m[2m✓[22m[39m describing a plugin (spec 024)[2m > [22msays the fill did not run when the call fails, and offers the walk [33m 875[2mms[22m[39m
+ [32m✓[39m src/test/shell.test.tsx [2m([22m[2m26 tests[22m[2m)[22m[33m 4005[2mms[22m[39m
+   [33m[2m✓[22m[39m the research command bar[2m > [22mdisables Research until the question has a word [33m 535[2mms[22m[39m
+   [33m[2m✓[22m[39m the research command bar[2m > [22mkeeps the accessible name Research in both states [33m 472[2mms[22m[39m
+   [33m[2m✓[22m[39m the research command bar[2m > [22masks from a typed question when Research is pressed [33m 455[2mms[22m[39m
+   [33m[2m✓[22m[39m the research command bar[2m > [22masks on Enter and clears only when answered [33m 473[2mms[22m[39m
+   [33m[2m✓[22m[39m the research command bar[2m > [22mkeeps the question when the ask did not answer [33m 339[2mms[22m[39m
+ [32m✓[39m src/test/widget-card.test.tsx [2m([22m[2m21 tests[22m[2m)[22m[33m 1108[2mms[22m[39m
+ [32m✓[39m src/test/tracker-setup.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 4899[2mms[22m[39m
+   [33m[2m✓[22m[39m tracker setup sheet[2m > [22mopens a workbook, highlights a suggestion, and names the instance [33m 803[2mms[22m[39m
+   [33m[2m✓[22m[39m tracker setup sheet[2m > [22man outside-workspace refusal offers the honest accept and retries the confirm [33m 746[2mms[22m[39m
+   [33m[2m✓[22m[39m tracker setup sheet[2m > [22ma typed path posts to stage and lands on the columns step [33m 759[2mms[22m[39m
+   [33m[2m✓[22m[39m tracker setup sheet[2m > [22ma chosen file uploads as octet-stream and lands on the columns step [33m 329[2mms[22m[39m
+   [33m[2m✓[22m[39m tracker setup sheet[2m > [22ma cancelled dialog keeps the block collapsed, and the disclosure still opens it [33m 313[2mms[22m[39m
+   [33m[2m✓[22m[39m tracker setup sheet[2m > [22msketches the selected chart and posts a time column over every row [33m 1210[2mms[22m[39m
+ [32m✓[39m src/test/marketplace-studio.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 4092[2mms[22m[39m
+   [33m[2m✓[22m[39m Plugin Studio[2m > [22mshows validator failures, keeps publish disabled and sends the inline manifest [33m 1326[2mms[22m[39m
+   [33m[2m✓[22m[39m Plugin Studio[2m > [22minstalls the validated draft on this desk without an admin switch [33m 928[2mms[22m[39m
+   [33m[2m✓[22m[39m Plugin Studio[2m > [22msends widget elements typed the way the validator reads them, then publishes [33m 1837[2mms[22m[39m
+ [32m✓[39m src/test/marketplace-a11y.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 1073[2mms[22m[39m
+   [33m[2m✓[22m[39m marketplace keyboard access[2m > [22mtraps Tab in the consent sheet, closes on Escape and restores focus [33m 552[2mms[22m[39m
+ [32m✓[39m src/test/shell-navigation.test.tsx [2m([22m[2m19 tests[22m[2m)[22m[33m 906[2mms[22m[39m
+ [32m✓[39m src/test/marketplace-pack.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 634[2mms[22m[39m
+   [33m[2m✓[22m[39m pack install[2m > [22mlists every member scope in one sheet and reports the blocked member [33m 394[2mms[22m[39m
+ [32m✓[39m src/test/press.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 1114[2mms[22m[39m
+ [32m✓[39m src/test/marketplace-detail.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 1331[2mms[22m[39m
+   [33m[2m✓[22m[39m plugin detail[2m > [22mrenders sample, permissions, can-never list, proof, validator date and version headers [33m 572[2mms[22m[39m
+   [33m[2m✓[22m[39m plugin detail[2m > [22mopens a consent sheet for a fresh install, then posts id and version [33m 487[2mms[22m[39m
+ [32m✓[39m src/test/server-shell-island.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 450[2mms[22m[39m
+ [32m✓[39m src/test/marketplace-trust.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 366[2mms[22m[39m
+ [32m✓[39m src/test/theme.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 410[2mms[22m[39m
+ [32m✓[39m src/test/face-wait.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[33m 463[2mms[22m[39m
+ [32m✓[39m src/test/button-pending.test.tsx [2m([22m[2m17 tests[22m[2m)[22m[32m 242[2mms[22m[39m
+ [32m✓[39m src/test/plugins-navigation.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[33m 701[2mms[22m[39m
+ [32m✓[39m src/test/dashboard-poll.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 644[2mms[22m[39m
+   [33m[2m✓[22m[39m re-reads the payload every 8 seconds while the tab is visible [33m 306[2mms[22m[39m
+ [32m✓[39m src/test/insight-wave1.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[33m 679[2mms[22m[39m
+ [32m✓[39m src/test/feedback-dashboard.test.tsx [2m([22m[2m18 tests[22m[2m)[22m[33m 6493[2mms[22m[39m
+   [33m[2m✓[22m[39m the research command bar and the answer region[2m > [22mshows nothing under 100 ms, then the control and a shaped placeholder, and replaces it in place [33m 507[2mms[22m[39m
+   [33m[2m✓[22m[39m the research command bar and the answer region[2m > [22msays it is taking longer than usual after ten seconds, then names the failure in place and keeps the typed question [33m 410[2mms[22m[39m
+   [33m[2m✓[22m[39m customize mode[2m > [22mholds every save control and shows the started one until the layout answers [33m 656[2mms[22m[39m
+   [33m[2m✓[22m[39m customize mode[2m > [22mreopens a renamed title with the typed words when the save fails [33m 607[2mms[22m[39m
+   [33m[2m✓[22m[39m customize mode[2m > [22mruns a skill on its own row and fills the answer card with the same shaped placeholder [33m 377[2mms[22m[39m
+   [33m[2m✓[22m[39m the Get started strip and the workbook walk[2m > [22mnames Opening on the picker and Connecting on the typed path [33m 533[2mms[22m[39m
+   [33m[2m✓[22m[39m a recommendation and a card menu[2m > [22mre-tests the sales figure and the calendar reading in place [33m 340[2mms[22m[39m
+   [33m[2m✓[22m[39m the press on a card[2m > [22mdrafts the reply with a draft-shaped placeholder, then stages it with its own verb [33m 415[2mms[22m[39m
+   [33m[2m✓[22m[39m the tracker setup sheet[2m > [22mconfirms with a pending label and the sheet keeps leaving possible [33m 524[2mms[22m[39m
+   [33m[2m✓[22m[39m a sheet closed while its request runs[2m > [22mannounces the outcome on the page the reader returned to [33m 611[2mms[22m[39m
+ [32m✓[39m src/test/marketplace-admin.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 828[2mms[22m[39m
+   [33m[2m✓[22m[39m Marketplace admin[2m > [22mrenders posture, anchor, pending work and inventory, then approves [33m 464[2mms[22m[39m
+ [32m✓[39m src/test/server-shell-signals.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[32m 129[2mms[22m[39m
+ [32m✓[39m src/test/tracker-cards.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[32m 282[2mms[22m[39m
+ [32m✓[39m src/test/text-fit-memory.test.ts [2m([22m[2m26 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/test/text-fit-marketplace.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m src/test/tokens.test.ts [2m([22m[2m64 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m src/test/devproxy.test.ts [2m([22m[2m36 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/test/text-fit-dashboard.test.ts [2m([22m[2m43 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+ [32m✓[39m src/test/primitive-outcomes.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 598[2mms[22m[39m
+   [33m[2m✓[22m[39m every busy primitive call site names its outcome[2m > [22msets failed or quiet at every useBusy(, usePhase(, useFaceWait(, PhaseLine, PendingBody, PendingShape, WaitLine, WaitButton and shared Button pending call site [33m 450[2mms[22m[39m
+[90mstderr[2m | src/test/face.test.ts[2m > [22m[2mAgentFace, face store, FaceSlot, and useFaceActivity[2m > [22m[2mholds done happy arcs for ~1.6 s then returns to underlying mood
+[22m[39mThe current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+
+[90mstderr[2m | src/test/face.test.ts[2m > [22m[2mAgentFace, face store, FaceSlot, and useFaceActivity[2m > [22m[2mshares one store across two React roots in one document
+[22m[39mThe current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+The current testing environment is not configured to support act(...)
+
+ [32m✓[39m src/test/marketplace-router.test.ts [2m([22m[2m31 tests[22m[2m)[22m[32m 176[2mms[22m[39m
+ [32m✓[39m src/test/face.test.ts [2m([22m[2m21 tests[22m[2m)[22m[32m 156[2mms[22m[39m
+ [32m✓[39m src/test/brief.test.ts [2m([22m[2m19 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m src/test/feedback-marketplace.test.tsx [2m([22m[2m21 tests[22m[2m)[22m[33m 7684[2mms[22m[39m
+   [33m[2m✓[22m[39m the marketplace says every wait (spec 027)[2m > [22mturns an expired session into the session notice, not an empty list and a futile retry [33m 303[2mms[22m[39m
+   [33m[2m✓[22m[39m the marketplace says every wait (spec 027)[2m > [22mlabels the installed row action and marks the row busy while it runs [33m 409[2mms[22m[39m
+   [33m[2m✓[22m[39m the marketplace says every wait (spec 027)[2m > [22mkeeps the rollback dialog open with its button working until the rollback lands [33m 423[2mms[22m[39m
+   [33m[2m✓[22m[39m the marketplace says every wait (spec 027)[2m > [22mshows the signed-policy import working and a diff-shaped placeholder while it verifies [33m 391[2mms[22m[39m
+   [33m[2m✓[22m[39m the marketplace says every wait (spec 027)[2m > [22mnames the admin approval and the kill-switch action while they run [33m 1351[2mms[22m[39m
+   [33m[2m✓[22m[39m the marketplace says every wait (spec 027)[2m > [22mkeeps the catalog results dimmed and busy while a filter refetches, then swaps them in place [33m 339[2mms[22m[39m
+   [33m[2m✓[22m[39m the marketplace says every wait (spec 027)[2m > [22mdisables Search and names it while the searched catalog reloads [33m 701[2mms[22m[39m
+   [33m[2m✓[22m[39m the marketplace says every wait (spec 027)[2m > [22mnames each plugin detail lifecycle action while it runs [33m 841[2mms[22m[39m
+   [33m[2m✓[22m[39m the marketplace says every wait (spec 027)[2m > [22mholds install, update and consent waits to the same 100 ms busy gate [33m 828[2mms[22m[39m
+   [33m[2m✓[22m[39m the marketplace says every wait (spec 027)[2m > [22mnames the Studio start-from copy while it loads the chosen plugin [33m 377[2mms[22m[39m
+ [32m✓[39m src/test/server-waits.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 42[2mms[22m[39m
+ [32m✓[39m src/test/server-shell-contract.test.tsx [2m([22m[2m1 test[22m[2m)[22m[32m 27[2mms[22m[39m
+ [32m✓[39m src/test/element-vocabulary.test.tsx [2m([22m[2m13 tests[22m[2m)[22m[32m 86[2mms[22m[39m
+ [32m✓[39m src/test/review-marketplace.test.tsx [2m([22m[2m20 tests[22m[2m)[22m[33m 8301[2mms[22m[39m
+   [33m[2m✓[22m[39m the review defects[2m > [22mM2: keeps every row inert while any installed action is in flight [33m 756[2mms[22m[39m
+   [33m[2m✓[22m[39m the review defects[2m > [22mM2: keeps every admin row inert while any decision is in flight [33m 528[2mms[22m[39m
+   [33m[2m✓[22m[39m the review defects[2m > [22mM4: keeps the installed confirm open with a failure, then closes on success [33m 316[2mms[22m[39m
+   [33m[2m✓[22m[39m the review defects[2m > [22mM4: keeps the detail confirm open with a failure, then closes on success [33m 534[2mms[22m[39m
+   [33m[2m✓[22m[39m the review defects[2m > [22mM5: shows the installed retry working and refuses a second press [33m 303[2mms[22m[39m
+   [33m[2m✓[22m[39m the review defects[2m > [22mM5: shows the admin retry working and refuses a second press [33m 333[2mms[22m[39m
+   [33m[2m✓[22m[39m the review defects[2m > [22mM6: announces a setup outcome after the sheet closed mid-request [33m 1011[2mms[22m[39m
+   [33m[2m✓[22m[39m the second review defects[2m > [22mM2: a cannot-run installed detail offers the notice with Uninstall and Purge data [33m 596[2mms[22m[39m
+   [33m[2m✓[22m[39m the second review defects[2m > [22mM3: reads the detail again when a rollback changes the pinned version [33m 457[2mms[22m[39m
+   [33m[2m✓[22m[39m the second review defects[2m > [22mM4: keeps the installed purge dialog through a failure and refuses a cancel in flight [33m 1056[2mms[22m[39m
+   [33m[2m✓[22m[39m the second review defects[2m > [22mM4: keeps the detail purge dialog through a failure and refuses a cancel in flight [33m 870[2mms[22m[39m
+ [32m✓[39m src/test/customize.test.tsx [2m([22m[2m17 tests[22m[2m)[22m[33m 8327[2mms[22m[39m
+   [33m[2m✓[22m[39m entering and leaving customize[2m > [22mshows per-card controls and reads the full layout [33m 695[2mms[22m[39m
+   [33m[2m✓[22m[39m entering and leaving customize[2m > [22mdisables the Move buttons at the ends of the order [33m 317[2mms[22m[39m
+   [33m[2m✓[22m[39m entering and leaving customize[2m > [22mreturns the normal view on Done [33m 403[2mms[22m[39m
+   [33m[2m✓[22m[39m renaming a card[2m > [22mfocuses the rename input, and Escape returns focus to the grip [33m 548[2mms[22m[39m
+   [33m[2m✓[22m[39m renaming a card[2m > [22msaves the custom title and the card carries it [33m 778[2mms[22m[39m
+   [33m[2m✓[22m[39m renaming a card[2m > [22mreturns to the default title on a blank rename [33m 481[2mms[22m[39m
+   [33m[2m✓[22m[39m hiding and restoring a card[2m > [22momits the hidden card, lists it in the strip, and restores it [33m 604[2mms[22m[39m
+   [33m[2m✓[22m[39m hiding and restoring a card[2m > [22mlands focus on the restored card once it is back on screen [33m 633[2mms[22m[39m
+   [33m[2m✓[22m[39m reordering[2m > [22mmoves a card down with the keyboard button and the bento follows [33m 469[2mms[22m[39m
+   [33m[2m✓[22m[39m reordering[2m > [22mreorders by HTML5 drag and drop, instantly [33m 638[2mms[22m[39m
+   [33m[2m✓[22m[39m the save model[2m > [22msays so honestly and re-reads the server when a save fails [33m 530[2mms[22m[39m
+   [33m[2m✓[22m[39m the normal view follows the layout[2m > [22mhides the hidden card and keeps the saved order after Done [33m 801[2mms[22m[39m
+   [33m[2m✓[22m[39m the normal view follows the layout[2m > [22mhides a built-in card's cells and keeps its source in Desk health [33m 460[2mms[22m[39m
+   [33m[2m✓[22m[39m the normal view follows the layout[2m > [22mshows a renamed built-in card's title on its cells, with its kind tags fixed [33m 768[2mms[22m[39m
+ [32m✓[39m src/test/face-memory-waits.test.tsx [2m([22m[2m19 tests[22m[2m)[22m[33m 857[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx [2m([22m[2m26 tests[22m[2m)[22m[33m 9401[2mms[22m[39m
+   [33m[2m✓[22m[39m MemoryLoop[2m > [22mapproves, rejects and edits a candidate through the inbox card routes [33m 1216[2mms[22m[39m
+   [33m[2m✓[22m[39m MemoryLoop[2m > [22mturns capture switches and each review segment through /settings/toggle [33m 305[2mms[22m[39m
+   [33m[2m✓[22m[39m MemoryLoop[2m > [22mswitches automatic capture back to review from the unselected segment [33m 1183[2mms[22m[39m
+   [33m[2m✓[22m[39m MemoryLoop[2m > [22mswitches review to automatic capture from the unselected segment [33m 1286[2mms[22m[39m
+   [33m[2m✓[22m[39m MemoryLoop[2m > [22mswitches tabs with the arrow keys and filters rows [33m 438[2mms[22m[39m
+   [33m[2m✓[22m[39m MemoryLoop[2m > [22mpreviews a removal, removes on confirm, then offers undo [33m 476[2mms[22m[39m
+   [33m[2m✓[22m[39m MemoryLoop[2m > [22madds a typed fact, and says what to do when the box is empty [33m 1228[2mms[22m[39m
+   [33m[2m✓[22m[39m MemoryLoop, what the page promises about each fact[2m > [22medits a stored fact through the edit route [33m 752[2mms[22m[39m
+   [33m[2m✓[22m[39m MemoryLoop, what the page promises about each fact[2m > [22mcancels an edit without writing [33m 462[2mms[22m[39m
+ [32m✓[39m src/test/marketplace-manage-instances.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[33m 9784[2mms[22m[39m
+   [33m[2m✓[22m[39m the manage view configures a config-backed plugin[2m > [22mlists the instances with their file and setup state [33m 483[2mms[22m[39m
+   [33m[2m✓[22m[39m the manage view configures a config-backed plugin[2m > [22mlights the face during the create wait and holds blocked when the create is refused (030-1) [33m 303[2mms[22m[39m
+   [33m[2m✓[22m[39m the manage view configures a config-backed plugin[2m > [22mcreates an instance from the Set up sheet and walks on to the workbook [33m 701[2mms[22m[39m
+   [33m[2m✓[22m[39m the manage view configures a config-backed plugin[2m > [22mthe full walk ends in a confirm carrying the selected rows [33m 1498[2mms[22m[39m
+   [33m[2m✓[22m[39m the manage view configures a config-backed plugin[2m > [22msurfaces a refused create as a visible error, not a silent no-op [33m 732[2mms[22m[39m
+   [33m[2m✓[22m[39m the manage view configures a config-backed plugin[2m > [22ma refused confirm keeps the sheet open with the server error [33m 1176[2mms[22m[39m
+   [33m[2m✓[22m[39m the manage view configures a config-backed plugin[2m > [22man outside-workspace refusal offers the honest accept and retries the confirm [33m 1315[2mms[22m[39m
+   [33m[2m✓[22m[39m the manage view configures a config-backed plugin[2m > [22mopens the workbook flow for an existing instance from Edit [33m 361[2mms[22m[39m
+   [33m[2m✓[22m[39m the manage view configures a config-backed plugin[2m > [22mshows an alias through its target and never offers a second config surface [33m 309[2mms[22m[39m
+   [33m[2m✓[22m[39m the manage view configures a config-backed plugin[2m > [22ma dialog that could not open in create mode shows the sentence, drops the note and opens the block [33m 570[2mms[22m[39m
+   [33m[2m✓[22m[39m the manage view configures a config-backed plugin[2m > [22ma typed path posts to stage and lands on the columns step [33m 1122[2mms[22m[39m
+   [33m[2m✓[22m[39m the manage view configures a config-backed plugin[2m > [22ma chosen file uploads as octet-stream and lands on the columns step [33m 330[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m52 passed[39m[22m[90m (52)[39m
+[2m      Tests [22m [1m[32m755 passed[39m[22m[90m (755)[39m
+[2m   Start at [22m 03:11:30
+[2m   Duration [22m 13.68s[2m (transform 7.56s, setup 8.79s, collect 41.34s, tests 102.71s, environment 42.49s, prepare 6.52s)[22m
+
