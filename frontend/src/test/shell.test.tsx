@@ -79,9 +79,9 @@ describe('the rail', () => {
       'href',
       '/marketplace',
     );
-    // Activity, Capabilities and Peers moved under Settings: the rail
+    // Activity and Capabilities moved under Settings: the rail
     // carries the surfaces a person uses every day, not every URL.
-    for (const retired of ['Activity', 'Capabilities', 'Peers']) {
+    for (const retired of ['Activity', 'Capabilities']) {
       expect(screen.queryByText(retired)).toBeNull();
     }
     expect(screen.getByText('2')).toBeInTheDocument();

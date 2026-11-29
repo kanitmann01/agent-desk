@@ -20,7 +20,7 @@ PAGES = [
     "/", "/agents", "/inbox", "/assistant", "/memory", "/memory/graph",
     "/memory/sweep", "/memory/encrypt",
     "/mail", "/settings", "/settings/activity",
-    "/capabilities", "/peers", "/walkthrough/calendar", "/what-this-touches",
+    "/capabilities", "/walkthrough/calendar", "/what-this-touches",
 ]
 
 
@@ -65,7 +65,6 @@ def test_every_server_page_carries_one_mount_asset_pair_and_fallback(booted, pat
     ("/", "/"),
     ("/walkthrough/calendar", ""),
     ("/what-this-touches", ""),
-    ("/peers", "/peers"),
 ])
 def test_mount_keeps_the_server_pages_active_path(booted, path, active):
     page = _get(booted, path)

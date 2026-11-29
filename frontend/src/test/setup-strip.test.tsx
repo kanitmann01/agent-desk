@@ -239,11 +239,11 @@ describe('the Get started strip (R24)', () => {
     expect(screen.queryByRole('button', { name: /sample data/ })).toBeNull();
   });
 
-  it('leaves the header to Customize: the plugin wizard moved to the Plugins page', () => {
+  it('leaves the plugin wizard on the Plugins page, not in the header', () => {
     render(<Dashboard data={desk(setupData([false, false, false]))} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
     expect(screen.queryByRole('button', { name: 'Add plugin' })).toBeNull();
     expect(document.querySelector('form[action="/wizard/start"]')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Customize' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
   });
 });
 

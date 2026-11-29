@@ -14,11 +14,9 @@ that would also accept it (/marketplace before /marketplace/,
 /api/plugins before /api/plugins/), and the /api/plugins/...instances...
 pattern sits before the general /api/plugins/ record route.
 
-Four families do not live here:
+Three families do not live here:
 
-* /peer/... carries a peer token rather than a browser cookie, so its guard
-  necessarily runs before the session gate can.
-* /auth/... creates the very session the gate checks, so it too settles
+* /auth/... creates the very session the gate checks, so it settles
   before the gate.
 * /api/engine/tools carries the engine's own boot token rather than a
   browser cookie, so its loopback guard and token check also settle before
@@ -172,7 +170,6 @@ GET_ROUTES: tuple[Route, ...] = (
     Route("GET", "/mail", "_send_mail_page"),
     Route("GET", "/capabilities", "_send_capabilities_page"),
     Route("GET", "/plugins", "_send_plugins_redirect"),
-    Route("GET", "/peers", "_send_peers_page_request"),
     Route("GET", "/widgets/inbox", "_send_inbox_count"),
     Route("GET", "/settings/activity", "_send_audit_page"),
     Route("GET", "/settings", "_send_settings_page"),
@@ -185,7 +182,6 @@ GET_ROUTES: tuple[Route, ...] = (
     Route("GET", "/api/marketplace/", "_marketplace_api_get", prefix=True),
     Route("GET", "/api/plugins", "_send_plugins_api_list"),
     Route("GET", "/api/registry", "_send_registry_listing"),
-    Route("GET", "/api/peers", "_send_peers_api"),
     Route("GET", "/api/dashboard", "_send_dashboard_api"),
     Route("GET", "/api/desk-check", "_send_desk_check_api"),
     Route("GET", "/api/agent-loop", "_send_agent_loop_api"),
@@ -197,7 +193,6 @@ GET_ROUTES: tuple[Route, ...] = (
     Route("GET", "/api/connections/", "_connection_models", prefix=True, arg="rest",
           suffix="/models"),
     Route("GET", "/api/bindings", "_send_bindings_json"),
-    Route("GET", "/api/layout", "_send_layout_api"),
     Route("GET", "/api/plugins/**instances**", "_plugin_setup_get_request"),
     Route("GET", "/api/plugins/", "_plugin_record_get", prefix=True, arg="rest"),
     Route("GET", "/audit/export.csv", "_send_audit_csv"),
@@ -285,7 +280,6 @@ POST_ROUTES: tuple[Route, ...] = (
     Route("POST", "/api/connections/", "_connection_deep_check", prefix=True, arg="rest",
           suffix="/check"),
     Route("POST", "/api/bindings", "_binding_write"),
-    Route("POST", "/api/layout", "_layout_save"),
     Route("POST", "/api/dashboard/view", "_dashboard_view_report"),
     Route("POST", "/settings/endpoint/save", "_endpoint_save"),
     Route("POST", "/settings/mail/folder", "_mail_folder_save"),
@@ -296,11 +290,6 @@ POST_ROUTES: tuple[Route, ...] = (
     Route("POST", "/settings/hosts/save", "_extra_hosts_save"),
     Route("POST", "/api/registry/install", "_registry_install"),
     Route("POST", "/plugins/registry-install", "_registry_install"),
-    Route("POST", "/peers/code", "_peers_code_generate"),
-    Route("POST", "/peers/pair", "_peers_pair"),
-    Route("POST", "/peers/refresh", "_peers_refresh"),
-    Route("POST", "/peers/install", "_peers_install"),
-    Route("POST", "/peers/update", "_peers_update"),
     Route("POST", "/plugins/*/*", "_plugins_page_action_request"),
     Route("POST", "/mail/retest", "_mail_retest"),
     Route("POST", "/mail/", "_mail_draft_rest", prefix=True, arg="rest",

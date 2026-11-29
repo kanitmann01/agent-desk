@@ -363,8 +363,8 @@ describe('the shell rhythm sits on the 4px grid', () => {
   });
 
   it('lays the hero actions on one row, not a stacked column', () => {
-    // The audit found Add plugin and Customize stacked as two rows of
-    // buttons; the header actions are one row.
+    // The audit found header controls stacked as two rows of buttons;
+    // the header actions are one row.
     expect(decl(css, '.hero-actions', 'flex-direction')).toBe('row');
   });
 
@@ -375,7 +375,6 @@ describe('the shell rhythm sits on the 4px grid', () => {
       ['.page-foot', 'margin-top'],
       ['.w-foot', 'padding-top'],
       ['.hero-meta', 'margin-top'],
-      ['.bento', 'gap'],
       ['.w-head', 'gap'],
       ['.widget', 'gap'],
     ] as Array<[string, string]>) {
@@ -607,7 +606,6 @@ describe('pressed controls stay inside color', () => {
     expect(css).toContain('.btn-primary:active:not(:disabled){box-shadow:none}');
     expect(css).toContain('.cmd-send:active:not(:disabled){filter:brightness(.92)}');
     expect(css).not.toContain('transition:all');
-    expect(css).toContain('transition:background-color var(--dur) ease,border-color var(--dur) ease,color var(--dur) ease');
     expect(css).toContain('touch-action:manipulation');
     expect(css).toContain('@media (prefers-reduced-motion:reduce)');
   });

@@ -113,10 +113,6 @@ src/nexuusbot/memory/reflect.py
 src/nexuusbot/memory/resolve.py
 src/nexuusbot/memory/service.py
 src/nexuusbot/memory/store.py
-src/nexuusbot/peers/__init__.py
-src/nexuusbot/peers/client.py
-src/nexuusbot/peers/discovery.py
-src/nexuusbot/peers/store.py
 src/nexuusbot/plugins/__init__.py
 src/nexuusbot/plugins/cards.py
 src/nexuusbot/plugins/config.py
@@ -198,8 +194,6 @@ src/nexuusbot/server/memory_graph_api.py
 src/nexuusbot/server/memory_loop_api.py
 src/nexuusbot/server/memory_view.py
 src/nexuusbot/server/pages.py
-src/nexuusbot/server/peers_api.py
-src/nexuusbot/server/peers_view.py
 src/nexuusbot/server/research.py
 src/nexuusbot/server/routes.py
 src/nexuusbot/server/sales.py
@@ -332,11 +326,6 @@ tests/test_module_commands.py
 tests/test_naming_contract.py
 tests/test_operator_guides.py
 tests/test_pack_builder.py
-tests/test_peers_client.py
-tests/test_peers_discovery.py
-tests/test_peers_guard.py
-tests/test_peers_store.py
-tests/test_peers_surface.py
 tests/test_plugin_card_face.py
 tests/test_plugin_cards.py
 tests/test_plugin_config.py
