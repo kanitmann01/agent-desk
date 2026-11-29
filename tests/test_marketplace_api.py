@@ -802,6 +802,37 @@ def test_lifecycle_toggles_retest_uninstall_and_audit(booted, admin):
     assert "uninstall" in actions
 
 
+def test_installed_list_hides_an_uninstalled_tombstone(booted):
+    """Uninstall keeps the runtime record as a tombstone on purpose, but the
+    Installed surface must stop listing the row; the catalog keeps listing the
+    plugin exactly once, unchanged."""
+    root = workspace(booted) / "fixtures"
+    folder = make_plugin(root, "gone")
+    write_org_catalog(booted, [catalog_entry(folder, "gone")])
+    status, _body = post_json(
+        booted, "/api/marketplace/install", {"id": "gone"})
+    assert status == 200
+    assert "gone" in installed_plugins(booted)
+
+    status, body = get_json(booted, "/api/marketplace/catalog")
+    assert status == 200
+    assert [entry["id"] for entry in body["entries"]].count("gone") == 1
+
+    status, body = post_json(
+        booted, "/api/marketplace/uninstall", {"id": "gone"})
+    assert status == 200
+    assert body["state"] == "uninstalled"
+
+    # The runtime still carries the tombstone; only the installed list hides it.
+    assert booted.server.plugins.record("gone")["state"] == "uninstalled"
+    assert "gone" in [record["id"] for record in booted.server.plugins.list_records()]
+    assert "gone" not in installed_plugins(booted)
+
+    status, body = get_json(booted, "/api/marketplace/catalog")
+    assert status == 200
+    assert [entry["id"] for entry in body["entries"]].count("gone") == 1
+
+
 def test_publish_queues_a_pending_publication(booted):
     root = workspace(booted) / "fixtures"
     folder = make_plugin(root, "publish-me")
