@@ -1,11 +1,8 @@
 // The sales card, the hero of the bento grid, with every state the
-// server-rendered one has: disabled, unconfigured (picker flow with the
-// manual path fallback), first snapshot, healthy delta,
-// stale/locked/unreadable amber with Re-test. Copy and flows follow
-// pages.py and sales.py exactly; every action refetches /api/dashboard
-// instead of reloading the page. Empty and single-message states are
-// composed as one centered row (icon, message, action). The connect
-// walk itself is the shared useWorkbookConnect hook.
+// server-rendered one has: disabled, unconfigured status, first snapshot,
+// healthy delta, and stale/locked/unreadable amber with Re-test. The setup
+// strip owns the dashboard connect walk; this card only reports status and
+// re-tests a connected workbook. Every action refetches /api/dashboard.
 import { useState } from 'react';
 import { postJson } from '../api';
 import {
@@ -17,7 +14,6 @@ import Button from '../components/Button';
 import { PhaseLine } from '../components/feedback';
 import { useBusy } from '../components/useBusy';
 import EmptyState, { ICON_SHEET } from '../components/EmptyState';
-import { useWorkbookConnect } from './useWorkbookConnect';
 
 const MAX_EXAMPLE_ROWS = 8;
 
@@ -65,27 +61,13 @@ function DeltaRows({ delta }: { delta: DeltaPayload }) {
  * a 401 back to the caller.
  */
 export default function SalesCard({ sales, title, onRefetch, onExpired }: SalesCardProps) {
-  const workbook = useWorkbookConnect(onExpired, onRefetch);
-  const { note, setNote, busy, busyKind, manualOpen, pathInput, setPathInput, pick, connect, onPathKey } = workbook;
   const [retestBusy, setRetestBusy] = useState(false);
+  const [note, setNote] = useState('');
   const heading = title ?? 'Sales, last 24 hours';
   // Nothing shows under 100 ms; the control that started the work carries
   // its own continuous verb, and the card names the phase in one line. The
   // phase lines carry the face, so the gates and buttons stay quiet (spec 030).
-  const pickShown = useBusy(busy && busyKind === 'pick', 100, { quiet: true });
-  const connectShown = useBusy(busy && busyKind === 'connect', 100, { quiet: true });
   const retestShown = useBusy(retestBusy, 100, { quiet: true });
-  const connectPhase = busyKind === 'pick' ? 'Opening the file dialog' : 'Connecting the workbook';
-
-  /** Connect the typed path, or say that the field is empty. */
-  function manual() {
-    const path = pathInput.trim();
-    if (!path) {
-      setNote('Type the full path to the workbook first.');
-      return;
-    }
-    void connect(path);
-  }
 
   /** Re-test the workbook read and reload the dashboard. */
   async function retest() {
@@ -142,56 +124,14 @@ export default function SalesCard({ sales, title, onRefetch, onExpired }: SalesC
         footLines={2}
         sparse
         stamp={{ fresh: false, text: 'Not connected' }}
-        menuItems={[
-          { label: 'Connect a workbook', onSelect: () => void pick(), disabled: busy },
-          { label: 'Open settings', href: '/settings' },
-        ]}
+        menuItems={[{ label: 'Open settings', href: '/settings' }]}
         foot="Read-only: the file is copied before parsing, never opened in place."
       >
-        {busy ? <PhaseLine active text={connectPhase} phaseKey={busyKind ?? ''} mood="reading" failed={note} /> : null}
-        <div className={busy ? 'w-body-stack region-busy' : 'w-body-stack'} aria-busy={busy ? 'true' : undefined}>
-          <EmptyState
-            icon={ICON_SHEET}
-            action={(
-              <Button
-                tone="primary"
-                onClick={() => void pick()}
-                disabled={busy}
-                pending={pickShown}
-                pendingLabel="Opening..." quiet
-              >
-                Connect a workbook
-              </Button>
-            )}
-          >
-            No workbook is connected yet, so there is nothing to show here. Once
-            one is connected, this card reports what changed in the file over the
-            last 24 hours.
-          </EmptyState>
-          {note ? <div className="alert" role="status">{note}</div> : null}
-          {manualOpen && (
-            <div className="well">
-              <input
-                className="well-input"
-                type="text"
-                placeholder="Full path to the .xlsx or .xlsm workbook"
-                aria-label="Workbook path"
-                value={pathInput}
-                onChange={(e) => setPathInput(e.target.value)}
-                onKeyDown={onPathKey}
-              />
-              <Button
-                tone="primary"
-                onClick={manual}
-                disabled={busy}
-                pending={connectShown}
-                pendingLabel="Connecting..." quiet
-              >
-                Connect
-              </Button>
-            </div>
-          )}
-        </div>
+        <EmptyState icon={ICON_SHEET}>
+          No workbook is connected yet, so there is nothing to show here. Once
+          one is connected, this card reports what changed in the file over the
+          last 24 hours.
+        </EmptyState>
       </WidgetCard>
     );
   }
@@ -241,39 +181,13 @@ export default function SalesCard({ sales, title, onRefetch, onExpired }: SalesC
     );
   } else if (status.state === 'stale') {
     body = (
-      <>
-        <div className="alert" role="status"><span>
-          This data is old, so it is shown as stale rather than current.
-          Re-test to refresh it now.
-        </span></div>
-        <Button
-          className="btn-start"
-          onClick={retest}
-          disabled={retestBusy}
-          pending={retestShown}
-          pendingLabel="Re-testing..." quiet
-        >
-          Re-test now
-        </Button>
-        {note ? <div className="alert" role="status">{note}</div> : null}
-      </>
+      <div className="alert" role="status"><span>
+        This data is old, so it is shown as stale rather than current.
+        Re-test to refresh it now.
+      </span></div>
     );
   } else {
-    body = (
-      <>
-        <div className="alert" role="status"><span>{status.cause}</span></div>
-        <Button
-          className="btn-start"
-          onClick={retest}
-          disabled={retestBusy}
-          pending={retestShown}
-          pendingLabel="Re-testing..." quiet
-        >
-          Re-test now
-        </Button>
-        {note ? <div className="alert" role="status">{note}</div> : null}
-      </>
-    );
+    body = <div className="alert" role="status"><span>{status.cause}</span></div>;
   }
 
   return (
@@ -293,6 +207,16 @@ export default function SalesCard({ sales, title, onRefetch, onExpired }: SalesC
       {retestBusy ? <PhaseLine active text="Re-testing the workbook" mood="reading" failed={note} /> : null}
       <div className={retestBusy ? 'w-body-stack region-busy' : 'w-body-stack'} aria-busy={retestBusy ? 'true' : undefined}>
         {body}
+        <Button
+          className="btn-start"
+          onClick={retest}
+          disabled={retestBusy}
+          pending={retestShown}
+          pendingLabel="Re-testing..." quiet
+        >
+          Re-test now
+        </Button>
+        {note ? <div className="alert" role="status">{note}</div> : null}
       </div>
     </WidgetCard>
   );

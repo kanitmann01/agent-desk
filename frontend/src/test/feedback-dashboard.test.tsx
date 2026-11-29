@@ -565,41 +565,6 @@ describe('a recommendation and a card menu', () => {
   });
 });
 
-describe('the sales connect walk', () => {
-  it('names Opening for the dialog and Connecting for the typed path', async () => {
-    const pickGate = deferred<Response>();
-    const connectGate = deferred<Response>();
-    vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) => {
-      if (String(url).endsWith('/pick')) return pickGate.promise;
-      if (String(url) === '/sources/excel-watch') return connectGate.promise;
-      return jsonResponse({});
-    }));
-    render(
-      <SalesCard
-        sales={{ enabled: true, mode: 'unconfigured', status: null }}
-        onRefetch={NOOP_REFETCH}
-        onExpired={NOOP}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Connect a workbook' }));
-    const opening = await screen.findByRole('button', { name: 'Opening...' });
-    expect(opening).toHaveAttribute('aria-busy', 'true');
-    expect(screen.getByRole('status')).toHaveTextContent('Opening the file dialog');
-    await act(async () => {
-      pickGate.resolve(jsonResponse({ path: null }));
-    });
-    expect(await screen.findByText(/The file dialog did not open/)).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Workbook path'), { target: { value: 'C:/desk/sales.xlsx' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
-    const connecting = await screen.findByRole('button', { name: 'Connecting...' });
-    expect(connecting).toHaveAttribute('aria-busy', 'true');
-    expect(screen.getByText('Connecting the workbook')).toBeInTheDocument();
-    await act(async () => {
-      connectGate.resolve(jsonResponse({}));
-    });
-  });
-});
-
 describe('the press on a card', () => {
   it('drafts the reply with a draft-shaped placeholder, then stages it with its own verb', async () => {
     const draftGate = deferred<Response>();
