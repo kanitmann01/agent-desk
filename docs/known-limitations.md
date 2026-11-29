@@ -94,6 +94,6 @@ Honest gaps in the marketplace branch as of 2026-11-24. Each item is verified in
 - Updates install only from the share path you set, only when Install updates is on (off by default), and roll back automatically. The launcher stub that switches to a staged version is still pending Security; until it ships, a staged version waits and the shortcut keeps the current one.
 - No telemetry, no crash reporting and no remote diagnostics. Support depends on the local data folder and the audit export.
 - `tests/browser/layout_audit.py` is not part of `tools/ci_local.py`, on purpose: the browser is not pinned, server pages use the operating system's fonts (so Windows and macOS differ), and there is no committed baseline to compare against.
-- `tests/browser/demo_readiness.py` is the current end-to-end net and prints `METRIC ready=27`.
+- `tests/browser/demo_readiness.py` is the current end-to-end net and prints `METRIC ready=28`.
 
 The operator procedures that work around several of these gaps are in `docs/ops/marketplace-operator.md`.

@@ -27,19 +27,32 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
-PARENT = HERE.parent
-for _p in (str(REPO / "src"), str(PARENT)):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+if str(REPO / "src") not in sys.path:
+    sys.path.insert(0, str(REPO / "src"))
 
-from check_images import DPI, MARGIN_PX, WIDTH, _far, _hex_rgb, _near
 from nexuusbot.presentations.ooxml import WORKING_LAYOUT_TABLE, WORKING_PALETTE
 
 SPECIMEN = HERE / "specimen"
+DPI = 150
+MARGIN_PX = int(0.5 * DPI)
+WIDTH = 2000
 PROSE_FLOOR_PT = 16
 LABEL_FLOOR_PT = 12
 EXHIBIT_TOP = 2.15
 EXHIBIT_BOTTOM = 6.45  # the footer band (6.6 to 6.9) lies below this
+
+
+def _hex_rgb(colour: str) -> tuple[int, int, int]:
+    value = int(colour, 16)
+    return (value >> 16) & 255, (value >> 8) & 255, value & 255
+
+
+def _near(pixel, colour, tolerance=12) -> bool:
+    return all(abs(pixel[i] - colour[i]) <= tolerance for i in range(3))
+
+
+def _far(pixel, colour, distance=40) -> bool:
+    return any(abs(pixel[i] - colour[i]) > distance for i in range(3))
 
 
 def decode_any(path):

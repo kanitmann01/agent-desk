@@ -73,7 +73,10 @@ The marketplace combines the bundled, organization, and peer catalogs. The insta
 |---|---|
 | `excel-report` | Working Workbook tracker with configurable metrics and charts. |
 | `competitor-watch` | Cataloged. It cannot run because the production plugin runner has no HTTP transport. |
-| `presentation-starter` | Provides presentation templates and tools. It does not add a dashboard card. |
+| `presentation-starter` | The original four-layout starter and the deck tools. It does not add a dashboard card. |
+| `presentation-templates` | Executive review, Working session and Minimal, each in dark and light with fourteen slide roles for tables, figures and structured exhibits. It does not add a dashboard card. |
+
+The three shipped templates keep the starter's quiet footer and page number and add exhibits drawn from shapes: columns, a comparison grid, a table with a takeaway, a strip of key figures, one big number, a bar exhibit, a timeline, a 2x2 matrix, a chain of steps, pillars and a quote. They carry no logo and no company name.
 
 Updates show new permission scopes before they apply. Rollback restores the previous release. Uninstall keeps plugin data. Purge requires the typed `delete-data:<id>` confirmation.
 

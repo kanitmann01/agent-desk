@@ -1,0 +1,65 @@
+{
+  "brief": "The quarter landed above plan: three conclusions, the decisions they force, and what happens next.",
+  "outline": {
+    "title": "The quarter landed above plan",
+    "slides": [
+      {
+        "role": "title",
+        "title": "The quarter landed above plan",
+        "subtitle": "A briefing for the leadership team"
+      },
+      {
+        "role": "section",
+        "title": "Where the quarter landed"
+      },
+      {
+        "role": "bullets",
+        "title": "Three conclusions carry the quarter",
+        "bullets": [
+          "Revenue closed five percent above plan",
+          "The two new streams carried the gain",
+          "Cost held flat while volume grew"
+        ]
+      },
+      {
+        "role": "closing",
+        "asks": [
+          "Approve the plan",
+          "Fund pillar two",
+          "Review in January"
+        ]
+      }
+    ]
+  },
+  "starter_outline": {
+    "title": "The quarter landed above plan",
+    "slides": [
+      {
+        "role": "title",
+        "title": "The quarter landed above plan",
+        "subtitle": "A briefing for the leadership team"
+      },
+      {
+        "role": "section",
+        "title": "Where the quarter landed"
+      },
+      {
+        "role": "content",
+        "title": "Three conclusions carry the quarter",
+        "bullets": [
+          "Revenue closed five percent above plan",
+          "The two new streams carried the gain",
+          "Cost held flat while volume grew"
+        ]
+      },
+      {
+        "role": "closing",
+        "asks": [
+          "Approve the plan",
+          "Fund pillar two",
+          "Review in January"
+        ]
+      }
+    ]
+  }
+}
