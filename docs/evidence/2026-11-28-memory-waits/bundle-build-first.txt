@@ -1,0 +1,74 @@
+
+> nexuusbot-dashboard-spa@0.1.0 build
+> vite build
+
+[36mvite v7.3.8 [32mbuilding client environment for production...[36m[39m
+<script src="/static/spa/theme-boot.js"> in "/index.html" can't be bundled without type="module" attribute
+transforming...
+[32m✓[39m 114 modules transformed.
+rendering chunks...
+computing gzip size...
+[2m../src/nexuusbot/server/static/spa/[22m[32mindex.html                                                [39m[1m[2m  1.09 kB[22m[1m[22m[2m │ gzip:  0.47 kB[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-mono-cyrillic-400-normal-Ce5q_31Z.woff2      [39m[1m[2m  5.46 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-mono-cyrillic-500-normal-CJBLNVQT.woff2      [39m[1m[2m  5.66 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-cyrillic-400-normal-DnEqMUkt.woff2           [39m[1m[2m  6.01 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-cyrillic-500-normal-C6JjjZZ1.woff2           [39m[1m[2m  6.17 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-cyrillic-600-normal-X9X0urb-.woff2           [39m[1m[2m  6.31 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-mono-latin-ext-400-normal-Cgks_Qgx.woff2     [39m[1m[2m  6.42 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-mono-latin-ext-500-normal-CQcGuCNt.woff2     [39m[1m[2m  6.50 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-latin-ext-400-normal-BP0SqLoz.woff2          [39m[1m[2m  7.13 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-mono-cyrillic-400-normal-BPBWmzPh.woff       [39m[1m[2m  7.16 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-latin-ext-500-normal-0UPWgPJt.woff2          [39m[1m[2m  7.18 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-latin-ext-600-normal-CEqX-wEv.woff2          [39m[1m[2m  7.25 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-vietnamese-600-normal-SJ-HTWuM.woff     [39m[1m[2m  7.30 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-vietnamese-700-normal-DnwGT2D9.woff     [39m[1m[2m  7.30 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-mono-cyrillic-500-normal-mNhfPmgl.woff       [39m[1m[2m  7.35 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-vietnamese-700-normal-C0x1De3p.woff2    [39m[1m[2m  7.90 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-vietnamese-600-normal-DKe6qT_E.woff2    [39m[1m[2m  7.90 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-cyrillic-400-normal-DoYExElg.woff            [39m[1m[2m  7.92 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-cyrillic-500-normal-DEcJ8qix.woff            [39m[1m[2m  8.07 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-cyrillic-600-normal-64f_Uksv.woff            [39m[1m[2m  8.09 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-mono-latin-ext-400-normal-CxNRRMGd.woff      [39m[1m[2m  8.74 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-mono-latin-ext-500-normal-diTenJ8L.woff      [39m[1m[2m  8.86 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-latin-ext-400-normal-CxhClfoC.woff           [39m[1m[2m  9.78 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-latin-ext-500-normal-Cp7xHeNA.woff           [39m[1m[2m  9.86 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-latin-ext-600-normal-ei6D1j5L.woff           [39m[1m[2m  9.92 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-cyrillic-700-normal-BvLYcGP1.woff       [39m[1m[2m 10.93 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-cyrillic-600-normal-DUglwBrH.woff       [39m[1m[2m 10.98 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-cyrillic-600-normal-CQEPC0hM.woff2      [39m[1m[2m 11.12 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-cyrillic-700-normal-D-Pqjtdp.woff2      [39m[1m[2m 11.16 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-cyrillic-ext-600-normal-BtBW-rpm.woff2  [39m[1m[2m 12.06 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-cyrillic-ext-700-normal-MyDreaeu.woff2  [39m[1m[2m 12.06 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-cyrillic-ext-700-normal-D-Mk2xRJ.woff   [39m[1m[2m 12.08 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-cyrillic-ext-600-normal-wReYPmz2.woff   [39m[1m[2m 12.08 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-latin-400-normal-DSkA1yZt.woff2              [39m[1m[2m 12.54 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-latin-500-normal-DJ9fwJi3.woff2              [39m[1m[2m 12.80 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-latin-600-normal-C4XfSTOc.woff2              [39m[1m[2m 12.86 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-mono-latin-400-normal-LC9RFr9I.woff2         [39m[1m[2m 14.71 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-mono-latin-500-normal-D3o2eNa9.woff2         [39m[1m[2m 15.30 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-latin-400-normal-BnFbi-1n.woff               [39m[1m[2m 16.19 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-latin-500-normal-CIqOcbcu.woff               [39m[1m[2m 16.55 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-latin-600-normal-CvyQaDJg.woff               [39m[1m[2m 16.58 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-latin-600-normal-UVxSCcoG.woff2         [39m[1m[2m 18.69 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-latin-700-normal-BdjcYUrC.woff2         [39m[1m[2m 18.82 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-mono-latin-400-normal-CoULgQGM.woff          [39m[1m[2m 19.17 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/geist-mono-latin-500-normal-DOxI7kZ4.woff          [39m[1m[2m 19.64 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-latin-600-normal-CdhFl4lI.woff          [39m[1m[2m 20.55 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-latin-700-normal-BWkrl476.woff          [39m[1m[2m 20.67 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-latin-ext-600-normal-DSkTqI9L.woff2     [39m[1m[2m 33.19 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-latin-ext-700-normal-BOP2Nhf0.woff2     [39m[1m[2m 33.53 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-latin-ext-600-normal-CSDhkhgS.woff      [39m[1m[2m 41.04 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[32massets/montserrat-latin-ext-700-normal-DdDFr05Z.woff      [39m[1m[2m 41.34 kB[22m[1m[22m
+[2m../src/nexuusbot/server/static/spa/[22m[35massets/server-shell.css                                   [39m[1m[2m  6.44 kB[22m[1m[22m[2m │ gzip:  1.68 kB[22m
+[2m../src/nexuusbot/server/static/spa/[22m[35massets/memory-graph.css                                   [39m[1m[2m 19.46 kB[22m[1m[22m[2m │ gzip:  3.49 kB[22m
+[2m../src/nexuusbot/server/static/spa/[22m[35massets/memory-loop.css                                    [39m[1m[2m 24.60 kB[22m[1m[22m[2m │ gzip:  4.43 kB[22m
+[2m../src/nexuusbot/server/static/spa/[22m[35massets/index-JJAG0pyG.css                                 [39m[1m[2m 93.96 kB[22m[1m[22m[2m │ gzip: 16.62 kB[22m
+[2m../src/nexuusbot/server/static/spa/[22m[36massets/server-shell.js                                    [39m[1m[2m  0.32 kB[22m[1m[22m[2m │ gzip:  0.25 kB[22m
+[2m../src/nexuusbot/server/static/spa/[22m[36massets/useBusy-DDfsdTaM.js                                [39m[1m[2m  1.01 kB[22m[1m[22m[2m │ gzip:  0.52 kB[22m
+[2m../src/nexuusbot/server/static/spa/[22m[36massets/memory-graph-CWX8uqFB.js                           [39m[1m[2m  1.37 kB[22m[1m[22m[2m │ gzip:  0.63 kB[22m
+[2m../src/nexuusbot/server/static/spa/[22m[36massets/Shell-BWiATs1V.js                                  [39m[1m[2m 18.45 kB[22m[1m[22m[2m │ gzip:  6.74 kB[22m
+[2m../src/nexuusbot/server/static/spa/[22m[36massets/memory-graph.js                                    [39m[1m[2m 21.51 kB[22m[1m[22m[2m │ gzip:  7.59 kB[22m
+[2m../src/nexuusbot/server/static/spa/[22m[36massets/memory-loop.js                                     [39m[1m[2m 38.06 kB[22m[1m[22m[2m │ gzip: 10.37 kB[22m
+[2m../src/nexuusbot/server/static/spa/[22m[36massets/index-BdXOCnjp.js                                  [39m[1m[2m230.16 kB[22m[1m[22m[2m │ gzip: 61.25 kB[22m
+[2m../src/nexuusbot/server/static/spa/[22m[36massets/store-BLmLYm5L.js                                  [39m[1m[2m230.19 kB[22m[1m[22m[2m │ gzip: 71.95 kB[22m
+[32m✓ built in 1.28s[39m

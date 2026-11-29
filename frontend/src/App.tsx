@@ -172,14 +172,16 @@ function DashboardApp() {
   }, [refetch]);
 
   // The screen listens (spec 023): a pass that lands while the user
-  // reads shows up on the next tick, without a click. Hidden tabs
-  // pause; the tick after returning picks the change up.
+  // reads shows up on the next tick, without a click. A pass in flight
+  // is followed every 2 seconds, like the shell elsewhere; hidden tabs
+  // pause and the tick after returning picks the change up.
+  const passRunning = data?.agentLoop?.running === true;
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refetch();
-    }, POLL_MS);
+    }, passRunning ? 2000 : POLL_MS);
     return () => window.clearInterval(timer);
-  }, [refetch]);
+  }, [refetch, passRunning]);
 
   if (expired) {
     return (

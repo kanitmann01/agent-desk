@@ -1,0 +1,8 @@
+# The two tests that flaked under parallel -n 8, rerun serially on the same working tree
+# command: python -m pytest tests/test_peers_discovery.py::test_two_services_on_one_machine_discover_each_other tests/test_demo_readiness.py::test_the_walk_reports_every_check_and_the_metric -q --no-header
+..                                                                       [100%]
+2 passed in 9.43s
+# The one test that flaked under parallel -n 8 on the final head, rerun serially
+# command: python -m pytest tests/test_ui_feedback_review.py::test_the_run_now_redirect_puts_the_query_before_the_fragment -q --no-header
+.                                                                        [100%]
+1 passed in 0.74s

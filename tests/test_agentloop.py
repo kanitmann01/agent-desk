@@ -451,7 +451,8 @@ def test_zero_disables(tmp_path):
     status = loop.status()
     assert status == {
         "enabled": False, "intervalMinutes": 0, "lastRunTs": None,
-        "nextRunTs": None, "running": False, "lastSteps": [],
+        "nextRunTs": None, "running": False, "currentStep": None,
+        "lastOk": None, "lastSteps": [],
     }
     assert audit_store.entries(audit) == []
 

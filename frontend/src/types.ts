@@ -286,6 +286,12 @@ export interface AgentLoopSummary {
   lastRunTs: number | null;
   nextRunTs: number | null;
   enabled: boolean;
+  /** True while a pass holds the run slot (spec 029's background truth). */
+  running?: boolean;
+  /** The step running now, null between steps and while idle. */
+  currentStep?: string | null;
+  /** Whether the last completed step went well; null before the first. */
+  lastOk?: boolean | null;
 }
 
 // The update summary (spec 016 #201): the staged-version banner, whether a

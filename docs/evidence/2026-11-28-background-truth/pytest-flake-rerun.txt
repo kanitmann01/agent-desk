@@ -1,0 +1,5 @@
+=== pytest flake rerun: demo readiness walk ===
+command: python -m pytest tests/test_demo_readiness.py::test_the_walk_reports_every_check_and_the_metric -q
+.                                                                        [100%]
+1 passed in 8.64s
+exit: 0

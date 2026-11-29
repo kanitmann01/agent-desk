@@ -1,0 +1,49 @@
+=== INVERTED: pass-cadence-broken ===
+file: frontend/src/shell/Shell.tsx
+command: cd frontend && npx vitest run src/test/shell-background.test.tsx -t 'reads every eight seconds'
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mD:/20-projects/Personal Agents/.worktrees/030-6-background/frontend[39m
+
+ [31m❯[39m src/test/shell-background.test.tsx [2m([22m[2m12 tests[22m[2m | [22m[31m1 failed[39m[2m | [22m[33m11 skipped[39m[2m)[22m[32m 73[2mms[22m[39m
+   [2m[90m↓[39m[22m the shell reads the background truth[2m > [22mshows working at the pass rank while a pass runs
+   [2m[90m↓[39m[22m the shell reads the background truth[2m > [22mlets a wait the user started outrank the pass, and the pass returns when it ends
+   [2m[90m↓[39m[22m the shell reads the background truth[2m > [22mgives one done when the last run time moves forward and the last step ended well
+   [2m[90m↓[39m[22m the shell reads the background truth[2m > [22mshows waiting for items waiting in Inbox
+   [2m[90m↓[39m[22m the shell reads the background truth[2m > [22mshows blocked for a fatal desk check
+   [2m[90m↓[39m[22m the shell reads the background truth[2m > [22mshows blocked when the loop says its last step did not end well
+   [2m[90m↓[39m[22m the shell reads the background truth[2m > [22mshows blocked when the loop status cannot answer
+   [2m[90m↓[39m[22m the shell reads the background truth[2m > [22madds no mood and logs no error when the loop is off
+   [2m[90m↓[39m[22m the shell reads the background truth[2m > [22madds no mood and logs no error when the loop is absent
+[31m   [31m×[31m the shell polling cadence[2m > [22mreads every eight seconds with no pass and every two while one runs[39m[32m 72[2mms[22m[39m
+[31m     → expected 3 to be 4 // Object.is equality[39m
+   [2m[90m↓[39m[22m the shell polling cadence[2m > [22mmakes no request while the document is hidden
+   [2m[90m↓[39m[22m the Dashboard host[2m > [22madds no request: it reads the payload it is passed
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/test/shell-background.test.tsx[2m > [22mthe shell polling cadence[2m > [22mreads every eight seconds with no pass and every two while one runs
+[31m[1mAssertionError[22m: expected 3 to be 4 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 4[39m
+[31m+ 3[39m
+
+[36m [2m❯[22m src/test/shell-background.test.tsx:[2m263:46[22m[39m
+    [90m261| [39m      [35mawait[39m vi[33m.[39m[34madvanceTimersByTimeAsync[39m([34m1[39m)[33m;[39m
+    [90m262| [39m    })[33m;[39m
+    [90m263| [39m    [34mexpect[39m([34mfetches[39m(mock[33m,[39m [32m'/api/agent-loop'[39m))[33m.[39m[34mtoBe[39m([34m4[39m)[33m;[39m
+    [90m   | [39m                                             [31m^[39m
+    [90m264| [39m
+    [90m265| [39m    running [33m=[39m [35mfalse[39m[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[33m11 skipped[39m[90m (12)[39m
+[2m   Start at [22m 02:32:28
+[2m   Duration [22m 2.63s[2m (transform 176ms, setup 202ms, collect 418ms, tests 73ms, environment 1.13s, prepare 303ms)[22m
+
+exit: 1

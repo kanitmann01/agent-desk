@@ -674,7 +674,14 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
   return (
     <div className="app">
       <a className="skip-link" href="#dashboard-main">Skip to main content</a>
-      <Shell inboxWaiting={data.inbox.waiting} />
+      <Shell
+        inboxWaiting={data.inbox.waiting}
+        background={{
+          agentLoop: data.agentLoop,
+          deskCheck: data.deskCheck,
+          inboxWaiting: data.inbox.waiting,
+        }}
+      />
       <main id="dashboard-main" tabIndex={-1}>
         <header className="hero">
           <div>

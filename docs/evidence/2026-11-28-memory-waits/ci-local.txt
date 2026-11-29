@@ -1,0 +1,13 @@
+Nexuus Bot local CI  (data dir: C:\Users\mannk\AppData\Local\Temp\agentdesk-ci-86govmvd)
+checkout: D:\20-projects\Personal Agents\.worktrees\030-5-memory-waits
+------------------------------------------------------------------------
+PASS  py-grammar          1.1s  498 files parse under 3.10
+PASS  pytest            136.0s  parallel -n 8: 4204 passed, 4 skipped, 13 warnings in 133.08s (0:02:13)
+PASS  frontend-check      5.4s  tsc --noEmit clean
+PASS  frontend-tests     12.2s  [2m      Tests [22m [1m[32m755 passed[39m[22m[90m (755)[39m
+PASS  licenses            0.5s  sbom, license gate and notices all clean
+PASS  registry-ci         0.3s  REGISTRY-CI PASS
+PASS  brand-leak          0.1s  BRAND-LEAK PASS (2 pack(s), 0 hash(es))
+------------------------------------------------------------------------
+7/7 gates passed in 156s
+CI PASS

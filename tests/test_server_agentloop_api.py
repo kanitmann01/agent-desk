@@ -96,6 +96,73 @@ def test_status_route_reports_the_loop_shape(env, auth, tmp_path):
         fast.stop()
 
 
+def test_status_carries_the_running_step_and_last_verdict_without_deadlock(env, auth, tmp_path):
+    """The two fields spec 029 described, correct during and after a step.
+
+    The step asks the loop for its own status while it runs; that read must
+    not deadlock on the pass's state lock, and it must name the step as the
+    one running. After the step returns, the payload names no step and says
+    the last one ended well.
+    """
+    entered = threading.Event()
+    release = threading.Event()
+    seen_inside: dict = {}
+
+    def slow(ctx):
+        """Block the pass open after proving a status read inside it works."""
+        seen_inside.update(env.server.agent_loop.status())
+        entered.set()
+        release.wait(5)
+        return {"ok": True}
+
+    loop = AgentLoop(env.server, data_dir=tmp_path / "claim",
+                     steps=[Step("slow", 100, lambda settings: True, slow)])
+    env.server.agent_loop = loop
+    assert loop.run_now() is True
+    try:
+        assert entered.wait(5), "a step's own status read deadlocked"
+        payload = _get_json(env, auth, "/api/agent-loop")
+        assert payload["running"] is True
+        assert payload["currentStep"] == "slow"
+        assert payload["lastOk"] is None
+        assert seen_inside["running"] is True
+        assert seen_inside["currentStep"] == "slow"
+    finally:
+        release.set()
+    assert _wait_until(lambda: loop.status()["running"] is False)
+    after = _get_json(env, auth, "/api/agent-loop")
+    assert after["running"] is False
+    assert after["currentStep"] is None
+    assert after["lastOk"] is True
+
+
+def test_last_ok_turns_false_after_a_step_raises_and_true_after_a_good_one(env, tmp_path):
+    """A failed step is recorded as the last step not ending well."""
+    def boom(ctx):
+        raise RuntimeError("the step broke")
+
+    def good(ctx):
+        return {"ok": True}
+
+    loop = AgentLoop(
+        env.server, data_dir=tmp_path / "claim",
+        steps=[Step("boom", 100, lambda settings: True, boom),
+               Step("good", 200, lambda settings: True, good)])
+    loop.run_pass(only={"boom"})
+    assert loop.status()["currentStep"] is None
+    assert loop.status()["lastOk"] is False
+    loop.run_pass(only={"good"})
+    assert loop.status()["lastOk"] is True
+
+
+def test_a_desk_with_no_loop_still_answers_503(env, auth):
+    """The status route keeps today's refusal when the optional loop is gone."""
+    env.server.agent_loop = None
+    status, _headers, body = env.request("GET", "/api/agent-loop", auth)
+    assert status == 503
+    assert json.loads(body) == {"error": "the agent loop is not available"}
+
+
 def test_a_fresh_desk_acts_within_120_seconds_of_first_boot(env, auth, tmp_path):
     """R26 (spec 023): left alone, a fresh desk acts within 120 seconds.
 
@@ -197,9 +264,14 @@ def test_a_scheduled_tick_cannot_stomp_a_running_manual_pass(env, auth, tmp_path
 
 def test_dashboard_payload_carries_the_agent_loop_summary(env, auth):
     payload = _get_json(env, auth, "/api/dashboard")
-    assert set(payload["agentLoop"]) == {"lastRunTs", "nextRunTs", "enabled"}
+    assert set(payload["agentLoop"]) == {
+        "lastRunTs", "nextRunTs", "enabled", "running", "currentStep", "lastOk",
+    }
     assert payload["agentLoop"]["enabled"] is True
     assert payload["agentLoop"]["lastRunTs"] is None
+    assert payload["agentLoop"]["running"] is False
+    assert payload["agentLoop"]["currentStep"] is None
+    assert payload["agentLoop"]["lastOk"] is None
 
 
 @pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
