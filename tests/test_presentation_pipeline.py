@@ -639,7 +639,9 @@ def test_a_wrong_shaped_slide_is_retried_once_then_falls_back_to_bullets(tmp_pat
         answers.append(prompt)
         return json.dumps({
             "role": "table", "title": "The quarter in one table",
-            "bullets": ["The model returned 999 instead of a table."], "citations": [1],
+            "bullets": ["The model returned 999 instead of a table."],
+            "metrics": [{"label": "Revenue", "value": 1234.5}],
+            "citations": [1],
         })
 
     delivered, cause = run_fill(
@@ -654,10 +656,13 @@ def test_a_wrong_shaped_slide_is_retried_once_then_falls_back_to_bullets(tmp_pat
                for note in delivered["fit"])
     blob = (tmp_path / "decks" / delivered["folder"] / "deck.pptx").read_bytes()
     assert package_problems(blob) == []
-    texts = " ".join(" ".join(row["texts"]) for row in slide_texts(blob))
+    rows = slide_texts(blob)
+    texts = " ".join(" ".join(row["texts"]) for row in rows)
+    assert texts.count("The quarter in one table") == 1
+    assert "1234.5" in [text for row in rows for text in row["texts"]]
     assert "The model returned [data needed] instead of a table." in texts
     assert "999" not in texts
-    assert "Sources:" in " ".join(row["notes"] for row in slide_texts(blob))
+    assert "Sources:" in " ".join(row["notes"] for row in rows)
 
 
 def test_run_fill_answers_with_the_delivered_deck_or_a_cause():

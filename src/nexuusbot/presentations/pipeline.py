@@ -392,11 +392,14 @@ def _fallback_fill(slide: dict, planned: dict, recipe: dict) -> dict:
 
 
 def _text_values(value) -> list[str]:
-    """The visible strings in one model answer, in document order."""
+    """The model's body text and scalar numbers, in document order."""
     if isinstance(value, str):
         return [value.strip()] if value.strip() else []
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return [str(value)]
     if isinstance(value, dict):
-        return [text for key, item in value.items() if key not in ("role", "citations")
+        return [text for key, item in value.items()
+                if key not in ("role", "title", "citations")
                 for text in _text_values(item)]
     if isinstance(value, list):
         return [text for item in value for text in _text_values(item)]
