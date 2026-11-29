@@ -306,6 +306,72 @@ PENDING_SIGNATURE_JS = r"""
   };
 }
 """
+PENDING_FACE_WATCH_JS = r"""
+(() => {
+  if (window.__layoutFaceWatch) return;
+  function visible(el) {
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity || '1') < 0.01) return false;
+    const r = el.getBoundingClientRect();
+    return r.width >= 1 && r.height >= 1;
+  }
+  function read() {
+    const slots = document.querySelectorAll('[data-face-slot]');
+    let idle = null;
+    for (const slot of slots) {
+      const box = slot.querySelector('.face-box');
+      if (!box || !visible(slot)) continue;
+      const mood = box.getAttribute('data-mood') || '';
+      const found = {
+        present: true,
+        slot: slot.getAttribute('data-face-slot') || '',
+        mood: mood,
+        title: box.getAttribute('title') || '',
+        at: Math.round(performance.now()),
+      };
+      // Prefer the one lit face; a dialog slot hides the rail slot, and
+      // a moment with both present is still one face to a person.
+      if (mood && mood !== 'idle') return found;
+      if (!idle) idle = found;
+    }
+    if (idle) return idle;
+    return {present: false, slot: '', mood: '', title: '',
+            at: Math.round(performance.now())};
+  }
+  const state = window.__layoutFaceWatch = {
+    samples: [], last: null, seq: 0, mark: 0, baseline: null,
+  };
+  function sample() {
+    const found = read();
+    const key = found.present ? found.slot + '|' + found.mood : 'absent';
+    if (key === state.last) return;
+    state.last = key;
+    found.seq = state.seq++;
+    state.samples.push(found);
+    if (state.samples.length > 200) state.samples.shift();
+  }
+  sample();
+  const observer = new MutationObserver(sample);
+  observer.observe(document.documentElement || document, {
+    subtree: true, childList: true, attributes: true,
+    attributeFilter: ['data-mood', 'data-face-slot', 'class', 'style'],
+  });
+  // The window a control owns: samples from the mark until the read.
+  window.__layoutFaceMark = function () {
+    state.mark = state.seq;
+    state.baseline = read();
+    return state.baseline;
+  };
+  window.__layoutFaceRead = function () {
+    return {
+      baseline: state.baseline || read(),
+      samples: state.samples.filter(function (item) {
+        return item.seq >= state.mark;
+      }),
+    };
+  };
+})();
+"""
 
 VIEWPORT_HEIGHT = 800
 SIGNATURE_EARLY_MS = 400
@@ -1376,17 +1442,55 @@ SELFTEST_OFFSCREEN_HTML = """<!doctype html>
 body { margin: 0; font: 14px Arial, sans-serif; background: #fff; color: #111; }
 .selftest-popover { position: absolute; left: calc(100vw - 30px); top: 100px;
   width: 200px; height: 40px; background: #eee; }
+.selftest-absent { position: absolute; left: 10px; top: 10px; }
 </style></head><body>
 <div class="selftest-popover w-menu">Open popover past the viewport edge</div>
+<button id="face-absent" class="selftest-absent" type="button">Wait with no face</button>
+<script>
+document.getElementById('face-absent').addEventListener('click', function () {
+  this.setAttribute('aria-busy', 'true');
+});
+</script>
+</body></html>
+"""
+
+SELFTEST_FACE_HTML = """<!doctype html>
+<html><head><meta charset="utf-8"><style>
+.face-slot { display: inline-block; }
+.face-box { display: inline-block; width: 32px; height: 32px;
+  background: #111; border-radius: 8px; }
+</style></head><body>
+<span class="face-slot face-slot-rail" data-face-slot="rail" aria-hidden="true">
+  <span class="face-box face-md" data-mood="idle" title="Nexuus Bot"></span>
+</span>
+<button id="face-lit" type="button">Wait with a lit face</button>
+<button id="face-idle" type="button">Wait with an idle face</button>
+<script>
+document.getElementById('face-lit').addEventListener('click', function () {
+  var box = document.querySelector('.face-box');
+  this.setAttribute('aria-busy', 'true');
+  window.setTimeout(function () {
+    box.setAttribute('data-mood', 'working');
+    box.setAttribute('title', 'Nexuus Bot: Working');
+  }, 1100);
+  window.setTimeout(function () {
+    box.setAttribute('data-mood', 'idle');
+    box.setAttribute('title', 'Nexuus Bot');
+  }, 2500);
+});
+document.getElementById('face-idle').addEventListener('click', function () {
+  this.setAttribute('aria-busy', 'true');
+});
+</script>
 </body></html>
 """
 
 
 class _SelftestHandler:
-    """Serve the two static selftest pages on loopback only."""
+    """Serve the four static selftest pages on loopback only."""
 
     html = {"/": SELFTEST_HTML, "/offscreen": SELFTEST_OFFSCREEN_HTML,
-            "/form": SELFTEST_FORM_HTML}
+            "/form": SELFTEST_FORM_HTML, "/face": SELFTEST_FACE_HTML}
     post_count = 0
 
 
@@ -1688,6 +1792,33 @@ def _selftest() -> int:
                 failures.append(f"form submit busy state: {form_state}")
             if _SelftestHandler.post_count:
                 failures.append("form submit reached the server after abort")
+            for path, label, expected in (
+                    ("/face", "Wait with a lit face", "lit"),
+                    ("/face", "Wait with an idle face", "idle"),
+                    ("/offscreen", "Wait with no face", "absent")):
+                page.goto(base + path, wait_until="domcontentloaded")
+                page.wait_for_timeout(200)
+                page.evaluate(PENDING_FACE_WATCH_JS)
+                control = next((item for item in _pending_controls(page)
+                                if item.get("text") == label), None)
+                if control is None:
+                    failures.append(f"{label} face control: not found")
+                    continue
+                baseline = _pending_face_mark(page)
+                _pending_click(page, control)
+                page.wait_for_timeout(700)
+                face = _pending_face_after(page, baseline, "meets",
+                                           {"aria_busy": True})
+                if face.get("verdict") != expected:
+                    failures.append(
+                        f"{label} face verdict: expected {expected}, "
+                        f"found {face!r}")
+                elif expected == "lit" and face.get("mood") != "working":
+                    failures.append(
+                        f"{label} face mood: expected working, found {face!r}")
+                elif expected == "idle" and face.get("mood") != "idle":
+                    failures.append(
+                        f"{label} face mood: expected idle, found {face!r}")
             browser.close()
     finally:
         try:
@@ -1705,7 +1836,7 @@ def _selftest() -> int:
             print("  " + failure)
         return 1
     print("SELFTEST PASS 16 detector expectations, 4 box expectations, "
-          "10 pending expectations")
+          "10 pending expectations, 3 face expectations")
     return 0
 
 class AuditError(Exception):
@@ -3086,6 +3217,137 @@ def _pending_wait_target(page, selector: str) -> dict:
     }
 
 
+FACE_ABSENT = {"present": False, "slot": "", "mood": "", "title": ""}
+
+
+def _pending_face_mark(page) -> dict:
+    """Start a control's face window and return the face it found at rest."""
+    try:
+        answer = page.evaluate(
+            "() => window.__layoutFaceMark ? window.__layoutFaceMark() : null")
+    except Exception:  # noqa: BLE001 - a missing watcher is an absent face
+        return dict(FACE_ABSENT)
+    return answer if isinstance(answer, dict) else dict(FACE_ABSENT)
+
+
+def _pending_face_read(page) -> dict:
+    """The face samples recorded between the mark and this read."""
+    try:
+        answer = page.evaluate(
+            "() => window.__layoutFaceRead ? window.__layoutFaceRead() : null")
+    except Exception:  # noqa: BLE001 - a navigation clears the watcher
+        return {"baseline": dict(FACE_ABSENT), "samples": []}
+    return answer if isinstance(answer, dict) else {
+        "baseline": dict(FACE_ABSENT), "samples": []}
+
+
+# The moods a control's own wait can put on the face. ``waiting`` is the
+# Inbox count, ``listening`` is focus and ``blocked`` can be the desk's
+# background truth; those arrive on their own and are recorded as
+# background, never as the control's light.
+FACE_WAIT_MOODS = ("working", "thinking", "reading", "done")
+
+
+def _face_verdict(baseline: dict | None, samples: list[dict] | None) -> dict:
+    """Name one control's face verdict and the mood it saw.
+
+    ``lit`` means a face showed one of the wait moods (working, thinking,
+    reading, done) after the control was marked; ``idle`` means a face was
+    present but the control added no wait mood; ``absent`` means no face
+    slot was in the document. A mood the face already held before the mark
+    (waiting at rest, say) is the baseline. A background mood that arrives
+    after the mark (the Inbox count turning waiting, a broken-desk blocked)
+    is recorded in ``background`` and never counts as the control's light.
+    """
+    baseline = baseline if isinstance(baseline, dict) else {}
+    samples = [sample for sample in (samples or []) if isinstance(sample, dict)]
+    present_before = bool(baseline.get("present"))
+    present_since = any(sample.get("present") for sample in samples)
+    seen: list[str] = []
+    background: list[str] = []
+    for sample in samples:
+        mood = str(sample.get("mood") or "")
+        if not sample.get("present") or mood in ("", "idle"):
+            continue
+        if mood in FACE_WAIT_MOODS:
+            if mood not in seen:
+                seen.append(mood)
+        elif mood not in background:
+            background.append(mood)
+    lit = [sample for sample in samples
+           if sample.get("present")
+           and str(sample.get("mood") or "") in FACE_WAIT_MOODS]
+    if lit:
+        last = lit[-1]
+        return {"verdict": "lit", "mood": str(last.get("mood") or ""),
+                "slot": str(last.get("slot") or ""),
+                "title": str(last.get("title") or ""),
+                "moods": seen, "background": background,
+                "baseline": str(baseline.get("mood") or "")}
+    if present_before or present_since:
+        last = next((sample for sample in reversed(samples)
+                     if sample.get("present")), baseline)
+        return {"verdict": "idle",
+                "mood": str((last or {}).get("mood") or "idle"),
+                "slot": str((last or {}).get("slot") or ""),
+                "title": str((last or {}).get("title") or ""),
+                "moods": [], "background": background,
+                "baseline": str(baseline.get("mood") or "")}
+    return {"verdict": "absent", "mood": "", "slot": "", "title": "",
+            "moods": [], "background": [], "baseline": ""}
+
+
+def _pending_face_after(page, baseline: dict | None, verdict: str,
+                        evidence: dict | None) -> dict:
+    """Read the face now, and once more for a busy wait's region line.
+
+    The Memory islands keep their own timeline: the button shows busy at a
+    tenth of a second and the region's line claims the face from one
+    second. A busy control that has not lit the face yet gets until about
+    1.6 s, so the walk measures the wait's face and not only its first
+    half second.
+    """
+    face = _face_verdict(baseline, _pending_face_read(page).get("samples"))
+    if (verdict == "meets" and face.get("verdict") != "lit"
+            and _pending_busy_wait({"evidence": evidence or {}})):
+        page.wait_for_timeout(900)
+        face = _face_verdict(baseline, _pending_face_read(page).get("samples"))
+    return face
+
+
+def _pending_busy_wait(record: dict) -> bool:
+    """True when a record's feedback was a busy state, not a label toggle."""
+    evidence = record.get("evidence") or {}
+    return bool(evidence.get("aria_busy") or evidence.get("wait_changed")
+                or evidence.get("busy_indicators"))
+
+
+def _pending_quiet(records: list[dict]) -> int:
+    """Completed reads with no visible change, which are not dead."""
+    return len([record for record in records
+                if record.get("verdict") == "quiet"])
+
+
+def _pending_face_missing(records: list[dict]) -> int:
+    """Controls that showed busy while no face lit.
+
+    The rule is the face's, not every label change: a control whose only
+    feedback is its own state toggle (Collapse becoming Expand) has no
+    wait window for the face to light. ``meets`` by a busy state -- ARIA
+    busy, a changed declared region, or a new in-scope busy indicator --
+    is the feedback the spec promises the face will follow.
+    """
+    missing = 0
+    for record in records:
+        if record.get("verdict") != "meets":
+            continue
+        if (record.get("face") or {}).get("verdict") == "lit":
+            continue
+        if _pending_busy_wait(record):
+            missing += 1
+    return missing
+
+
 def _theme_init_script(theme: str) -> str:
     """The script that pins one requested theme before a pending page loads.
 
@@ -3157,18 +3419,27 @@ def _pending_verdict(control: dict, state: dict, started: list[dict],
                      invalid_control: dict | None = None) -> tuple[str, dict]:
     """Name one control's pending state and the evidence behind it.
 
-    A control that starts no request is ``instant`` only when its page
-    signature changed. No request and no signature change is ``dead``:
-    the control did nothing at all. An already-selected control is
-    skipped before this runs; the parameter keeps the verdict reachable
-    for a direct caller and its tests.
+    A control that starts no request is ``instant`` when its page
+    signature changed, ``quiet`` when a read of its own finished inside
+    the window with no visible change (a same-query refetch: it ran, and
+    its end is not news), ``silent`` when a read it started is still live
+    with no feedback, and ``dead`` when nothing happened at all. A
+    control that started a request is ``instant`` when the same signature
+    changed: the person saw the click's result at once (a theme, a menu, a
+    sheet), even though the click also saved something in the background.
+    It stays ``silent`` only when the request brought no visible change
+    and no busy feedback. The browser's own refusal wins over a background
+    save: a native-validation verdict means the control's submit never
+    started. An already-selected control is skipped before this runs; the
+    parameter keeps the verdict reachable for a direct caller and its
+    tests.
     """
     if already_selected:
         return "skipped", {"reason": "already selected",
                            "alreadySelected": True}
     if native_dialog:
         return "native-dialog", {"reason": "native dialog opened"}
-    if invalid_control and not started:
+    if invalid_control:
         return "native-validation", {
             "reason": "the browser's own message on "
                       + _invalid_field(invalid_control),
@@ -3185,11 +3456,15 @@ def _pending_verdict(control: dict, state: dict, started: list[dict],
     ))
     wait_visible = bool(state.get("waitVisible"))
     wait_changed = bool(state.get("waitChanged"))
+    completed_requests = state.get("completedRequests") or []
+    pending_requests = state.get("pendingRequests") or []
     disabled = bool(control_after.get("disabled") or
                     control_after.get("ariaDisabled") == "true")
     evidence = {
         "request_started": bool(started),
         "requests": started[:4],
+        "requests_completed": completed_requests[:4],
+        "requests_pending": pending_requests[:4],
         "disabled": disabled,
         "aria_busy": aria_busy,
         "wait_visible": wait_visible,
@@ -3203,9 +3478,13 @@ def _pending_verdict(control: dict, state: dict, started: list[dict],
         "signatureReasons": list(signature_reasons or []),
     }
     if not started:
-        if not page_changed:
-            return "dead", evidence
-        return "instant", evidence
+        if page_changed:
+            return "instant", evidence
+        if pending_requests:
+            return "silent", evidence
+        if completed_requests:
+            return "quiet", evidence
+        return "dead", evidence
     picker = any(
         marker in str(request.get("url", ""))
         for request in started
@@ -3217,6 +3496,8 @@ def _pending_verdict(control: dict, state: dict, started: list[dict],
         return "meets", evidence
     if disabled:
         return "disabled-only", evidence
+    if page_changed:
+        return "instant", evidence
     return "silent", evidence
 
 
@@ -3231,6 +3512,7 @@ def _pending_page_record(combo: dict, page_index: int, page_total: int,
         "control_path": "page", "control_tag": "",
         "page_index": page_index, "page_total": page_total,
         "verdict": verdict, "evidence": {"reason": reason}, "screenshot": "",
+        "face": None,
     }
 
 
@@ -3343,6 +3625,7 @@ def _run_pending_audit(context, base: str, combos: list[dict], run_dir: Path,
                 "coveredBy": "",
                 "invalidControl": None,
                 "verdict": "skipped", "evidence": {}, "screenshot": "",
+                "face": None,
             }
             skip_reason = _pending_skip(control)
             if not skip_reason and record["dragHandle"]:
@@ -3359,11 +3642,38 @@ def _run_pending_audit(context, base: str, combos: list[dict], run_dir: Path,
             fresh = context.new_page()
             fresh.set_default_timeout(4000)
             fresh.add_init_script(script=_theme_init_script(combo["theme"]))
+            fresh.add_init_script(script=PENDING_FACE_WATCH_JS)
             started: list[dict] = []
             held: list = []
+            completed_gets: list[dict] = []
+            pending_gets: dict[str, dict] = {}
             file_dialog = [False]
             native_dialog = [False]
             _install_request_guard(fresh, started, held)
+
+            def on_request(request):
+                """Track a same-origin read the control starts, until it ends."""
+                if request.method == "GET" and request.url.startswith(base + "/"):
+                    pending_gets[request.url] = {"method": "GET",
+                                                 "url": request.url}
+
+            def on_finished(request):
+                """A read that finished inside the window is the click's result."""
+                if request.method == "GET":
+                    entry = pending_gets.pop(
+                        request.url, {"method": "GET", "url": request.url})
+                    completed_gets.append(entry)
+
+            def on_failed(request):
+                """A failed read still ended; its end is not a wait on screen."""
+                if request.method == "GET":
+                    entry = pending_gets.pop(
+                        request.url, {"method": "GET", "url": request.url})
+                    completed_gets.append(dict(entry, failed=True))
+
+            fresh.on("request", on_request)
+            fresh.on("requestfinished", on_finished)
+            fresh.on("requestfailed", on_failed)
 
             def hold(route):
                 """Hold non-GETs except named paths, which fall through."""
@@ -3446,6 +3756,9 @@ def _run_pending_audit(context, base: str, combos: list[dict], run_dir: Path,
                     continue
                 _pending_watch_invalid(fresh)
                 signature_before = _pending_signature(fresh)
+                face_baseline = _pending_face_mark(fresh)
+                completed_gets.clear()
+                pending_gets.clear()
                 started_at = time.monotonic()
                 _pending_activate(fresh)
                 fresh.wait_for_timeout(SIGNATURE_EARLY_MS)
@@ -3473,13 +3786,17 @@ def _run_pending_audit(context, base: str, combos: list[dict], run_dir: Path,
                         reasons = late_reasons
                         page_changed = True
                     window_ms = SIGNATURE_LATE_MS
+                state["completedRequests"] = list(completed_gets)
+                state["pendingRequests"] = list(pending_gets.values())
                 invalid_control = _pending_invalid(fresh)
                 verdict, evidence = _pending_verdict(
                     control, state, started, before_indicators,
                     file_dialog[0] or native_dialog[0],
                     page_changed, reasons,
                     invalid_control=invalid_control)
-                if invalid_control and not started:
+                face = _pending_face_after(fresh, face_baseline, verdict, evidence)
+                record["face"] = face
+                if invalid_control:
                     record["invalidControl"] = invalid_control
                 box_busy = (state.get("control") or {}).get("box")
                 width_delta, height_delta = _box_delta(box_before, box_busy)
@@ -4276,11 +4593,19 @@ def _pending_evidence(record: dict) -> str:
 
 
 def _pending_fail(records: list[dict], threshold: str) -> bool:
-    """True for audit errors or a pending verdict at the requested threshold."""
+    """True for audit errors or a pending verdict at the requested threshold.
+
+    A control that met its feedback rule while no face lit is a finding
+    too: the claim of this spec is that every wait lights the face, so
+    ``--fail-on`` turns a missing face into the same kind of failure as a
+    silent control.
+    """
     if any(record.get("verdict") == "error" for record in records):
         return True
     if threshold == "none":
         return False
+    if _pending_face_missing(records):
+        return True
     wanted = {"any": 0, "low": 2, "medium": 1, "high": 0}.get(threshold, 3)
     for record in records:
         verdict = record.get("verdict")
@@ -4439,6 +4764,44 @@ def _write_summary(run_dir: Path, findings: list[dict], matrix: list[dict],
         for verdict in sorted(counts):
             lines.append(f"| {verdict} | {counts[verdict]} |")
         lines.append("")
+        face_counts = {"lit": 0, "idle": 0, "absent": 0}
+        unsampled = 0
+        for record in pending:
+            face_verdict = str((record.get("face") or {}).get("verdict") or "")
+            if face_verdict in face_counts:
+                face_counts[face_verdict] += 1
+            else:
+                unsampled += 1
+        missing = _pending_face_missing(pending)
+        quiet = _pending_quiet(pending)
+        lines.append(f"Face verdicts: lit {face_counts['lit']}, "
+                     f"idle {face_counts['idle']}, "
+                     f"absent {face_counts['absent']}.")
+        if unsampled:
+            lines.append(f"Controls not activated (no face sample): {unsampled}.")
+        lines.append("")
+        lines.append(f"Quiet reads: {quiet} completed with no visible change "
+                     "(not dead).")
+        lines.append("")
+        lines.append(f"face-missing: {missing} busy control(s) showed a busy "
+                     "state with no lit face.")
+        lines.append("")
+        if missing:
+            lines.append("| page | control | face | mood |")
+            lines.append("| --- | --- | --- | --- |")
+            for record in pending:
+                face = record.get("face") or {}
+                if (record.get("verdict") != "meets"
+                        or face.get("verdict") == "lit"
+                        or not _pending_busy_wait(record)):
+                    continue
+                page = record.get("state") or record.get("route", "")
+                control = (record.get("control") or record.get("control_path")
+                           or "").replace("|", "/")
+                mood = str(face.get("mood") or face.get("baseline") or "")
+                lines.append(f"| {page} | {control[:90]} | "
+                             f"{face.get('verdict') or 'not sampled'} | {mood} |")
+            lines.append("")
         dead = [record for record in pending if record.get("verdict") == "dead"]
         lines.append("### Dead controls")
         lines.append("")
@@ -4446,7 +4809,8 @@ def _write_summary(run_dir: Path, findings: list[dict], matrix: list[dict],
                      "(body structure and text, document attributes, scroll "
                      "position, path, query and hash) did not change by 1,500 ms. "
                      "A change first seen after 400 ms names the millisecond it "
-                     "was caught.")
+                     "was caught. A read that finished with no visible change "
+                     "is quiet above, not dead.")
         lines.append("")
         if not dead:
             lines.append("No dead controls.")
@@ -4460,13 +4824,19 @@ def _write_summary(run_dir: Path, findings: list[dict], matrix: list[dict],
                 shot = _public_path(str(record.get("screenshot") or ""), run_dir)
                 lines.append(f"| {route} | {page_name} | {label[:90]} | `{shot}` |")
         lines.append("")
-        lines.append("| page | control | verdict | evidence |")
-        lines.append("| --- | --- | --- | --- |")
+        lines.append("| page | control | verdict | face | evidence |")
+        lines.append("| --- | --- | --- | --- | --- |")
         for record in pending:
             page = record.get("state") or record.get("route", "")
             control = (record.get("control") or record.get("control_path") or "").replace("|", "/")
+            face = record.get("face") or {}
+            face_text = "-"
+            if face.get("verdict"):
+                face_text = str(face["verdict"])
+                if face.get("mood"):
+                    face_text += ": " + str(face["mood"])
             lines.append(f"| {page} | {control[:90]} | {record.get('verdict')} | "
-                         f"{_pending_evidence(record)[:160]} |")
+                         f"{face_text} | {_pending_evidence(record)[:160]} |")
         lines.append("")
         changed = [record for record in pending
                    if (record.get("evidence") or {}).get("boxChanged")]
@@ -4659,10 +5029,13 @@ def _merge_outputs(args, run_dir: Path, conditions: list[str],
     box_changed = len([record for record in pending
                        if (record.get("evidence") or {}).get("boxChanged")])
     dead = len([record for record in pending if record.get("verdict") == "dead"])
+    quiet = _pending_quiet(pending)
+    face_missing = _pending_face_missing(pending)
     print(f"OUT {run_dir}")
     print(f"METRIC findings={len(findings)} groups={len(groups)} "
           f"pages={pages} skipped={len(skipped_entries)} "
-          f"box-changed={box_changed} dead={dead}")
+          f"box-changed={box_changed} dead={dead} quiet={quiet} "
+          f"face-missing={face_missing}")
     if skipped_entries:
         print(f"SKIPPED {len(skipped_entries)} overlay state(s) listed in summary")
     incomplete = (len(missing) + len(failed) + len(child_failures)

@@ -1,0 +1,57 @@
+FFF                                                                      [100%]
+================================== FAILURES ===================================
+___________________ test_pending_summary_names_quiet_reads ____________________
+
+tmp_path = WindowsPath('C:/Users/mannk/AppData/Local/Temp/pytest-of-mannk/pytest-4749/test_pending_summary_names_qui0')
+
+    def test_pending_summary_names_quiet_reads(tmp_path):
+        """A completed read with no visible change is counted as quiet, not dead."""
+        args = _args(conditions="fresh", widths="800", pending_audit=True)
+        pending = [
+            {"condition": "fresh", "width": 800, "theme": "unkey",
+             "route": "/marketplace/search?q=watch", "state": "marketplace-search",
+             "control": "Search", "verdict": "quiet",
+             "face": {"verdict": "idle", "mood": "waiting", "slot": "rail"},
+             "evidence": {"requests_completed": [
+                 {"method": "GET", "url": "/api/marketplace/catalog?q=watch"}]}},
+        ]
+        audit._write_summary(tmp_path, [], [], [], args, 0.1, [], [], pending)
+        summary = (tmp_path / "summary.md").read_text("utf-8")
+>       assert "Quiet reads: 1" in summary
+E       AssertionError: assert 'Quiet reads: 1' in '# Layout audit summary\n\nRun folder: `C:\\Users\\mannk\\AppData\\Local\\Temp\\pytest-of-mannk\\pytest-4749\\test_pen...te: 0\n\n\nInformation: width changes explained by a changed label: 0\n\n\n\n## Runtime findings\n\nNone recorded.\n\n'
+
+tests\test_layout_audit.py:493: AssertionError
+_______ test_pending_completed_read_is_quiet_and_a_live_read_is_silent ________
+
+    def test_pending_completed_read_is_quiet_and_a_live_read_is_silent():
+        """A finished read with no visible change is quiet; a live one is silent."""
+        control = {"text": "Search", "tag": "button"}
+        state = {"control": {}, "indicators": [], "labelChanged": False,
+                 "ariaBusy": False}
+        finished = dict(state, completedRequests=[
+            {"method": "GET", "url": "/api/marketplace/catalog?q=watch"}])
+        verdict, evidence = audit._pending_verdict(
+            control, finished, [], [], False, False, [])
+>       assert verdict == "quiet"
+E       AssertionError: assert 'instant' == 'quiet'
+E         
+E         - quiet
+E         + instant
+
+tests\test_layout_audit.py:543: AssertionError
+__________________ test_pending_quiet_counts_completed_reads __________________
+
+    def test_pending_quiet_counts_completed_reads():
+        """The quiet count is the completed reads, not any other verdict."""
+        records = [{"verdict": "quiet"}, {"verdict": "quiet"},
+                   {"verdict": "instant"}, {"verdict": "meets"}]
+>       assert audit._pending_quiet(records) == 2
+               ^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'layout_audit' has no attribute '_pending_quiet'. Did you mean: '_pending_click'?
+
+tests\test_layout_audit.py:558: AttributeError
+=========================== short test summary info ===========================
+FAILED tests/test_layout_audit.py::test_pending_summary_names_quiet_reads - A...
+FAILED tests/test_layout_audit.py::test_pending_completed_read_is_quiet_and_a_live_read_is_silent
+FAILED tests/test_layout_audit.py::test_pending_quiet_counts_completed_reads
+3 failed, 81 deselected in 0.29s

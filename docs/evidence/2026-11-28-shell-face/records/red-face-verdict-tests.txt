@@ -1,0 +1,99 @@
+FFFFFF                                                                   [100%]
+================================== FAILURES ===================================
+__________ test_face_verdicts_name_a_lit_an_idle_and_an_absent_face ___________
+
+    def test_face_verdicts_name_a_lit_an_idle_and_an_absent_face():
+        """Each face verdict is reached by its own samples, with the mood seen."""
+        idle_baseline = {"present": True, "slot": "rail", "mood": "idle",
+                         "title": "Nexuus Bot"}
+>       lit = audit._face_verdict(idle_baseline, [{
+              ^^^^^^^^^^^^^^^^^^^
+            "present": True, "slot": "rail", "mood": "working",
+            "title": "Nexuus Bot: Saving", "at": 405,
+        }])
+E       AttributeError: module 'layout_audit' has no attribute '_face_verdict'
+
+tests\test_layout_audit.py:297: AttributeError
+___________ test_face_verdict_ignores_a_mood_that_was_already_there ___________
+
+    def test_face_verdict_ignores_a_mood_that_was_already_there():
+        """A face lit before the control is pressed does not count as its wait."""
+>       resting = audit._face_verdict(
+                  ^^^^^^^^^^^^^^^^^^^
+            {"present": True, "slot": "rail", "mood": "waiting",
+             "title": "Nexuus Bot: 3 decisions are waiting"}, [])
+E       AttributeError: module 'layout_audit' has no attribute '_face_verdict'
+
+tests\test_layout_audit.py:328: AttributeError
+_______________ test_face_watch_reads_the_public_mood_attribute _______________
+
+    def test_face_watch_reads_the_public_mood_attribute():
+        """The watch observes the face slot markup, never a private store."""
+>       assert "data-mood" in audit.PENDING_FACE_WATCH_JS
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'layout_audit' has no attribute 'PENDING_FACE_WATCH_JS'
+
+tests\test_layout_audit.py:345: AttributeError
+__________ test_face_missing_counts_met_controls_without_a_lit_face ___________
+
+    def test_face_missing_counts_met_controls_without_a_lit_face():
+        """face-missing is met controls whose face was idle, absent or unmeasured."""
+        records = [
+            {"verdict": "meets", "face": {"verdict": "idle"}},
+            {"verdict": "meets", "face": {"verdict": "absent"}},
+            {"verdict": "meets", "face": {"verdict": "lit"}},
+            {"verdict": "meets"},
+            {"verdict": "silent", "face": {"verdict": "idle"}},
+            {"verdict": "instant", "face": {"verdict": "absent"}},
+            {"verdict": "skipped"},
+        ]
+>       assert audit._pending_face_missing(records) == 3
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'layout_audit' has no attribute '_pending_face_missing'
+
+tests\test_layout_audit.py:362: AttributeError
+__________ test_pending_fail_names_a_met_control_without_a_lit_face ___________
+
+    def test_pending_fail_names_a_met_control_without_a_lit_face():
+        """--fail-on turns a met control with no lit face into a finding."""
+        idle = [{"verdict": "meets", "face": {"verdict": "idle"}}]
+        assert audit._pending_fail(idle, "none") is False
+>       assert audit._pending_fail(idle, "low") is True
+E       AssertionError: assert False is True
+E        +  where False = <function _pending_fail at 0x000001C2F62FB950>([{'face': {'verdict': 'idle'}, 'verdict': 'meets'}], 'low')
+E        +    where <function _pending_fail at 0x000001C2F62FB950> = audit._pending_fail
+
+tests\test_layout_audit.py:370: AssertionError
+_________ test_pending_summary_records_face_verdicts_and_face_missing _________
+
+tmp_path = WindowsPath('C:/Users/mannk/AppData/Local/Temp/pytest-of-mannk/pytest-4722/test_pending_summary_records_f0')
+
+    def test_pending_summary_records_face_verdicts_and_face_missing(tmp_path):
+        """The summary names the face verdicts and the controls that missed it."""
+        args = _args(conditions="fresh", widths="800", pending_audit=True)
+        pending = [
+            {"condition": "fresh", "width": 800, "theme": "unkey", "route": "/",
+             "state": "dashboard", "control": "Save", "verdict": "meets",
+             "face": {"verdict": "idle", "mood": "waiting", "slot": "rail",
+                      "title": "Nexuus Bot: 3 decisions are waiting"},
+             "evidence": {}},
+            {"condition": "fresh", "width": 800, "theme": "unkey", "route": "/",
+             "state": "dashboard", "control": "Run", "verdict": "meets",
+             "face": {"verdict": "lit", "mood": "working", "slot": "rail",
+                      "title": "Nexuus Bot: Building your deck"},
+             "evidence": {}},
+        ]
+        audit._write_summary(tmp_path, [], [], [], args, 0.1, [], [], pending)
+        summary = (tmp_path / "summary.md").read_text("utf-8")
+>       assert "face-missing: 1" in summary
+E       AssertionError: assert 'face-missing: 1' in '# Layout audit summary\n\nRun folder: `C:\\Users\\mannk\\AppData\\Local\\Temp\\pytest-of-mannk\\pytest-4722\\test_pen...te: 0\n\n\nInformation: width changes explained by a changed label: 0\n\n\n\n## Runtime findings\n\nNone recorded.\n\n'
+
+tests\test_layout_audit.py:393: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_layout_audit.py::test_face_verdicts_name_a_lit_an_idle_and_an_absent_face
+FAILED tests/test_layout_audit.py::test_face_verdict_ignores_a_mood_that_was_already_there
+FAILED tests/test_layout_audit.py::test_face_watch_reads_the_public_mood_attribute
+FAILED tests/test_layout_audit.py::test_face_missing_counts_met_controls_without_a_lit_face
+FAILED tests/test_layout_audit.py::test_pending_fail_names_a_met_control_without_a_lit_face
+FAILED tests/test_layout_audit.py::test_pending_summary_records_face_verdicts_and_face_missing
+6 failed, 66 deselected in 0.38s

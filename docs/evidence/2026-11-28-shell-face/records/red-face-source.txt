@@ -1,0 +1,58 @@
+FFF                                                                      [100%]
+================================== FAILURES ===================================
+________ test_face_verdict_ignores_a_background_mood_in_a_busy_window _________
+
+    def test_face_verdict_ignores_a_background_mood_in_a_busy_window():
+        """A background count appearing after the mark is not the control's light."""
+        baseline = {"present": True, "slot": "rail", "mood": "idle",
+                    "title": "Nexuus Bot"}
+        samples = [{"present": True, "slot": "rail", "mood": "waiting",
+                    "title": "Nexuus Bot: 3 waiting in Inbox", "at": 420}]
+        face = audit._face_verdict(baseline, samples)
+>       assert face["verdict"] == "idle"
+E       AssertionError: assert 'lit' == 'idle'
+E         
+E         - idle
+E         + lit
+
+tests\test_layout_audit.py:370: AssertionError
+_____________ test_face_verdict_ignores_a_background_blocked_mood _____________
+
+    def test_face_verdict_ignores_a_background_blocked_mood():
+        """A broken-desk blocked mood arriving after the mark is not a wait."""
+        baseline = {"present": True, "slot": "rail", "mood": "idle",
+                    "title": "Nexuus Bot"}
+        samples = [{"present": True, "slot": "rail", "mood": "blocked",
+                    "title": "Nexuus Bot: The desk check found a fatal problem",
+                    "at": 900}]
+        face = audit._face_verdict(baseline, samples)
+>       assert face["verdict"] == "idle"
+E       AssertionError: assert 'lit' == 'idle'
+E         
+E         - idle
+E         + lit
+
+tests\test_layout_audit.py:385: AssertionError
+___________________ test_face_verdict_keeps_a_wait_mood_lit ___________________
+
+    def test_face_verdict_keeps_a_wait_mood_lit():
+        """A wait mood after the mark is the control's light, background or not."""
+        baseline = {"present": True, "slot": "rail", "mood": "waiting",
+                    "title": "Nexuus Bot: 3 waiting in Inbox"}
+        samples = [{"present": True, "slot": "rail", "mood": "waiting",
+                    "title": "Nexuus Bot: 3 waiting in Inbox", "at": 10},
+                   {"present": True, "slot": "rail", "mood": "working",
+                    "title": "Nexuus Bot: Saving", "at": 430}]
+        face = audit._face_verdict(baseline, samples)
+        assert face["verdict"] == "lit"
+        assert face["mood"] == "working"
+>       assert face["background"] == ["waiting"]
+               ^^^^^^^^^^^^^^^^^^
+E       KeyError: 'background'
+
+tests\test_layout_audit.py:400: KeyError
+=========================== short test summary info ===========================
+FAILED tests/test_layout_audit.py::test_face_verdict_ignores_a_background_mood_in_a_busy_window
+FAILED tests/test_layout_audit.py::test_face_verdict_ignores_a_background_blocked_mood
+FAILED tests/test_layout_audit.py::test_face_verdict_keeps_a_wait_mood_lit - ...
+3 failed, 79 deselected in 0.31s

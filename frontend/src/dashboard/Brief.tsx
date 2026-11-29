@@ -145,7 +145,14 @@ export default function Brief({
   // The workbook connect walk lives here because the strip's workbook step
   // and nothing else on this surface uses it.
   const workbook = useWorkbookConnect(onExpired, onRefetch);
-  const retestShown = useBusy(retestBusy, 100, { quiet: true });
+  // The hero retest owns the face itself: there is no phase line beside
+  // this control, so its reading claim must not be quiet (unlike the
+  // cards' gates, whose phase lines carry the face).
+  const retestShown = useBusy(retestBusy, 100, {
+    mood: 'reading',
+    label: 'Re-testing the workbook',
+    failed: retestNote,
+  });
 
   const sample = Boolean(data.sample);
   const sales = data.sales;

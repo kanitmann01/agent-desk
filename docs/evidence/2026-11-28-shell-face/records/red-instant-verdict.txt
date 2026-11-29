@@ -1,0 +1,22 @@
+F.                                                                       [100%]
+================================== FAILURES ===================================
+_____ test_pending_started_request_with_an_instant_page_change_is_instant _____
+
+    def test_pending_started_request_with_an_instant_page_change_is_instant():
+        """A request beside an immediate visible change is instant, not silent."""
+        control = {"text": "Coforge theme", "tag": "button"}
+        state = {"control": {"disabled": False}, "indicators": [],
+                 "labelChanged": False, "ariaBusy": False}
+        verdict, evidence = audit._pending_verdict(
+            control, state, [{"method": "POST", "url": "/api/dashboard/view"}],
+            [], False, True, ["document-attributes"])
+>       assert verdict == "instant"
+E       AssertionError: assert 'silent' == 'instant'
+E         
+E         - instant
+E         + silent
+
+tests\test_layout_audit.py:447: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_layout_audit.py::test_pending_started_request_with_an_instant_page_change_is_instant
+1 failed, 1 passed, 74 deselected in 0.25s

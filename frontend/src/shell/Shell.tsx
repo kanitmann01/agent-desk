@@ -87,6 +87,12 @@ interface WaitStartDetail {
   point: FacePoint;
 }
 
+interface WaitEndDetail {
+  label: string;
+  /** A quiet end removes the wait without claiming a failure. */
+  outcome?: 'quiet' | 'failure';
+}
+
 /** The viewport centre a face looks toward. */
 function centre(element: Element): FacePoint {
   const rect = element.getBoundingClientRect();
@@ -109,6 +115,7 @@ function useServerPageSignals(enabled: boolean): void {
     let lookOwner: 'wait' | 'listening' | null = null;
     let focusedField: HTMLInputElement | HTMLTextAreaElement | null = null;
     let failureShown = false;
+    let busyShown = false;
 
     /** A visible declared wait becomes the face's current request. */
     const onStart = (event: Event) => {
@@ -122,11 +129,18 @@ function useServerPageSignals(enabled: boolean): void {
       });
       actions.setLookTarget(point);
       lookOwner = 'wait';
+      busyShown = true;
     };
     /** A watchdog end holds the note as a visible failure. */
     const onEnd = (event: Event) => {
-      const { label } = (event as CustomEvent<{ label: string }>).detail;
+      const { label, outcome } = (event as CustomEvent<WaitEndDetail>).detail;
       actions.removeActivity(PAGE_WAIT_ID);
+      if (lookOwner === 'wait') {
+        actions.setLookTarget(null);
+        lookOwner = null;
+      }
+      busyShown = false;
+      if (outcome === 'quiet') return;
       actions.setActivity({
         id: PAGE_OUTCOME_ID,
         mood: 'blocked',
@@ -135,10 +149,66 @@ function useServerPageSignals(enabled: boolean): void {
         scope: 'global',
       });
       failureShown = true;
-      if (lookOwner === 'wait') {
-        actions.setLookTarget(null);
-        lookOwner = null;
+    };
+    /** True for the page script's own busy controls, never an island's. */
+    const pageWait = (node: HTMLElement): boolean => (
+      node.matches('[data-stacked="1"], .btn-stack')
+      || node.querySelector('.btn-label-busy') !== null
+      || node.querySelector('.wait-line') !== null
+    );
+    /** The first visible page-script busy control in main, preferring the phase line. */
+    const busyControl = (): HTMLElement | null => {
+      const main = document.getElementById('main');
+      if (!main) return null;
+      const busy = [...main.querySelectorAll<HTMLElement>('[aria-busy="true"]')]
+        .filter((node) => {
+          const style = getComputedStyle(node);
+          return node.isConnected && !node.hidden && pageWait(node)
+            && style.display !== 'none' && style.visibility !== 'hidden';
+        });
+      if (!busy.length) return null;
+      return busy.find((node) => node.querySelector('.wait-line'))
+        ?? busy.find((node) => node.querySelector('.btn-label-busy'))
+        ?? busy[0];
+    };
+    /**
+     * Every server-page busy state lights the face, declared or not.
+     *
+     * The page script's 100 ms path sets aria-busy on the control (and, for
+     * a declared wait, on the result region); this follows the same public
+     * markup, so a waiting fetch control cannot stay faceless. The phase
+     * line wins the label when there is one.
+     */
+    const syncBusy = () => {
+      const busy = busyControl();
+      if (!busy) {
+        if (busyShown) {
+          actions.removeActivity(PAGE_WAIT_ID);
+          if (lookOwner === 'wait') {
+            actions.setLookTarget(null);
+            lookOwner = null;
+          }
+          busyShown = false;
+        }
+        return;
       }
+      const line = busy.querySelector<HTMLElement>('.wait-line');
+      const busyLabel = busy.querySelector<HTMLElement>('.btn-label-busy');
+      const label = (line?.textContent?.trim()
+        || busyLabel?.textContent?.trim()
+        || busy.textContent?.trim()
+        || 'Working...');
+      const target = line?.closest<HTMLElement>('[data-wait-ph]') ?? busy;
+      actions.setActivity({
+        id: PAGE_WAIT_ID,
+        mood: 'working',
+        label,
+        source: 'request',
+        scope: 'global',
+      });
+      actions.setLookTarget(centre(target));
+      lookOwner = 'wait';
+      busyShown = true;
     };
     /** Keep the failure activity tied to the line the reader can see. */
     const syncFailure = () => {
@@ -189,13 +259,17 @@ function useServerPageSignals(enabled: boolean): void {
     );
     if (success) actions.notifyDone(success.textContent?.trim());
     syncFailure();
-    const observer = new MutationObserver(syncFailure);
+    syncBusy();
+    const observer = new MutationObserver(() => {
+      syncFailure();
+      syncBusy();
+    });
     observer.observe(document.getElementById('main') ?? document.body, {
       childList: true,
       subtree: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ['data-outcome', 'hidden'],
+      attributeFilter: ['data-outcome', 'hidden', 'aria-busy', 'class'],
     });
     document.addEventListener('nexuusbot:wait-start', onStart);
     document.addEventListener('nexuusbot:wait-end', onEnd);

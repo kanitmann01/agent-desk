@@ -1,0 +1,1939 @@
+[
+  {
+    "kind": "runtime",
+    "severity": "low",
+    "stress": false,
+    "route": "/marketplace/admin",
+    "state": "marketplace-admin",
+    "condition": "fresh",
+    "width": 1280,
+    "theme": "unkey",
+    "selector": "page",
+    "container": "page",
+    "classes": "console error",
+    "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "metrics": {
+      "runtimeType": "console error"
+    },
+    "rect": {}
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Fetched",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 860.66,
+      "y": 1052.38,
+      "w": 277.34,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/competitor-watch",
+    "state": "marketplace-plugin-competitor-watch",
+    "condition": "fresh",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/0c2829a2d0__fresh__marketplace-plugin-competitor-watch__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body-inner > div.mkt-sample-grid > div.w-element > div.w-list-block > p.w-list-title",
+    "container": "div.w-body-inner > div.mkt-sample-grid > div.w-element > div.w-list-block > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "What changed",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 569.33,
+      "y": 1052.38,
+      "w": 277.33,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/competitor-watch",
+    "state": "marketplace-plugin-competitor-watch",
+    "condition": "fresh",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/6b190925da__fresh__marketplace-plugin-competitor-watch__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Pace",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 933.5,
+      "y": 950.83,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report",
+    "state": "marketplace-plugin-excel-report",
+    "condition": "fresh",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/0c2829a2d0__fresh__marketplace-plugin-excel-report__3.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Workbook",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 715,
+      "y": 950.83,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report",
+    "state": "marketplace-plugin-excel-report",
+    "condition": "fresh",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/0c2829a2d0__fresh__marketplace-plugin-excel-report__2.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Pace",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 933.5,
+      "y": 950.83,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report/manage",
+    "state": "marketplace-manage-excel-report",
+    "condition": "fresh",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Workbook",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 715,
+      "y": 950.83,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report/manage",
+    "state": "marketplace-manage-excel-report",
+    "condition": "fresh",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "section.mkt-panel > div.mkt-field-grid > label.mkt-field.mkt-field-wide > span > small",
+    "container": "section.mkt-panel > div.mkt-field-grid > label.mkt-field.mkt-field-wide > span > small",
+    "classes": "",
+    "text": "( 0 /120)",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 333.48,
+      "y": 604.38,
+      "w": 32.75,
+      "h": 13
+    },
+    "route": "/marketplace/studio",
+    "state": "marketplace-studio",
+    "condition": "fresh",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/8ef1d0e4b1__fresh__marketplace-studio__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.cell.span-4 > div.card > article.widget > div.w-head.has-menu > span.badge-pilot",
+    "container": "div.cell.span-4 > div.card > article.widget > div.w-head.has-menu > span.badge-pilot",
+    "classes": "badge-pilot",
+    "text": "PILOT",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 1090.55,
+      "y": 1954.38,
+      "w": 54.45,
+      "h": 21.75
+    },
+    "route": "/",
+    "state": "dashboard",
+    "condition": "plugins",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/5ea8ba69e4__plugins__dashboard__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.w-body-stack > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.w-body-stack > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Source file",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 788,
+      "y": 2092.5,
+      "w": 397,
+      "h": 15.75
+    },
+    "route": "/",
+    "state": "dashboard",
+    "condition": "plugins",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/ebb5ad527e__plugins__dashboard__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.cell.span-4 > div.card > article.widget > div.w-head.has-menu > span.badge-pilot",
+    "container": "div.cell.span-4 > div.card > article.widget > div.w-head.has-menu > span.badge-pilot",
+    "classes": "badge-pilot",
+    "text": "PILOT",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 1111.55,
+      "y": 686,
+      "w": 54.45,
+      "h": 21.75
+    },
+    "route": "/",
+    "state": "overlay-customize",
+    "condition": "plugins",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.w-body-stack > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.w-body-stack > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Source file",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 769,
+      "y": 824.13,
+      "w": 437,
+      "h": 15.75
+    },
+    "route": "/",
+    "state": "overlay-customize",
+    "condition": "plugins",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.cell.span-4 > div.card > article.widget > div.w-head.has-menu > span.badge-pilot",
+    "container": "div.cell.span-4 > div.card > article.widget > div.w-head.has-menu > span.badge-pilot",
+    "classes": "badge-pilot",
+    "text": "PILOT",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 1090.55,
+      "y": 1954.38,
+      "w": 54.45,
+      "h": 21.75
+    },
+    "route": "/",
+    "state": "overlay-tracker-setup",
+    "condition": "plugins",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/5ea8ba69e4__plugins__overlay-tracker-setup__3.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.w-body-stack > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.w-body-stack > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Source file",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 788,
+      "y": 2092.5,
+      "w": 397,
+      "h": 15.75
+    },
+    "route": "/",
+    "state": "overlay-tracker-setup",
+    "condition": "plugins",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/ebb5ad527e__plugins__overlay-tracker-setup__3.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.cell.span-4 > div.card > article.widget > div.w-head.has-menu > span.badge-pilot",
+    "container": "div.cell.span-4 > div.card > article.widget > div.w-head.has-menu > span.badge-pilot",
+    "classes": "badge-pilot",
+    "text": "PILOT",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 1090.55,
+      "y": 1954.38,
+      "w": 54.45,
+      "h": 21.75
+    },
+    "route": "/",
+    "state": "overlay-widget-menu",
+    "condition": "plugins",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/5ea8ba69e4__plugins__overlay-widget-menu__2.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.w-body-stack > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.w-body-stack > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Source file",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 788,
+      "y": 2092.5,
+      "w": 397,
+      "h": 15.75
+    },
+    "route": "/",
+    "state": "overlay-widget-menu",
+    "condition": "plugins",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/ebb5ad527e__plugins__overlay-widget-menu__2.png"
+  },
+  {
+    "kind": "runtime",
+    "severity": "low",
+    "stress": false,
+    "route": "/marketplace/admin",
+    "state": "marketplace-admin",
+    "condition": "plugins",
+    "width": 1280,
+    "theme": "unkey",
+    "selector": "page",
+    "container": "page",
+    "classes": "console error",
+    "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "metrics": {
+      "runtimeType": "console error"
+    },
+    "rect": {}
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Fetched",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 860.66,
+      "y": 933.59,
+      "w": 277.34,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/competitor-watch",
+    "state": "marketplace-plugin-competitor-watch",
+    "condition": "plugins",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/0c2829a2d0__plugins__marketplace-plugin-competitor-watch__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body-inner > div.mkt-sample-grid > div.w-element > div.w-list-block > p.w-list-title",
+    "container": "div.w-body-inner > div.mkt-sample-grid > div.w-element > div.w-list-block > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "What changed",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 569.33,
+      "y": 933.59,
+      "w": 277.33,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/competitor-watch",
+    "state": "marketplace-plugin-competitor-watch",
+    "condition": "plugins",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/6b190925da__plugins__marketplace-plugin-competitor-watch__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Pace",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 933.5,
+      "y": 950.83,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report",
+    "state": "marketplace-plugin-excel-report",
+    "condition": "plugins",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/0c2829a2d0__plugins__marketplace-plugin-excel-report__3.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Workbook",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 715,
+      "y": 950.83,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report",
+    "state": "marketplace-plugin-excel-report",
+    "condition": "plugins",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/0c2829a2d0__plugins__marketplace-plugin-excel-report__2.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Pace",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 933.5,
+      "y": 1220.83,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report/manage",
+    "state": "marketplace-manage-excel-report",
+    "condition": "plugins",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Workbook",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 715,
+      "y": 1220.83,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report/manage",
+    "state": "marketplace-manage-excel-report",
+    "condition": "plugins",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Pace",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 933.5,
+      "y": 1220.83,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report/manage",
+    "state": "overlay-instance-setup",
+    "condition": "plugins",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Workbook",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 715,
+      "y": 1220.83,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report/manage",
+    "state": "overlay-instance-setup",
+    "condition": "plugins",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "section.mkt-panel > div.mkt-field-grid > label.mkt-field.mkt-field-wide > span > small",
+    "container": "section.mkt-panel > div.mkt-field-grid > label.mkt-field.mkt-field-wide > span > small",
+    "classes": "",
+    "text": "( 0 /120)",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 333.48,
+      "y": 604.38,
+      "w": 32.75,
+      "h": 13
+    },
+    "route": "/marketplace/studio",
+    "state": "marketplace-studio",
+    "condition": "plugins",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/8ef1d0e4b1__plugins__marketplace-studio__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "article.cell.cell-tracker.span-12 > div.tracker-card > section.tracker-reading > div.w-element > p.w-list-title",
+    "container": "article.cell.cell-tracker.span-12 > div.tracker-card > section.tracker-reading > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Trend",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 274,
+      "y": 1964.3,
+      "w": 932,
+      "h": 15.75
+    },
+    "route": "/",
+    "state": "dashboard",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/28ac7d21f3__full__dashboard__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "article.cell.cell-watch.span-6 > div.watch > div.watch-foot > div.watch-week-wrap > span.watch-week-label",
+    "container": "article.cell.cell-watch.span-6 > div.watch > div.watch-foot > div.watch-week-wrap > span.watch-week-label",
+    "classes": "watch-week-label",
+    "text": "7 days",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 274,
+      "y": 2480.3,
+      "w": 60,
+      "h": 15.75
+    },
+    "route": "/",
+    "state": "dashboard",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/c39a22da82__full__dashboard__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.brief > div.brief-col.brief-main > article.cell.cell-hero > header.cell-head > span.sample-tag",
+    "container": "div.brief > div.brief-col.brief-main > article.cell.cell-hero > header.cell-head > span.sample-tag",
+    "classes": "sample-tag",
+    "text": "SAMPLE DATA",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 786.33,
+      "y": 493.5,
+      "w": 91,
+      "h": 19
+    },
+    "route": "/",
+    "state": "dashboard",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/f1e802775c__full__dashboard__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.brief > div.brief-col.brief-side > article.cell.cell-digest > header.cell-head > span.sample-tag",
+    "container": "div.brief > div.brief-col.brief-side > article.cell.cell-digest > header.cell-head > span.sample-tag",
+    "classes": "sample-tag",
+    "text": "SAMPLE DATA",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 931.33,
+      "y": 799,
+      "w": 91,
+      "h": 19
+    },
+    "route": "/",
+    "state": "dashboard",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/b97a0cfec6__full__dashboard__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.brief-col.brief-side > article.cell.cell-digest > ol.digest > li > span.digest-src",
+    "container": "div.brief-col.brief-side > article.cell.cell-digest > ol.digest > li > span.digest-src",
+    "classes": "digest-src",
+    "text": "CAL",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 985.33,
+      "y": 1012.75,
+      "w": 30.41,
+      "h": 17
+    },
+    "route": "/",
+    "state": "dashboard",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/63a841b001__full__dashboard__2.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.brief-col.brief-side > article.cell.cell-digest > ol.digest > li > span.digest-src",
+    "container": "div.brief-col.brief-side > article.cell.cell-digest > ol.digest > li > span.digest-src",
+    "classes": "digest-src",
+    "text": "MAIL",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 985.33,
+      "y": 835,
+      "w": 37.2,
+      "h": 17
+    },
+    "route": "/",
+    "state": "dashboard",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/63a841b001__full__dashboard__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.cell.span-4 > div.card > article.widget > div.w-head.has-menu > span.badge-pilot",
+    "container": "div.cell.span-4 > div.card > article.widget > div.w-head.has-menu > span.badge-pilot",
+    "classes": "badge-pilot",
+    "text": "PILOT",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 1090.55,
+      "y": 2198.42,
+      "w": 54.45,
+      "h": 21.75
+    },
+    "route": "/",
+    "state": "dashboard",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/5ea8ba69e4__full__dashboard__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.w-body-stack > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.w-body-stack > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Source file",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 788,
+      "y": 2336.55,
+      "w": 397,
+      "h": 15.75
+    },
+    "route": "/",
+    "state": "dashboard",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/ebb5ad527e__full__dashboard__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "main > div.brief > article.cell.cell-watch.span-6 > header.cell-head > span.sample-tag",
+    "container": "main > div.brief > article.cell.cell-watch.span-6 > header.cell-head > span.sample-tag",
+    "classes": "sample-tag",
+    "text": "SAMPLE DATA",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 622,
+      "y": 2136.8,
+      "w": 91,
+      "h": 19
+    },
+    "route": "/",
+    "state": "dashboard",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/bbf0af66bc__full__dashboard__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "ul.decisions > li > div.decision-text > span.decision-title > span.sample-tag",
+    "container": "ul.decisions > li > div.decision-text > span.decision-title > span.sample-tag",
+    "classes": "sample-tag",
+    "text": "SAMPLE DATA",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 967.25,
+      "y": 592,
+      "w": 91,
+      "h": 17
+    },
+    "route": "/",
+    "state": "dashboard",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/7ffcbc2e37__full__dashboard__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.cell.span-4 > div.card > article.widget > div.w-head.has-menu > span.badge-pilot",
+    "container": "div.cell.span-4 > div.card > article.widget > div.w-head.has-menu > span.badge-pilot",
+    "classes": "badge-pilot",
+    "text": "PILOT",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 1111.55,
+      "y": 692.38,
+      "w": 54.45,
+      "h": 21.75
+    },
+    "route": "/",
+    "state": "overlay-customize",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.cust-cell > div.tracker-card > section.tracker-reading > div.w-element > p.w-list-title",
+    "container": "div.cust-cell > div.tracker-card > section.tracker-reading > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Trend",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 253,
+      "y": 1344.55,
+      "w": 974,
+      "h": 15.75
+    },
+    "route": "/",
+    "state": "overlay-customize",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/28679eed9c__full__overlay-customize__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.w-body-stack > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.w-body-stack > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Source file",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 769,
+      "y": 830.5,
+      "w": 437,
+      "h": 15.75
+    },
+    "route": "/",
+    "state": "overlay-customize",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "article.cell.cell-tracker.span-12 > div.tracker-card > section.tracker-reading > div.w-element > p.w-list-title",
+    "container": "article.cell.cell-tracker.span-12 > div.tracker-card > section.tracker-reading > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Trend",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 274,
+      "y": 1964.3,
+      "w": 932,
+      "h": 15.75
+    },
+    "route": "/",
+    "state": "overlay-tracker-setup",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/28ac7d21f3__full__overlay-tracker-setup__3.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "article.cell.cell-watch.span-6 > div.watch > div.watch-foot > div.watch-week-wrap > span.watch-week-label",
+    "container": "article.cell.cell-watch.span-6 > div.watch > div.watch-foot > div.watch-week-wrap > span.watch-week-label",
+    "classes": "watch-week-label",
+    "text": "7 days",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 274,
+      "y": 2480.3,
+      "w": 60,
+      "h": 15.75
+    },
+    "route": "/",
+    "state": "overlay-tracker-setup",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/c39a22da82__full__overlay-tracker-setup__3.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.brief > div.brief-col.brief-main > article.cell.cell-hero > header.cell-head > span.sample-tag",
+    "container": "div.brief > div.brief-col.brief-main > article.cell.cell-hero > header.cell-head > span.sample-tag",
+    "classes": "sample-tag",
+    "text": "SAMPLE DATA",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 786.33,
+      "y": 493.5,
+      "w": 91,
+      "h": 19
+    },
+    "route": "/",
+    "state": "overlay-tracker-setup",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/f1e802775c__full__overlay-tracker-setup__3.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.brief > div.brief-col.brief-side > article.cell.cell-digest > header.cell-head > span.sample-tag",
+    "container": "div.brief > div.brief-col.brief-side > article.cell.cell-digest > header.cell-head > span.sample-tag",
+    "classes": "sample-tag",
+    "text": "SAMPLE DATA",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 931.33,
+      "y": 799,
+      "w": 91,
+      "h": 19
+    },
+    "route": "/",
+    "state": "overlay-tracker-setup",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/b97a0cfec6__full__overlay-tracker-setup__3.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.brief-col.brief-side > article.cell.cell-digest > ol.digest > li > span.digest-src",
+    "container": "div.brief-col.brief-side > article.cell.cell-digest > ol.digest > li > span.digest-src",
+    "classes": "digest-src",
+    "text": "CAL",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 985.33,
+      "y": 1012.75,
+      "w": 30.41,
+      "h": 17
+    },
+    "route": "/",
+    "state": "overlay-tracker-setup",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.brief-col.brief-side > article.cell.cell-digest > ol.digest > li > span.digest-src",
+    "container": "div.brief-col.brief-side > article.cell.cell-digest > ol.digest > li > span.digest-src",
+    "classes": "digest-src",
+    "text": "MAIL",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 985.33,
+      "y": 835,
+      "w": 37.2,
+      "h": 17
+    },
+    "route": "/",
+    "state": "overlay-tracker-setup",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.cell.span-4 > div.card > article.widget > div.w-head.has-menu > span.badge-pilot",
+    "container": "div.cell.span-4 > div.card > article.widget > div.w-head.has-menu > span.badge-pilot",
+    "classes": "badge-pilot",
+    "text": "PILOT",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 1090.55,
+      "y": 2198.42,
+      "w": 54.45,
+      "h": 21.75
+    },
+    "route": "/",
+    "state": "overlay-tracker-setup",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/5ea8ba69e4__full__overlay-tracker-setup__3.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.w-body-stack > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.w-body-stack > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Source file",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 788,
+      "y": 2336.55,
+      "w": 397,
+      "h": 15.75
+    },
+    "route": "/",
+    "state": "overlay-tracker-setup",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/ebb5ad527e__full__overlay-tracker-setup__3.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "main > div.brief > article.cell.cell-watch.span-6 > header.cell-head > span.sample-tag",
+    "container": "main > div.brief > article.cell.cell-watch.span-6 > header.cell-head > span.sample-tag",
+    "classes": "sample-tag",
+    "text": "SAMPLE DATA",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 622,
+      "y": 2136.8,
+      "w": 91,
+      "h": 19
+    },
+    "route": "/",
+    "state": "overlay-tracker-setup",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/bbf0af66bc__full__overlay-tracker-setup__3.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "ul.decisions > li > div.decision-text > span.decision-title > span.sample-tag",
+    "container": "ul.decisions > li > div.decision-text > span.decision-title > span.sample-tag",
+    "classes": "sample-tag",
+    "text": "SAMPLE DATA",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 967.25,
+      "y": 592,
+      "w": 91,
+      "h": 17
+    },
+    "route": "/",
+    "state": "overlay-tracker-setup",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/7ffcbc2e37__full__overlay-tracker-setup__3.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "article.cell.cell-tracker.span-12 > div.tracker-card > section.tracker-reading > div.w-element > p.w-list-title",
+    "container": "article.cell.cell-tracker.span-12 > div.tracker-card > section.tracker-reading > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Trend",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 274,
+      "y": 1964.3,
+      "w": 932,
+      "h": 15.75
+    },
+    "route": "/",
+    "state": "overlay-widget-menu",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/28ac7d21f3__full__overlay-widget-menu__2.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "article.cell.cell-watch.span-6 > div.watch > div.watch-foot > div.watch-week-wrap > span.watch-week-label",
+    "container": "article.cell.cell-watch.span-6 > div.watch > div.watch-foot > div.watch-week-wrap > span.watch-week-label",
+    "classes": "watch-week-label",
+    "text": "7 days",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 274,
+      "y": 2480.3,
+      "w": 60,
+      "h": 15.75
+    },
+    "route": "/",
+    "state": "overlay-widget-menu",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/c39a22da82__full__overlay-widget-menu__2.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.brief > div.brief-col.brief-main > article.cell.cell-hero > header.cell-head > span.sample-tag",
+    "container": "div.brief > div.brief-col.brief-main > article.cell.cell-hero > header.cell-head > span.sample-tag",
+    "classes": "sample-tag",
+    "text": "SAMPLE DATA",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 786.33,
+      "y": 493.5,
+      "w": 91,
+      "h": 19
+    },
+    "route": "/",
+    "state": "overlay-widget-menu",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/f1e802775c__full__overlay-widget-menu__2.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.brief > div.brief-col.brief-side > article.cell.cell-digest > header.cell-head > span.sample-tag",
+    "container": "div.brief > div.brief-col.brief-side > article.cell.cell-digest > header.cell-head > span.sample-tag",
+    "classes": "sample-tag",
+    "text": "SAMPLE DATA",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 931.33,
+      "y": 799,
+      "w": 91,
+      "h": 19
+    },
+    "route": "/",
+    "state": "overlay-widget-menu",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/b97a0cfec6__full__overlay-widget-menu__2.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.brief-col.brief-side > article.cell.cell-digest > ol.digest > li > span.digest-src",
+    "container": "div.brief-col.brief-side > article.cell.cell-digest > ol.digest > li > span.digest-src",
+    "classes": "digest-src",
+    "text": "CAL",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 985.33,
+      "y": 1012.75,
+      "w": 30.41,
+      "h": 17
+    },
+    "route": "/",
+    "state": "overlay-widget-menu",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.brief-col.brief-side > article.cell.cell-digest > ol.digest > li > span.digest-src",
+    "container": "div.brief-col.brief-side > article.cell.cell-digest > ol.digest > li > span.digest-src",
+    "classes": "digest-src",
+    "text": "MAIL",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 985.33,
+      "y": 835,
+      "w": 37.2,
+      "h": 17
+    },
+    "route": "/",
+    "state": "overlay-widget-menu",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/63a841b001__full__overlay-widget-menu__3.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.cell.span-4 > div.card > article.widget > div.w-head.has-menu > span.badge-pilot",
+    "container": "div.cell.span-4 > div.card > article.widget > div.w-head.has-menu > span.badge-pilot",
+    "classes": "badge-pilot",
+    "text": "PILOT",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 1090.55,
+      "y": 2198.42,
+      "w": 54.45,
+      "h": 21.75
+    },
+    "route": "/",
+    "state": "overlay-widget-menu",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/5ea8ba69e4__full__overlay-widget-menu__2.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.w-body-stack > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.w-body-stack > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Source file",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 788,
+      "y": 2336.55,
+      "w": 397,
+      "h": 15.75
+    },
+    "route": "/",
+    "state": "overlay-widget-menu",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/ebb5ad527e__full__overlay-widget-menu__2.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "main > div.brief > article.cell.cell-watch.span-6 > header.cell-head > span.sample-tag",
+    "container": "main > div.brief > article.cell.cell-watch.span-6 > header.cell-head > span.sample-tag",
+    "classes": "sample-tag",
+    "text": "SAMPLE DATA",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 622,
+      "y": 2136.8,
+      "w": 91,
+      "h": 19
+    },
+    "route": "/",
+    "state": "overlay-widget-menu",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/bbf0af66bc__full__overlay-widget-menu__2.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "ul.decisions > li > div.decision-text > span.decision-title > span.sample-tag",
+    "container": "ul.decisions > li > div.decision-text > span.decision-title > span.sample-tag",
+    "classes": "sample-tag",
+    "text": "SAMPLE DATA",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 967.25,
+      "y": 592,
+      "w": 91,
+      "h": 17
+    },
+    "route": "/",
+    "state": "overlay-widget-menu",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/7ffcbc2e37__full__overlay-widget-menu__2.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.mkt-page > div.mkt-admin-grid > section.mkt-panel.mkt-admin-wide > div.mkt-field > small",
+    "container": "div.mkt-page > div.mkt-admin-grid > section.mkt-panel.mkt-admin-wide > div.mkt-field > small",
+    "classes": "",
+    "text": "Verification runs on import. A rejected bundle leaves the curated policy in plac",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 276,
+      "y": 823.05,
+      "w": 928,
+      "h": 15
+    },
+    "route": "/marketplace/admin",
+    "state": "marketplace-admin",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/11c300f6ac__full__marketplace-admin__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Fetched",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 860.66,
+      "y": 933.59,
+      "w": 277.34,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/competitor-watch",
+    "state": "marketplace-plugin-competitor-watch",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/0c2829a2d0__full__marketplace-plugin-competitor-watch__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body-inner > div.mkt-sample-grid > div.w-element > div.w-list-block > p.w-list-title",
+    "container": "div.w-body-inner > div.mkt-sample-grid > div.w-element > div.w-list-block > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "What changed",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 569.33,
+      "y": 933.59,
+      "w": 277.33,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/competitor-watch",
+    "state": "marketplace-plugin-competitor-watch",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/6b190925da__full__marketplace-plugin-competitor-watch__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Pace",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 933.5,
+      "y": 950.83,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report",
+    "state": "marketplace-plugin-excel-report",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/0c2829a2d0__full__marketplace-plugin-excel-report__3.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Workbook",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 715,
+      "y": 950.83,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report",
+    "state": "marketplace-plugin-excel-report",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/0c2829a2d0__full__marketplace-plugin-excel-report__2.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Pace",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 933.5,
+      "y": 1239.33,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report/manage",
+    "state": "marketplace-manage-excel-report",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Workbook",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 715,
+      "y": 1239.33,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report/manage",
+    "state": "marketplace-manage-excel-report",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Pace",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 933.5,
+      "y": 1239.33,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report/manage",
+    "state": "overlay-instance-setup",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Workbook",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 715,
+      "y": 1239.33,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report/manage",
+    "state": "overlay-instance-setup",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "section.mkt-panel > div.mkt-field-grid > label.mkt-field.mkt-field-wide > span > small",
+    "container": "section.mkt-panel > div.mkt-field-grid > label.mkt-field.mkt-field-wide > span > small",
+    "classes": "",
+    "text": "( 0 /120)",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 333.48,
+      "y": 604.38,
+      "w": 32.75,
+      "h": 13
+    },
+    "route": "/marketplace/studio",
+    "state": "marketplace-studio",
+    "condition": "full",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/8ef1d0e4b1__full__marketplace-studio__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "article.cell.cell-watch.span-6 > div.watch > div.watch-foot > div.watch-week-wrap > span.watch-week-label",
+    "container": "article.cell.cell-watch.span-6 > div.watch > div.watch-foot > div.watch-week-wrap > span.watch-week-label",
+    "classes": "watch-week-label",
+    "text": "7 days",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 274,
+      "y": 2407.3,
+      "w": 60,
+      "h": 15.75
+    },
+    "route": "/",
+    "state": "dashboard",
+    "condition": "long-values",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/c39a22da82__long-values__dashboard__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.brief-col.brief-side > article.cell.cell-digest > ol.digest > li > span.digest-src",
+    "container": "div.brief-col.brief-side > article.cell.cell-digest > ol.digest > li > span.digest-src",
+    "classes": "digest-src",
+    "text": "CAL",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 985.33,
+      "y": 1106.5,
+      "w": 30.41,
+      "h": 17
+    },
+    "route": "/",
+    "state": "dashboard",
+    "condition": "long-values",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/63a841b001__long-values__dashboard__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.cell.span-4 > div.card.amber > article.widget > div.w-head.has-menu > span.badge-pilot",
+    "container": "div.cell.span-4 > div.card.amber > article.widget > div.w-head.has-menu > span.badge-pilot",
+    "classes": "badge-pilot",
+    "text": "PILOT",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 946.48,
+      "y": 2233.17,
+      "w": 54.45,
+      "h": 21.75
+    },
+    "route": "/",
+    "state": "dashboard",
+    "condition": "long-values",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/48d47c3bbc__long-values__dashboard__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "main > div.brief > article.cell.cell-watch.span-6 > header.cell-head > span.sample-tag",
+    "container": "main > div.brief > article.cell.cell-watch.span-6 > header.cell-head > span.sample-tag",
+    "classes": "sample-tag",
+    "text": "SAMPLE DATA",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 622,
+      "y": 2147.55,
+      "w": 91,
+      "h": 19
+    },
+    "route": "/",
+    "state": "dashboard",
+    "condition": "long-values",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/bbf0af66bc__long-values__dashboard__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "ul.decisions > li > div.decision-text > span.decision-title > span.sample-tag",
+    "container": "ul.decisions > li > div.decision-text > span.decision-title > span.sample-tag",
+    "classes": "sample-tag",
+    "text": "SAMPLE DATA",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 955.58,
+      "y": 663.5,
+      "w": 91,
+      "h": 17
+    },
+    "route": "/",
+    "state": "dashboard",
+    "condition": "long-values",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/7ffcbc2e37__long-values__dashboard__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.mkt-page > div.mkt-admin-grid > section.mkt-panel.mkt-admin-wide > div.mkt-field > small",
+    "container": "div.mkt-page > div.mkt-admin-grid > section.mkt-panel.mkt-admin-wide > div.mkt-field > small",
+    "classes": "",
+    "text": "Verification runs on import. A rejected bundle leaves the curated policy in plac",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 276,
+      "y": 823.05,
+      "w": 928,
+      "h": 15
+    },
+    "route": "/marketplace/admin",
+    "state": "marketplace-admin",
+    "condition": "long-values",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/11c300f6ac__long-values__marketplace-admin__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Fetched",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 860.66,
+      "y": 1052.16,
+      "w": 277.34,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/competitor-watch",
+    "state": "marketplace-plugin-competitor-watch",
+    "condition": "long-values",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/0c2829a2d0__long-values__marketplace-plugin-competitor-watch__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body-inner > div.mkt-sample-grid > div.w-element > div.w-list-block > p.w-list-title",
+    "container": "div.w-body-inner > div.mkt-sample-grid > div.w-element > div.w-list-block > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "What changed",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 569.33,
+      "y": 1052.16,
+      "w": 277.33,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/competitor-watch",
+    "state": "marketplace-plugin-competitor-watch",
+    "condition": "long-values",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/6b190925da__long-values__marketplace-plugin-competitor-watch__1.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Pace",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 933.5,
+      "y": 1052.16,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report",
+    "state": "marketplace-plugin-excel-report",
+    "condition": "long-values",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/0c2829a2d0__long-values__marketplace-plugin-excel-report__3.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Workbook",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 715,
+      "y": 1052.16,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report",
+    "state": "marketplace-plugin-excel-report",
+    "condition": "long-values",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/0c2829a2d0__long-values__marketplace-plugin-excel-report__2.png"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Pace",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 933.5,
+      "y": 1285.66,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report/manage",
+    "state": "marketplace-manage-excel-report",
+    "condition": "long-values",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "container": "div.w-body > div.w-body-inner > div.mkt-sample-grid > div.w-element > p.w-list-title",
+    "classes": "w-list-title",
+    "text": "Workbook",
+    "metrics": {
+      "fontSize": 10.5
+    },
+    "rect": {
+      "x": 715,
+      "y": 1285.66,
+      "w": 204.5,
+      "h": 15.75
+    },
+    "route": "/marketplace/plugin/excel-report/manage",
+    "state": "marketplace-manage-excel-report",
+    "condition": "long-values",
+    "width": 1280,
+    "theme": "unkey"
+  },
+  {
+    "kind": "tiny-type",
+    "severity": "low",
+    "stress": false,
+    "selector": "section.mkt-panel > div.mkt-field-grid > label.mkt-field.mkt-field-wide > span > small",
+    "container": "section.mkt-panel > div.mkt-field-grid > label.mkt-field.mkt-field-wide > span > small",
+    "classes": "",
+    "text": "( 0 /120)",
+    "metrics": {
+      "fontSize": 10
+    },
+    "rect": {
+      "x": 333.48,
+      "y": 604.38,
+      "w": 32.75,
+      "h": 13
+    },
+    "route": "/marketplace/studio",
+    "state": "marketplace-studio",
+    "condition": "long-values",
+    "width": 1280,
+    "theme": "unkey",
+    "crop": "crops/8ef1d0e4b1__long-values__marketplace-studio__1.png"
+  }
+]

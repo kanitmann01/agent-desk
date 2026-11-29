@@ -1,10 +1,11 @@
 // The Decisions cell (spec 016 §9.1): waiting recommendations take the
 // cell over, setup rows hold it before anything is saved, and a desk that
 // is set up says so plainly instead of inventing a row.
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Brief from '../dashboard/Brief';
+import { listFaceActivities, resetFaceStore } from '../face/store';
 import type { DashboardData, PluginCard, Recommendation } from '../types';
 
 const NOOP_REFETCH = async () => {};
@@ -56,6 +57,7 @@ function show(data: DashboardData) {
 
 afterEach(() => {
   cleanup();
+  resetFaceStore();
   vi.unstubAllGlobals();
 });
 
@@ -184,6 +186,68 @@ describe('the Brief workbook status', () => {
     await user.click(screen.getByRole('button', { name: 'Retest' }));
     expect(fetchMock.mock.calls.some(([url]) => String(url) === '/sources/excel-watch/retest')).toBe(true);
     expect(onRefetch).toHaveBeenCalled();
+  });
+
+  it('lights the face with reading while the workbook retest runs', async () => {
+    let release: ((response: Response) => void) | null = null;
+    const gate = new Promise<Response>((resolve) => { release = resolve; });
+    vi.stubGlobal('fetch', vi.fn(() => gate));
+    const user = userEvent.setup();
+    render(
+      <Brief
+        data={{
+          ...BASE,
+          sales: {
+            enabled: true,
+            mode: 'live',
+            status: { configured: true, state: 'first' },
+          },
+        }}
+        onRefetch={NOOP_REFETCH}
+        onExpired={NOOP_EXPIRED}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Retest' }));
+    await waitFor(() => {
+      const entry = listFaceActivities().find((item) => item.mood === 'reading');
+      expect(entry).toBeTruthy();
+      expect(entry?.source).toBe('request');
+      expect(entry?.label).toBe('Re-testing the workbook');
+    });
+    await act(async () => {
+      release?.(Response.json({}));
+    });
+  });
+
+  it('holds the face blocked with the retest failure words', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: false,
+      status: 500,
+      json: async () => ({ error: 'the retest did not run' }),
+    } as Response)));
+    const user = userEvent.setup();
+    render(
+      <Brief
+        data={{
+          ...BASE,
+          sales: {
+            enabled: true,
+            mode: 'live',
+            status: { configured: true, state: 'first' },
+          },
+        }}
+        onRefetch={NOOP_REFETCH}
+        onExpired={NOOP_EXPIRED}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Retest' }));
+    await waitFor(() => {
+      const entry = listFaceActivities().find(
+        (item) => item.mood === 'blocked'
+          && item.label === 'The re-test did not run; try again in a moment.',
+      );
+      expect(entry).toBeTruthy();
+    });
   });
 });
 

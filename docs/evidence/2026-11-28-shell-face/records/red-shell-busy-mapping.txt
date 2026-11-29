@@ -1,0 +1,96 @@
+
+> nexuusbot-dashboard-spa@0.1.0 test
+> vitest run src/test/server-shell-signals.test.tsx
+
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mD:/20-projects/Personal Agents/.worktrees/030-8-walk/frontend[39m
+
+ [31m❯[39m src/test/server-shell-signals.test.tsx [2m([22m[2m10 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[32m 106[2mms[22m[39m
+   [32m✓[39m the server shell maps page signals[2m > [22mshows working with the declared label and looks at the placeholder centre[32m 34[2mms[22m[39m
+   [32m✓[39m the server shell maps page signals[2m > [22mshows done for 1.6 seconds on a successful landing outcome, then idle[32m 10[2mms[22m[39m
+   [32m✓[39m the server shell maps page signals[2m > [22mholds blocked with the failure words until the outcome line leaves the document[32m 13[2mms[22m[39m
+   [32m✓[39m the server shell maps page signals[2m > [22mturns a stuck wait into blocked with the watchdog note words until the note goes[32m 8[2mms[22m[39m
+   [32m✓[39m the server shell maps page signals[2m > [22mlistens to a focused input in main and ends on blur[32m 7[2mms[22m[39m
+   [32m✓[39m the server shell maps page signals[2m > [22mlistens to a focused textarea in main and ends on blur[32m 6[2mms[22m[39m
+[31m   [31m×[31m the server shell maps page signals[2m > [22mshows working for any busy control on a server page, declared or not[39m[32m 10[2mms[22m[39m
+[31m     → [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"working"[32m[31m[2m) // element.getAttribute("data-mood") === "working"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="working"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+[31m   [31m×[31m the server shell maps page signals[2m > [22mprefers the phase line words over the busy button on a declared wait[39m[32m 7[2mms[22m[39m
+[31m     → [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"title"[32m[31m[2m, [22m[32m[32m"Nexuus Bot: Building your deck. This takes about a minute."[32m[31m[2m) // element.getAttribute("title") === "Nexuus Bot: Building your deck. This takes about a minute."[22m
+
+Expected the element to have attribute:
+[32m  title="Nexuus Bot: Building your deck. This takes about a minute."[31m
+Received:
+[31m  title="Nexuus Bot"[31m[39m
+[31m   [31m×[31m the server shell maps page signals[2m > [22mtakes a generic busy control down quietly when its aria-busy clears[39m[32m 7[2mms[22m[39m
+[31m     → [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"working"[32m[31m[2m) // element.getAttribute("data-mood") === "working"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="working"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+   [32m✓[39m the server shell maps page signals[2m > [22mleaves no listener behind: an event after cleanup never reaches the face[32m 5[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 3 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/test/server-shell-signals.test.tsx[2m > [22mthe server shell maps page signals[2m > [22mshows working for any busy control on a server page, declared or not
+[31m[1mError[22m: [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"working"[32m[31m[2m) // element.getAttribute("data-mood") === "working"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="working"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+[36m [2m❯[22m src/test/server-shell-signals.test.tsx:[2m146:18[22m[39m
+    [90m144| [39m      [35mawait[39m [33mPromise[39m[33m.[39m[34mresolve[39m()[33m;[39m
+    [90m145| [39m    })[33m;[39m
+    [90m146| [39m    [34mexpect[39m(face)[33m.[39m[34mtoHaveAttribute[39m([32m'data-mood'[39m[33m,[39m [32m'working'[39m)[33m;[39m
+    [90m   | [39m                 [31m^[39m
+    [90m147| [39m    [34mexpect[39m(face)[33m.[39m[34mtoHaveAttribute[39m([32m'title'[39m[33m,[39m [32m`[39m[36m${[39m[33mAGENT_NAME[39m[36m}[39m[32m: Working...`[39m)[33m;[39m
+    [90m148| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/test/server-shell-signals.test.tsx[2m > [22mthe server shell maps page signals[2m > [22mprefers the phase line words over the busy button on a declared wait
+[31m[1mError[22m: [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"title"[32m[31m[2m, [22m[32m[32m"Nexuus Bot: Building your deck. This takes about a minute."[32m[31m[2m) // element.getAttribute("title") === "Nexuus Bot: Building your deck. This takes about a minute."[22m
+
+Expected the element to have attribute:
+[32m  title="Nexuus Bot: Building your deck. This takes about a minute."[31m
+Received:
+[31m  title="Nexuus Bot"[31m[39m
+[36m [2m❯[22m src/test/server-shell-signals.test.tsx:[2m160:18[22m[39m
+    [90m158| [39m      [35mawait[39m [33mPromise[39m[33m.[39m[34mresolve[39m()[33m;[39m
+    [90m159| [39m    })[33m;[39m
+    [90m160| [39m    [34mexpect[39m(face)[33m.[39m[34mtoHaveAttribute[39m(
+    [90m   | [39m                 [31m^[39m
+    [90m161| [39m      [32m'title'[39m[33m,[39m
+    [90m162| [39m      [32m`[39m[36m${[39m[33mAGENT_NAME[39m[36m}[39m[32m: Building your deck. This takes about a minute.`[39m[33m,[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/test/server-shell-signals.test.tsx[2m > [22mthe server shell maps page signals[2m > [22mtakes a generic busy control down quietly when its aria-busy clears
+[31m[1mError[22m: [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"working"[32m[31m[2m) // element.getAttribute("data-mood") === "working"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="working"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+[36m [2m❯[22m src/test/server-shell-signals.test.tsx:[2m174:18[22m[39m
+    [90m172| [39m      [35mawait[39m [33mPromise[39m[33m.[39m[34mresolve[39m()[33m;[39m
+    [90m173| [39m    })[33m;[39m
+    [90m174| [39m    [34mexpect[39m(face)[33m.[39m[34mtoHaveAttribute[39m([32m'data-mood'[39m[33m,[39m [32m'working'[39m)[33m;[39m
+    [90m   | [39m                 [31m^[39m
+    [90m175| [39m    [35mawait[39m [34mact[39m([35masync[39m () [33m=>[39m {
+    [90m176| [39m      document[33m.[39m[34mgetElementById[39m([32m'toggle'[39m)[33m![39m[33m.[39m[34mremoveAttribute[39m([32m'aria-busy'[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m7 passed[39m[22m[90m (10)[39m
+[2m   Start at [22m 04:22:48
+[2m   Duration [22m 1.28s[2m (transform 92ms, setup 121ms, collect 202ms, tests 106ms, environment 567ms, prepare 103ms)[22m
+

@@ -134,6 +134,85 @@ describe('the server shell maps page signals', () => {
     expect(getSnapshot().lookTarget).toBeNull();
   });
 
+  it('shows working for any busy control on a server page, declared or not', async () => {
+    const face = renderServerPage(
+      '<button class="btn btn-secondary btn-stack is-busy" aria-busy="true" '
+      + 'aria-disabled="true"><span class="btn-label btn-label-idle">On</span>'
+      + '<span class="btn-label btn-label-busy">Working...</span></button>',
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(face).toHaveAttribute('data-mood', 'working');
+    expect(face).toHaveAttribute('title', `${AGENT_NAME}: Working...`);
+  });
+
+  it('prefers the phase line words over the busy button on a declared wait', async () => {
+    const face = renderServerPage(
+      '<div id="result" aria-busy="true"><div data-wait-ph="1">'
+      + '<p class="wait-line">Building your deck. This takes about a minute.</p>'
+      + '</div></div>'
+      + '<button aria-busy="true"><span class="btn-label-busy">Saving...</span></button>',
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(face).toHaveAttribute(
+      'title',
+      `${AGENT_NAME}: Building your deck. This takes about a minute.`,
+    );
+  });
+
+  it('takes a generic busy control down quietly when its aria-busy clears', async () => {
+    const face = renderServerPage(
+      '<button id="toggle" aria-busy="true">'
+      + '<span class="btn-label-busy">Working...</span></button>',
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(face).toHaveAttribute('data-mood', 'working');
+    await act(async () => {
+      document.getElementById('toggle')!.removeAttribute('aria-busy');
+      await Promise.resolve();
+    });
+    expect(face).toHaveAttribute('data-mood', 'idle');
+  });
+
+  it('does not take over an island region that draws its own mood', async () => {
+    const face = renderServerPage(
+      '<section class="mg" aria-busy="true" aria-label="Memory graph">'
+      + '<p class="mg-feedback-phase" role="status">Reading the graph...</p>'
+      + '</section>',
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(face).toHaveAttribute('data-mood', 'idle');
+  });
+
+  it('does not take over an island button that draws its own mood', async () => {
+    const face = renderServerPage(
+      '<button class="ml-btn" aria-busy="true">'
+      + '<span class="ml-btn-busy">Asking your AI...</span></button>',
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(face).toHaveAttribute('data-mood', 'idle');
+  });
+
+  it('takes a quiet wait end down without a failure hold', () => {
+    const face = renderServerPage();
+    signal('nexuusbot:wait-start', {
+      label: 'Saving...',
+      point: { x: 120, y: 80 },
+    });
+    expect(face).toHaveAttribute('data-mood', 'working');
+    signal('nexuusbot:wait-end', { label: 'Saving...', outcome: 'quiet' });
+    expect(face).toHaveAttribute('data-mood', 'idle');
+  });
+
   it('leaves no listener behind: an event after cleanup never reaches the face', () => {
     const face = renderServerPage();
     signal('nexuusbot:wait-start', { label: 'Working before unmount.' });

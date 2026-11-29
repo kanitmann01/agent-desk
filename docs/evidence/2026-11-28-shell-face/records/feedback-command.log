@@ -1,0 +1,69 @@
+run D:\20-projects\Personal Agents\.scratch\030-8-walk\walks\feedback\20261129-052102
+mock delay 12000 ms; full condition; 1280 px
+mock endpoint: 611-char prompt -> 60-char reply
+mock endpoint: 2397-char prompt -> 13-char reply
+[met] dashboard-research: Dashboard command bar: Research
+mock endpoint: 393-char prompt -> 60-char reply
+[met] dashboard-explain: Dashboard hero chart: Explain this range
+mock endpoint: 242-char prompt -> 60-char reply
+[met] dashboard-reply: Dashboard reading: Draft a reply
+mock endpoint: 741-char prompt -> 60-char reply
+mock endpoint: 2343-char prompt -> 13-char reply
+[met] assistant-ask: Assistant: Ask
+mock endpoint: 1583-char prompt -> 554-char reply
+mock endpoint: 3786-char prompt -> 378-char reply
+mock endpoint: 3795-char prompt -> 387-char reply
+mock endpoint: 3783-char prompt -> 376-char reply
+mock endpoint: 3791-char prompt -> 384-char reply
+mock endpoint: 3789-char prompt -> 389-char reply
+mock endpoint: 3794-char prompt -> 394-char reply
+GET failed
+Traceback (most recent call last):
+  File "D:\20-projects\Personal Agents\.worktrees\030-8-walk\src\nexuusbot\server\app.py", line 1692, in do_GET
+    self._route_get()
+    ~~~~~~~~~~~~~~~^^
+  File "D:\20-projects\Personal Agents\.worktrees\030-8-walk\src\nexuusbot\server\app.py", line 1823, in _route_get
+    self._dispatch("GET", path, "No page lives at this address.")
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\20-projects\Personal Agents\.worktrees\030-8-walk\src\nexuusbot\server\app.py", line 1884, in _dispatch
+    handler(found.argument)
+    ~~~~~~~^^^^^^^^^^^^^^^^
+  File "D:\20-projects\Personal Agents\.worktrees\030-8-walk\src\nexuusbot\server\app.py", line 3982, in _agents_download
+    self._audit(
+    ~~~~~~~~~~~^
+        "agents.download", target=str(run.get("agentId", "")),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        detail=f"run {run_id}; {kind}",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\20-projects\Personal Agents\.worktrees\030-8-walk\src\nexuusbot\server\app.py", line 6239, in _audit
+    audit_store.record(self.server.audit_conn, action,
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       target=target, status=status, detail=detail)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\20-projects\Personal Agents\.worktrees\030-8-walk\src\nexuusbot\assistant\audit.py", line 227, in record
+    conn.execute(
+    ~~~~~~~~~~~~^
+        "INSERT INTO audit (ts, actor, action, target, status, model, request_bytes, detail)"
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        (clock(), ACTOR, action, target, status, model, request_bytes, detail),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+sqlite3.InterfaceError: bad parameter or other API misuse
+[met] agents-presentation: Agents: Run Presentation
+mock endpoint: 3266-char prompt -> 60-char reply
+[met] wizard-describe: Wizard: describe a plugin
+mock endpoint: 399-char prompt -> 60-char reply
+[met] inbox-draft: Inbox waiting card: Draft a reply
+dashboard-research: met
+dashboard-explain: met
+dashboard-reply: met
+assistant-ask: met
+agents-presentation: met
+wizard-describe: met
+inbox-draft: met
+METRIC actions=7 met=7 not-met=0 absent=0
