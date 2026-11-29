@@ -1,0 +1,11 @@
+Command:
+python -m pytest tests/test_presentation_packs.py::test_a_configured_run_records_the_template_variant_and_recipe tests/test_presentation_packs.py::test_a_form_post_records_the_choice_without_javascript tests/test_presentation_research.py::test_a_deselected_source_never_appears_and_the_query_is_only_the_topic -q
+
+Result:
+3 passed in 11.74s
+
+The preceding parallel ci_local run reported 5 failures and printed these
+three test names in its summary. All three passed on the one targeted rerun.
+
+A later parallel run failed one server-shell island case on /memory/sweep.
+Its one targeted rerun passed: 1 passed in 0.64s.

@@ -10,7 +10,7 @@ if (root) {
   const inboxWaiting = Number(root.dataset.inboxWaiting || 0);
   createRoot(root).render(
     <StrictMode>
-      <Shell active={active} inboxWaiting={inboxWaiting} />
+      <Shell active={active} inboxWaiting={inboxWaiting} serverPage />
     </StrictMode>,
   );
 }

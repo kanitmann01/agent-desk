@@ -596,6 +596,7 @@ function post(url, body) {
 var BUSY_DELAY_MS = 100;
 var TAKING_LONGER_MS = 10000;
 var BUSY_WATCHDOG_MS = 180000;
+var STUCK_NOTE = 'This is taking too long. Check that the desk is still running, then try again.';
 
 // A notice is said once. Once the page has drawn the sentence, take it out
 // of the address bar, so a later fetch-driven reload does not say it again.
@@ -707,11 +708,20 @@ function beginControl(btn) {
   }, BUSY_WATCHDOG_MS);
 }
 
+function announceWaitEnd(label) {
+  document.dispatchEvent(new CustomEvent('nexuusbot:wait-end', {detail: {label: label}}));
+}
+
+function showStuckNote() {
+  showNote(STUCK_NOTE);
+  announceWaitEnd(STUCK_NOTE);
+}
+
 function unlockStuckControl(btn) {
   if (!btn) return;
   setButtonBusy(btn, false);
   if (btn.form) removeWaitPlaceholder(btn.form.getAttribute('data-wait'));
-  showNote('This is taking too long. Check that the desk is still running, then try again.');
+  showStuckNote();
 }
 
 // One click guard for every click control: the synchronous flag above
@@ -740,6 +750,7 @@ function showNote(text) {
   note.hidden = false;
   note.textContent = text;
   note.setAttribute('role', 'alert');
+  note.setAttribute('data-outcome', 'failure');
 }
 
 function clearNote() {
@@ -747,6 +758,7 @@ function clearNote() {
   if (!note) return;
   note.textContent = '';
   note.hidden = true;
+  note.removeAttribute('data-outcome');
 }
 
 function causeOf(res) {
@@ -782,7 +794,7 @@ function placeholderRows(shape) {
 
 function showWaitPlaceholder(form, selector) {
   var region = document.querySelector(selector);
-  if (!region || region.querySelector('[data-wait-ph]')) return;
+  if (!region || region.querySelector('[data-wait-ph]')) return null;
   var shape = form.getAttribute('data-wait-shape') || 'panel';
   var label = form.getAttribute('data-wait-label') || 'Working...';
   var box = document.createElement('div');
@@ -831,6 +843,7 @@ function showWaitPlaceholder(form, selector) {
       line.textContent = label + ' This is taking longer than usual; you may leave this page.';
     }
   }, TAKING_LONGER_MS);
+  return box;
 }
 
 function onSubmit(event) {
@@ -850,8 +863,15 @@ function onSubmit(event) {
   if (btn) stackButton(btn);
   var wait = form.getAttribute('data-wait');
   form._busyTimer = window.setTimeout(function () {
-    setButtonBusy(btn, true, controlLabel(btn));
-    if (wait) showWaitPlaceholder(form, wait);
+    var label = controlLabel(btn);
+    setButtonBusy(btn, true, label);
+    var placeholder = wait ? showWaitPlaceholder(form, wait) : null;
+    if (placeholder) {
+      var rect = placeholder.getBoundingClientRect();
+      document.dispatchEvent(new CustomEvent('nexuusbot:wait-start', {
+        detail: {label: label, point: {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2}}
+      }));
+    }
   }, BUSY_DELAY_MS);
   // A native post can lose its navigation (Escape stops the load) and
   // leave the form flagged busy forever. After a generous limit, while
@@ -880,7 +900,7 @@ function unlockStuckForm(form) {
       setButtonBusy(btn, false);
     });
   removeWaitPlaceholder(form.getAttribute('data-wait'));
-  showNote('This is taking too long. Check that the desk is still running, then try again.');
+  showStuckNote();
 }
 
 function removeWaitPlaceholder(selector) {
@@ -1690,7 +1710,11 @@ def status_line(text: str, kind: str = "status") -> str:
     if len(text) > NOTICE_MAX_CHARS:
         text = text[:NOTICE_MAX_CHARS].rstrip()
     role = "alert" if kind == "alert" else "status"
-    return f'<p class="page-status" role="{role}">{html.escape(text)}</p>'
+    outcome = "failure" if role == "alert" else "success"
+    return (
+        f'<p class="page-status" role="{role}" data-outcome="{outcome}">'
+        f'{html.escape(text)}</p>'
+    )
 
 
 def page_shell(

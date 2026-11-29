@@ -279,6 +279,29 @@ def test_the_settings_model_forms_wait_on_their_cards(booted):
     assert _attr(page, "id", "updates")
 
 
+@pytest.mark.parametrize("path", ("/memory", "/inbox", "/settings"))
+def test_every_declared_wait_on_memory_inbox_and_settings_names_a_result_region(
+        booted, path):
+    booted.server.memory.add("Priya owns the Acme renewal.", source="page")
+    booted.server.inbox.add(
+        kind="suggestion", origin="a test", title="Follow up",
+        body="A card", action_label="Do it")
+    page = _get(booted, path)
+    forms = re.findall(
+        r"<form\b[^>]*\bdata-wait=[^>]*>.*?</form>", page, flags=re.S)
+    assert forms, path
+    for form in forms:
+        opening = form.split(">", 1)[0]
+        selector = re.search(r"\bdata-wait=[\"']([^\"']+)", opening)
+        label = re.search(r"\bdata-wait-label=[\"']([^\"']+)", opening)
+        assert selector is not None and label is not None, opening
+        assert selector.group(1).startswith("#"), opening
+        assert label.group(1).strip(), opening
+        target = selector.group(1)[1:]
+        assert re.search(r"\bid=[\"']" + re.escape(target) + r"[\"']", page), opening
+        assert _attr(opening, "method", "post"), opening
+
+
 def test_the_peer_forms_wait_on_the_peers_result(booted):
     page = _get(booted, "/peers")
     pair = _form(page, "/peers/pair")
@@ -367,7 +390,7 @@ def test_the_assistant_result_page_has_a_status_line_and_a_focusable_heading(boo
     # The sentence itself, in the one line status_line renders: the shell
     # always carries a hidden role="status" note, so matching the role
     # alone would pass with the notice deleted.
-    assert ('<p class="page-status" role="status">Your answer is below.</p>'
+    assert ('<p class="page-status" role="status" data-outcome="success">Your answer is below.</p>'
             in page)
     assert "<h1>" in page or "<h1 " in page
     assert "heading.setAttribute('tabindex', '-1')" in pages.APP_JS
@@ -379,7 +402,7 @@ def test_the_agents_result_page_has_a_status_line_and_a_focusable_heading(booted
         booted, "/agents/run",
         {"agent": "worksheet-brief", "brief": "the Q3 review"}, follow=True)
     assert status == 200
-    assert ('<p class="page-status" role="status">Ran Worksheet brief. '
+    assert ('<p class="page-status" role="status" data-outcome="success">Ran Worksheet brief. '
             "Its receipt is at the top of the run history.</p>") in page
     assert "<h1>" in page or "<h1 " in page
 
@@ -391,7 +414,7 @@ def test_the_memory_result_page_has_a_status_line_and_a_focusable_heading(booted
     assert status == 200
     # The notice element itself, not the maintenance button's words.
     assert re.search(
-        r'<p class="page-status"(?: id="memory-notice")? role="status">'
+        r'<p class="page-status"(?: id="memory-notice")? role="status" data-outcome="success">'
         r"Here is what the assistant would recall, best match first\.</p>",
         page,
     ), page
@@ -542,7 +565,7 @@ def test_an_inbox_accept_works_without_script(booted):
         booted, f"/inbox/cards/{card.id}/accept", {})
     assert status == 303, status
     page = _get(booted, headers["Location"])
-    assert '<p class="page-status" role="status">The card was accepted.</p>' in page
+    assert '<p class="page-status" role="status" data-outcome="success">The card was accepted.</p>' in page
     assert booted.server.inbox.get(card.id).status != STATUS_WAITING
 
 
@@ -571,7 +594,7 @@ def test_a_dismissed_card_restores_without_script(booted):
         booted, f"/inbox/dismissed/{card.id}/restore", {})
     assert status == 303, status
     page = _get(booted, headers["Location"])
-    assert ('<p class="page-status" role="status">'
+    assert ('<p class="page-status" role="status" data-outcome="success">'
             "The card is back in your inbox.</p>") in page
     assert booted.server.inbox.get(card.id).status == STATUS_WAITING
 
@@ -594,7 +617,7 @@ def test_an_update_consent_accept_keeps_its_form_and_records_the_allow(booted):
         booted, f"/inbox/cards/{card.id}/accept", {"for_plugin": "1"})
     assert status == 303, status
     page = _get(booted, headers["Location"])
-    assert '<p class="page-status" role="status">The card was accepted.</p>' in page
+    assert '<p class="page-status" role="status" data-outcome="success">The card was accepted.</p>' in page
     assert booted.server.inbox.get(card.id).status != STATUS_WAITING
     assert booted.server.consents.allowed(
         "ar-aging", "filesystem.read: ${workspace}/sales/**")
@@ -627,7 +650,7 @@ def test_the_sales_retest_works_without_script(booted):
             amber, "/sources/excel-watch/retest", {})
         assert status == 303, status
         page = _get(amber, headers["Location"])
-        assert ('<p class="page-status" role="status">'
+        assert ('<p class="page-status" role="status" data-outcome="success">'
                 "Re-tested the workbook just now.</p>") in page
         # The poll ran: the stale amber state is gone.
         assert amber.server.excel.status()["state"] != "stale"
@@ -645,7 +668,7 @@ def test_a_skill_run_works_without_script(booted):
         booted, f"/skills/{created['id']}/run", {})
     assert status == 303, status
     page = _get(booted, headers["Location"])
-    assert ('<p class="page-status" role="status">'
+    assert ('<p class="page-status" role="status" data-outcome="success">'
             "The saved ask ran.</p>") in page
     assert skills.get(created["id"])["use_count"] == 1
 
@@ -662,7 +685,7 @@ def test_the_calendar_retest_works_without_script(booted):
             wired, "/sources/calendar-bridge/retest", {})
         assert status == 303, status
         page = _get(wired, headers["Location"])
-        assert ('<p class="page-status" role="status">'
+        assert ('<p class="page-status" role="status" data-outcome="success">'
                 "Re-tested the calendar just now.</p>") in page
         # The poll ran: the bridge now holds the document and its key event.
         healthy = wired.server.calendar.status()

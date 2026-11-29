@@ -1,0 +1,125 @@
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AGENT_NAME } from '../face/name';
+import { DONE_DURATION_MS } from '../face/moods';
+import { getSnapshot, resetFaceStore } from '../face/store';
+import Shell from '../shell/Shell';
+
+function renderServerPage(content = '') {
+  document.body.insertAdjacentHTML(
+    'beforeend',
+    `<div id="server-shell-root"></div><main id="main">${content}</main>`,
+  );
+  render(<Shell serverPage inboxWaiting={0} />);
+  return document.querySelector<HTMLElement>('.face-slot-rail .face-box')!;
+}
+
+function signal(name: string, detail: object) {
+  act(() => {
+    document.dispatchEvent(new CustomEvent(name, { detail }));
+  });
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  cleanup();
+  resetFaceStore();
+  document.body.innerHTML = '';
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe('the server shell maps page signals', () => {
+  it('shows working with the declared label and looks at the placeholder centre', () => {
+    const face = renderServerPage();
+    signal('nexuusbot:wait-start', {
+      label: 'Building your deck. This takes about a minute.',
+      point: { x: 420, y: 260 },
+    });
+
+    expect(face).toHaveAttribute('data-mood', 'working');
+    expect(face).toHaveAttribute(
+      'title',
+      `${AGENT_NAME}: Building your deck. This takes about a minute.`,
+    );
+    expect(getSnapshot().lookTarget).toEqual({ x: 420, y: 260 });
+  });
+
+  it('shows done for 1.6 seconds on a successful landing outcome, then idle', () => {
+    const face = renderServerPage(
+      '<p class="page-status" role="status" data-outcome="success">Your deck is ready.</p>',
+    );
+    expect(face).toHaveAttribute('data-mood', 'done');
+    expect(face).toHaveAttribute('title', `${AGENT_NAME}: Your deck is ready.`);
+
+    act(() => vi.advanceTimersByTime(DONE_DURATION_MS - 1));
+    expect(face).toHaveAttribute('data-mood', 'done');
+    act(() => vi.advanceTimersByTime(1));
+    expect(face).toHaveAttribute('data-mood', 'idle');
+  });
+
+  it('holds blocked with the failure words until the outcome line leaves the document', async () => {
+    const face = renderServerPage(
+      '<p class="page-status" role="alert" data-outcome="failure">The run was refused.</p>',
+    );
+    expect(face).toHaveAttribute('data-mood', 'blocked');
+    expect(face).toHaveAttribute('title', `${AGENT_NAME}: The run was refused.`);
+
+    act(() => vi.advanceTimersByTime(DONE_DURATION_MS * 2));
+    expect(face).toHaveAttribute('data-mood', 'blocked');
+    await act(async () => {
+      document.querySelector('.page-status')?.remove();
+      await Promise.resolve();
+    });
+    expect(face).toHaveAttribute('data-mood', 'idle');
+  });
+
+  it('turns a stuck wait into blocked with the watchdog note words until the note goes', async () => {
+    const face = renderServerPage('<p id="page-note" hidden></p>');
+    signal('nexuusbot:wait-start', { label: 'Running...', point: { x: 300, y: 200 } });
+    const note = document.getElementById('page-note')!;
+    const words = 'This is taking too long. Check that the desk is still running, then try again.';
+    note.textContent = words;
+    note.dataset.outcome = 'failure';
+    note.hidden = false;
+    signal('nexuusbot:wait-end', { label: words });
+
+    expect(face).toHaveAttribute('data-mood', 'blocked');
+    expect(face).toHaveAttribute('title', `${AGENT_NAME}: ${words}`);
+    await act(async () => {
+      note.hidden = true;
+      await Promise.resolve();
+    });
+    expect(face).toHaveAttribute('data-mood', 'idle');
+  });
+
+  it.each(['input', 'textarea'])('listens to a focused %s in main and ends on blur', (tag) => {
+    const fieldMarkup = tag === 'input'
+      ? '<input id="brief" type="text">'
+      : '<textarea id="brief"></textarea>';
+    const face = renderServerPage(fieldMarkup);
+    const field = document.getElementById('brief')!;
+    vi.spyOn(field, 'getBoundingClientRect').mockReturnValue({
+      x: 100,
+      y: 80,
+      left: 100,
+      top: 80,
+      right: 300,
+      bottom: 140,
+      width: 200,
+      height: 60,
+      toJSON: () => ({}),
+    });
+
+    fireEvent.focusIn(field);
+    expect(face).toHaveAttribute('data-mood', 'listening');
+    expect(getSnapshot().lookTarget).toEqual({ x: 200, y: 110 });
+
+    fireEvent.focusOut(field);
+    expect(face).toHaveAttribute('data-mood', 'idle');
+    expect(getSnapshot().lookTarget).toBeNull();
+  });
+});

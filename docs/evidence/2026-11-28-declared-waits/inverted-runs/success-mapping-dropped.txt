@@ -1,0 +1,46 @@
+=== INVERTED: success-mapping-dropped ===
+file: frontend/src/shell/Shell.tsx
+command: cd frontend && npx vitest run src/test/server-shell-signals.test.tsx
+exit: 1
+
+
+ RUN  v3.2.7 D:/20-projects/Personal Agents/.worktrees/030-4-declared-waits/frontend
+
+ ❯ src/test/server-shell-signals.test.tsx (6 tests | 1 failed) 71ms
+   ✓ the server shell maps page signals > shows working with the declared label and looks at the placeholder centre 31ms
+   × the server shell maps page signals > shows done for 1.6 seconds on a successful landing outcome, then idle 10ms
+     → expect(element).toHaveAttribute("data-mood", "done") // element.getAttribute("data-mood") === "done"
+
+Expected the element to have attribute:
+  data-mood="done"
+Received:
+  data-mood="idle"
+   ✓ the server shell maps page signals > holds blocked with the failure words until the outcome line leaves the document 9ms
+   ✓ the server shell maps page signals > turns a stuck wait into blocked with the watchdog note words until the note goes 9ms
+   ✓ the server shell maps page signals > listens to a focused input in main and ends on blur 6ms
+   ✓ the server shell maps page signals > listens to a focused textarea in main and ends on blur 5ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  00:20:07
+   Duration  1.24s (transform 85ms, setup 127ms, collect 186ms, tests 71ms, environment 553ms, prepare 145ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/test/server-shell-signals.test.tsx > the server shell maps page signals > shows done for 1.6 seconds on a successful landing outcome, then idle
+Error: expect(element).toHaveAttribute("data-mood", "done") // element.getAttribute("data-mood") === "done"
+
+Expected the element to have attribute:
+  data-mood="done"
+Received:
+  data-mood="idle"
+ ❯ src/test/server-shell-signals.test.tsx:55:18
+     53|       '<p class="page-status" role="status" data-outcome="success">You…
+     54|     );
+     55|     expect(face).toHaveAttribute('data-mood', 'done');
+       |                  ^
+     56|     expect(face).toHaveAttribute('title', `${AGENT_NAME}: Your deck is…
+     57|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯

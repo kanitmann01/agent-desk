@@ -1,0 +1,134 @@
+=== INVERTED: start-delay-removed ===
+file: src/nexuusbot/server/pages.py
+command: cd frontend && npx vitest run src/test/server-waits.test.ts
+exit: 1
+
+
+ RUN  v3.2.7 D:/20-projects/Personal Agents/.worktrees/030-4-declared-waits/frontend
+
+ ❯ src/test/server-waits.test.ts (5 tests | 4 failed) 34ms
+   × a declared server-form wait > starts at 100 ms with the button data-busy label 19ms
+     → expected [ { label: 'Button label...', …(1) } ] to deeply equal []
+   × a declared server-form wait > starts at 100 ms with the form data-busy label 5ms
+     → expected [ { label: 'Form label...', …(1) } ] to deeply equal []
+   × a declared server-form wait > starts at 100 ms with the wait label 2ms
+     → expected [ { label: 'Wait label...', …(1) } ] to deeply equal []
+   × a declared server-form wait > starts at 100 ms with the default label 3ms
+     → expected [ { label: 'Working...', …(1) } ] to deeply equal []
+   ✓ a declared server-form wait > ends at the watchdog timeout with the stuck note words 4ms
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 1 passed (5)
+   Start at  00:19:57
+   Duration  890ms (transform 27ms, setup 122ms, collect 14ms, tests 34ms, environment 462ms, prepare 91ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/test/server-waits.test.ts > a declared server-form wait > starts at 100 ms with the button data-busy label
+AssertionError: expected [ { label: 'Button label...', …(1) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "label": "Button label...",
++     "point": {
++       "x": 70,
++       "y": 50,
++     },
++   },
++ ]
+
+ ❯ src/test/server-waits.test.ts:97:20
+     95|
+     96|     vi.advanceTimersByTime(99);
+     97|     expect(starts).toEqual([]);
+       |                    ^
+     98|     expect(page.querySelector('[data-wait-ph]')).toBeNull();
+     99|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  src/test/server-waits.test.ts > a declared server-form wait > starts at 100 ms with the form data-busy label
+AssertionError: expected [ { label: 'Form label...', …(1) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "label": "Form label...",
++     "point": {
++       "x": 70,
++       "y": 50,
++     },
++   },
++ ]
+
+ ❯ src/test/server-waits.test.ts:97:20
+     95|
+     96|     vi.advanceTimersByTime(99);
+     97|     expect(starts).toEqual([]);
+       |                    ^
+     98|     expect(page.querySelector('[data-wait-ph]')).toBeNull();
+     99|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  src/test/server-waits.test.ts > a declared server-form wait > starts at 100 ms with the wait label
+AssertionError: expected [ { label: 'Wait label...', …(1) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "label": "Wait label...",
++     "point": {
++       "x": 70,
++       "y": 50,
++     },
++   },
++ ]
+
+ ❯ src/test/server-waits.test.ts:97:20
+     95|
+     96|     vi.advanceTimersByTime(99);
+     97|     expect(starts).toEqual([]);
+       |                    ^
+     98|     expect(page.querySelector('[data-wait-ph]')).toBeNull();
+     99|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  src/test/server-waits.test.ts > a declared server-form wait > starts at 100 ms with the default label
+AssertionError: expected [ { label: 'Working...', …(1) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "label": "Working...",
++     "point": {
++       "x": 70,
++       "y": 50,
++     },
++   },
++ ]
+
+ ❯ src/test/server-waits.test.ts:97:20
+     95|
+     96|     vi.advanceTimersByTime(99);
+     97|     expect(starts).toEqual([]);
+       |                    ^
+     98|     expect(page.querySelector('[data-wait-ph]')).toBeNull();
+     99|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
