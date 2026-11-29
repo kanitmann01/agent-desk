@@ -21,10 +21,13 @@ export function clock(at: Date): string {
  * A cell's header line: the tag as the cell's heading, an optional meta set to
  * its right, and the sample-data tag once the cell is showing sample data.
  */
-export function CellHead({ tag, sample = false, meta, id, label }: {
+export function CellHead({ tag, sample = false, meta, action, id, label }: {
   tag: string;
   sample?: boolean;
   meta?: ReactNode;
+  // A small control at the head's right edge (the sales head's Change
+  // workbook), beside the meta instead of inside it.
+  action?: ReactNode;
   id?: string;
   // The layout's custom title, when the reader renamed the card. The
   // fixed kind tag stays beside it.
@@ -35,6 +38,7 @@ export function CellHead({ tag, sample = false, meta, id, label }: {
       <h2 className="tag" id={id} title={tag}>{tag}</h2>
       {label ? <span className="cell-title cell-name">{label}</span> : null}
       {meta != null ? <span className="cell-meta">{meta}</span> : null}
+      {action != null ? action : null}
       {sample ? <span className="sample-tag">SAMPLE DATA</span> : null}
     </header>
   );
