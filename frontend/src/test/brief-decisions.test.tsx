@@ -2,6 +2,7 @@
 // cell over, setup rows hold it before anything is saved, and a desk that
 // is set up says so plainly instead of inventing a row.
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Brief from '../dashboard/Brief';
 import type { DashboardData, PluginCard, Recommendation } from '../types';
@@ -156,6 +157,33 @@ describe('the Decisions cell', () => {
     expect(screen.getByText('Nothing needs a decision.')).toBeInTheDocument();
     expect(screen.queryByText('Connect a workbook')).not.toBeInTheDocument();
     expect(screen.queryByText('Connect your calendar')).not.toBeInTheDocument();
+  });
+});
+
+describe('the Brief workbook status', () => {
+  it('keeps Retest on the pipeline after the first snapshot', async () => {
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL) => Response.json({}));
+    vi.stubGlobal('fetch', fetchMock);
+    const onRefetch = vi.fn(NOOP_REFETCH);
+    const user = userEvent.setup();
+    render(
+      <Brief
+        data={{
+          ...BASE,
+          sales: {
+            enabled: true,
+            mode: 'live',
+            status: { configured: true, state: 'first' },
+          },
+        }}
+        onRefetch={onRefetch}
+        onExpired={NOOP_EXPIRED}
+      />,
+    );
+    expect(screen.getByText('First snapshot taken. The 24-hour change starts at the next read.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retest' }));
+    expect(fetchMock.mock.calls.some(([url]) => String(url) === '/sources/excel-watch/retest')).toBe(true);
+    expect(onRefetch).toHaveBeenCalled();
   });
 });
 

@@ -112,6 +112,9 @@ describe('the Get started strip (R24)', () => {
     expect(within(strip).getByRole('link', { name: 'Add' })).toHaveAttribute('href', '/settings#ai');
     expect(within(strip).getByRole('button', { name: 'Open' })).toBeInTheDocument();
     expect(within(strip).getByRole('link', { name: 'Connect' })).toHaveAttribute('href', '/walkthrough/calendar');
+    expect(screen.getAllByRole('button', { name: 'Open' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Connect a workbook' })).toBeNull();
+    expect(screen.queryByLabelText('Workbook path')).toBeNull();
     // The strip holds no primary: the question bar keeps the one solid action.
     expect(strip.querySelector('.btn-primary')).toBeNull();
   });
