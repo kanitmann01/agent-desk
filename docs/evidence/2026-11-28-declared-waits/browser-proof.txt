@@ -1,0 +1,59 @@
+taking render lock
+booting isolated desk
+launching browser
+driving worksheet form
+opening authenticated agents page
+agents page ready
+pressing worksheet Run
+mock endpoint: 605-char prompt -> 98-char reply
+{
+  "browser": "159.0.8154.6",
+  "viewport": {
+    "width": 1280,
+    "height": 900
+  },
+  "mock_delay_ms": 4000,
+  "navigation_paused_for_photograph": true,
+  "working": {
+    "mood": "working",
+    "title": "Nexuus Bot: Running...",
+    "hidden": true
+  },
+  "done": {
+    "mood": "done",
+    "title": "Nexuus Bot: Ran Worksheet brief. Its receipt is at the top of the run history.",
+    "hidden": true
+  },
+  "success_outcome": "Ran Worksheet brief. Its receipt is at the top of the run history.",
+  "blocked": {
+    "mood": "blocked",
+    "title": "Nexuus Bot: Type a brief first: the box was empty, so nothing was run.",
+    "hidden": true
+  },
+  "failure_outcome": "Type a brief first: the box was empty, so nothing was run.",
+  "photographs": [
+    "worksheet-working.png",
+    "worksheet-done.png",
+    "worksheet-refused-blocked.png"
+  ],
+  "external_requests": [],
+  "result": "PASS",
+  "base_head": "ffc9e0b9aeca58edb62de1a62af97b9932694bda",
+  "source_state": "working tree with ticket 030-4 changes",
+  "source_sha256": {
+    "frontend/src/shell/Shell.tsx": "c32289fc1327965f76a4acf041c9c84ae9903f601c6d453874957e46973e10db",
+    "frontend/src/shell/island.tsx": "a4ad6b0303fa2c6652d25c9c4769a570f687ad001edfda8835c556ff9deb9072",
+    "src/nexuusbot/server/pages.py": "5a91406d88bea7eb97396f724b8dfcafbe3a819e21f9adc118f61e53d64d9b2e",
+    "src/nexuusbot/server/memory_view.py": "a83f5b129c6e05c67fef630ad2054f9da7c01c5a7bedfdd28e6700008310b27c",
+    "src/nexuusbot/server/static/spa/assets/server-shell.js": "1fd6c142a9311ce32b63ad23c4c01532c59214f75c5b4da23b16b76b9e4dd20e"
+  },
+  "isolation": {
+    "data_folder": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-declared-waits-qqt7vgz5\\data",
+    "keychain": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-declared-waits-qqt7vgz5\\keychain.json",
+    "model_base": "http://127.0.0.1:62760/v1",
+    "real_desk_read": false,
+    "real_keychain_read": false,
+    "real_model_key_read": false
+  }
+}
+BROWSER PROOF PASS

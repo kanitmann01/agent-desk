@@ -10,7 +10,9 @@
 import { useEffect, useState } from 'react';
 import { getJson } from '../api';
 import FaceSlot from '../face/FaceSlot';
+import { useFaceActions } from '../face/FaceProvider';
 import { AGENT_INITIALS, AGENT_NAME } from '../face/name';
+import type { FacePoint } from '../face/store';
 import ThemePicker from '../theme/ThemePicker';
 import type { DashboardData } from '../types';
 import { isCurrentPath, RAIL_ENTRIES } from './navigation';
@@ -21,6 +23,8 @@ interface ShellProps {
   inboxWaiting?: number;
   /** The current path, which drives the current-page rule and the phone bar's section name. */
   active?: string;
+  /** Server pages announce their waits and outcomes through document events. */
+  serverPage?: boolean;
 }
 
 interface RailEntriesProps {
@@ -59,6 +63,143 @@ const RAIL_KEY = 'agentdesk.railCollapsed';
 // that already polls the same payload passes its value down instead, so
 // the Dashboard keeps one poll.
 const POLL_MS = 8000;
+
+const PAGE_WAIT_ID = 'server-page-wait';
+const PAGE_OUTCOME_ID = 'server-page-outcome';
+const PAGE_LISTENING_ID = 'server-page-listening';
+
+interface WaitStartDetail {
+  label: string;
+  point: FacePoint;
+}
+
+/** The viewport centre a face looks toward. */
+function centre(element: Element): FacePoint {
+  const rect = element.getBoundingClientRect();
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+}
+
+/** Text entry in the main region is the server page's listening signal. */
+function isTextField(target: EventTarget | null): target is HTMLInputElement | HTMLTextAreaElement {
+  return target instanceof HTMLTextAreaElement || (
+    target instanceof HTMLInputElement
+    && ['text', 'search', 'email', 'url', 'tel', 'password'].includes(target.type)
+  );
+}
+
+/** Map the page script's public wait events, outcomes and focus to the face. */
+function useServerPageSignals(enabled: boolean): void {
+  const actions = useFaceActions();
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let lookOwner: 'wait' | 'listening' | null = null;
+    let focusedField: HTMLInputElement | HTMLTextAreaElement | null = null;
+    let failureShown = false;
+
+    /** A visible declared wait becomes the face's current request. */
+    const onStart = (event: Event) => {
+      const { label, point } = (event as CustomEvent<WaitStartDetail>).detail;
+      actions.setActivity({
+        id: PAGE_WAIT_ID,
+        mood: 'working',
+        label,
+        source: 'request',
+        scope: 'global',
+      });
+      actions.setLookTarget(point);
+      lookOwner = 'wait';
+    };
+    /** A watchdog end holds the note as a visible failure. */
+    const onEnd = (event: Event) => {
+      const { label } = (event as CustomEvent<{ label: string }>).detail;
+      actions.removeActivity(PAGE_WAIT_ID);
+      actions.setActivity({
+        id: PAGE_OUTCOME_ID,
+        mood: 'blocked',
+        label,
+        source: 'request',
+        scope: 'global',
+      });
+      failureShown = true;
+      if (lookOwner === 'wait') {
+        actions.setLookTarget(null);
+        lookOwner = null;
+      }
+    };
+    /** Keep the failure activity tied to the line the reader can see. */
+    const syncFailure = () => {
+      const line = [...document.querySelectorAll<HTMLElement>(
+        '[data-outcome="failure"]',
+      )].find((candidate) => candidate.isConnected && !candidate.hidden);
+      if (line) {
+        actions.setActivity({
+          id: PAGE_OUTCOME_ID,
+          mood: 'blocked',
+          label: line.textContent?.trim(),
+          source: 'request',
+          scope: 'global',
+        });
+        failureShown = true;
+      } else if (failureShown) {
+        actions.removeActivity(PAGE_OUTCOME_ID);
+        failureShown = false;
+      }
+    };
+    /** Text entry in main listens and looks toward the active field. */
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      const main = document.getElementById('main');
+      if (!isTextField(target) || !main?.contains(target)) return;
+      focusedField = target;
+      actions.setActivity({
+        id: PAGE_LISTENING_ID,
+        mood: 'listening',
+        scope: 'global',
+      });
+      actions.setLookTarget(centre(target));
+      lookOwner = 'listening';
+    };
+    /** Leaving that field ends only the listening activity it started. */
+    const onFocusOut = (event: FocusEvent) => {
+      if (event.target !== focusedField) return;
+      focusedField = null;
+      actions.removeActivity(PAGE_LISTENING_ID);
+      if (lookOwner === 'listening') {
+        actions.setLookTarget(null);
+        lookOwner = null;
+      }
+    };
+
+    const success = document.querySelector<HTMLElement>(
+      '.page-status[data-outcome="success"]',
+    );
+    if (success) actions.notifyDone(success.textContent?.trim());
+    syncFailure();
+    const observer = new MutationObserver(syncFailure);
+    observer.observe(document.getElementById('main') ?? document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['data-outcome', 'hidden'],
+    });
+    document.addEventListener('nexuusbot:wait-start', onStart);
+    document.addEventListener('nexuusbot:wait-end', onEnd);
+    document.addEventListener('focusin', onFocusIn, true);
+    document.addEventListener('focusout', onFocusOut, true);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('nexuusbot:wait-start', onStart);
+      document.removeEventListener('nexuusbot:wait-end', onEnd);
+      document.removeEventListener('focusin', onFocusIn, true);
+      document.removeEventListener('focusout', onFocusOut, true);
+      actions.removeActivity(PAGE_WAIT_ID);
+      actions.removeActivity(PAGE_OUTCOME_ID);
+      actions.removeActivity(PAGE_LISTENING_ID);
+      if (lookOwner) actions.setLookTarget(null);
+    };
+  }, [actions, enabled]);
+}
 
 /** The persisted rail collapse state, false when storage is unavailable. */
 function storedCollapsed(): boolean {
@@ -117,7 +258,8 @@ function useInboxWaiting(hostCount: number | undefined): number {
   * count behind the badge, read from the dashboard payload when no host
   * passes it down.
   */
-export default function Shell({ inboxWaiting, active = '/' }: ShellProps) {
+export default function Shell({ inboxWaiting, active = '/', serverPage = false }: ShellProps) {
+  useServerPageSignals(serverPage);
   const waiting = useInboxWaiting(inboxWaiting);
   const [collapsed, setCollapsed] = useState(storedCollapsed);
   const [menuOpen, setMenuOpen] = useState(false);

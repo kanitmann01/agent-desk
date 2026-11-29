@@ -524,9 +524,10 @@ def render_memory_page(
         return page_shell("Memory", "/memory", content, version, inbox_count=inbox_count)
     if notice:
         kind = "alert" if notice_kind == "alert" else "status"
+        outcome = "failure" if kind == "alert" else "success"
         notice_row = (
-            f'<p class="page-status" id="memory-notice" role="{kind}">'
-            f"{html.escape(notice)}</p>\n"
+            f'<p class="page-status" id="memory-notice" role="{kind}" '
+            f'data-outcome="{outcome}">{html.escape(notice)}</p>\n'
         )
     else:
         notice_row = ""

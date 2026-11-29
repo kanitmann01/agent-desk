@@ -1,0 +1,13 @@
+Nexuus Bot local CI  (data dir: C:\Users\mannk\AppData\Local\Temp\agentdesk-ci-hi7xvajd)
+checkout: D:\20-projects\Personal Agents\.worktrees\030-4-declared-waits
+------------------------------------------------------------------------
+PASS  py-grammar          1.0s  499 files parse under 3.10
+FAIL  pytest            115.9s  parallel -n 8: 1 failed, 4199 passed, 4 skipped, 13 warnings in 113.51s (0:01:53) | FAILED tests/test_docstring_gate.py::test_gate_passes_on_this_tree - Assertio...
+PASS  frontend-check      3.6s  tsc --noEmit clean
+PASS  frontend-tests      9.1s  [2m      Tests [22m [1m[32m735 passed[39m[22m[90m (735)[39m
+PASS  licenses            0.3s  sbom, license gate and notices all clean
+PASS  registry-ci         0.2s  REGISTRY-CI PASS
+PASS  brand-leak          0.1s  BRAND-LEAK PASS (2 pack(s), 0 hash(es))
+------------------------------------------------------------------------
+6/7 gates passed in 130s
+FAILED gates: pytest

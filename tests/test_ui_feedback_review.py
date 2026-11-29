@@ -98,7 +98,7 @@ def test_a_crafted_notice_kind_cannot_inject_markup(booted):
     page = _get(booted, "/inbox?notice=hello&notice_kind=" + quote(kind))
     assert "<img" not in page
     assert "onerror" not in page
-    assert '<p class="page-status" role="status">hello</p>' in page
+    assert '<p class="page-status" role="status" data-outcome="success">hello</p>' in page
 
 
 def test_a_notice_longer_than_the_cap_is_cut(booted):
@@ -109,12 +109,24 @@ def test_a_notice_longer_than_the_cap_is_cut(booted):
 
 def test_an_alert_notice_keeps_the_alert_role(booted):
     page = _get(booted, "/inbox?notice=Nope&notice_kind=alert")
-    assert '<p class="page-status" role="alert">Nope</p>' in page
+    assert '<p class="page-status" role="alert" data-outcome="failure">Nope</p>' in page
+
+
+@pytest.mark.parametrize(("kind", "role", "outcome"), (
+    ("status", "status", "success"),
+    ("alert", "alert", "failure"),
+))
+def test_a_landing_outcome_line_names_its_outcome(booted, kind, role, outcome):
+    page = _get(booted, f"/inbox?notice=Finished&notice_kind={kind}")
+    assert (
+        f'<p class="page-status" role="{role}" data-outcome="{outcome}">'
+        'Finished</p>'
+    ) in page
 
 
 def test_an_unknown_notice_kind_is_a_plain_status(booted):
     page = _get(booted, "/inbox?notice=Fine&notice_kind=sword")
-    assert '<p class="page-status" role="status">Fine</p>' in page
+    assert '<p class="page-status" role="status" data-outcome="success">Fine</p>' in page
 
 
 # -- S2: every data-setting control is a form that posts ------------------
@@ -220,8 +232,11 @@ def test_a_stuck_form_unlocks_after_the_watchdog_limit():
     unlock = _js_block(source, "function unlockStuckForm(form) {")
     assert "cancelFormBusy(form)" in unlock
     assert "removeWaitPlaceholder(" in unlock
-    assert "taking too long" in unlock
-    assert "still running" in unlock
+    assert "showStuckNote()" in unlock
+    stuck = _js_block(source, "function showStuckNote() {")
+    assert "showNote(STUCK_NOTE)" in stuck
+    assert "announceWaitEnd(STUCK_NOTE)" in stuck
+    assert "taking too long" in source and "still running" in source
     rest = _js_block(source, "function cancelFormBusy(form) {")
     assert "clearTimeout(form._busyWatchdog)" in rest
     assert "form._busyWatchdog = null" in rest
@@ -259,8 +274,8 @@ def test_a_stuck_click_control_unlocks_after_the_watchdog_limit():
     unlock = _js_block(source, "function unlockStuckControl(btn) {")
     assert "setButtonBusy(btn, false)" in unlock
     assert "removeWaitPlaceholder(" in unlock
-    assert "taking too long" in unlock
-    assert "still running" in unlock
+    assert "showStuckNote()" in unlock
+    assert "taking too long" in source and "still running" in source
 
 
 # -- R4: a notice is said once, not again after a reload ------------------
