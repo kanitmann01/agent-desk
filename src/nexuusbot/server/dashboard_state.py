@@ -131,6 +131,8 @@ class DashboardState:
     custom_titles: dict[str, str]
     desk_check: dict
     agent_loop: dict
+    digest: dict
+    ledger_state: dict
     recommendations: tuple[dict, ...]
     decks: tuple[dict, ...]
     update: dict
@@ -176,6 +178,8 @@ class DashboardState:
             "deskCheck": dict(self.desk_check),
             "decks": [dict(row) for row in self.decks],
             "agentLoop": dict(self.agent_loop),
+            "digest": dict(self.digest),
+            "ledger": dict(self.ledger_state),
             "recommendations": [dict(item) for item in self.recommendations],
             "update": dict(self.update),
             "skills": [
@@ -370,8 +374,10 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
         desk_check = {"attention": 0, "top": None}
 
     # The agent loop's summary is one more read of the same shape: when it
-    # last ran a pass, when the next one is due, and whether it is on. A
-    # loop that cannot answer must not break the dashboard either.
+    # last ran a pass, when the next one is due, whether it is on, and
+    # whether a pass is running right now (the face's background-pass
+    # activity reads that flag; ticket 035-16). A loop that cannot answer
+    # must not break the dashboard either.
     try:
         loop = getattr(server, "agent_loop", None)
         full = loop.status() if loop is not None else {}
@@ -379,9 +385,38 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
             "lastRunTs": full.get("lastRunTs"),
             "nextRunTs": full.get("nextRunTs"),
             "enabled": bool(full.get("enabled", False)),
+            "running": bool(full.get("running", False)),
         }
     except Exception:  # noqa: BLE001 - the loop never breaks the dashboard
-        agent_loop = {"lastRunTs": None, "nextRunTs": None, "enabled": False}
+        agent_loop = {"lastRunTs": None, "nextRunTs": None, "enabled": False,
+                      "running": False}
+
+    # The pass digest's freshness (ticket 035-16): when the digest step
+    # last wrote its daily summary, so a tile can prefer it over the
+    # calendar-only view. A desk with no digest yet answers the honest
+    # absence, and a broken store never breaks the dashboard.
+    digest = {"ts": None, "day": None}
+    try:
+        digests = getattr(server, "digests", None)
+        latest_digest = digests.latest() if digests is not None else None
+        if latest_digest is not None:
+            digest = {"ts": latest_digest["ts"], "day": latest_digest["day"]}
+    except Exception:  # noqa: BLE001 - the digest never breaks the dashboard
+        digest = {"ts": None, "day": None}
+
+    # The ledger's change count (ticket 035-16): how many recorded desk
+    # changes the What changed card and its count line describe, with the
+    # newest entry's time so a surface can say "since your last look".
+    ledger_state = {"count": 0, "latestTs": None}
+    try:
+        ledger_store = getattr(server, "ledger", None)
+        ledger_entries = (ledger_store.entries(limit=200)
+                          if ledger_store is not None else [])
+        if ledger_entries:
+            ledger_state = {"count": len(ledger_entries),
+                            "latestTs": ledger_entries[0].ts}
+    except Exception:  # noqa: BLE001 - the ledger never breaks the dashboard
+        ledger_state = {"count": 0, "latestTs": None}
 
     # Recommendations are an enrichment of the same payload: a desk without a
     # builder (or a broken one) still renders every other decision.
@@ -433,6 +468,8 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
         custom_titles=custom_titles,
         desk_check=desk_check,
         agent_loop=agent_loop,
+        digest=digest,
+        ledger_state=ledger_state,
         recommendations=recommendations,
         decks=decks,
         update=update_state,

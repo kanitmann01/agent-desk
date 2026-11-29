@@ -271,8 +271,10 @@ from nexuusbot.server.core import (
     plain_preview,
 )
 from nexuusbot.agentloop import AgentLoop, LoopContext, Step, register_step
+from nexuusbot.agentloop.digest import DigestStore
 from nexuusbot.agentloop.loop import (
     STEP_ORDER_CURATOR,
+    STEP_ORDER_DIGEST,
     STEP_ORDER_ENGINE,
     STEP_ORDER_LEARN_TOPICS,
     STEP_ORDER_PROFILE_REVIEW,
@@ -997,6 +999,11 @@ class NexuusBotServer(ThreadingHTTPServer):
         # "Previous conversation" chat. None means no audit store, and
         # the assistant page keeps its ask box but no chats.
         self.chats = ChatStore(audit_conn) if audit_conn is not None else None
+        # The pass digest store (ticket 035-16): one row, the latest
+        # daily summary, riding the same audit connection. None means no
+        # audit store, and the digest step writes nothing.
+        self.digests = (DigestStore(audit_conn)
+                        if audit_conn is not None else None)
         self.ledger = ledger
         env_endpoint, _key, env_model = env_config()
         self.llm_endpoint = llm_endpoint if llm_endpoint is not None else env_endpoint
@@ -3464,11 +3471,26 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         if active is not None and self.server.audit_conn is not None:  # type: ignore[attr-defined]
             turns = threadlog.turns(self.server.audit_conn,
                                     chat=active)  # type: ignore[attr-defined]
+        # The desk's own activity (ticket 035-16): the waiting suggestion
+        # cards (at most three; accept and dismiss stay in the inbox), the
+        # latest digest line, and the honest engine-absence sentence.
+        inbox = getattr(self.server, "inbox", None)
+        suggestions: list[dict] = []
+        if inbox is not None:
+            self._maybe_briefs()
+            self._evaluate_inbox(inbox)
+            suggestions = [
+                {"id": card.id, "title": card.title, "origin": card.origin}
+                for card in inbox.waiting()[:ASSISTANT_SUGGESTION_COUNT]
+            ]
+        digests = getattr(self.server, "digests", None)
+        latest_digest = digests.latest() if digests is not None else None
         page = render_assistant_page(
             turns, nexuusbot.__version__, inbox_count=self._inbox_waiting_count(),
             ai_connected=_server_resolution(self.server, "assistant") is not None,
             notice=notice, notice_kind=notice_kind, question=question,
-            chats=rows, active_chat=active)
+            chats=rows, active_chat=active, suggestions=suggestions,
+            digest=latest_digest, engine_installed=bool(engine_available()))
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def _send_agents_page(self, notice: str = "", notice_kind: str = "status",
@@ -9787,6 +9809,146 @@ register_step(Step(name="recommend", order=STEP_ORDER_RECOMMEND,
                    enabled=_recommend_enabled, run=_run_recommend))
 register_step(Step(name="rank", order=STEP_ORDER_RANK,
                    enabled=rank_enabled, run=rank_step))
+
+
+# -- the digest step (ticket 035-16) -----------------------------------------
+#
+# One daily summary of what a pass already knows, built deterministically:
+# the pass's step notes, the inbox's waiting count, the ledger entries
+# recorded since the last digest, and the calendar's next meetings. No
+# model call, one row in the digest store; a rerun the same day replaces
+# the row. This is the summary the Digest tile can prefer over its
+# calendar-only view and the assistant page shows above the thread.
+
+DIGEST_MAX_CHANGES_NAMED = 3
+DIGEST_MAX_MEETINGS = 3
+
+# The waiting suggestion cards the assistant page surfaces (ticket
+# 035-16): two to three, capped here so the page and the inbox agree on
+# how much waiting work leads the page.
+ASSISTANT_SUGGESTION_COUNT = 3
+
+
+def _digest_enabled(settings) -> bool:
+    """The digest step runs whenever the loop runs: the summary is free
+    (no model call) and its store holds one row."""
+    return True
+
+
+def _digest_pass_line(server) -> str:
+    """The last pass's step notes as one sentence, or "" before a pass."""
+    loop = getattr(server, "agent_loop", None)
+    if loop is None:
+        return ""
+    try:
+        steps = [row for row in (loop.status().get("lastSteps") or [])
+                 if row.get("name") != "digest"]
+    except Exception:  # noqa: BLE001 - a broken status never breaks the digest
+        return ""
+    if not steps:
+        return ""
+    notes = ", ".join(
+        f"{row['name']} {'ok' if row.get('ok', True) else 'failed'}"
+        for row in steps)
+    return f"Pass: {notes}."
+
+
+def _digest_inbox_count(server) -> int:
+    """The waiting count the rail and every other surface show."""
+    inbox = getattr(server, "inbox", None)
+    if inbox is None:
+        return 0
+    try:
+        return len(inbox.waiting())
+    except Exception:  # noqa: BLE001 - an unreadable inbox counts as zero
+        return 0
+
+
+def _digest_changes_line(server, since_ts: float) -> tuple[str, int]:
+    """The ledger changes recorded since the last digest, newest first,
+    as the count sentence plus up to three named actions."""
+    ledger = getattr(server, "ledger", None)
+    if ledger is None:
+        return "Changes since the last digest: none.", 0
+    try:
+        entries = [entry for entry in ledger.entries(limit=200)
+                   if entry.ts > since_ts]
+    except Exception:  # noqa: BLE001 - an unreadable ledger counts as none
+        return "Changes since the last digest: none.", 0
+    if not entries:
+        return "Changes since the last digest: none.", 0
+    named: list[str] = []
+    for entry in entries:
+        if entry.action not in named:
+            named.append(entry.action)
+        if len(named) >= DIGEST_MAX_CHANGES_NAMED:
+            break
+    return (f"Changes since the last digest: {len(entries)}"
+            f" ({', '.join(named)})."), len(entries)
+
+
+def _digest_meetings_line(server, now) -> str:
+    """The next meetings from the calendar's no-model day view, or ""
+    with nothing upcoming."""
+    calendar = getattr(server, "calendar", None)
+    if calendar is None:
+        return ""
+    try:
+        upcoming = (calendar.day_view().get("upcoming") or [])[:DIGEST_MAX_MEETINGS]
+    except Exception:  # noqa: BLE001 - an unreadable calendar is no line
+        return ""
+    if not upcoming:
+        return ""
+    today = now.date()
+    parts = []
+    for item in upcoming:
+        try:
+            start = datetime.fromisoformat(str(item.get("time", "")))
+        except ValueError:
+            continue
+        stamp = start.strftime("%H:%M")
+        if start.date() != today:
+            stamp = start.strftime("%a %H:%M")
+        title = str(item.get("title") or "").strip()
+        if title:
+            parts.append(f"{stamp} {title}")
+    if not parts:
+        return ""
+    return f"Next up: {'; '.join(parts)}."
+
+
+def digest_step_run(ctx) -> dict:
+    """One daily digest from what the pass already knows (ticket 035-16).
+
+    Deterministic text, no model call, in the pass's declared order
+    after rank: what the steps reported, the inbox count, the ledger
+    changes since the last digest, the meetings ahead. One row; a rerun
+    the same day replaces it. A desk without the digest store writes
+    nothing and says so.
+    """
+    store = getattr(ctx.server, "digests", None)
+    if store is None:
+        return {"wrote": 0}
+    day = ctx.now.date().isoformat()
+    previous = store.latest()
+    since_ts = previous["ts"] if previous else 0.0
+    lines = [f"Desk digest for {day}."]
+    pass_line = _digest_pass_line(ctx.server)
+    if pass_line:
+        lines.append(pass_line)
+    waiting = _digest_inbox_count(ctx.server)
+    lines.append(f"Inbox: {waiting} waiting.")
+    changes_line, changes = _digest_changes_line(ctx.server, since_ts)
+    lines.append(changes_line)
+    meetings_line = _digest_meetings_line(ctx.server, ctx.now)
+    if meetings_line:
+        lines.append(meetings_line)
+    store.save(day, " ".join(lines))
+    return {"wrote": 1, "inbox": waiting, "changes": changes}
+
+
+register_step(Step(name="digest", order=STEP_ORDER_DIGEST,
+                   enabled=_digest_enabled, run=digest_step_run))
 
 # Ticket 08's learned topics and ticket 09's profile review follow, then
 # ticket 10's skills and curator steps. The bodies of the last two stay in

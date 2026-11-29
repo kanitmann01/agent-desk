@@ -27,6 +27,7 @@ import SkillsCard from './SkillsCard';
 import CustomizeCell, { type CustomizePending } from './CustomizeCell';
 import Brief from './Brief';
 import DecksCell from './DecksCell';
+import WhatChanged from './WhatChanged';
 import CommandBar from '../components/CommandBar';
 import Button from '../components/Button';
 import { PhaseText, useAnnouncement, usePhase } from '../components/feedback';
@@ -129,6 +130,16 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
     mood: 'blocked',
     label: 'The desk could not be reached',
     active: Boolean(pollNote),
+  });
+  // A background pass running right now (ticket 035-16): the payload's
+  // running flag, the face's pass source, so the desk visibly works
+  // where the owner looks. The machinery is the store's own; this is
+  // the report that was missing.
+  useFaceActivity({
+    mood: 'working',
+    source: 'pass',
+    label: 'Desk check running',
+    active: Boolean(data.agentLoop?.running),
   });
 
   // Customize mode: the full layout (hidden cards included) lives here,
@@ -781,6 +792,11 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
               onRunSkill={(id) => void runSkill(id)}
             />
             <DecksCell decks={data.decks ?? []} />
+            <WhatChanged
+              onRefetch={onRefetch}
+              onExpired={onExpired}
+              count={data.ledger?.count}
+            />
             {answer || answerPending.shown || answerError ? (
               <section className="brief-answer" aria-label="Research answer">
                 <h2>{layoutTitle('research') ?? 'Research'}</h2>

@@ -372,3 +372,89 @@ def test_a_new_chat_titles_itself_from_the_first_message_prefix(booted, auth):
     page = booted.request(
         "GET", "/assistant?chat=" + str(chat), auth)[2].decode("utf-8")
     assert "What about the Berlin office renewal?" in page
+
+
+# -- the page shows the desk's own activity (ticket 035-16) -----------------
+
+
+def assistant_page(booted, auth) -> str:
+    status, _headers, body = booted.request("GET", "/assistant", auth)
+    assert status == 200, body
+    return body.decode("utf-8")
+
+
+def test_the_page_shows_up_to_three_waiting_suggestions_linking_to_the_inbox(
+        booted, auth):
+    """Red first (035-16): the waiting suggestion cards surface on the
+    assistant page, capped at three, each a link into the inbox where
+    accept and dismiss live."""
+    from nexuusbot.inbox.core import KIND_SUGGESTION
+
+    for index in range(4):
+        booted.server.inbox.add(KIND_SUGGESTION, "The desk noticed",
+                                f"Suggestion {index}")
+    page = assistant_page(booted, auth)
+    # The slice between the suggestions block and the thread: the rail's
+    # own Inbox link must not count toward the cap.
+    block = (page.split('id="assistant-suggestions"', 1)[1]
+                 .split('id="assistant-thread"', 1)[0])
+    assert block.count('href="/inbox"') == 3
+    assert "Suggestion 0" in block
+    assert "Suggestion 2" in block
+    assert "Suggestion 3" not in block
+
+
+def test_the_page_without_waiting_suggestions_says_so(booted, auth):
+    page = assistant_page(booted, auth)
+    assert 'id="assistant-suggestions"' not in page
+
+
+def test_the_page_shows_the_latest_digest_line(booted, auth):
+    """Red first (035-16): the latest digest line sits above the thread,
+    so the desk's own summary shows where the owner looks."""
+    from nexuusbot.server.app import digest_step_run
+
+    digest_step_run(_digest_context(booted))
+    page = assistant_page(booted, auth)
+    assert "Desk digest" in page
+    assert "Inbox: 0 waiting." in page
+    # Above the thread: the digest line precedes the conversation.
+    assert (page.index('id="assistant-digest"')
+            < page.index('id="assistant-thread"'))
+
+
+def test_the_page_without_a_digest_has_no_digest_line(booted, auth):
+    page = assistant_page(booted, auth)
+    assert 'id="assistant-digest"' not in page
+
+
+def test_the_page_says_the_learning_engine_is_not_installed_when_it_is_not(
+        booted, auth):
+    """Red first (035-16): on a desk without the side-car, one plain
+    sentence says the fixed checks are what run."""
+    from nexuusbot.engine import available as engine_available
+
+    if engine_available():
+        pytest.skip("the side-car is installed on this machine")
+    page = assistant_page(booted, auth)
+    assert "learning engine is not installed" in page
+
+
+def test_the_page_drops_the_engine_sentence_when_the_side_car_serves(
+        booted, auth, monkeypatch):
+    import nexuusbot.server.app as server_app
+
+    monkeypatch.setattr(server_app, "engine_available", lambda: True)
+    page = assistant_page(booted, auth)
+    assert "learning engine is not installed" not in page
+
+
+def _digest_context(booted):
+    """A pass context for the digest step, bound to this boot."""
+    from datetime import datetime
+
+    from nexuusbot.agentloop.loop import LoopContext
+
+    return LoopContext(server=booted.server, ledger=booted.server.ledger,
+                       settings=booted.server.settings,
+                       now=datetime.now().astimezone())
