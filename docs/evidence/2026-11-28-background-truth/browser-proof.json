@@ -1,0 +1,71 @@
+{
+  "browser": "159.0.8154.6",
+  "viewport": {
+    "width": 1280,
+    "height": 900
+  },
+  "page": "/agents (server-rendered)",
+  "pass_stand_in_step": "slow",
+  "status_while_running": {
+    "enabled": true,
+    "intervalMinutes": 60,
+    "lastRunTs": null,
+    "nextRunTs": 1795941220.631201,
+    "running": true,
+    "currentStep": "slow",
+    "lastOk": null,
+    "lastSteps": []
+  },
+  "working": {
+    "mood": "working",
+    "title": "Nexuus Bot: Working on slow"
+  },
+  "status_after_loop_off": {
+    "enabled": false,
+    "intervalMinutes": 0,
+    "lastRunTs": 1795937620.34062,
+    "nextRunTs": null,
+    "running": false,
+    "currentStep": null,
+    "lastOk": true,
+    "lastSteps": [
+      {
+        "name": "slow",
+        "ok": true,
+        "ms": 445,
+        "note": "ok True",
+        "detail": {
+          "ok": true
+        }
+      }
+    ]
+  },
+  "idle": {
+    "mood": "idle",
+    "title": "Nexuus Bot"
+  },
+  "idle_after_one_quiet_tick_ms": 2500,
+  "console_errors": [],
+  "external_requests": [],
+  "photograph": "server-page-working.png",
+  "face_photograph": "server-page-working-face.png",
+  "result": "PASS",
+  "base_head": "6ed13721ff971fe570cf2e44a23051cdbb49dff6",
+  "source_state": "working tree with ticket 030-6 changes",
+  "source_sha256": {
+    "frontend/src/shell/Shell.tsx": "e84e1dded4f0e94292fc7e7de3d076612f547e898a16b166316aa57418ac328d",
+    "frontend/src/dashboard/Dashboard.tsx": "51946a920b58db7b40c21cce85be2516a0aa411de5118257124b42a793ba9917",
+    "frontend/src/App.tsx": "e1cd4a8574c82dffe1172264f5f95e648ede82013d2a4f39956db51caf07a3ff",
+    "src/nexuusbot/agentloop/loop.py": "7b09570335fd0075c2d5104e37bbdb32d3f67f4fa76386c5f588c80beb2cf14e",
+    "src/nexuusbot/server/static/spa/assets/server-shell.js": "0ef4da685293ff96b892df3f4e0e146b05e5444e695c4cf8ee058fbc0c097860"
+  },
+  "isolation": {
+    "data_folder": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-background-truth-umi8tpq0\\data",
+    "keychain": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-background-truth-umi8tpq0\\keychain.json",
+    "model_base": "http://127.0.0.1:49437/v1",
+    "real_desk_read": false,
+    "real_keychain_read": false,
+    "real_model_key_read": false
+  },
+  "attempts": 1
+}

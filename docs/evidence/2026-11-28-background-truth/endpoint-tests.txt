@@ -1,0 +1,5 @@
+=== endpoint tests: GET /api/agent-loop ===
+command: python -m pytest tests/test_server_agentloop_api.py -q
+................                                                         [100%]
+16 passed in 9.36s
+exit: 0

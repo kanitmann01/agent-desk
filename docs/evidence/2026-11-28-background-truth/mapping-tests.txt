@@ -1,0 +1,15 @@
+=== mapping and polling tests (fake timers) ===
+command: cd frontend && npx vitest run src/test/shell-background.test.tsx src/test/dashboard-poll.test.tsx
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mD:/20-projects/Personal Agents/.worktrees/030-6-background/frontend[39m
+
+ [32m✓[39m src/test/shell-background.test.tsx [2m([22m[2m12 tests[22m[2m)[22m[33m 725[2mms[22m[39m
+   [33m[2m✓[22m[39m the Dashboard host[2m > [22madds no request: it reads the payload it is passed [33m 493[2mms[22m[39m
+ [32m✓[39m src/test/dashboard-poll.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[32m 287[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m17 passed[39m[22m[90m (17)[39m
+[2m   Start at [22m 02:33:20
+[2m   Duration [22m 2.51s[2m (transform 553ms, setup 313ms, collect 1.15s, tests 1.01s, environment 1.46s, prepare 225ms)[22m
+
+exit: 0
