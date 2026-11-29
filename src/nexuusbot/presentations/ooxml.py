@@ -563,7 +563,7 @@ def minimal_recipe(variant: str = "dark") -> dict:
                                   "valuePt": scale["bignum_value"],
                                   "labelPt": scale["bignum_label"],
                                   "sentencePt": scale["bignum_sentence"],
-                                  "font": text_face},
+                                  "font": display_face},
                        "body": {"region": MINIMAL_REGIONS["bignum_sentence"],
                                 "minPt": scale["bignum_sentence"]}}},
             {"role": "bars", "layout": "Bars",

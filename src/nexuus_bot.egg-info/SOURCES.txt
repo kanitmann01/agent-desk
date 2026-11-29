@@ -353,7 +353,6 @@ tests/test_plugins_runtime.py
 tests/test_presentation_cli.py
 tests/test_presentation_executive.py
 tests/test_presentation_fit.py
-tests/test_presentation_minimal.py
 tests/test_presentation_packs.py
 tests/test_presentation_pipeline.py
 tests/test_presentation_render.py

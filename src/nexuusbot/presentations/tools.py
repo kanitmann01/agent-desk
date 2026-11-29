@@ -624,7 +624,7 @@ def _clean_role_body(index: int, row: dict, slide: dict) -> dict:
         body = row.get("quote")
         if not isinstance(body, dict) or not str(body.get("quote") or "").strip():
             raise ToolError(422, (
-                f"Slide {index}: role quote needs a quote and its attribution."
+                f"Slide {index}: role quote needs a quote."
             ))
         slide["quote"] = {
             "quote": _short(str(body["quote"]), MAX_BULLET),

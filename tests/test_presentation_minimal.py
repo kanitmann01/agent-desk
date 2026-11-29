@@ -466,6 +466,16 @@ def test_a_written_divider_carries_the_oversized_number():
     assert 'typeface="Segoe UI Light"' in divider
 
 
+def test_a_written_bignum_value_uses_the_display_face():
+    """The big number's run carries Segoe UI Light, not the prose face."""
+    blob = write_deck(build_minimal_shell(variant="dark"),
+                      minimal_recipe("dark"), _cap_outline())
+    bignum = read_parts(blob)["ppt/slides/slide9.xml"].decode("utf-8")
+    value = re.search(r'<p:cNvPr id="4" name="Value"/>.*?</p:sp>', bignum).group(0)
+    assert "4.2M" in value
+    assert 'typeface="Segoe UI Light"' in value
+
+
 def test_a_slide_draws_at_most_one_rule_and_one_accent_element():
     """The cap deck stays spare: the exhibits' own rules, one accent per slide.
 
@@ -555,7 +565,7 @@ def test_a_long_bignum_sentence_shortens_once_then_moves_to_the_next_slide():
                     "bignum": {"value": "4.2M", "label": "Revenue in Q3",
                                "sentence": long_sentence.strip()}}],
     }
-    fitted, notes = fit_outline(outline, MINIMAL_TEXT_RECIPE, shorten, 30, [])
+    fitted, notes = fit_outline(outline, MINIMAL_TEXT_RECIPE, shorten, 30, [], min_pt=14)
     slides = [slide for slide in fitted["slides"] if slide["role"] == "bignum"]
     assert len(seen) == 1  # shortened once, not twice
     assert len(slides) == 2  # the rest moved to the next slide
@@ -717,6 +727,50 @@ def test_create_through_the_tools_writes_a_quote(tmp_path):
         "The desk turned a one-line brief into a talk.",
         "A manager",
     ]
+
+
+def test_create_fits_a_300_character_quote_at_the_rule_size(tmp_path, monkeypatch):
+    """The tool seam uses the quote's drawn size, not its generic 14 pt floor."""
+    from nexuusbot.presentations import tools
+    from nexuusbot.presentations.tools import run_tool
+
+    observed = []
+    real_fit = tools.fit_outline
+
+    def capture(outline, recipe, shorten, timeout, sources=None, min_pt=None):
+        fitted, notes = real_fit(outline, recipe, shorten, timeout, sources, min_pt)
+        observed.append(notes)
+        return fitted, notes
+
+    monkeypatch.setattr(tools, "fit_outline", capture)
+    pack = _tool_pack(tmp_path)
+    long_quote = "word " * 59 + "words"
+    assert len(long_quote) == 300
+    outline = {
+        "title": "What the room said",
+        "slides": [{"role": "quote", "title": "What the room said",
+                    "quote": {"quote": long_quote,
+                              "attribution": "A manager"}}],
+    }
+    created = run_tool(
+        "presentation_create",
+        {"outline": outline, "template": "minimal", "recipe": "minimal-dark",
+         "variant": "dark"},
+        tmp_path, packs=[pack],
+    )
+    seen = run_tool("presentation_inspect", {"file": created["file"]},
+                    tmp_path, packs=[pack])
+    quote_slides = seen["slides"][1:]
+    assert len(quote_slides) == 2
+    assert created["slides"] == 3  # the cover, the quote, its continuation
+    assert quote_slides[0]["texts"][0] == "What the room said"
+    assert quote_slides[1]["texts"][0] == "What the room said (cont.)"
+    assert observed == [[
+        "What the room said (shortened)",
+        "What the room said (cont.)",
+    ]]
+    assert seen["problems"] == []
+    assert package_problems((tmp_path / created["file"]).read_bytes()) == []
 
 
 def test_create_refuses_a_quote_without_its_text(tmp_path):

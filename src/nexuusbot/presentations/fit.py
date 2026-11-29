@@ -114,8 +114,7 @@ def _fit_single(slide: dict, recipe: dict, shorten, timeout: float,
     box = (rule.get("slots") or {}).get("body") or {}
     region = box.get("region") or ([2.15, 4.05, 9.0, 1.1] if role == "bignum"
                                    else [1.7, 2.0, 9.9, 2.9])
-    if min_pt is None:
-        min_pt = int(box.get("minPt") or 18)
+    min_pt = int(box.get("minPt") or min_pt or 18)
     min_pt = max(14, int(min_pt))
     budget = slot_budget(region, min_pt)
     body = dict(slide.get(body_key) or {})
