@@ -1,0 +1,63 @@
+035-7 calendar reminders: captured test output, 2026-11-29
+
+== New cases (tests/test_feeder_calendar.py) ==
+============================= test session starts =============================
+platform win32 -- Python 3.14.5, pytest-9.0.2, pluggy-1.6.0 -- C:\Python314\python.exe
+cachedir: .pytest_cache
+rootdir: D:\20-projects\Personal Agents\agent-desk\.worktrees\035-07-calfeeder
+configfile: pyproject.toml
+plugins: anyio-4.13.0, Faker-40.40.0, langsmith-0.9.0, platformdirs-4.13.5, asyncio-1.4.0, cov-7.1.0, django-4.12.0, mock-3.15.1, snapshot-0.9.0, xdist-3.8.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 43 items
+
+tests/test_feeder_calendar.py::TestReminderCollector::test_the_collector_satisfies_the_reminder_contract_and_names_itself PASSED [  2%]
+tests/test_feeder_calendar.py::TestReminderCollector::test_reminder_toasts_become_calendar_events PASSED [  4%]
+tests/test_feeder_calendar.py::TestReminderCollector::test_non_reminder_and_non_outlook_rows_yield_nothing PASSED [  6%]
+tests/test_feeder_calendar.py::TestReminderCollector::test_the_preview_sentinel_never_appears_in_any_output PASSED [  9%]
+tests/test_feeder_calendar.py::TestReminderCollector::test_a_rerun_is_idempotent PASSED [ 11%]
+tests/test_feeder_calendar.py::TestReminderCollector::test_an_unparsable_time_is_skipped_never_invented PASSED [ 13%]
+tests/test_feeder_calendar.py::TestReminderCollector::test_duplicate_toasts_of_one_event_yield_one_event PASSED [ 16%]
+tests/test_feeder_calendar.py::TestReminderCollector::test_the_limit_and_the_since_window_are_honoured PASSED [ 18%]
+tests/test_feeder_calendar.py::TestReminderCollector::test_event_from_texts_reads_the_pinned_reminder_shape PASSED [ 20%]
+tests/test_feeder_calendar.py::TestReminderCollector::test_off_windows_or_a_missing_store_reports_the_cause PASSED [ 23%]
+tests/test_feeder_calendar.py::TestReminderCollector::test_a_store_without_an_outlook_handler_says_why PASSED [ 25%]
+tests/test_feeder_calendar.py::TestReminderCollector::test_the_platform_branch_offers_the_windows_reader_alone PASSED [ 27%]
+tests/test_feeder_calendar.py::TestCalendarWriter::test_the_written_document_parses_with_the_bridge_parser PASSED [ 30%]
+tests/test_feeder_calendar.py::TestCalendarWriter::test_the_write_is_deterministic PASSED [ 32%]
+tests/test_feeder_calendar.py::TestCalendarWriter::test_the_write_is_atomic_and_replaces_the_previous_file PASSED [ 34%]
+tests/test_feeder_calendar.py::TestCalendarWriter::test_the_document_shape_carries_the_flow_contract_keys PASSED [ 37%]
+tests/test_feeder_calendar.py::TestCalendarWriter::test_the_renderer_holds_no_surprise_keys PASSED [ 39%]
+tests/test_feeder_calendar.py::TestCalendarRunner::test_a_pass_writes_the_document_and_records_ok PASSED [ 41%]
+tests/test_feeder_calendar.py::TestCalendarRunner::test_a_pass_with_no_reminders_writes_no_empty_document PASSED [ 44%]
+tests/test_feeder_calendar.py::TestCalendarRunner::test_an_unavailable_collector_records_the_cause PASSED [ 46%]
+tests/test_feeder_calendar.py::TestCalendarRunner::test_no_collector_at_all_names_that_honestly PASSED [ 48%]
+tests/test_feeder_calendar.py::TestCalendarRunner::test_a_failing_pass_becomes_an_error_never_a_raise PASSED [ 51%]
+tests/test_feeder_calendar.py::TestCalendarRunner::test_the_status_is_persisted_for_a_restart PASSED [ 53%]
+tests/test_feeder_calendar.py::TestBridgeWiring::test_the_feeder_file_is_the_last_candidate_after_onedrive PASSED [ 55%]
+tests/test_feeder_calendar.py::TestBridgeWiring::test_the_env_override_stays_exclusive PASSED [ 58%]
+tests/test_feeder_calendar.py::TestBridgeWiring::test_the_feeder_file_lives_in_the_data_folder_never_onedrive PASSED [ 60%]
+tests/test_feeder_calendar.py::TestBridgeWiring::test_the_data_dir_resolution_cannot_drift_from_the_apps PASSED [ 62%]
+tests/test_feeder_calendar.py::TestBridgeWiring::test_with_the_feeder_on_and_no_flow_file_the_bridge_reads_the_feed PASSED [ 65%]
+tests/test_feeder_calendar.py::TestBridgeWiring::test_the_flow_file_still_beats_the_reminder_feed PASSED [ 67%]
+tests/test_feeder_calendar.py::TestBridgeWiring::test_an_explicit_choice_beats_both PASSED [ 69%]
+tests/test_feeder_calendar.py::TestBridgeWiring::test_a_failing_feeder_pass_never_stops_the_poll PASSED [ 72%]
+tests/test_feeder_calendar.py::TestBridgeWiring::test_poll_without_a_feeder_or_seed_carries_no_fetch_key PASSED [ 74%]
+tests/test_feeder_calendar.py::TestBridgeWiring::test_fetch_now_runs_one_pass_and_rereads PASSED [ 76%]
+tests/test_feeder_calendar.py::TestBridgeWiring::test_fetch_now_without_a_feeder_answers_none PASSED [ 79%]
+tests/test_feeder_calendar.py::TestBridgeWiring::test_the_day_view_does_not_carry_the_feeder_status PASSED [ 81%]
+tests/test_feeder_calendar.py::TestBridgeWiring::test_set_feeder_flips_the_wiring_live PASSED [ 83%]
+tests/test_feeder_calendar.py::TestBridgeWiring::test_a_seeded_status_keeps_the_card_honest_across_a_restart PASSED [ 86%]
+tests/test_feeder_calendar.py::TestSettingsRegistry::test_the_toggle_exists_with_a_false_default PASSED [ 88%]
+tests/test_feeder_calendar.py::TestSettingsRegistry::test_the_store_round_trips_the_toggle PASSED [ 90%]
+tests/test_feeder_calendar.py::test_the_toggle_is_accepted_and_the_block_renders PASSED [ 93%]
+tests/test_feeder_calendar.py::test_the_tools_card_switch_order_and_the_fetch_route PASSED [ 95%]
+tests/test_feeder_calendar.py::test_the_fetch_route_answers_off_when_no_feeder_is_wired PASSED [ 97%]
+tests/test_feeder_calendar.py::test_the_touches_page_discloses_the_reminder_reader PASSED [100%]
+
+============================= 43 passed in 2.49s ==============================
+
+== Targeted families ==
+........................................................................ [ 35%]
+........................................................................ [ 71%]
+.........................................................                [100%]
+201 passed in 34.80s

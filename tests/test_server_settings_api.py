@@ -64,6 +64,9 @@ def test_every_setting_has_a_default_and_toggles(env, auth):
         "mail_folder": "",
         # Outlook alerts (spec 028, numbered 024 in the agent-desk-core sandbox): off by default.
         "mail_feeder": False,
+        # Calendar reminders (spec 035, ticket 7): off by default, and a
+        # cloud-flow file still wins over the reminder feed.
+        "calendar_feeder": False,
         # Registry: no checkout pinned, so resolution is automatic.
         "registry_path": "",
         # Demo sample data (#68): off until the user asks for it.

@@ -50,18 +50,22 @@ from nexuusbot.assistant import threadlog
 from nexuusbot.assistant.context import build_context
 from nexuusbot.assistant.loop import STATUS_OK, assistant_reply, research
 from nexuusbot.assistant.research_store import ResearchStore
+from nexuusbot.assistant.sessions import ChatStore
 from nexuusbot.calendar.core import (
     CalendarUnreadable,
     parse_calendar_document,
 )
 from nexuusbot.calendar.watcher import (
+    FEEDER_DOCUMENT_NAME,
     STATE_EMPTY,
     CalendarBridge,
     default_calendar_candidates,
+    default_feeder_file,
 )
 from nexuusbot.capabilities import GATES, CapabilitiesCache, GateRunners, default_gate_runners
 from nexuusbot.consents import ConsentStore
 from nexuusbot.excel.watcher import ExcelWatch, default_adapters
+from nexuusbot.feeder.calendar_runner import CalendarFeeder
 from nexuusbot.inbox import service as inbox_service
 from nexuusbot.inbox.core import (
     KIND_MAIL_FOLLOW_UP,
@@ -107,7 +111,11 @@ from nexuusbot.layout import (
     parse_layout,
     resolved_layout,
 )
-from nexuusbot.feeder.platform import current_platform, default_collectors
+from nexuusbot.feeder.platform import (
+    current_platform,
+    default_collectors,
+    default_reminder_collectors,
+)
 from nexuusbot.feeder.runner import OutlookFeeder
 from nexuusbot.ledger import Ledger, LedgerError, may_act
 from nexuusbot.ledger import undo as ledger_undo
@@ -745,6 +753,19 @@ def _skill_id_from_path(rest: str) -> int | None:
     raw = rest.strip("/")
     return int(raw) if raw.isascii() and raw.isdigit() else None
 
+
+def _assistant_chat_id(raw) -> int | None:
+    """The chat id a request carries (a path middle, a form field or a
+    JSON field), or None when it names no chat."""
+    if isinstance(raw, bool) or raw is None:
+        return None
+    if isinstance(raw, int):
+        return raw if raw > 0 else None
+    if isinstance(raw, str):
+        text = raw.strip()
+        return int(text) if text.isascii() and text.isdigit() and int(text) > 0 else None
+    return None
+
 def _alias_instance_id(name: str) -> str:
     """The instance id an alias's named instance resolves to. Mirrors the
     runtime's derivation, so the manage view lists exactly the instance
@@ -969,6 +990,12 @@ class NexuusBotServer(ThreadingHTTPServer):
         # an injected client is never silently replaced by the hub.
         self._startup_llm = self.llm
         self.audit_conn = audit_conn
+        # The assistant chats store (ticket 035-14): rides the audit
+        # connection's schema, so the boot that opens a desk whose log
+        # predates chats also folds that single thread into one
+        # "Previous conversation" chat. None means no audit store, and
+        # the assistant page keeps its ask box but no chats.
+        self.chats = ChatStore(audit_conn) if audit_conn is not None else None
         self.ledger = ledger
         env_endpoint, _key, env_model = env_config()
         self.llm_endpoint = llm_endpoint if llm_endpoint is not None else env_endpoint
@@ -2829,18 +2856,29 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             self._send_json(exc.status, {"error": exc.code, "message": str(exc)})
 
     def _assistant_ask(self) -> None:
-        """Answer one assistant question, as JSON or a form redirect."""
+        """Answer one assistant question, as JSON or a form redirect.
+
+        The turns land in the chat the request names (the page's active
+        chat, carried by a hidden field); a missing or unknown id falls
+        back to the most recently used chat, and a desk with no chat at
+        all gets one. Everything else keeps the semantics this route has
+        always had: the activity line, the memory capture offer, the
+        audit rows and the degraded answer.
+        """
+        body = self._read_json_body() or {}
         question = self._ask_question_from_body()
+        requested = _assistant_chat_id(body.get("chat"))
         if not question:
             if self._is_form_submit():
-                typed = str((self._read_json_body() or {}).get("question", ""))
+                typed = str(body.get("question", ""))
                 self._send_assistant_page(
                     notice="Type a question first: the box was empty, so nothing was sent.",
-                    notice_kind="alert", question=typed,
+                    notice_kind="alert", question=typed, chat=requested,
                 )
                 return
             self._send_json(400, {"error": "expected a question"})
             return
+        chat_id = self._resolve_chat(requested)
         self._log_activity("assistant", question)
         answer = self._run_llm_turn(question, summary_mode=False)
         reply = answer.reply if answer.status == "ok" else ""
@@ -2850,22 +2888,135 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             question,
             use_model=answer.status == "ok",
         )
-        if self.server.audit_conn is not None:  # type: ignore[attr-defined]
-            threadlog.append(self.server.audit_conn, "user", question)  # type: ignore[attr-defined]
+        if self.server.audit_conn is not None and chat_id is not None:  # type: ignore[attr-defined]
+            threadlog.append(self.server.audit_conn, "user", question,
+                             chat=chat_id)  # type: ignore[attr-defined]
             text = answer.reply if answer.status == "ok" else f"[degraded] {answer.cause}"
-            threadlog.append(self.server.audit_conn, "assistant", text)  # type: ignore[attr-defined]
+            threadlog.append(self.server.audit_conn, "assistant", text,
+                             chat=chat_id)  # type: ignore[attr-defined]
+            chats = self.server.chats  # type: ignore[attr-defined]
+            if chats is not None:
+                chats.touch(chat_id)
+                chats.auto_title(chat_id, question)
         if self._is_form_submit():
+            # Back to the chat the reader is looking at; without a
+            # store there is no chat id to carry, and /assistant
+            # resolves the desk's own fallback.
+            target = (f"/assistant?chat={chat_id}"
+                      if chat_id is not None else "/assistant")
             if answer.status == "ok":
-                self._send_notice_redirect("/assistant", "Your answer is below.")
+                self._send_notice_redirect(target, "Your answer is below.")
             else:
                 self._send_notice_redirect(
-                    "/assistant",
+                    target,
                     f"The AI could not answer: {answer.cause} Your "
                     "question is kept in the conversation below; try "
                     "again when the endpoint is back.",
                     "alert")
             return
         self._send_json(200, answer.to_json())
+
+    def _resolve_chat(self, requested: int | None) -> int | None:
+        """The chat an ask or a page view lands on.
+
+        A requested id that names a chat wins; otherwise the most
+        recently used chat does; a desk with no chat at all gets a fresh
+        one, so the page always has somewhere to put the next turn.
+        """
+        chats = self.server.chats  # type: ignore[attr-defined]
+        if chats is None:
+            return None
+        if requested is not None and chats.get(requested) is not None:
+            return requested
+        recent = chats.recent(limit=1)
+        if recent:
+            return int(recent[0]["id"])
+        return chats.create()
+
+    def _assistant_chat_missing(self, chat_id: int | None) -> None:
+        """The one refusal for a chat id no row carries: a plain notice
+        back on the page for a form post, a named JSON error otherwise."""
+        sentence = "No chat carries that id."
+        if self._is_form_submit():
+            self._send_notice_redirect("/assistant", sentence, "alert")
+            return
+        self._send_json(404, {"error": sentence})
+
+    def _assistant_chat_new(self) -> None:
+        """Start a new chat and land in it: a 303 to its page for a form
+        post, the chat document for a JSON client."""
+        chats = self._require_store(self.server.chats, "assistant chats")  # type: ignore[attr-defined]
+        if chats is None:
+            return
+        chat_id = chats.create()
+        if self._is_form_submit():
+            self._send_redirect(f"/assistant?chat={chat_id}")
+            return
+        self._send_json(201, chats.get(chat_id))
+
+    def _assistant_chat_select(self, rest: str) -> None:
+        """Select the chat named in the path and land on its page."""
+        chats = self._require_store(self.server.chats, "assistant chats")  # type: ignore[attr-defined]
+        if chats is None:
+            return
+        chat_id = _assistant_chat_id(unquote(rest))
+        chat = chats.get(chat_id) if chat_id is not None else None
+        if chat is None:
+            self._assistant_chat_missing(chat_id)
+            return
+        if self._is_form_submit():
+            self._send_redirect(f"/assistant?chat={chat_id}")
+            return
+        self._send_json(200, chat)
+
+    def _assistant_chat_rename(self, rest: str) -> None:
+        """Rename the chat named in the path; the title rides the body.
+
+        An empty title is a refusal that keeps the old name, and the
+        typed title is trimmed to one line by the store."""
+        chats = self._require_store(self.server.chats, "assistant chats")  # type: ignore[attr-defined]
+        if chats is None:
+            return
+        chat_id = _assistant_chat_id(unquote(rest))
+        chat = chats.get(chat_id) if chat_id is not None else None
+        if chat is None:
+            self._assistant_chat_missing(chat_id)
+            return
+        body = self._read_json_body() or {}
+        title = str(body.get("title", "")).strip()
+        if not title:
+            if self._is_form_submit():
+                self._send_notice_redirect(
+                    f"/assistant?chat={chat_id}",
+                    "Type a name first: the box was empty, so the chat "
+                    "kept its name.", "alert")
+                return
+            self._send_json(400, {"error": "expected a title"})
+            return
+        chats.rename(chat_id, title)
+        if self._is_form_submit():
+            self._send_notice_redirect(f"/assistant?chat={chat_id}",
+                                       "Chat renamed.")
+            return
+        self._send_json(200, chats.get(chat_id))
+
+    def _assistant_chat_delete(self, rest: str) -> None:
+        """Delete the chat named in the path; its turns go with it."""
+        chats = self._require_store(self.server.chats, "assistant chats")  # type: ignore[attr-defined]
+        if chats is None:
+            return
+        chat_id = _assistant_chat_id(unquote(rest))
+        chat = chats.get(chat_id) if chat_id is not None else None
+        if chat is None:
+            self._assistant_chat_missing(chat_id)
+            return
+        chats.delete(chat_id)
+        if self._is_form_submit():
+            self._send_notice_redirect(
+                "/assistant",
+                "Chat deleted. Its turns went with it.")
+            return
+        self._send_json(200, {"deleted": chat_id})
 
     def _is_form_submit(self) -> bool:
         """Whether this POST came from a plain HTML form rather than fetch.
@@ -3222,26 +3373,42 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         self._send_json(200, calendar.status())
 
     def _send_assistant_page(self, notice: str = "", notice_kind: str = "status",
-                             question: str = "") -> None:
-        """Render the assistant page from the stored conversation.
+                             question: str = "", chat=None) -> None:
+        """Render the assistant page: the chat list, the active chat's
+        thread, and the ask well.
 
-        The audit store holds every kind of action, so the turns come from the thread
-        log's own reader rather than from the raw table; without a store the page opens
-        empty instead of failing. A form post's outcome rides the query as `notice`
-        (and `notice_kind` for a failure), and a refusal's typed question rides
-        `question`, so the page says what happened and keeps the words.
+        The chat the page opens on is `?chat=<id>`, else the most
+        recently used chat, else a fresh one; an id no chat carries falls
+        back the same way rather than dead-ending. The audit store holds
+        every kind of action, so the turns come from the thread log's
+        own reader rather than from the raw table; without a store the
+        page opens with the ask box alone. A form post's outcome rides
+        the query as `notice` (and `notice_kind` for a failure), and a
+        refusal's typed question rides `question`, so the page says what
+        happened and keeps the words.
         """
         query = parse_qs(self.path.partition("?")[2])
         notice = notice or query.get("notice", [""])[0]
         notice_kind = query.get("notice_kind", [notice_kind])[0]
         question = question or query.get("question", [""])[0]
+        requested = chat
+        if requested is None:
+            requested = _assistant_chat_id(query.get("chat", [None])[0])
+        chats = self.server.chats  # type: ignore[attr-defined]
+        active = self._resolve_chat(requested)
+        # Read the list after the active chat is settled: on a desk's
+        # first look the resolution creates the chat, and the list has
+        # to show it, not the empty shape the read ran into.
+        rows = chats.recent() if chats is not None else []
         turns = []
-        if self.server.audit_conn is not None:  # type: ignore[attr-defined]
-            turns = threadlog.turns(self.server.audit_conn)  # type: ignore[attr-defined]
+        if active is not None and self.server.audit_conn is not None:  # type: ignore[attr-defined]
+            turns = threadlog.turns(self.server.audit_conn,
+                                    chat=active)  # type: ignore[attr-defined]
         page = render_assistant_page(
             turns, nexuusbot.__version__, inbox_count=self._inbox_waiting_count(),
             ai_connected=_server_resolution(self.server, "assistant") is not None,
-            notice=notice, notice_kind=notice_kind, question=question)
+            notice=notice, notice_kind=notice_kind, question=question,
+            chats=rows, active_chat=active)
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def _send_agents_page(self, notice: str = "", notice_kind: str = "status",
@@ -3834,20 +4001,35 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         return wanted
 
     def _agent_fact_ranks_plain(self, brief: str) -> list:
-        """Memory facts for a presentation, as {id, text} rows. A store
-        that cannot be read just now contributes nothing: the run keeps
-        going, like every agents recall."""
+        """Memory facts for a presentation, as {id, text} rows. Only
+        facts the brief's own words reach stay eligible: a fact whose
+        recall score comes only from time priors (no keyword overlap
+        with the brief) drops before the cap of five, so an unrelated
+        bank contributes nothing and the receipt names what stayed. The
+        recall query is the brief alone. A store that cannot be read
+        just now contributes nothing: the run keeps going, like every
+        agents recall."""
         memory = self.server.memory  # type: ignore[attr-defined]
         if memory is None:
             return []
         self._configure_memory_embeddings()
+        from nexuusbot.memory.hybrid import meaningful_tokens, tokenize
+
+        brief_tokens = set(meaningful_tokens(brief))
         try:
-            ranked = memory.recall(f"Presentation {brief}")
+            ranked = memory.recall(brief)
         except Exception:  # noqa: BLE001 - recall must never take the run down
             LOG.warning("the memory store could not be read just now;"
                         " the run proceeds without recalled facts")
             return []
-        return [{"id": fact.id, "text": fact.text} for _score, fact in ranked[:5]]
+        kept: list = []
+        for _score, fact in ranked:
+            if not brief_tokens & set(tokenize(fact.text)):
+                continue
+            kept.append({"id": fact.id, "text": fact.text})
+            if len(kept) >= 5:
+                break
+        return kept
 
     def _excel_status(self) -> dict | None:
         """The watched workbook's status, or None when there is no watch."""
@@ -4240,6 +4422,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                                if server.settings is not None else ""),
             mail_fetch=(server.mail.status().get("fetch")
                         if server.mail is not None else None),
+            calendar_fetch=(server.calendar.status().get("fetch")
+                            if server.calendar is not None else None),
             registry_status=self._registry_status_for_settings(),
             extra_hosts=(server.settings.get("extra_allowed_hosts")
                          if server.settings is not None else ""),
@@ -4844,7 +5028,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             return
         body = self._read_json_body() or {}
         key = body.get("key")
-        if key not in ("excel_enabled", "calendar_enabled", "endpoint_enabled", "quiet_hours", "daily_cap", "mail_enabled", "mail_feeder", "sample_data", "semantic_memory", "autonomy", "suggest_headers_only", "plugin_instance_cap", "agent_loop_minutes",
+        if key not in ("excel_enabled", "calendar_enabled", "endpoint_enabled", "quiet_hours", "daily_cap", "mail_enabled", "mail_feeder", "calendar_feeder", "sample_data", "semantic_memory", "autonomy", "suggest_headers_only", "plugin_instance_cap", "agent_loop_minutes",
                        "memory_capture", "memory_auto_approve", "memory_capture_assistant",
                        "memory_capture_research", "memory_capture_workbook",
                        "memory_capture_agents", "learn_topics", "learn_profile",
@@ -4877,6 +5061,11 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             # watch that reads it: turning alerts on turns the digest on
             # as part of the same action.
             value = self._apply_mail_feeder(value)
+        elif key == "calendar_feeder":
+            # Reminders are read by the calendar bridge, so the feed
+            # needs that bridge polling: turning reminders on turns the
+            # calendar on as part of the same action.
+            value = self._apply_calendar_feeder(value)
         elif key in ("autonomy", "suggest_headers_only", "plugin_instance_cap",
                      "agent_loop_minutes", "auto_update",
                      "auto_update_plugins", "learn_topics", "learn_profile",
@@ -5100,6 +5289,43 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         if server.mail is not None and settings is not None:
             feeder = _default_outlook_feeder(settings) if value else None
             server.mail.feeder = feeder.run_once if feeder is not None else None
+        return value
+
+    def _apply_calendar_feeder(self, value) -> bool:
+        """Apply the calendar reminders switch, turning the calendar on with it.
+
+        Reminders are read by the calendar bridge, so a reminder feed
+        without its bridge would never be polled. Turning reminders on
+        therefore sets calendar_enabled too, starts the bridge exactly
+        as the calendar toggle does, polls once inside this request so
+        the card answers with a real pass, and only then wires the
+        feeder. A bridge that cannot be constructed answers with the
+        switch back off, never on with nothing to run it. Turning
+        reminders off unwires the pass; the last recorded pass stays as
+        the card's history.
+        """
+        server = self.server  # type: ignore[attr-defined]
+        settings = server.settings
+        if value and settings is not None:
+            calendar_on = bool(settings.get("calendar_enabled"))
+            if not calendar_on:
+                settings.set("calendar_enabled", True)
+            # Construct and start the bridge only when the calendar was
+            # off or no bridge exists, exactly the calendar_enabled branch.
+            if not calendar_on or server.calendar is None:
+                self._apply_source_toggles("calendar_enabled", True)
+            if server.calendar is None:
+                settings.set("calendar_feeder", False)
+                return False
+        if server.calendar is not None and settings is not None:
+            feeder = _default_calendar_feeder(settings) if value else None
+            server.calendar.set_feeder(feeder.run_once if feeder is not None else None)
+            if value:
+                # One pass now, inside the request, so the card the
+                # user just toggled answers with a real status; the
+                # pass is a local store read, quick like the mail
+                # toggle's synchronous poll.
+                _poll_calendar_once(server.calendar)
         return value
 
     def _source_allowed(self, key: str) -> bool:
@@ -6116,6 +6342,33 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             )
             return
         fetch = server.mail.fetch_now()
+        self._respond_form_or_json(target, {"ran": True, "fetch": fetch})
+
+    def _calendar_feeder_fetch_now(self) -> None:
+        """Run one calendar reminder pass now, the Settings card's button.
+
+        The pass reads the local OS notification store and writes the
+        small calendar document the bridge reads as its last candidate;
+        it makes no network call and no model call, and it never touches
+        the OneDrive file. A desk with the feed off has nothing to run,
+        which is an honest answer rather than an error page. The card's
+        form names the tools section as its return_to, and a post
+        without one (a fetch client, an empty body) lands on the sources
+        card itself, the anchor inside that same section.
+        """
+        server = self.server  # type: ignore[attr-defined]
+        body = self._read_json_body() or {}
+        target = self._form_return_to(body, "/settings#sources")
+        if server.calendar is None or getattr(server.calendar, "feeder", None) is None:
+            self._respond_form_or_json(
+                target,
+                {"ran": False, "error": "Calendar reminders are off."},
+            )
+            return
+        result = server.calendar.fetch_now()
+        # The wire shape mirrors the mail route: `fetch` is the pass's
+        # own status, not the whole bridge payload that carries it.
+        fetch = result.get("fetch") if isinstance(result, dict) else None
         self._respond_form_or_json(target, {"ran": True, "fetch": fetch})
 
     def _mail_address_save(self) -> None:
@@ -7321,8 +7574,10 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             return None
 
     def _wizard_answer(self, session_id: str) -> None:
-        """Answers in, then build with capped self-repair. Redirects to the
-        page so a plain form works without JavaScript."""
+        """Answers in, then build with capped self-repair. A form post
+        (the no-JS browser) answers with a redirect to the session page,
+        exactly as always; a JSON client (the walk sheet on the SPA
+        surface) reads the session document back and renders from it."""
         wizard = self.server.wizard_store  # type: ignore[attr-defined]
         if session_id == "new":
             # The describe screen before any session exists: the words make
@@ -7333,7 +7588,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                 return
             session = wizard.create(description)
             self._advance_describe(session, description)
-            self._send_redirect(f"/wizard/{session.id}")
+            self._respond_form_or_json(f"/wizard/{session.id}",
+                                       self._wizard_session_document(session))
             return
         session = self._wizard_session_or_404(session_id)
         if session is None:
@@ -7343,7 +7599,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             description = str(body["description"]).strip()
             session.description = description
             self._advance_describe(session, description)
-            self._send_redirect(f"/wizard/{session_id}")
+            self._respond_form_or_json(f"/wizard/{session_id}",
+                                       self._wizard_session_document(session))
             return
         answers = body.get("answers")
         refusal = None
@@ -7364,7 +7621,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                 target["custom_refusal"] = refusal["reason"]
                 target["custom_typed"] = refusal["typed"]
             wizard.save(session)
-            self._send_redirect(f"/wizard/{session_id}")
+            self._respond_form_or_json(f"/wizard/{session_id}",
+                                       self._wizard_session_document(session))
             return
         if not answers:
             # A post with no answer at all is the manager opening the walk,
@@ -7379,7 +7637,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         session.questions = questions_for_answers(answers)
         if resolve_choice(answers) is None:
             wizard.save(session)
-            self._send_redirect(f"/wizard/{session_id}")
+            self._respond_form_or_json(f"/wizard/{session_id}",
+                                       self._wizard_session_document(session))
             return
         compiler = self._require_store(self._wizard_compiler(), "wizard")
         if compiler is None:
@@ -7388,12 +7647,14 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             draft = compiler.build(session, answers)
         except WizardError as exc:
             self._escalate(session, exc)
-            self._send_redirect(f"/wizard/{session_id}")
+            self._respond_form_or_json(f"/wizard/{session_id}",
+                                       self._wizard_session_document(session))
             return
         session.draft = draft
         session.state = "preview"
         wizard.save(session)
-        self._send_redirect(f"/wizard/{session_id}")
+        self._respond_form_or_json(f"/wizard/{session_id}",
+                                   self._wizard_session_document(session))
 
     def _wizard_approve(self, session_id: str) -> None:
         """The one consolidated approval: zip the validated draft and hand
@@ -7482,26 +7743,20 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                       "featureRequest": session.feature_request},
             )
 
-    def _send_wizard_page(self, session_id: str) -> None:
-        """Render one wizard session.
+    def _wizard_session_document(self, session) -> dict:
+        """The session document the walk is driven by.
 
-        404 when the store cannot load it. The payload is the session's JSON with the
-        draft reshaped for the view: the draft itself is the manifest, because the
-        approval summary reads permissions from it, while the ui schema and a fixed
-        sample ride top-level so the view can show a shape before real data exists. The
-        installed record is passed through, since the approved screen's publish step
-        needs the plugin id.
+        The draft is reshaped for rendering: the draft itself is the
+        manifest, because the approval summary reads permissions from it,
+        while the ui schema and a fixed sample ride top-level so a shape
+        can show before real data exists. The installed record is passed
+        through, since the added step and the approved screen's publish
+        step need the plugin id. The JSON answer endpoint and the no-JS
+        page render from this one document, so the modal walk and the
+        server pages cannot drift apart.
         """
-        wizard = self.server.wizard_store  # type: ignore[attr-defined]
-        try:
-            session = wizard.get(session_id)
-        except WizardError as exc:
-            self._send_error_page(404, "Nothing here", str(exc))
-            return
         payload = session.to_json()
         draft = session.draft or {}
-        # The view's draft is the manifest (its approval summary reads
-        # permissions); the ui schema and sample rows ride top-level.
         payload["draft"] = draft.get("manifest", {}) if isinstance(draft, dict) else {}
         payload["ui_schema"] = (draft.get("ui_schema")
                                 if isinstance(draft, dict) else None)
@@ -7511,12 +7766,24 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             {"Product line": "Field services", "Change": "-2.8%"},
         ]
         payload["sample_rows"] = sample
-        # The approved screen's publish step needs the install record
-        # (the plugin id); the draft keeps it after approval.
         payload["installed"] = (draft.get("installed")
                                 if isinstance(draft, dict) else None)
         payload["approval"] = approval_summary(payload["draft"]) if payload["draft"] else {}
         payload["degradedNote"] = self._wizard_endpoint_note()
+        return payload
+
+    def _send_wizard_page(self, session_id: str) -> None:
+        """Render one wizard session.
+
+        404 when the store cannot load it. The page renders from the same
+        session document the JSON answer endpoint returns."""
+        wizard = self.server.wizard_store  # type: ignore[attr-defined]
+        try:
+            session = wizard.get(session_id)
+        except WizardError as exc:
+            self._send_error_page(404, "Nothing here", str(exc))
+            return
+        payload = self._wizard_session_document(session)
         page = render_wizard_page(payload, nexuusbot.__version__)
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
@@ -8579,6 +8846,37 @@ def _read_feeder_status() -> dict | None:
         return None
     return data if isinstance(data, dict) else None
 
+def _default_calendar_feeder(settings_store) -> CalendarFeeder:
+    """The real calendar reminder feeder: the host's reminder collectors
+    writing the document the bridge reads as its last candidate, with
+    its own status and lock files beside the other data. No network
+    call, no model call, no new thread: the pass rides the calendar
+    watch's own polls.
+    """
+    return CalendarFeeder(
+        collectors=default_reminder_collectors(),
+        path=default_feeder_file(),
+        clock=time.time,
+        status_path=default_data_dir() / "calendar-feeder-status.json",
+        lock_path=default_data_dir() / "calendar-feeder.lock",
+        platform=current_platform(),
+    )
+
+def _read_calendar_feeder_status() -> dict | None:
+    """The last persisted reminder pass, or None when there is none.
+
+    The runner writes calendar-feeder-status.json on every pass; reading
+    it at bridge construction keeps the Settings card honest across a
+    restart, the same rule the alert card follows. A missing, unreadable
+    or malformed file is ignored rather than failing a boot.
+    """
+    path = default_data_dir() / "calendar-feeder-status.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
 def _default_mail_watch(settings_store, inbox_store, mail_store) -> MailWatch | None:
     """The real mail watcher: settings decide the folder and the user's
     own address on every poll, so either saved in the app applies
@@ -9252,7 +9550,10 @@ def default_calendar_hint(explicit: str | None = None) -> Path | None:
     uses. Otherwise the reader accepts several shapes (plain OneDrive, the
     'OneDrive - Company' glob, macOS CloudStorage); the hint shows the
     first one that exists on this machine, falling back to the first
-    default, so it never names a path the reader would ignore.
+    default, so it never names a path the reader would ignore. The
+    reminder feeder's own document is never the hint: the walkthrough
+    points at where a cloud flow writes, and the flow must never be
+    pointed at the file the feeder owns.
 
     An empty AGENTDESK_CALENDAR_FILE pins the reader to no calendar and
     leaves no candidates at all. There is then no path to name, so the
@@ -9260,7 +9561,10 @@ def default_calendar_hint(explicit: str | None = None) -> Path | None:
     """
     if explicit:
         return Path(explicit)
-    candidates = default_calendar_candidates()
+    candidates = [
+        candidate for candidate in default_calendar_candidates()
+        if candidate.name != FEEDER_DOCUMENT_NAME
+    ]
     for candidate in candidates:
         if candidate.is_file():
             return candidate
@@ -9273,13 +9577,25 @@ def _default_calendar_bridge(settings_store=None) -> CalendarBridge | None:
 
     The breakdown client resolves settings over env on every call, so an
     endpoint saved in the app is used by new breakdowns without a restart;
-    with nothing configured it degrades to the generic breakdown.
+    with nothing configured it degrades to the generic breakdown. The
+    reminder feeder rides the same bridge when its toggle is on (ticket
+    035-7): every poll runs one pass ahead of the read, and the last
+    persisted pass seeds the card across a restart.
     """
     try:
         data_dir = default_data_dir()
         data_dir.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(data_dir / "calendar-bridge.sqlite3", check_same_thread=False)
-        bridge = CalendarBridge(conn)
+        feeder = (
+            _default_calendar_feeder(settings_store)
+            if settings_store is not None and bool(settings_store.get("calendar_feeder"))
+            else None
+        )
+        bridge = CalendarBridge(
+            conn,
+            feeder=feeder.run_once if feeder is not None else None,
+            fetch_status=_read_calendar_feeder_status() if feeder is not None else None,
+        )
         if settings_store is not None:
             bridge.llm = settings_chat(settings_store)
         return bridge

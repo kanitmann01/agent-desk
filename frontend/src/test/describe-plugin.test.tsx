@@ -34,8 +34,27 @@ const FILLED = {
   draft: null,
 };
 
+const EMPTY = {
+  id: 'wiz-empty',
+  state: 'questions',
+  description: 'team mood tracker',
+  answers: {},
+  reasons: {},
+  questions: [
+    { id: 'source', question: 'What should this tile watch?',
+      options: ['An Excel workbook', 'My mail'], default: 'An Excel workbook' },
+    { id: 'show', question: 'What should the tile show?',
+      options: ['The latest figure', 'The rows behind it'],
+      default: 'The latest figure' },
+    { id: 'update', question: 'When should it update?',
+      options: ['When I open the desk', 'Each morning at 8'],
+      default: 'When I open the desk' },
+  ],
+  draft: null,
+};
+
 /** Stub the server: the probe answers, the describe post answers the fill. */
-function stubServer(available: boolean, fill: unknown = FILLED) {
+function stubServer(available: boolean, fill: unknown = FILLED, walked: unknown = EMPTY) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.includes('/api/wizard/availability')) {
@@ -45,6 +64,9 @@ function stubServer(available: boolean, fill: unknown = FILLED) {
     }
     if (url.includes('/wizard/start')) {
       return jsonResponse(fill, 201);
+    }
+    if (url.includes('/answer')) {
+      return jsonResponse(walked);
     }
     return jsonResponse(catalog());
   });
@@ -237,5 +259,35 @@ describe('describing a plugin (spec 024)', () => {
     expect(within(dialog).queryByText(/Add an AI connection/)).toBeNull();
     expect(within(dialog).getByRole('link', { name: 'Continue without the fill' }))
       .toHaveAttribute('href', '/wizard');
+  });
+
+  it('says the questions are ready when the fill comes back empty, and opens the walk', async () => {
+    // A description outside the word tables fills nothing, but the start
+    // succeeded: the walk is ready, never a failure (spec 035-11).
+    stubServer(true, EMPTY, EMPTY);
+    const form = await openDescribe();
+    await userEvent.click(within(form).getByRole('button'));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Describe the plugin you want'),
+                         'team mood tracker');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fill it in for me' }));
+
+    const note = await within(dialog).findByRole('status');
+    expect(note).toHaveTextContent('nothing was preselected');
+    // Not a failure: no alert, and the walk is one click away.
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(within(dialog).queryByText('The fill did not run')).toBeNull();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Open the walk' }));
+
+    // The walk sheet opens over the marketplace surface: the first
+    // question shows, the describe sheet is gone, and the page never
+    // navigated away.
+    const walk = await screen.findByRole('dialog');
+    expect(await within(walk).findByText('What should this tile watch?')).toBeInTheDocument();
+    expect(within(walk).getByRole('radio', { name: 'An Excel workbook' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Find plugins' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/marketplace');
+    expect(within(walk).getByRole('button', { name: 'Next' })).toBeInTheDocument();
   });
 });
