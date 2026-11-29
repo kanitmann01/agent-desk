@@ -218,6 +218,37 @@ describe('the Brief workbook status', () => {
       release?.(Response.json({}));
     });
   });
+
+  it('holds the face blocked with the retest failure words', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: false,
+      status: 500,
+      json: async () => ({ error: 'the retest did not run' }),
+    } as Response)));
+    const user = userEvent.setup();
+    render(
+      <Brief
+        data={{
+          ...BASE,
+          sales: {
+            enabled: true,
+            mode: 'live',
+            status: { configured: true, state: 'first' },
+          },
+        }}
+        onRefetch={NOOP_REFETCH}
+        onExpired={NOOP_EXPIRED}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Retest' }));
+    await waitFor(() => {
+      const entry = listFaceActivities().find(
+        (item) => item.mood === 'blocked'
+          && item.label === 'The re-test did not run; try again in a moment.',
+      );
+      expect(entry).toBeTruthy();
+    });
+  });
 });
 
 describe('the desk action line (spec 023)', () => {

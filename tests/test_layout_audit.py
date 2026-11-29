@@ -360,6 +360,46 @@ def test_face_verdict_ignores_a_mood_that_was_already_there():
     assert lit["mood"] == "working"
 
 
+def test_face_verdict_ignores_a_background_mood_in_a_busy_window():
+    """A background count appearing after the mark is not the control's light."""
+    baseline = {"present": True, "slot": "rail", "mood": "idle",
+                "title": "Nexuus Bot"}
+    samples = [{"present": True, "slot": "rail", "mood": "waiting",
+                "title": "Nexuus Bot: 3 waiting in Inbox", "at": 420}]
+    face = audit._face_verdict(baseline, samples)
+    assert face["verdict"] == "idle"
+    assert face["background"] == ["waiting"]
+    record = {"verdict": "meets", "face": face,
+              "evidence": {"aria_busy": True}}
+    assert audit._pending_face_missing([record]) == 1
+
+
+def test_face_verdict_ignores_a_background_blocked_mood():
+    """A broken-desk blocked mood arriving after the mark is not a wait."""
+    baseline = {"present": True, "slot": "rail", "mood": "idle",
+                "title": "Nexuus Bot"}
+    samples = [{"present": True, "slot": "rail", "mood": "blocked",
+                "title": "Nexuus Bot: The desk check found a fatal problem",
+                "at": 900}]
+    face = audit._face_verdict(baseline, samples)
+    assert face["verdict"] == "idle"
+    assert face["background"] == ["blocked"]
+
+
+def test_face_verdict_keeps_a_wait_mood_lit():
+    """A wait mood after the mark is the control's light, background or not."""
+    baseline = {"present": True, "slot": "rail", "mood": "waiting",
+                "title": "Nexuus Bot: 3 waiting in Inbox"}
+    samples = [{"present": True, "slot": "rail", "mood": "waiting",
+                "title": "Nexuus Bot: 3 waiting in Inbox", "at": 10},
+               {"present": True, "slot": "rail", "mood": "working",
+                "title": "Nexuus Bot: Saving", "at": 430}]
+    face = audit._face_verdict(baseline, samples)
+    assert face["verdict"] == "lit"
+    assert face["mood"] == "working"
+    assert face["background"] == ["waiting"]
+
+
 def test_face_watch_reads_the_public_mood_attribute():
     """The watch observes the face slot markup, never a private store."""
     assert "data-mood" in audit.PENDING_FACE_WATCH_JS
@@ -431,9 +471,28 @@ def test_pending_summary_records_face_verdicts_and_face_missing(tmp_path):
     audit._write_summary(tmp_path, [], [], [], args, 0.1, [], [], pending)
     summary = (tmp_path / "summary.md").read_text("utf-8")
     assert "face-missing: 1" in summary
+    assert "busy control(s)" in summary
     assert "lit 1" in summary
     assert "idle 1" in summary
     assert "Save" in summary
+
+
+def test_pending_summary_names_quiet_reads(tmp_path):
+    """A completed read with no visible change is counted as quiet, not dead."""
+    args = _args(conditions="fresh", widths="800", pending_audit=True)
+    pending = [
+        {"condition": "fresh", "width": 800, "theme": "unkey",
+         "route": "/marketplace/search?q=watch", "state": "marketplace-search",
+         "control": "Search", "verdict": "quiet",
+         "face": {"verdict": "idle", "mood": "waiting", "slot": "rail"},
+         "evidence": {"requests_completed": [
+             {"method": "GET", "url": "/api/marketplace/catalog?q=watch"}]}},
+    ]
+    audit._write_summary(tmp_path, [], [], [], args, 0.1, [], [], pending)
+    summary = (tmp_path / "summary.md").read_text("utf-8")
+    assert "Quiet reads: 1" in summary
+    assert "not dead" in summary
+    assert "| quiet | 1 |" in summary
 
 
 def test_pending_started_request_with_an_instant_page_change_is_instant():
@@ -472,8 +531,8 @@ def test_pending_invalid_control_wins_over_a_background_request():
     assert evidence["reason"] == "the browser's own message on Set the value"
 
 
-def test_pending_completed_read_is_instant_and_a_live_read_is_silent():
-    """A read that finished is instant; one still running with no feedback is silent."""
+def test_pending_completed_read_is_quiet_and_a_live_read_is_silent():
+    """A finished read with no visible change is quiet; a live one is silent."""
     control = {"text": "Search", "tag": "button"}
     state = {"control": {}, "indicators": [], "labelChanged": False,
              "ariaBusy": False}
@@ -481,14 +540,23 @@ def test_pending_completed_read_is_instant_and_a_live_read_is_silent():
         {"method": "GET", "url": "/api/marketplace/catalog?q=watch"}])
     verdict, evidence = audit._pending_verdict(
         control, finished, [], [], False, False, [])
-    assert verdict == "instant"
+    assert verdict == "quiet"
     assert evidence["requests_completed"]
+    assert verdict != "instant"
     live = dict(state, pendingRequests=[
         {"method": "GET", "url": "/api/marketplace/catalog?q=watch"}])
     verdict, evidence = audit._pending_verdict(
         control, live, [], [], False, False, [])
     assert verdict == "silent"
     assert evidence["requests_pending"]
+
+
+def test_pending_quiet_counts_completed_reads():
+    """The quiet count is the completed reads, not any other verdict."""
+    records = [{"verdict": "quiet"}, {"verdict": "quiet"},
+               {"verdict": "instant"}, {"verdict": "meets"}]
+    assert audit._pending_quiet(records) == 2
+    assert audit._pending_quiet([]) == 0
 
 
 def test_pending_empty_control_stays_dead():

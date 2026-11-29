@@ -72,7 +72,7 @@ expectations, 3 face expectations`.
 ## 7. The hero retest (product)
 
 The other two misses were the dashboard hero's Retest: unlike the cards'
-retest, it had no phase line and its busy claim was quiet, so it never
+retest it had no phase line and its busy claim was quiet, so it never
 lit the face. A test pinned reading at request rank; before the fix:
 
 ```
@@ -85,6 +85,31 @@ frontend suite is `792 passed`.
 The targeted six-row walk after both fixes:
 `METRIC ... dead=0 face-missing=0`, with all six rows lit. File:
 `targeted-six-fixes.txt`.
+
+## 8. Face source (review P1-1)
+
+The review found `Close instant lit waiting`: the lit rule counted any
+non-idle mood, including the Inbox count that arrived on its own. The new
+regression asks for a background `waiting` mood in a busy control's
+window and expects `_pending_face_missing == 1`; before the change the
+face read `lit` and the test failed (`3 failed, 81 deselected` across the
+three new source tests). File: `red-face-source.txt`. After: the 10 face
+tests and the full file (`84 passed`) pass.
+
+## 9. Quiet read (review P1-2)
+
+A completed read with no visible change was labelled `instant`, which
+the README defines as a visible change. The new test expects `quiet` and
+the summary line; before the change it failed with `instant` and a
+missing `_pending_quiet` (`3 failed, 81 deselected`). File:
+`red-quiet-verdict.txt`. After: `84 passed`.
+
+## 10. Hero retest failure (review P3f)
+
+The `failed: retestNote` claim had no test. The new test waits for a
+blocked face activity with the note words; with the prop removed it
+failed (`1 failed | 18 passed`). File: `red-brief-failed.txt`. After:
+`19 passed`.
 
 ## Selftest
 

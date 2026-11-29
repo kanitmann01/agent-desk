@@ -212,12 +212,14 @@ eight moods are different expressions of the same face: idle, listening,
 thinking, reading, working, waiting, blocked and done. Each mood is one
 still pose under `prefers-reduced-motion`.
 
-Two places deliberately carry no face, and only these two:
+Three places deliberately carry no face, and only these three:
 
 - the phone strip, which stays a clean menu bar with no face squeezed
   beside the page name;
 - the procedural dialogs (consent review, uninstall, rollback, purge and
-  memory removal), which stay procedural.
+  memory removal), which stay procedural;
+- the plugin wizard, which keeps its focused no-rail shell so its own
+  step progress is the only context on the page.
 
 The two working dialogs (plugin description and tracker setup) mount the
 dialog face slot instead: while one is open the rail face leaves the

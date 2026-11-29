@@ -3253,33 +3253,49 @@ def _pending_face_read(page) -> dict:
         "baseline": dict(FACE_ABSENT), "samples": []}
 
 
+# The moods a control's own wait can put on the face. ``waiting`` is the
+# Inbox count, ``listening`` is focus and ``blocked`` can be the desk's
+# background truth; those arrive on their own and are recorded as
+# background, never as the control's light.
+FACE_WAIT_MOODS = ("working", "thinking", "reading", "done")
+
+
 def _face_verdict(baseline: dict | None, samples: list[dict] | None) -> dict:
     """Name one control's face verdict and the mood it saw.
 
-    ``lit`` means a face showed a mood other than idle after the control
-    was marked; ``idle`` means a face was present but the control added no
-    mood; ``absent`` means no face slot was in the document. A mood the
-    face already held before the mark (waiting at rest, say) is recorded
-    as the baseline and never counts as the control's own light.
+    ``lit`` means a face showed one of the wait moods (working, thinking,
+    reading, done) after the control was marked; ``idle`` means a face was
+    present but the control added no wait mood; ``absent`` means no face
+    slot was in the document. A mood the face already held before the mark
+    (waiting at rest, say) is the baseline. A background mood that arrives
+    after the mark (the Inbox count turning waiting, a broken-desk blocked)
+    is recorded in ``background`` and never counts as the control's light.
     """
     baseline = baseline if isinstance(baseline, dict) else {}
     samples = [sample for sample in (samples or []) if isinstance(sample, dict)]
     present_before = bool(baseline.get("present"))
     present_since = any(sample.get("present") for sample in samples)
+    seen: list[str] = []
+    background: list[str] = []
+    for sample in samples:
+        mood = str(sample.get("mood") or "")
+        if not sample.get("present") or mood in ("", "idle"):
+            continue
+        if mood in FACE_WAIT_MOODS:
+            if mood not in seen:
+                seen.append(mood)
+        elif mood not in background:
+            background.append(mood)
     lit = [sample for sample in samples
            if sample.get("present")
-           and str(sample.get("mood") or "") not in ("", "idle")]
-    moods: list[str] = []
-    for sample in lit:
-        mood = str(sample.get("mood") or "")
-        if mood and mood not in moods:
-            moods.append(mood)
+           and str(sample.get("mood") or "") in FACE_WAIT_MOODS]
     if lit:
         last = lit[-1]
         return {"verdict": "lit", "mood": str(last.get("mood") or ""),
                 "slot": str(last.get("slot") or ""),
                 "title": str(last.get("title") or ""),
-                "moods": moods, "baseline": str(baseline.get("mood") or "")}
+                "moods": seen, "background": background,
+                "baseline": str(baseline.get("mood") or "")}
     if present_before or present_since:
         last = next((sample for sample in reversed(samples)
                      if sample.get("present")), baseline)
@@ -3287,9 +3303,10 @@ def _face_verdict(baseline: dict | None, samples: list[dict] | None) -> dict:
                 "mood": str((last or {}).get("mood") or "idle"),
                 "slot": str((last or {}).get("slot") or ""),
                 "title": str((last or {}).get("title") or ""),
-                "moods": [], "baseline": str(baseline.get("mood") or "")}
+                "moods": [], "background": background,
+                "baseline": str(baseline.get("mood") or "")}
     return {"verdict": "absent", "mood": "", "slot": "", "title": "",
-            "moods": [], "baseline": ""}
+            "moods": [], "background": [], "baseline": ""}
 
 
 def _pending_face_after(page, baseline: dict | None, verdict: str,
@@ -3315,6 +3332,12 @@ def _pending_busy_wait(record: dict) -> bool:
     evidence = record.get("evidence") or {}
     return bool(evidence.get("aria_busy") or evidence.get("wait_changed")
                 or evidence.get("busy_indicators"))
+
+
+def _pending_quiet(records: list[dict]) -> int:
+    """Completed reads with no visible change, which are not dead."""
+    return len([record for record in records
+                if record.get("verdict") == "quiet"])
 
 
 def _pending_face_missing(records: list[dict]) -> int:
@@ -3409,19 +3432,19 @@ def _pending_verdict(control: dict, state: dict, started: list[dict],
     """Name one control's pending state and the evidence behind it.
 
     A control that starts no request is ``instant`` when its page
-    signature changed or when a request of its own finished inside the
-    window: the click's result was there at once, or its quiet read
-    completed before any wait could show. It is ``silent`` when a read it
-    started is still live with no feedback, and ``dead`` when nothing
-    happened at all. A control that started a request is ``instant`` when
-    the same signature changed: the person saw the click's result at once
-    (a theme, a menu, a sheet), even though the click also saved something
-    in the background. It stays ``silent`` only when the request brought
-    no visible change and no busy feedback. The browser's own refusal
-    wins over a background save: a native-validation verdict means the
-    control's submit never started. An already-selected control is
-    skipped before this runs; the parameter keeps the verdict reachable
-    for a direct caller and its tests.
+    signature changed, ``quiet`` when a read of its own finished inside
+    the window with no visible change (a same-query refetch: it ran, and
+    its end is not news), ``silent`` when a read it started is still live
+    with no feedback, and ``dead`` when nothing happened at all. A
+    control that started a request is ``instant`` when the same signature
+    changed: the person saw the click's result at once (a theme, a menu, a
+    sheet), even though the click also saved something in the background.
+    It stays ``silent`` only when the request brought no visible change
+    and no busy feedback. The browser's own refusal wins over a background
+    save: a native-validation verdict means the control's submit never
+    started. An already-selected control is skipped before this runs; the
+    parameter keeps the verdict reachable for a direct caller and its
+    tests.
     """
     if already_selected:
         return "skipped", {"reason": "already selected",
@@ -3472,7 +3495,7 @@ def _pending_verdict(control: dict, state: dict, started: list[dict],
         if pending_requests:
             return "silent", evidence
         if completed_requests:
-            return "instant", evidence
+            return "quiet", evidence
         return "dead", evidence
     picker = any(
         marker in str(request.get("url", ""))
@@ -4772,14 +4795,18 @@ def _write_summary(run_dir: Path, findings: list[dict], matrix: list[dict],
             else:
                 unsampled += 1
         missing = _pending_face_missing(pending)
+        quiet = _pending_quiet(pending)
         lines.append(f"Face verdicts: lit {face_counts['lit']}, "
                      f"idle {face_counts['idle']}, "
                      f"absent {face_counts['absent']}.")
         if unsampled:
             lines.append(f"Controls not activated (no face sample): {unsampled}.")
         lines.append("")
-        lines.append(f"face-missing: {missing} control(s) met their feedback "
-                     "rule with no lit face.")
+        lines.append(f"Quiet reads: {quiet} completed with no visible change "
+                     "(not dead).")
+        lines.append("")
+        lines.append(f"face-missing: {missing} busy control(s) showed a busy "
+                     "state with no lit face.")
         lines.append("")
         if missing:
             lines.append("| page | control | face | mood |")
@@ -4804,7 +4831,8 @@ def _write_summary(run_dir: Path, findings: list[dict], matrix: list[dict],
                      "(body structure and text, document attributes, scroll "
                      "position, path, query and hash) did not change by 1,500 ms. "
                      "A change first seen after 400 ms names the millisecond it "
-                     "was caught.")
+                     "was caught. A read that finished with no visible change "
+                     "is quiet above, not dead.")
         lines.append("")
         if not dead:
             lines.append("No dead controls.")
@@ -5023,11 +5051,12 @@ def _merge_outputs(args, run_dir: Path, conditions: list[str],
     box_changed = len([record for record in pending
                        if (record.get("evidence") or {}).get("boxChanged")])
     dead = len([record for record in pending if record.get("verdict") == "dead"])
+    quiet = _pending_quiet(pending)
     face_missing = _pending_face_missing(pending)
     print(f"OUT {run_dir}")
     print(f"METRIC findings={len(findings)} groups={len(groups)} "
           f"pages={pages} skipped={len(skipped_entries)} "
-          f"box-changed={box_changed} dead={dead} "
+          f"box-changed={box_changed} dead={dead} quiet={quiet} "
           f"face-missing={face_missing}")
     if skipped_entries:
         print(f"SKIPPED {len(skipped_entries)} overlay state(s) listed in summary")

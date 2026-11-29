@@ -2144,7 +2144,10 @@
     "records": 72,
     "themes": 3,
     "moods": 8,
-    "still_poses": 72
+    "still_poses": 72,
+    "face_crops": 24,
+    "png_files": 96,
+    "note": "`files` counts the `file` of each record (the page or rail photograph); each dialog record also carries a `face_file` crop, counted in `face_crops`; `png_files` is every image."
   },
   "external_requests": [],
   "isolation": {

@@ -23,22 +23,29 @@ moved the browser instruments to `tests/browser/`).
   mood change until the control's state is read. A mood the face already
   held (waiting at rest, say) is the baseline and never counts as the
   control's light.
-- Each activated control gains `face`: `lit` (a mood other than idle
-  appeared), `idle` (a face was present but added no mood) or `absent`
-  (no face slot in the document), with the mood, slot, title and the
-  baseline.
-- `face-missing` counts controls that showed a busy state (ARIA busy, a
-  changed declared region, or a new in-scope busy indicator) while no
-  face lit. A label-only state toggle (Collapse becoming Expand) has no
-  wait window and is not counted. The `METRIC` line prints
-  `face-missing=<n>`; `--fail-on` treats a missing face as a finding.
-- Two measurement refinements became necessary for an honest zero:
-  a control that started a request beside an instant page change is
-  `instant` (the person saw the result; the request was a background
-  save), and a control whose own read finished inside the window is
-  `instant` (a same-query search refetch completes before the tenth of a
-  second). A read still live with no feedback stays `silent`; a native
-  validation wins over a background save.
+- Each activated control gains `face`: `lit` (one of the wait moods
+  working, thinking, reading or done appeared after the mark), `idle` (a
+  face was present but no wait mood appeared) or `absent` (no face slot
+  in the document), with the mood, slot, title, the moods seen and the
+  background moods. A background mood that arrives after the mark (the
+  Inbox count turning waiting, a broken-desk blocked, focus listening) is
+  recorded in `background` and never counts as the control's light; the
+  review's `Close instant lit waiting` rows are now `idle` with
+  `background: waiting`.
+- `face-missing` counts busy controls (ARIA busy, a changed declared
+  region, or a new in-scope busy indicator) with no lit face. A
+  label-only state toggle (Collapse becoming Expand) has no wait window
+  and is not counted. The `METRIC` line prints `face-missing=<n>`;
+  `--fail-on` treats a missing face as a finding.
+- The wait verdict has a `quiet` case: a read of the control's own
+  finished inside the window with no visible change (a same-query
+  marketplace search). It ran and its end is not news, so it is not
+  `instant` (nothing visible changed) and not `dead` (something did
+  happen). The `METRIC` line prints `quiet=<n>` and the summary names
+  the quiet reads. A control that started a request beside an instant
+  page change stays `instant` (the person saw the result; the request was
+  a background save). A read still live with no feedback stays `silent`;
+  native validation wins over a background save.
 - The selftest serves three planted pages: a wait whose face lights
   (`lit`), a wait whose face stays idle (`idle`) and a wait on a page
   with no face (`absent`).
@@ -88,21 +95,25 @@ python docs/evidence/2026-11-28-shell-face/run_shell_face.py
 
 ## 3. Pending walk numbers
 
-Walked head: the ticket branch on `origin/main` `aedafa8c` (the PR #450
-merge). Conditions `fresh,plugins,full`, 1280 px, unkey, no stress,
-`--jobs 3`, the slow research path continued with the 4 s mock delay.
-The pass ran alone: no other walk, test, build or gate ran during it.
+Walked head: the review-fix working tree on the ticket branch from
+`origin/main` `aedafa8c` (the PR #450 merge). Conditions `fresh,plugins,
+full`, 1280 px, unkey, no stress, `--jobs 3`, the slow research path
+continued with the 4 s mock delay. The pass ran alone: no other walk,
+test, build or gate ran during it. This rerun applies the review's
+stricter lit rule (wait moods only) and the `quiet` verdict; the earlier
+first-run numbers are kept in the review section of the pull request.
 
 ```
-OUT ...\.scratch\030-8-walk\walks\pending\20261129-050710
-METRIC findings=96 groups=18 pages=132 skipped=1 box-changed=3 dead=0 face-missing=0
+OUT ...\.scratch\030-8-walk\walks\pending\20261129-061725
+METRIC findings=96 groups=18 pages=132 skipped=1 box-changed=3 dead=0 quiet=3 face-missing=0
 PENDING_EXIT=0
 ```
 
 | verdict | previous wave (2026-11-28 AFTER, 1266 controls) | this walk | delta |
 | --- | ---: | ---: | ---: |
 | controls | 1266 | 1505 | +239 |
-| instant | 727 | 897 | +170 |
+| instant | 727 | 894 | +167 |
+| quiet | 0 | 3 | +3 |
 | meets | 215 | 231 | +16 |
 | native-dialog | 13 | 11 | -2 |
 | native-validation | 11 | 13 | +2 |
@@ -112,7 +123,7 @@ PENDING_EXIT=0
 | disabled-only | 0 | 0 | 0 |
 | box-changed | 3 | 3 | 0 |
 
-Face verdicts: `lit` 412, `idle` 737, `absent` 3, not activated 353
+Face verdicts: `lit` 405, `idle` 744, `absent` 3, not activated 353
 (the skipped controls). `face-missing` 0.
 
 The deltas are named, not hidden:
@@ -122,24 +133,46 @@ The deltas are named, not hidden:
   page) plus the marketplace category CTA and the pages added to the
   plan since the audit-5 wave. A shell on a page is a new control set,
   so the count cannot be compared control for control.
-- The +170 instant rows carry those new shell controls, and the 13
+- The +167 instant rows carry those new shell controls, and the 12
   dashboard actions that read `silent` in the prior wave now read
   `instant`: each had an immediate visible change (theme, strip, menu,
   sheet) beside a background `/api/dashboard/view` save.
+- The +3 `quiet` rows are the three same-query Searches: their own
+  catalog read finished inside the window with no visible change. They
+  are `quiet`, not `dead` (something happened) and not `instant`
+  (nothing visible changed).
+- The +16 meets rows are: 8 new rows (the presentation-templates
+  plugin's Disable, Re-test and Re-run validator in the conditions it
+  appears, plus the dashboard's Retest on the dashboard and the
+  widget-menu overlay), 11 duplicate On/Off/Share with peers rows where
+  the seed renders one more instance of the same settings control, less
+  3 `/settings#tools` Off rows that no longer show a busy state. The
+  Collapse meets count is unchanged at 3; the new shell Collapse
+  controls on server pages read `instant` (the rail state changes
+  visibly and the control's own label does not), not `meets`.
 - The two prior `Save` rows now read `native-validation`: the browser's
   own "Please fill out this field" was there all along, and a
   background save had canceled it.
-- The three prior `dead` rows (Search on the same query) now read
-  `instant`: the read refetches and finishes inside the window, so it is
-  an instant quiet read, not a dead control.
 - `native-dialog` 13 to 11 and `skipped` +71 are the plan's marketplace
   changes (two file-picker controls and more already-selected theme
   entries), not a verdict change on a surviving control.
+- The review's stricter lit rule turned 7 rows from `lit` to `idle`:
+  the three dialog Close rows (their only new mood was the Inbox count
+  turning `waiting`) and four buttons whose only new mood was the
+  focus's `listening` (the Ask/Run/Save controls that move focus to a
+  field). They are `idle` with `background: waiting` or `listening`; the
+  405 `lit` rows all carry a wait mood (working, thinking, reading or
+  done).
 
 A per-control comparison over the 871 keys present in both walks found
 zero new `silent` or `dead` verdicts and 18 prior `silent`/`dead` keys
-resolved: 15 to `instant`, 2 to `native-validation`, and one duplicate
-`Not now` row whose `meets` instance survived.
+resolved: 12 surviving silent keys to `instant`, 2 silent to
+`native-validation`, one duplicate `Not now` key whose silent instance
+became `instant` (its `meets` instance survived), and the 3 dead Search
+keys to `quiet`. The comparison is reproducible from the committed
+extracts: `python records/compare_pending.py` reads
+`records/prior-audit-5-pending-verdicts.txt` and
+`records/pending-verdicts.txt`.
 
 The per-control verdict and face list is `records/pending-verdicts.txt`
 (1505 rows); the tool's own summary, including the face table, is
@@ -158,6 +191,17 @@ All seven model-backed actions met (dashboard research, explain and
 reply, assistant ask, agents presentation, wizard describe, inbox
 draft), three photographs each, 21 of 21 planned.
 
+The feedback log also carries one unhandled server-side error, named
+rather than hidden: during the agents presentation's download the audit
+store raised `sqlite3.InterfaceError: bad parameter or other API misuse`
+(`src/nexuusbot/assistant/audit.py:227`, from `app.py` `_audit` on the
+download thread). The walk still recorded `agents-presentation: met`;
+the 7/7 stands for the seven model actions, not for the download
+thread's audit write. The feedback actions' code and records did not
+change in this review round (the layout instrument, the Brief's
+test-only failure pin and the documents changed), so the walk was not
+rerun; its record is the same run as the original evidence.
+
 ## 5. Layout matrix
 
 ```
@@ -175,7 +219,10 @@ prior wave). Zero new findings outside the 11 px class.
 
 ## 6. Photographs and the rail column
 
-`SHELL FACE PROOF PASS`, exit 0. 72 planned records, 96 PNG files:
+`SHELL FACE PROOF PASS`, exit 0. 72 planned records, 96 PNG files. The
+record's `counts` names both: `files` 72 is the `file` of each record
+(the page or rail photograph), `face_crops` 24 is the extra face crop of
+each dialog record, and `png_files` 96 is every image on disk:
 
 - 24 rail photographs, one face crop per mood per theme (all eight moods
   on a real desk);

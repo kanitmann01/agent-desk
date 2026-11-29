@@ -1,146 +1,146 @@
-run D:\20-projects\Personal Agents\.scratch\030-8-walk\walks\pending\20261129-050710
+run D:\20-projects\Personal Agents\.scratch\030-8-walk\walks\pending\20261129-061725
 conditions fresh,plugins,full widths 1280 themes unkey
-[full] booted http://127.0.0.1:55867
+[full] booted http://127.0.0.1:55116
 [full] 46 combination(s)
-[fresh] booted http://127.0.0.1:55866
-[plugins] booted http://127.0.0.1:55868
+[fresh] booted http://127.0.0.1:55115
+[plugins] booted http://127.0.0.1:55117
 [fresh] 42 combination(s)
 [plugins] 45 combination(s)
 [plugins] seeded: 4 plugin(s) installed, overflow fixture installed
 [full] seeded: sample data on, 4 plugin(s) installed, overflow fixture installed, sample tracker open
-[fresh 1280 unkey] dashboard: measured n=0 8760ms
-[plugins 1280 unkey] dashboard: measured n=2 8918ms
-[fresh 1280 unkey] marketplace: measured n=0 1172ms
-[full 1280 unkey] dashboard: measured n=10 9510ms
-[plugins 1280 unkey] marketplace: measured n=0 1164ms
-[fresh 1280 unkey] marketplace-search: measured n=0 1118ms
-[full 1280 unkey] marketplace: measured n=0 1164ms
-[plugins 1280 unkey] marketplace-search: measured n=0 1118ms
-[fresh 1280 unkey] marketplace-category-research: measured n=0 1100ms
-[full 1280 unkey] marketplace-search: measured n=0 1135ms
-[plugins 1280 unkey] marketplace-category-research: measured n=0 1099ms
-[fresh 1280 unkey] marketplace-category-reference: measured n=0 1120ms
-[full 1280 unkey] marketplace-category-research: measured n=0 1116ms
-[plugins 1280 unkey] marketplace-category-reference: measured n=0 1122ms
-[fresh 1280 unkey] marketplace-category-communication: measured n=0 1130ms
-[full 1280 unkey] marketplace-category-reference: measured n=0 1137ms
-[plugins 1280 unkey] marketplace-category-communication: measured n=0 1146ms
-[fresh 1280 unkey] marketplace-plugin-competitor-watch: measured n=2 1347ms
-[full 1280 unkey] marketplace-category-communication: measured n=0 1131ms
-[plugins 1280 unkey] marketplace-plugin-competitor-watch: measured n=2 1330ms
-[fresh 1280 unkey] marketplace-plugin-excel-report: measured n=2 1350ms
-[full 1280 unkey] marketplace-plugin-competitor-watch: measured n=2 1364ms
-[plugins 1280 unkey] marketplace-plugin-excel-report: measured n=2 1349ms
-[fresh 1280 unkey] marketplace-plugin-presentation-starter: measured n=0 1176ms
-[full 1280 unkey] marketplace-plugin-excel-report: measured n=2 1331ms
-[plugins 1280 unkey] marketplace-plugin-presentation-starter: measured n=0 1187ms
-[fresh 1280 unkey] marketplace-plugin-presentation-templates: measured n=0 1180ms
-[full 1280 unkey] marketplace-plugin-presentation-starter: measured n=0 1183ms
-[plugins 1280 unkey] marketplace-plugin-presentation-templates: measured n=0 1195ms
-[fresh 1280 unkey] marketplace-manage-excel-report: measured n=2 1149ms
-[full 1280 unkey] marketplace-plugin-presentation-templates: measured n=0 1201ms
-[plugins 1280 unkey] marketplace-manage-excel-report: measured n=2 1203ms
-[fresh 1280 unkey] marketplace-pack-none: measured n=0 1095ms
-[full 1280 unkey] marketplace-manage-excel-report: measured n=2 1221ms
-[plugins 1280 unkey] marketplace-pack-none: measured n=0 1094ms
+[fresh 1280 unkey] dashboard: measured n=0 8790ms
+[plugins 1280 unkey] dashboard: measured n=2 8907ms
+[fresh 1280 unkey] marketplace: measured n=0 1119ms
+[full 1280 unkey] dashboard: measured n=10 9490ms
+[plugins 1280 unkey] marketplace: measured n=0 1130ms
+[fresh 1280 unkey] marketplace-search: measured n=0 1084ms
+[full 1280 unkey] marketplace: measured n=0 1132ms
+[plugins 1280 unkey] marketplace-search: measured n=0 1085ms
+[fresh 1280 unkey] marketplace-category-research: measured n=0 1083ms
+[full 1280 unkey] marketplace-search: measured n=0 1117ms
+[plugins 1280 unkey] marketplace-category-research: measured n=0 1083ms
+[fresh 1280 unkey] marketplace-category-reference: measured n=0 1085ms
+[full 1280 unkey] marketplace-category-research: measured n=0 1100ms
+[plugins 1280 unkey] marketplace-category-reference: measured n=0 1103ms
+[fresh 1280 unkey] marketplace-category-communication: measured n=0 1116ms
+[full 1280 unkey] marketplace-category-reference: measured n=0 1119ms
+[plugins 1280 unkey] marketplace-category-communication: measured n=0 1113ms
+[fresh 1280 unkey] marketplace-plugin-competitor-watch: measured n=2 1313ms
+[full 1280 unkey] marketplace-category-communication: measured n=0 1113ms
+[plugins 1280 unkey] marketplace-plugin-competitor-watch: measured n=2 1299ms
+[fresh 1280 unkey] marketplace-plugin-excel-report: measured n=2 1300ms
+[full 1280 unkey] marketplace-plugin-competitor-watch: measured n=2 1298ms
+[plugins 1280 unkey] marketplace-plugin-excel-report: measured n=2 1315ms
+[fresh 1280 unkey] marketplace-plugin-presentation-starter: measured n=0 1143ms
+[full 1280 unkey] marketplace-plugin-excel-report: measured n=2 1333ms
+[plugins 1280 unkey] marketplace-plugin-presentation-starter: measured n=0 1201ms
+[fresh 1280 unkey] marketplace-plugin-presentation-templates: measured n=0 1144ms
+[full 1280 unkey] marketplace-plugin-presentation-starter: measured n=0 1166ms
+[plugins 1280 unkey] marketplace-plugin-presentation-templates: measured n=0 1165ms
+[fresh 1280 unkey] marketplace-manage-excel-report: measured n=2 1169ms
+[full 1280 unkey] marketplace-plugin-presentation-templates: measured n=0 1164ms
+[plugins 1280 unkey] marketplace-manage-excel-report: measured n=2 1186ms
+[fresh 1280 unkey] marketplace-pack-none: measured n=0 1060ms
+[full 1280 unkey] marketplace-manage-excel-report: measured n=2 1189ms
+[plugins 1280 unkey] marketplace-pack-none: measured n=0 1077ms
 [fresh 1280 unkey] marketplace-installed: measured n=0 1063ms
-[full 1280 unkey] marketplace-pack-none: measured n=0 1093ms
-[plugins 1280 unkey] marketplace-installed: measured n=0 1184ms
-[fresh 1280 unkey] marketplace-publishers: measured n=0 1094ms
-[full 1280 unkey] marketplace-installed: measured n=0 1183ms
-[plugins 1280 unkey] marketplace-publishers: measured n=0 1083ms
-[fresh 1280 unkey] marketplace-publisher-agent-desk: measured n=0 1163ms
-[full 1280 unkey] marketplace-publishers: measured n=0 1113ms
-[plugins 1280 unkey] marketplace-publisher-agent-desk: measured n=0 1142ms
-[fresh 1280 unkey] marketplace-studio: measured n=1 1191ms
-[full 1280 unkey] marketplace-publisher-agent-desk: measured n=0 1146ms
+[full 1280 unkey] marketplace-pack-none: measured n=0 1065ms
+[plugins 1280 unkey] marketplace-installed: measured n=0 1185ms
+[fresh 1280 unkey] marketplace-publishers: measured n=0 1083ms
+[full 1280 unkey] marketplace-installed: measured n=0 1178ms
+[plugins 1280 unkey] marketplace-publishers: measured n=0 1079ms
+[fresh 1280 unkey] marketplace-publisher-agent-desk: measured n=0 1126ms
+[full 1280 unkey] marketplace-publishers: measured n=0 1065ms
+[plugins 1280 unkey] marketplace-publisher-agent-desk: measured n=0 1112ms
+[fresh 1280 unkey] marketplace-studio: measured n=1 1192ms
+[full 1280 unkey] marketplace-publisher-agent-desk: measured n=0 1113ms
 [plugins 1280 unkey] marketplace-studio: measured n=1 1208ms
 [fresh 1280 unkey] marketplace-admin: measured n=1 1065ms
-[full 1280 unkey] marketplace-studio: measured n=1 1258ms
-[plugins 1280 unkey] marketplace-admin: measured n=1 1081ms
-[fresh 1280 unkey] marketplace-trust: measured n=0 1139ms
-[full 1280 unkey] marketplace-admin: measured n=1 1248ms
-[plugins 1280 unkey] marketplace-trust: measured n=0 1156ms
-[fresh 1280 unkey] marketplace-notfound: measured n=0 1059ms
-[full 1280 unkey] marketplace-trust: measured n=0 1168ms
+[full 1280 unkey] marketplace-studio: measured n=1 1206ms
+[plugins 1280 unkey] marketplace-admin: measured n=1 1068ms
+[fresh 1280 unkey] marketplace-trust: measured n=0 1140ms
+[full 1280 unkey] marketplace-admin: measured n=1 1234ms
+[plugins 1280 unkey] marketplace-trust: measured n=0 1138ms
+[fresh 1280 unkey] marketplace-notfound: measured n=0 1078ms
+[full 1280 unkey] marketplace-trust: measured n=0 1157ms
 [plugins 1280 unkey] marketplace-notfound: measured n=0 1073ms
-[fresh 1280 unkey] inbox: measured n=0 1083ms
-[full 1280 unkey] marketplace-notfound: measured n=0 1085ms
-[plugins 1280 unkey] inbox: measured n=0 1122ms
-[fresh 1280 unkey] assistant: measured n=0 1067ms
-[plugins 1280 unkey] assistant: measured n=0 1079ms
-[full 1280 unkey] inbox: measured n=0 1266ms
-[fresh 1280 unkey] agents: measured n=0 1151ms
-[plugins 1280 unkey] agents: measured n=0 1169ms
-[full 1280 unkey] assistant: measured n=0 1093ms
-[fresh 1280 unkey] memory: measured n=4 1433ms
-[full 1280 unkey] agents: measured n=0 1183ms
-[plugins 1280 unkey] memory: measured n=4 1448ms
-[fresh 1280 unkey] memory-graph: measured n=0 1104ms
-[plugins 1280 unkey] memory-graph: measured n=0 1101ms
-[fresh 1280 unkey] memory-sweep: measured n=1 1178ms
-[full 1280 unkey] memory: measured n=4 1533ms
-[plugins 1280 unkey] memory-sweep: measured n=1 1198ms
-[full 1280 unkey] memory-graph: measured n=0 1199ms
-[fresh 1280 unkey] memory-encrypt: measured n=4 1399ms
-[plugins 1280 unkey] memory-encrypt: measured n=4 1382ms
-[fresh 1280 unkey] mail: measured n=0 1064ms
-[full 1280 unkey] memory-sweep: measured n=1 1302ms
-[plugins 1280 unkey] mail: measured n=0 1080ms
+[fresh 1280 unkey] inbox: measured n=0 1063ms
+[full 1280 unkey] marketplace-notfound: measured n=0 1089ms
+[plugins 1280 unkey] inbox: measured n=0 1104ms
+[fresh 1280 unkey] assistant: measured n=0 1083ms
+[plugins 1280 unkey] assistant: measured n=0 1064ms
+[full 1280 unkey] inbox: measured n=0 1230ms
+[fresh 1280 unkey] agents: measured n=0 1136ms
+[full 1280 unkey] assistant: measured n=0 1101ms
+[plugins 1280 unkey] agents: measured n=0 1166ms
+[fresh 1280 unkey] memory: measured n=4 1464ms
+[full 1280 unkey] agents: measured n=0 1166ms
+[plugins 1280 unkey] memory: measured n=4 1415ms
+[fresh 1280 unkey] memory-graph: measured n=0 1090ms
+[plugins 1280 unkey] memory-graph: measured n=0 1090ms
+[full 1280 unkey] memory: measured n=4 1481ms
+[fresh 1280 unkey] memory-sweep: measured n=1 1174ms
+[plugins 1280 unkey] memory-sweep: measured n=1 1175ms
+[full 1280 unkey] memory-graph: measured n=0 1163ms
+[fresh 1280 unkey] memory-encrypt: measured n=4 1384ms
+[plugins 1280 unkey] memory-encrypt: measured n=4 1350ms
+[full 1280 unkey] memory-sweep: measured n=1 1271ms
+[fresh 1280 unkey] mail: measured n=0 1063ms
+[plugins 1280 unkey] mail: measured n=0 1070ms
 [fresh 1280 unkey] capabilities: measured n=0 1126ms
-[full 1280 unkey] memory-encrypt: measured n=4 1465ms
-[plugins 1280 unkey] capabilities: measured n=0 1144ms
-[fresh 1280 unkey] peers: measured n=0 1116ms
-[full 1280 unkey] mail: measured n=0 1089ms
-[plugins 1280 unkey] peers: measured n=0 1131ms
-[fresh 1280 unkey] settings: measured n=0 1137ms
-[full 1280 unkey] capabilities: measured n=0 1170ms
-[fresh 1280 unkey] settings#ai: measured n=0 579ms
-[plugins 1280 unkey] settings: measured n=0 1155ms
-[fresh 1280 unkey] settings#tools: measured n=0 567ms
-[full 1280 unkey] peers: measured n=0 1112ms
-[plugins 1280 unkey] settings#ai: measured n=0 563ms
-[fresh 1280 unkey] settings#memory: measured n=0 568ms
-[plugins 1280 unkey] settings#tools: measured n=0 565ms
-[fresh 1280 unkey] settings#preferences: measured n=0 571ms
-[full 1280 unkey] settings: measured n=0 1171ms
-[plugins 1280 unkey] settings#memory: measured n=0 550ms
-[fresh 1280 unkey] settings#advanced: measured n=0 678ms
-[full 1280 unkey] settings#ai: measured n=0 562ms
-[plugins 1280 unkey] settings#preferences: measured n=0 571ms
-[full 1280 unkey] settings#tools: measured n=0 565ms
-[plugins 1280 unkey] settings#advanced: measured n=0 704ms
-[fresh 1280 unkey] settings-activity: measured n=0 1113ms
-[full 1280 unkey] settings#memory: measured n=0 568ms
-[full 1280 unkey] settings#preferences: measured n=0 573ms
-[plugins 1280 unkey] settings-activity: measured n=0 1143ms
-[fresh 1280 unkey] walkthrough-calendar: measured n=0 1102ms
-[full 1280 unkey] settings#advanced: measured n=0 701ms
-[plugins 1280 unkey] walkthrough-calendar: measured n=0 1116ms
-[fresh 1280 unkey] what-this-touches: measured n=0 1471ms
-[full 1280 unkey] settings-activity: measured n=0 1180ms
-[fresh 1280 unkey] wizard: measured n=0 1031ms
-[plugins 1280 unkey] what-this-touches: measured n=0 1463ms
-[full 1280 unkey] walkthrough-calendar: measured n=0 1148ms
-[fresh 1280 unkey] error-page: measured n=0 1030ms
-[plugins 1280 unkey] wizard: measured n=0 1054ms
-[full 1280 unkey] what-this-touches: measured n=0 1514ms
-[plugins 1280 unkey] error-page: measured n=0 1016ms
-[full 1280 unkey] wizard: measured n=0 1036ms
+[full 1280 unkey] memory-encrypt: measured n=4 1416ms
+[plugins 1280 unkey] capabilities: measured n=0 1134ms
+[fresh 1280 unkey] peers: measured n=0 1081ms
+[full 1280 unkey] mail: measured n=0 1069ms
+[plugins 1280 unkey] peers: measured n=0 1084ms
+[fresh 1280 unkey] settings: measured n=0 1121ms
+[full 1280 unkey] capabilities: measured n=0 1119ms
+[fresh 1280 unkey] settings#ai: measured n=0 547ms
+[plugins 1280 unkey] settings: measured n=0 1138ms
+[fresh 1280 unkey] settings#tools: measured n=0 568ms
+[full 1280 unkey] peers: measured n=0 1102ms
+[plugins 1280 unkey] settings#ai: measured n=0 548ms
+[fresh 1280 unkey] settings#memory: measured n=0 549ms
+[plugins 1280 unkey] settings#tools: measured n=0 564ms
+[fresh 1280 unkey] settings#preferences: measured n=0 570ms
+[full 1280 unkey] settings: measured n=0 1169ms
+[plugins 1280 unkey] settings#memory: measured n=0 565ms
+[full 1280 unkey] settings#ai: measured n=0 565ms
+[fresh 1280 unkey] settings#advanced: measured n=0 685ms
+[plugins 1280 unkey] settings#preferences: measured n=0 557ms
+[full 1280 unkey] settings#tools: measured n=0 547ms
+[plugins 1280 unkey] settings#advanced: measured n=0 665ms
+[full 1280 unkey] settings#memory: measured n=0 549ms
+[fresh 1280 unkey] settings-activity: measured n=0 1122ms
+[full 1280 unkey] settings#preferences: measured n=0 556ms
+[plugins 1280 unkey] settings-activity: measured n=0 1116ms
+[fresh 1280 unkey] walkthrough-calendar: measured n=0 1071ms
+[full 1280 unkey] settings#advanced: measured n=0 667ms
+[plugins 1280 unkey] walkthrough-calendar: measured n=0 1097ms
+[full 1280 unkey] settings-activity: measured n=0 1140ms
+[fresh 1280 unkey] what-this-touches: measured n=0 1427ms
+[plugins 1280 unkey] what-this-touches: measured n=0 1387ms
+[full 1280 unkey] walkthrough-calendar: measured n=0 1103ms
+[fresh 1280 unkey] wizard: measured n=0 1040ms
+[plugins 1280 unkey] wizard: measured n=0 1031ms
+[fresh 1280 unkey] error-page: measured n=0 1007ms
+[full 1280 unkey] what-this-touches: measured n=0 1405ms
+[plugins 1280 unkey] error-page: measured n=0 1005ms
+[full 1280 unkey] wizard: measured n=0 1029ms
 [full 1280 unkey] error-page: measured n=0 1020ms
-[fresh 1280 unkey] overlay-widget-menu: skipped n=0 8501ms (no widget overflow trigger on this dashboard)
-[plugins 1280 unkey] overlay-widget-menu: measured n=2 13172ms
-[full 1280 unkey] overlay-widget-menu: measured n=10 13666ms
-[fresh 1280 unkey] overlay-customize: measured n=0 13018ms
+[fresh 1280 unkey] overlay-widget-menu: skipped n=0 8494ms (no widget overflow trigger on this dashboard)
+[plugins 1280 unkey] overlay-widget-menu: measured n=2 13234ms
+[full 1280 unkey] overlay-widget-menu: measured n=10 13919ms
+[fresh 1280 unkey] overlay-customize: measured n=0 13040ms
 [fresh] pending audit over 42 page(s)
 [fresh] pending 1 dashboard 'Collapse': meets
 [fresh] pending 3 dashboard 'Coforge theme': instant
 [fresh] pending 4 dashboard 'Momentuum blue theme': instant
 [fresh] pending 5 dashboard 'Customize': meets
-[plugins 1280 unkey] overlay-tracker-setup: measured n=2 13183ms
+[plugins 1280 unkey] overlay-tracker-setup: measured n=2 13238ms
 [fresh] pending 6 dashboard 'Not now': instant
 [fresh] pending 7 dashboard 'Open': native-dialog
-[full 1280 unkey] overlay-tracker-setup: measured n=10 13643ms
+[full 1280 unkey] overlay-tracker-setup: measured n=10 13606ms
 [fresh] pending 8 dashboard 'Try it with sample data': meets
 [fresh] pending 9 marketplace 'Expand navigation': instant
 [fresh] pending 11 marketplace 'Coforge theme': instant
@@ -149,23 +149,23 @@ conditions fresh,plugins,full widths 1280 themes unkey
 [fresh] pending 16 marketplace 'Finance': instant
 [fresh] pending 17 marketplace 'Time': instant
 [fresh] pending 18 marketplace 'Communication': instant
-[plugins 1280 unkey] overlay-customize: measured n=2 13023ms
+[plugins 1280 unkey] overlay-customize: measured n=2 12999ms
 [fresh] pending 19 marketplace 'Research': instant
-[plugins 1280 unkey] overlay-instance-setup: measured n=2 1537ms
+[plugins 1280 unkey] overlay-instance-setup: measured n=2 1511ms
 [fresh] pending 20 marketplace 'Operations': instant
-[full 1280 unkey] overlay-customize: measured n=3 13102ms
+[full 1280 unkey] overlay-customize: measured n=3 13104ms
+[plugins 1280 unkey] overlay-purge: measured n=0 1522ms
 [fresh] pending 21 marketplace 'Command': instant
-[plugins 1280 unkey] overlay-purge: measured n=0 1546ms
 [plugins] pending audit over 45 page(s)
-[full 1280 unkey] overlay-instance-setup: measured n=2 1564ms
+[full 1280 unkey] overlay-instance-setup: measured n=2 1522ms
 [fresh] pending 22 marketplace 'Reference': instant
 [plugins] pending 1 dashboard 'Collapse': meets
-[full 1280 unkey] overlay-purge: measured n=0 1552ms
+[full 1280 unkey] overlay-purge: measured n=0 1541ms
 [fresh] pending 23 marketplace-search 'Collapse': instant
 [plugins] pending 3 dashboard 'Coforge theme': instant
 [fresh] pending 25 marketplace-search 'Coforge theme': instant
+[full 1280 unkey] overlay-describe: measured n=0 1542ms
 [plugins] pending 4 dashboard 'Momentuum blue theme': instant
-[full 1280 unkey] overlay-describe: measured n=0 1548ms
 [full] pending audit over 46 page(s)
 [fresh] pending 26 marketplace-search 'Momentuum blue theme': instant
 [plugins] pending 5 dashboard 'Customize': meets
@@ -174,7 +174,7 @@ conditions fresh,plugins,full widths 1280 themes unkey
 [plugins] pending 6 dashboard 'Not now': instant
 [full] pending 3 dashboard 'Coforge theme': instant
 [plugins] pending 7 dashboard 'Open': native-dialog
-[fresh] pending 28 marketplace-search 'Search': instant
+[fresh] pending 28 marketplace-search 'Search': quiet
 [full] pending 4 dashboard 'Momentuum blue theme': instant
 [plugins] pending 8 dashboard 'Try it with sample data': meets
 [fresh] pending 30 marketplace-search 'Finance': instant
@@ -235,7 +235,7 @@ conditions fresh,plugins,full widths 1280 themes unkey
 [full] pending 28 marketplace 'Command': instant
 [fresh] pending 53 marketplace-category-reference 'Coforge theme': instant
 [full] pending 29 marketplace 'Reference': instant
-[plugins] pending 31 marketplace-search 'Search': instant
+[plugins] pending 31 marketplace-search 'Search': quiet
 [fresh] pending 54 marketplace-category-reference 'Momentuum blue theme': instant
 [plugins] pending 33 marketplace-search 'Finance': instant
 [full] pending 30 marketplace-search 'Collapse': instant
@@ -251,7 +251,7 @@ conditions fresh,plugins,full widths 1280 themes unkey
 [fresh] pending 59 marketplace-category-reference 'Time': instant
 [plugins] pending 37 marketplace-search 'Operations': instant
 [fresh] pending 60 marketplace-category-reference 'Communication': instant
-[full] pending 35 marketplace-search 'Search': instant
+[full] pending 35 marketplace-search 'Search': quiet
 [plugins] pending 38 marketplace-search 'Command': instant
 [fresh] pending 61 marketplace-category-reference 'Research': instant
 [full] pending 37 marketplace-search 'Finance': instant
@@ -304,14 +304,14 @@ conditions fresh,plugins,full widths 1280 themes unkey
 [full] pending 56 marketplace-category-research 'Command': instant
 [fresh] pending 82 marketplace-plugin-competitor-watch 'Momentuum blue theme': instant
 [plugins] pending 60 marketplace-category-reference 'All': instant
-[full] pending 57 marketplace-category-research 'Reference': instant
 [fresh] pending 84 marketplace-plugin-competitor-watch 'Copy digest': instant
+[full] pending 57 marketplace-category-research 'Reference': instant
 [plugins] pending 61 marketplace-category-reference 'Finance': instant
 [fresh] pending 85 marketplace-plugin-competitor-watch 'Report this plugin': instant
 [full] pending 58 marketplace-category-reference 'Collapse': instant
 [plugins] pending 62 marketplace-category-reference 'Time': instant
-[full] pending 60 marketplace-category-reference 'Coforge theme': instant
 [fresh] pending 86 marketplace-plugin-excel-report 'Expand navigation': instant
+[full] pending 60 marketplace-category-reference 'Coforge theme': instant
 [plugins] pending 63 marketplace-category-reference 'Communication': instant
 [fresh] pending 88 marketplace-plugin-excel-report 'Coforge theme': instant
 [full] pending 61 marketplace-category-reference 'Momentuum blue theme': instant
@@ -386,8 +386,8 @@ conditions fresh,plugins,full widths 1280 themes unkey
 [plugins] pending 93 marketplace-plugin-excel-report 'Momentuum blue theme': instant
 [fresh] pending 114 marketplace-pack-none 'Expand navigation': instant
 [full] pending 91 marketplace-plugin-competitor-watch 'Purge data': instant
-[plugins] pending 94 marketplace-plugin-excel-report 'Disable': meets
 [fresh] pending 116 marketplace-pack-none 'Coforge theme': instant
+[plugins] pending 94 marketplace-plugin-excel-report 'Disable': meets
 [full] pending 92 marketplace-plugin-competitor-watch 'Copy digest': instant
 [fresh] pending 117 marketplace-pack-none 'Momentuum blue theme': instant
 [plugins] pending 95 marketplace-plugin-excel-report 'Re-test': meets
@@ -427,19 +427,19 @@ conditions fresh,plugins,full widths 1280 themes unkey
 [fresh] pending 131 marketplace-studio 'Expand navigation': instant
 [plugins] pending 108 marketplace-plugin-presentation-starter 'Roll back': instant
 [fresh] pending 133 marketplace-studio 'Coforge theme': instant
-[full] pending 106 marketplace-plugin-presentation-starter 'Collapse': instant
 [plugins] pending 109 marketplace-plugin-presentation-starter 'Purge data': instant
+[full] pending 106 marketplace-plugin-presentation-starter 'Collapse': instant
 [fresh] pending 134 marketplace-studio 'Momentuum blue theme': instant
-[full] pending 108 marketplace-plugin-presentation-starter 'Coforge theme': instant
 [plugins] pending 110 marketplace-plugin-presentation-starter 'Uninstall': instant
+[full] pending 108 marketplace-plugin-presentation-starter 'Coforge theme': instant
 [fresh] pending 135 marketplace-studio 'Run validator': instant
-[full] pending 109 marketplace-plugin-presentation-starter 'Momentuum blue theme': instant
 [plugins] pending 111 marketplace-plugin-presentation-starter 'Copy digest': instant
-[full] pending 110 marketplace-plugin-presentation-starter 'Disable': meets
+[full] pending 109 marketplace-plugin-presentation-starter 'Momentuum blue theme': instant
 [plugins] pending 112 marketplace-plugin-presentation-starter 'Re-run validator': meets
+[full] pending 110 marketplace-plugin-presentation-starter 'Disable': meets
 [fresh] pending 138 marketplace-admin 'Collapse': instant
-[full] pending 111 marketplace-plugin-presentation-starter 'Re-test': meets
 [plugins] pending 113 marketplace-plugin-presentation-starter 'Report this plugin': instant
+[full] pending 111 marketplace-plugin-presentation-starter 'Re-test': meets
 [fresh] pending 140 marketplace-admin 'Coforge theme': instant
 [full] pending 112 marketplace-plugin-presentation-starter 'Roll back': instant
 [fresh] pending 141 marketplace-admin 'Momentuum blue theme': instant
@@ -459,14 +459,14 @@ conditions fresh,plugins,full widths 1280 themes unkey
 [full] pending 117 marketplace-plugin-presentation-starter 'Report this plugin': instant
 [plugins] pending 120 marketplace-plugin-presentation-templates 'Roll back': instant
 [fresh] pending 148 marketplace-notfound 'Coforge theme': instant
-[full] pending 118 marketplace-plugin-presentation-templates 'Expand navigation': instant
 [plugins] pending 121 marketplace-plugin-presentation-templates 'Purge data': instant
+[full] pending 118 marketplace-plugin-presentation-templates 'Expand navigation': instant
 [fresh] pending 149 marketplace-notfound 'Momentuum blue theme': instant
-[full] pending 120 marketplace-plugin-presentation-templates 'Coforge theme': instant
 [plugins] pending 122 marketplace-plugin-presentation-templates 'Uninstall': instant
+[full] pending 120 marketplace-plugin-presentation-templates 'Coforge theme': instant
 [fresh] pending 150 inbox 'Expand navigation': instant
-[full] pending 121 marketplace-plugin-presentation-templates 'Momentuum blue theme': instant
 [plugins] pending 123 marketplace-plugin-presentation-templates 'Copy digest': instant
+[full] pending 121 marketplace-plugin-presentation-templates 'Momentuum blue theme': instant
 [fresh] pending 152 inbox 'Coforge theme': instant
 [plugins] pending 124 marketplace-plugin-presentation-templates 'Re-run validator': meets
 [full] pending 122 marketplace-plugin-presentation-templates 'Disable': meets
@@ -492,23 +492,23 @@ conditions fresh,plugins,full widths 1280 themes unkey
 [fresh] pending 160 agents 'Expand navigation': instant
 [plugins] pending 132 marketplace-manage-excel-report 'Roll back': instant
 [fresh] pending 162 agents 'Coforge theme': instant
-[full] pending 130 marketplace-manage-excel-report 'Collapse': instant
 [plugins] pending 133 marketplace-manage-excel-report 'Purge data': instant
+[full] pending 130 marketplace-manage-excel-report 'Collapse': instant
 [fresh] pending 163 agents 'Momentuum blue theme': instant
-[full] pending 132 marketplace-manage-excel-report 'Coforge theme': instant
 [plugins] pending 134 marketplace-manage-excel-report 'Uninstall': instant
+[full] pending 132 marketplace-manage-excel-report 'Coforge theme': instant
 [fresh] pending 165 agents 'Run Worksheet brief': native-validation
-[full] pending 133 marketplace-manage-excel-report 'Momentuum blue theme': instant
 [plugins] pending 135 marketplace-manage-excel-report 'Copy digest': instant
+[full] pending 133 marketplace-manage-excel-report 'Momentuum blue theme': instant
+[plugins] pending 136 marketplace-manage-excel-report 'Set up a new instance': instant
 [fresh] pending 166 memory 'Collapse': instant
 [full] pending 134 marketplace-manage-excel-report 'Disable': meets
-[plugins] pending 136 marketplace-manage-excel-report 'Set up a new instance': instant
+[plugins] pending 137 marketplace-manage-excel-report 'Re-run validator': meets
 [fresh] pending 168 memory 'Coforge theme': instant
 [full] pending 135 marketplace-manage-excel-report 'Re-test': meets
-[plugins] pending 137 marketplace-manage-excel-report 'Re-run validator': meets
+[plugins] pending 138 marketplace-manage-excel-report 'Report this plugin': instant
 [fresh] pending 169 memory 'Momentuum blue theme': instant
 [full] pending 136 marketplace-manage-excel-report 'Roll back': instant
-[plugins] pending 138 marketplace-manage-excel-report 'Report this plugin': instant
 [fresh] pending 175 memory 'Ask me first': meets
 [full] pending 137 marketplace-manage-excel-report 'Purge data': instant
 [plugins] pending 139 marketplace-pack-none 'Expand navigation': instant
@@ -516,8 +516,8 @@ conditions fresh,plugins,full widths 1280 themes unkey
 [full] pending 138 marketplace-manage-excel-report 'Uninstall': instant
 [plugins] pending 141 marketplace-pack-none 'Coforge theme': instant
 [fresh] pending 179 memory 'Entities 0': instant
-[full] pending 139 marketplace-manage-excel-report 'Copy digest': instant
 [plugins] pending 142 marketplace-pack-none 'Momentuum blue theme': instant
+[full] pending 139 marketplace-manage-excel-report 'Copy digest': instant
 [fresh] pending 180 memory 'Excerpts 0': instant
 [full] pending 140 marketplace-manage-excel-report 'Edit Pipeline': instant
 [plugins] pending 143 marketplace-installed 'Collapse': instant
@@ -527,80 +527,80 @@ conditions fresh,plugins,full widths 1280 themes unkey
 [fresh] pending 182 memory 'button.btn.btn-secondary.btn-stack': instant
 [full] pending 142 marketplace-manage-excel-report 'Re-run validator': meets
 [plugins] pending 146 marketplace-installed 'Momentuum blue theme': instant
-[full] pending 143 marketplace-manage-excel-report 'Report this plugin': instant
 [fresh] pending 183 memory-graph 'Expand navigation': instant
+[full] pending 143 marketplace-manage-excel-report 'Report this plugin': instant
 [plugins] pending 147 marketplace-installed 'Disable': meets
 [fresh] pending 185 memory-graph 'Coforge theme': instant
-[full] pending 144 marketplace-pack-none 'Expand navigation': instant
 [plugins] pending 148 marketplace-installed 'Share with peers': meets
+[full] pending 144 marketplace-pack-none 'Expand navigation': instant
 [fresh] pending 186 memory-graph 'Momentuum blue theme': instant
-[full] pending 146 marketplace-pack-none 'Coforge theme': instant
 [plugins] pending 149 marketplace-installed 'Roll back': instant
-[full] pending 147 marketplace-pack-none 'Momentuum blue theme': instant
-[fresh] pending 187 memory-sweep 'Collapse': instant
+[full] pending 146 marketplace-pack-none 'Coforge theme': instant
 [plugins] pending 150 marketplace-installed 'Purge data': instant
-[fresh] pending 189 memory-sweep 'Coforge theme': instant
+[fresh] pending 187 memory-sweep 'Collapse': instant
+[full] pending 147 marketplace-pack-none 'Momentuum blue theme': instant
 [plugins] pending 151 marketplace-installed 'Uninstall': instant
+[fresh] pending 189 memory-sweep 'Coforge theme': instant
 [full] pending 148 marketplace-installed 'Collapse': instant
-[fresh] pending 190 memory-sweep 'Momentuum blue theme': instant
 [plugins] pending 152 marketplace-installed 'Uninstall': instant
+[fresh] pending 190 memory-sweep 'Momentuum blue theme': instant
 [full] pending 150 marketplace-installed 'Coforge theme': instant
-[fresh] pending 191 memory-sweep 'Save fact': instant
 [plugins] pending 153 marketplace-installed 'Purge data': instant
+[fresh] pending 191 memory-sweep 'Save fact': instant
 [full] pending 151 marketplace-installed 'Momentuum blue theme': instant
-[fresh] pending 192 memory-sweep 'Reflect': instant
 [plugins] pending 154 marketplace-installed 'Disable': meets
+[fresh] pending 192 memory-sweep 'Reflect': instant
 [full] pending 152 marketplace-installed 'Disable': meets
-[fresh] pending 193 memory-sweep 'Check': instant
 [plugins] pending 155 marketplace-installed 'Share with peers': meets
+[fresh] pending 193 memory-sweep 'Check': instant
 [full] pending 153 marketplace-installed 'Share with peers': meets
 [plugins] pending 156 marketplace-installed 'Roll back': instant
-[full] pending 154 marketplace-installed 'Roll back': instant
 [fresh] pending 194 memory-encrypt 'Expand navigation': instant
+[full] pending 154 marketplace-installed 'Roll back': instant
 [plugins] pending 157 marketplace-installed 'Purge data': instant
-[full] pending 155 marketplace-installed 'Purge data': instant
 [fresh] pending 196 memory-encrypt 'Coforge theme': instant
+[full] pending 155 marketplace-installed 'Purge data': instant
 [plugins] pending 158 marketplace-installed 'Uninstall': instant
-[full] pending 156 marketplace-installed 'Uninstall': instant
 [fresh] pending 197 memory-encrypt 'Momentuum blue theme': instant
+[full] pending 156 marketplace-installed 'Uninstall': instant
 [plugins] pending 159 marketplace-installed 'Disable': meets
-[full] pending 157 marketplace-installed 'Uninstall': instant
 [fresh] pending 203 memory-encrypt 'Ask me first': meets
+[full] pending 157 marketplace-installed 'Uninstall': instant
 [plugins] pending 160 marketplace-installed 'Share with peers': meets
-[full] pending 158 marketplace-installed 'Purge data': instant
 [fresh] pending 205 memory-encrypt 'Save fact': instant
+[full] pending 158 marketplace-installed 'Purge data': instant
 [plugins] pending 161 marketplace-installed 'Roll back': instant
-[full] pending 159 marketplace-installed 'Disable': meets
 [fresh] pending 207 memory-encrypt 'Entities 0': instant
+[full] pending 159 marketplace-installed 'Disable': meets
 [plugins] pending 162 marketplace-installed 'Purge data': instant
-[full] pending 160 marketplace-installed 'Share with peers': meets
 [fresh] pending 208 memory-encrypt 'Excerpts 0': instant
+[full] pending 160 marketplace-installed 'Share with peers': meets
 [plugins] pending 163 marketplace-installed 'Uninstall': instant
-[full] pending 161 marketplace-installed 'Roll back': instant
 [fresh] pending 209 memory-encrypt 'Observations 0': instant
+[full] pending 161 marketplace-installed 'Roll back': instant
 [plugins] pending 164 marketplace-installed 'Disable': meets
-[full] pending 162 marketplace-installed 'Purge data': instant
 [fresh] pending 210 memory-encrypt 'Check': instant
+[full] pending 162 marketplace-installed 'Purge data': instant
 [plugins] pending 165 marketplace-installed 'Share with peers': meets
-[full] pending 163 marketplace-installed 'Uninstall': instant
 [fresh] pending 211 memory-encrypt 'Encrypt memory': instant
+[full] pending 163 marketplace-installed 'Uninstall': instant
 [plugins] pending 166 marketplace-installed 'Roll back': instant
 [full] pending 164 marketplace-installed 'Disable': meets
-[fresh] pending 212 mail 'Collapse': instant
 [plugins] pending 167 marketplace-installed 'Purge data': instant
+[fresh] pending 212 mail 'Collapse': instant
 [full] pending 165 marketplace-installed 'Share with peers': meets
-[fresh] pending 214 mail 'Coforge theme': instant
 [plugins] pending 168 marketplace-installed 'Uninstall': instant
+[fresh] pending 214 mail 'Coforge theme': instant
 [full] pending 166 marketplace-installed 'Roll back': instant
 [fresh] pending 215 mail 'Momentuum blue theme': instant
-[full] pending 167 marketplace-installed 'Purge data': instant
 [plugins] pending 169 marketplace-publishers 'Expand navigation': instant
+[full] pending 167 marketplace-installed 'Purge data': instant
 [fresh] pending 216 capabilities 'Expand navigation': instant
-[full] pending 168 marketplace-installed 'Uninstall': instant
 [plugins] pending 171 marketplace-publishers 'Coforge theme': instant
+[full] pending 168 marketplace-installed 'Uninstall': instant
 [fresh] pending 218 capabilities 'Coforge theme': instant
-[full] pending 169 marketplace-installed 'Disable': meets
 [plugins] pending 172 marketplace-publishers 'Momentuum blue theme': instant
+[full] pending 169 marketplace-installed 'Disable': meets
 [fresh] pending 219 capabilities 'Momentuum blue theme': instant
 [full] pending 170 marketplace-installed 'Share with peers': meets
 [plugins] pending 173 marketplace-publisher-agent-desk 'Collapse': instant
@@ -615,16 +615,16 @@ conditions fresh,plugins,full widths 1280 themes unkey
 [plugins] pending 177 marketplace-publisher-agent-desk 'Report this publisher': instant
 [fresh] pending 223 capabilities 'Re-test gate 4': instant
 [full] pending 174 marketplace-publishers 'Expand navigation': instant
-[fresh] pending 224 capabilities 'Re-test gate 5': instant
 [plugins] pending 178 marketplace-studio 'Expand navigation': instant
+[fresh] pending 224 capabilities 'Re-test gate 5': instant
 [full] pending 176 marketplace-publishers 'Coforge theme': instant
 [fresh] pending 225 capabilities 'Re-test gate 6': instant
 [plugins] pending 180 marketplace-studio 'Coforge theme': instant
 [full] pending 177 marketplace-publishers 'Momentuum blue theme': instant
 [plugins] pending 181 marketplace-studio 'Momentuum blue theme': instant
 [fresh] pending 226 peers 'Collapse': instant
-[full] pending 178 marketplace-publisher-agent-desk 'Collapse': instant
 [plugins] pending 182 marketplace-studio 'Run validator': instant
+[full] pending 178 marketplace-publisher-agent-desk 'Collapse': instant
 [fresh] pending 228 peers 'Coforge theme': instant
 [full] pending 180 marketplace-publisher-agent-desk 'Coforge theme': instant
 [fresh] pending 229 peers 'Momentuum blue theme': instant
@@ -636,543 +636,543 @@ conditions fresh,plugins,full widths 1280 themes unkey
 [fresh] pending 231 peers 'Pair': instant
 [plugins] pending 188 marketplace-admin 'Momentuum blue theme': instant
 [full] pending 183 marketplace-studio 'Expand navigation': instant
-[fresh] pending 232 settings 'Expand navigation': instant
 [plugins] pending 189 marketplace-trust 'Expand navigation': instant
+[fresh] pending 232 settings 'Expand navigation': instant
 [full] pending 185 marketplace-studio 'Coforge theme': instant
-[fresh] pending 234 settings 'Coforge theme': instant
 [plugins] pending 191 marketplace-trust 'Coforge theme': instant
+[fresh] pending 234 settings 'Coforge theme': instant
 [full] pending 186 marketplace-studio 'Momentuum blue theme': instant
-[fresh] pending 235 settings 'Momentuum blue theme': instant
 [plugins] pending 192 marketplace-trust 'Momentuum blue theme': instant
+[fresh] pending 235 settings 'Momentuum blue theme': instant
 [full] pending 187 marketplace-studio 'Run validator': instant
 [fresh] pending 236 settings 'Save': instant
 [plugins] pending 193 marketplace-notfound 'Collapse': instant
-[full] pending 190 marketplace-admin 'Collapse': instant
 [fresh] pending 237 settings 'button.btn.btn-secondary.btn-stack': instant
 [plugins] pending 195 marketplace-notfound 'Coforge theme': instant
-[full] pending 192 marketplace-admin 'Coforge theme': instant
+[full] pending 190 marketplace-admin 'Collapse': instant
 [fresh] pending 238 settings 'button.btn.btn-secondary.btn-stack': instant
 [plugins] pending 196 marketplace-notfound 'Momentuum blue theme': instant
-[full] pending 193 marketplace-admin 'Momentuum blue theme': instant
+[full] pending 192 marketplace-admin 'Coforge theme': instant
 [fresh] pending 239 settings 'button.btn.btn-secondary.btn-stack': instant
+[full] pending 193 marketplace-admin 'Momentuum blue theme': instant
 [plugins] pending 197 inbox 'Expand navigation': instant
 [fresh] pending 240 settings 'button.btn.btn-secondary.btn-stack': instant
-[full] pending 195 marketplace-trust 'Expand navigation': instant
 [plugins] pending 199 inbox 'Coforge theme': instant
+[full] pending 195 marketplace-trust 'Expand navigation': instant
 [fresh] pending 241 settings 'button.btn.btn-secondary.btn-stack': instant
-[full] pending 197 marketplace-trust 'Coforge theme': instant
 [plugins] pending 200 inbox 'Momentuum blue theme': instant
+[full] pending 197 marketplace-trust 'Coforge theme': instant
 [fresh] pending 242 settings 'button.btn.btn-secondary.btn-stack': instant
-[full] pending 198 marketplace-trust 'Momentuum blue theme': instant
 [plugins] pending 201 inbox 'Remove them': meets
+[full] pending 198 marketplace-trust 'Momentuum blue theme': instant
 [fresh] pending 243 settings 'button.btn.btn-secondary.btn-stack': instant
 [plugins] pending 202 inbox 'Dismiss': meets
 [full] pending 199 marketplace-notfound 'Collapse': instant
-[fresh] pending 244 settings#ai 'Collapse': instant
 [plugins] pending 203 inbox 'Draft a reply': meets
+[fresh] pending 244 settings#ai 'Collapse': instant
 [full] pending 201 marketplace-notfound 'Coforge theme': instant
-[fresh] pending 246 settings#ai 'Coforge theme': instant
 [plugins] pending 204 inbox 'Save draft': instant
+[fresh] pending 246 settings#ai 'Coforge theme': instant
 [full] pending 202 marketplace-notfound 'Momentuum blue theme': instant
-[fresh] pending 247 settings#ai 'Momentuum blue theme': instant
 [plugins] pending 205 inbox 'Snooze': instant
-[full] pending 203 inbox 'Expand navigation': instant
-[fresh] pending 248 settings#ai 'Save': instant
+[fresh] pending 247 settings#ai 'Momentuum blue theme': instant
 [plugins] pending 206 inbox 'Ask for more info': instant
-[full] pending 205 inbox 'Coforge theme': instant
+[fresh] pending 248 settings#ai 'Save': instant
+[full] pending 203 inbox 'Expand navigation': instant
 [fresh] pending 249 settings#ai 'button.btn.btn-secondary.btn-stack': instant
 [plugins] pending 207 assistant 'Collapse': instant
-[full] pending 206 inbox 'Momentuum blue theme': instant
+[full] pending 205 inbox 'Coforge theme': instant
 [fresh] pending 250 settings#ai 'button.btn.btn-secondary.btn-stack': instant
 [plugins] pending 209 assistant 'Coforge theme': instant
-[full] pending 207 inbox 'Accept update': meets
+[full] pending 206 inbox 'Momentuum blue theme': instant
 [fresh] pending 251 settings#ai 'button.btn.btn-secondary.btn-stack': instant
 [plugins] pending 210 assistant 'Momentuum blue theme': instant
-[full] pending 208 inbox 'Dismiss': meets
+[full] pending 207 inbox 'Accept update': meets
 [fresh] pending 252 settings#ai 'button.btn.btn-secondary.btn-stack': instant
-[full] pending 209 inbox 'Draft a reply': meets
+[full] pending 208 inbox 'Dismiss': meets
 [plugins] pending 211 assistant 'Ask': native-validation
 [fresh] pending 253 settings#ai 'button.btn.btn-secondary.btn-stack': instant
-[full] pending 210 inbox 'Save draft': instant
+[full] pending 209 inbox 'Draft a reply': meets
 [fresh] pending 254 settings#ai 'button.btn.btn-secondary.btn-stack': instant
 [plugins] pending 212 agents 'Expand navigation': instant
-[full] pending 211 inbox 'Snooze': instant
+[full] pending 210 inbox 'Save draft': instant
 [fresh] pending 255 settings#ai 'button.btn.btn-secondary.btn-stack': instant
 [plugins] pending 214 agents 'Coforge theme': instant
-[full] pending 212 inbox 'Ask for more info': instant
+[full] pending 211 inbox 'Snooze': instant
 [plugins] pending 215 agents 'Momentuum blue theme': instant
-[full] pending 213 inbox 'Got it': meets
+[full] pending 212 inbox 'Ask for more info': instant
 [fresh] pending 256 settings#tools 'Expand navigation': instant
-[full] pending 214 inbox 'Dismiss': meets
+[full] pending 213 inbox 'Got it': meets
 [fresh] pending 258 settings#tools 'Coforge theme': instant
 [plugins] pending 217 agents 'Run Worksheet brief': native-validation
-[full] pending 215 inbox 'Draft a reply': meets
+[full] pending 214 inbox 'Dismiss': meets
 [fresh] pending 259 settings#tools 'Momentuum blue theme': instant
-[full] pending 216 inbox 'Save draft': instant
-[fresh] pending 260 settings#tools 'Open a workbook': native-dialog
 [plugins] pending 218 memory 'Collapse': instant
-[full] pending 217 inbox 'Snooze': instant
+[full] pending 215 inbox 'Draft a reply': meets
+[fresh] pending 260 settings#tools 'Open a workbook': native-dialog
 [plugins] pending 220 memory 'Coforge theme': instant
+[full] pending 216 inbox 'Save draft': instant
 [fresh] pending 261 settings#tools 'Off': meets
-[full] pending 218 inbox 'Ask for more info': instant
 [plugins] pending 221 memory 'Momentuum blue theme': instant
+[full] pending 217 inbox 'Snooze': instant
 [fresh] pending 262 settings#tools 'button.btn.btn-secondary.btn-stack': instant
-[full] pending 219 inbox 'Accept': meets
+[full] pending 218 inbox 'Ask for more info': instant
 [fresh] pending 263 settings#tools 'button.btn.btn-secondary.btn-stack': instant
 [plugins] pending 227 memory 'Ask me first': meets
-[full] pending 220 inbox 'Dismiss': meets
+[full] pending 219 inbox 'Accept': meets
 [fresh] pending 264 settings#tools 'Fetch now': instant
 [plugins] pending 229 memory 'Save fact': instant
-[full] pending 221 inbox 'Draft a reply': meets
+[full] pending 220 inbox 'Dismiss': meets
 [fresh] pending 265 settings#memory 'Collapse': instant
 [plugins] pending 231 memory 'Entities 0': instant
-[full] pending 222 inbox 'Save draft': instant
+[full] pending 221 inbox 'Draft a reply': meets
 [fresh] pending 267 settings#memory 'Coforge theme': instant
 [plugins] pending 232 memory 'Excerpts 0': instant
-[full] pending 223 inbox 'Snooze': instant
+[full] pending 222 inbox 'Save draft': instant
 [fresh] pending 268 settings#memory 'Momentuum blue theme': instant
 [plugins] pending 233 memory 'Observations 0': instant
-[full] pending 224 inbox 'Ask for more info': instant
+[full] pending 223 inbox 'Snooze': instant
 [fresh] pending 269 settings#memory 'On': meets
 [plugins] pending 234 memory 'button.btn.btn-secondary.btn-stack': instant
-[full] pending 225 inbox 'Allow update': meets
+[full] pending 224 inbox 'Ask for more info': instant
 [fresh] pending 270 settings#memory 'On': meets
-[full] pending 226 inbox 'Dismiss': meets
+[full] pending 225 inbox 'Allow update': meets
 [plugins] pending 235 memory-graph 'Expand navigation': instant
 [fresh] pending 271 settings#memory 'On': meets
-[full] pending 227 inbox 'Draft a reply': meets
+[full] pending 226 inbox 'Dismiss': meets
 [plugins] pending 237 memory-graph 'Coforge theme': instant
 [fresh] pending 272 settings#memory 'Forget everything': instant
-[full] pending 228 inbox 'Save draft': instant
+[full] pending 227 inbox 'Draft a reply': meets
 [plugins] pending 238 memory-graph 'Momentuum blue theme': instant
 [fresh] pending 273 settings#preferences 'Expand navigation': instant
-[full] pending 229 inbox 'Snooze': instant
+[full] pending 228 inbox 'Save draft': instant
 [plugins] pending 239 memory-sweep 'Collapse': instant
 [fresh] pending 275 settings#preferences 'Coforge theme': instant
-[full] pending 230 inbox 'Ask for more info': instant
+[full] pending 229 inbox 'Snooze': instant
 [plugins] pending 241 memory-sweep 'Coforge theme': instant
 [fresh] pending 276 settings#preferences 'Momentuum blue theme': instant
-[full] pending 231 inbox 'Accept': instant
+[full] pending 230 inbox 'Ask for more info': instant
 [plugins] pending 242 memory-sweep 'Momentuum blue theme': instant
-[full] pending 232 inbox 'Dismiss': meets
 [fresh] pending 277 settings#preferences 'Save preferences': instant
+[full] pending 231 inbox 'Accept': instant
 [plugins] pending 243 memory-sweep 'Save fact': instant
-[full] pending 233 inbox 'Draft a reply': meets
 [fresh] pending 279 settings#preferences 'Coforge Navy, coral': instant
+[full] pending 232 inbox 'Dismiss': meets
 [plugins] pending 244 memory-sweep 'Reflect': instant
-[full] pending 234 inbox 'Save draft': instant
 [fresh] pending 280 settings#preferences 'Momentuum blue Light, brand blue': instant
+[full] pending 233 inbox 'Draft a reply': meets
 [plugins] pending 245 memory-sweep 'Check': instant
-[full] pending 235 inbox 'Snooze': instant
+[full] pending 234 inbox 'Save draft': instant
 [fresh] pending 281 settings#advanced 'Collapse': instant
-[full] pending 236 inbox 'Ask for more info': instant
 [plugins] pending 246 memory-encrypt 'Expand navigation': instant
+[full] pending 235 inbox 'Snooze': instant
 [fresh] pending 283 settings#advanced 'Coforge theme': instant
-[full] pending 237 inbox 'Remove them': meets
 [plugins] pending 248 memory-encrypt 'Coforge theme': instant
+[full] pending 236 inbox 'Ask for more info': instant
 [fresh] pending 284 settings#advanced 'Momentuum blue theme': instant
-[full] pending 238 inbox 'Dismiss': meets
 [plugins] pending 249 memory-encrypt 'Momentuum blue theme': instant
+[full] pending 237 inbox 'Remove them': meets
 [fresh] pending 285 settings#advanced 'On': meets
-[full] pending 239 inbox 'Draft a reply': meets
+[full] pending 238 inbox 'Dismiss': meets
 [fresh] pending 286 settings#advanced 'On': meets
 [plugins] pending 255 memory-encrypt 'Ask me first': meets
-[full] pending 240 inbox 'Save draft': instant
+[full] pending 239 inbox 'Draft a reply': meets
 [fresh] pending 287 settings#advanced 'On': meets
 [plugins] pending 257 memory-encrypt 'Save fact': instant
-[full] pending 241 inbox 'Snooze': instant
+[full] pending 240 inbox 'Save draft': instant
 [fresh] pending 288 settings#advanced 'On': meets
 [plugins] pending 259 memory-encrypt 'Entities 0': instant
-[full] pending 242 inbox 'Ask for more info': instant
+[full] pending 241 inbox 'Snooze': instant
 [fresh] pending 289 settings#advanced '3 (normal)': meets
 [plugins] pending 260 memory-encrypt 'Excerpts 0': instant
-[full] pending 243 assistant 'Collapse': instant
+[full] pending 242 inbox 'Ask for more info': instant
 [fresh] pending 290 settings#advanced 'Off': meets
 [plugins] pending 261 memory-encrypt 'Observations 0': instant
-[full] pending 245 assistant 'Coforge theme': instant
+[full] pending 243 assistant 'Collapse': instant
 [fresh] pending 291 settings#advanced 'On': meets
 [plugins] pending 262 memory-encrypt 'Check': instant
-[full] pending 246 assistant 'Momentuum blue theme': instant
+[full] pending 245 assistant 'Coforge theme': instant
 [fresh] pending 292 settings#advanced 'Off': meets
 [plugins] pending 263 memory-encrypt 'Encrypt memory': instant
+[full] pending 246 assistant 'Momentuum blue theme': instant
 [fresh] pending 293 settings#advanced '6': meets
-[full] pending 247 assistant 'Ask': native-validation
 [plugins] pending 264 mail 'Collapse': instant
 [fresh] pending 294 settings#advanced 'Off': meets
-[full] pending 248 agents 'Expand navigation': instant
+[full] pending 247 assistant 'Ask': native-validation
 [plugins] pending 266 mail 'Coforge theme': instant
 [fresh] pending 295 settings#advanced 'On': meets
 [plugins] pending 267 mail 'Momentuum blue theme': instant
-[full] pending 250 agents 'Coforge theme': instant
+[full] pending 248 agents 'Expand navigation': instant
 [fresh] pending 296 settings#advanced 'On': meets
-[full] pending 251 agents 'Momentuum blue theme': instant
-[fresh] pending 297 settings#advanced 'On': meets
+[full] pending 250 agents 'Coforge theme': instant
 [plugins] pending 268 capabilities 'Expand navigation': instant
-[full] pending 252 agents 'Run Presentation': native-validation
-[fresh] pending 298 settings#advanced '30 days': meets
+[fresh] pending 297 settings#advanced 'On': meets
+[full] pending 251 agents 'Momentuum blue theme': instant
 [plugins] pending 270 capabilities 'Coforge theme': instant
-[fresh] pending 299 settings#advanced 'On': meets
+[fresh] pending 298 settings#advanced '30 days': meets
+[full] pending 252 agents 'Run Presentation': native-validation
 [plugins] pending 271 capabilities 'Momentuum blue theme': instant
-[full] pending 253 agents 'Run Worksheet brief': native-validation
+[fresh] pending 299 settings#advanced 'On': meets
 [plugins] pending 272 capabilities 'Re-test gate 1': instant
 [fresh] pending 300 settings#advanced '7 or higher': meets
-[full] pending 254 memory 'Collapse': instant
+[full] pending 253 agents 'Run Worksheet brief': native-validation
 [plugins] pending 273 capabilities 'Re-test gate 2': instant
 [fresh] pending 301 settings#advanced 'On': meets
-[full] pending 256 memory 'Coforge theme': instant
 [plugins] pending 274 capabilities 'Re-test gate 3': instant
+[full] pending 254 memory 'Collapse': instant
 [fresh] pending 302 settings#advanced 'On': meets
-[full] pending 257 memory 'Momentuum blue theme': instant
 [plugins] pending 275 capabilities 'Re-test gate 4': instant
+[full] pending 256 memory 'Coforge theme': instant
 [fresh] pending 303 settings#advanced 'On': meets
 [plugins] pending 276 capabilities 'Re-test gate 5': instant
+[full] pending 257 memory 'Momentuum blue theme': instant
 [fresh] pending 304 settings#advanced 'Off': meets
-[full] pending 263 memory 'Ask me first': meets
 [plugins] pending 277 capabilities 'Re-test gate 6': instant
 [fresh] pending 305 settings#advanced 'Run now': instant
-[full] pending 265 memory 'Save fact': instant
-[fresh] pending 306 settings#advanced 'Save folder': instant
+[full] pending 263 memory 'Ask me first': meets
 [plugins] pending 278 peers 'Collapse': instant
-[full] pending 267 memory 'Entities 7': instant
-[fresh] pending 307 settings#advanced 'Off': meets
+[fresh] pending 306 settings#advanced 'Save folder': instant
+[full] pending 265 memory 'Save fact': instant
 [plugins] pending 280 peers 'Coforge theme': instant
-[full] pending 268 memory 'Excerpts 3': instant
+[fresh] pending 307 settings#advanced 'Off': meets
+[full] pending 267 memory 'Entities 7': instant
 [plugins] pending 281 peers 'Momentuum blue theme': instant
 [fresh] pending 308 settings#advanced 'Off': meets
-[full] pending 269 memory 'Observations 1': instant
+[full] pending 268 memory 'Excerpts 3': instant
 [plugins] pending 282 peers 'Generate a fresh code': instant
 [fresh] pending 309 settings#advanced 'Check now': instant
-[full] pending 270 memory 'Edit': instant
+[full] pending 269 memory 'Observations 1': instant
 [plugins] pending 283 peers 'Pair': instant
 [fresh] pending 310 settings#advanced 'Save timeout': instant
-[full] pending 271 memory 'Forget…': meets
+[full] pending 270 memory 'Edit': instant
 [fresh] pending 311 settings#advanced 'Save path': instant
 [plugins] pending 284 settings 'Expand navigation': instant
-[full] pending 272 memory 'Avery Kim': instant
+[full] pending 271 memory 'Forget…': meets
 [fresh] pending 312 settings#advanced 'Save addresses': instant
 [plugins] pending 286 settings 'Coforge theme': instant
-[full] pending 273 memory 'Q4 pipeline review': instant
+[full] pending 272 memory 'Avery Kim': instant
 [fresh] pending 313 settings#advanced 'On': meets
 [plugins] pending 287 settings 'Momentuum blue theme': instant
-[full] pending 274 memory 'Edit': instant
+[full] pending 273 memory 'Q4 pipeline review': instant
 [fresh] pending 314 settings#advanced 'On': meets
 [plugins] pending 288 settings 'Save': instant
-[full] pending 275 memory 'Forget…': meets
+[full] pending 274 memory 'Edit': instant
 [fresh] pending 315 settings#advanced 'On': meets
 [plugins] pending 289 settings 'button.btn.btn-secondary.btn-stack': instant
-[full] pending 276 memory 'Kestrel Foods': instant
+[full] pending 275 memory 'Forget…': meets
 [fresh] pending 316 settings#advanced 'On': meets
 [plugins] pending 290 settings 'button.btn.btn-secondary.btn-stack': instant
-[full] pending 277 memory 'Riley Chen': instant
-[fresh] pending 317 settings-activity 'Expand navigation': instant
+[full] pending 276 memory 'Kestrel Foods': instant
 [plugins] pending 291 settings 'button.btn.btn-secondary.btn-stack': instant
-[full] pending 278 memory 'Edit': instant
-[fresh] pending 319 settings-activity 'Coforge theme': instant
+[fresh] pending 317 settings-activity 'Expand navigation': instant
+[full] pending 277 memory 'Riley Chen': instant
 [plugins] pending 292 settings 'button.btn.btn-secondary.btn-stack': instant
-[full] pending 279 memory 'Forget…': meets
-[fresh] pending 320 settings-activity 'Momentuum blue theme': instant
+[fresh] pending 319 settings-activity 'Coforge theme': instant
+[full] pending 278 memory 'Edit': instant
 [plugins] pending 293 settings 'button.btn.btn-secondary.btn-stack': instant
-[full] pending 280 memory 'Kestrel Foods': instant
+[fresh] pending 320 settings-activity 'Momentuum blue theme': instant
+[full] pending 279 memory 'Forget…': meets
 [plugins] pending 294 settings 'button.btn.btn-secondary.btn-stack': instant
 [fresh] pending 321 walkthrough-calendar 'Collapse': instant
-[full] pending 281 memory 'Edit': instant
+[full] pending 280 memory 'Kestrel Foods': instant
 [plugins] pending 295 settings 'button.btn.btn-secondary.btn-stack': instant
 [fresh] pending 323 walkthrough-calendar 'Coforge theme': instant
-[full] pending 282 memory 'Forget…': meets
+[full] pending 281 memory 'Edit': instant
 [fresh] pending 324 walkthrough-calendar 'Momentuum blue theme': instant
-[full] pending 283 memory 'Kestrel Foods': instant
 [plugins] pending 296 settings#ai 'Collapse': instant
+[full] pending 282 memory 'Forget…': meets
 [fresh] pending 325 walkthrough-calendar 'Pick a file': native-dialog
-[full] pending 284 memory 'Edit': instant
 [plugins] pending 298 settings#ai 'Coforge theme': instant
+[full] pending 283 memory 'Kestrel Foods': instant
 [fresh] pending 326 walkthrough-calendar 'Reset to automatic discovery': meets
-[full] pending 285 memory 'Forget…': meets
 [plugins] pending 299 settings#ai 'Momentuum blue theme': instant
+[full] pending 284 memory 'Edit': instant
 [fresh] pending 327 walkthrough-calendar 'Use this path': instant
-[full] pending 286 memory 'Harborlight Freight': instant
 [plugins] pending 300 settings#ai 'Save': instant
+[full] pending 285 memory 'Forget…': meets
 [fresh] pending 328 walkthrough-calendar 'Upload this file': instant
-[full] pending 287 memory 'Jordan Lee': instant
 [plugins] pending 301 settings#ai 'button.btn.btn-secondary.btn-stack': instant
+[full] pending 286 memory 'Harborlight Freight': instant
 [fresh] pending 329 walkthrough-calendar 'Check for calendar data now': meets
-[full] pending 288 memory 'Edit': instant
 [plugins] pending 302 settings#ai 'button.btn.btn-secondary.btn-stack': instant
-[fresh] pending 330 what-this-touches 'Expand navigation': instant
-[full] pending 289 memory 'Forget…': meets
+[full] pending 287 memory 'Jordan Lee': instant
 [plugins] pending 303 settings#ai 'button.btn.btn-secondary.btn-stack': instant
-[fresh] pending 332 what-this-touches 'Coforge theme': instant
-[full] pending 290 memory 'Dana Ortiz': instant
+[fresh] pending 330 what-this-touches 'Expand navigation': instant
+[full] pending 288 memory 'Edit': instant
 [plugins] pending 304 settings#ai 'button.btn.btn-secondary.btn-stack': instant
-[fresh] pending 333 what-this-touches 'Momentuum blue theme': instant
-[full] pending 291 memory 'Harborlight Freight': instant
+[fresh] pending 332 what-this-touches 'Coforge theme': instant
+[full] pending 289 memory 'Forget…': meets
 [plugins] pending 305 settings#ai 'button.btn.btn-secondary.btn-stack': instant
+[fresh] pending 333 what-this-touches 'Momentuum blue theme': instant
+[full] pending 290 memory 'Dana Ortiz': instant
 [plugins] pending 306 settings#ai 'button.btn.btn-secondary.btn-stack': instant
-[full] pending 292 memory 'Edit': instant
+[full] pending 291 memory 'Harborlight Freight': instant
 [fresh] pending 334 wizard 'Ask': instant
 [fresh] pending error-page: page has no controls by design
-[fresh] pending overlay-widget-menu: no widget overflow trigger on this dashboard
 [plugins] pending 307 settings#ai 'button.btn.btn-secondary.btn-stack': instant
-[full] pending 293 memory 'Forget…': meets
-[full] pending 294 memory 'Harborlight Freight': instant
+[fresh] pending overlay-widget-menu: no widget overflow trigger on this dashboard
+[full] pending 292 memory 'Edit': instant
 [plugins] pending 308 settings#tools 'Expand navigation': instant
+[full] pending 293 memory 'Forget…': meets
 [fresh] pending 335 overlay-customize 'Collapse': instant
-[full] pending 295 memory 'Edit': instant
 [plugins] pending 310 settings#tools 'Coforge theme': instant
+[full] pending 294 memory 'Harborlight Freight': instant
 [fresh] pending 337 overlay-customize 'Coforge theme': instant
-[full] pending 296 memory 'Forget…': meets
 [plugins] pending 311 settings#tools 'Momentuum blue theme': instant
-[full] pending 297 memory 'Forget everything': instant
-[fresh] pending 338 overlay-customize 'Momentuum blue theme': instant
+[full] pending 295 memory 'Edit': instant
 [plugins] pending 312 settings#tools 'Open a workbook': native-dialog
-[full] pending 298 memory 'button.btn.btn-secondary.btn-stack': instant
+[full] pending 296 memory 'Forget…': meets
+[fresh] pending 338 overlay-customize 'Momentuum blue theme': instant
 [plugins] pending 313 settings#tools 'Off': meets
+[full] pending 297 memory 'Forget everything': instant
 [fresh] pending 339 overlay-customize 'Done customizing': instant
-[full] pending 299 memory 'button.btn.btn-secondary.btn-stack': instant
 [plugins] pending 314 settings#tools 'button.btn.btn-secondary.btn-stack': instant
+[full] pending 298 memory 'button.btn.btn-secondary.btn-stack': instant
 [fresh] pending 342 overlay-customize 'Move down': meets
 [plugins] pending 315 settings#tools 'button.btn.btn-secondary.btn-stack': instant
-[full] pending 300 memory-graph 'Expand navigation': instant
+[full] pending 299 memory 'button.btn.btn-secondary.btn-stack': instant
 [fresh] pending 343 overlay-customize 'Rename': instant
 [plugins] pending 316 settings#tools 'Fetch now': instant
-[full] pending 302 memory-graph 'Coforge theme': instant
+[full] pending 300 memory-graph 'Expand navigation': instant
 [fresh] pending 344 overlay-customize 'Hide': meets
-[full] pending 303 memory-graph 'Momentuum blue theme': instant
 [plugins] pending 317 settings#memory 'Collapse': instant
-[fresh] pending 345 overlay-customize 'Widget options, Sales, last 24 hours': instant
-[full] pending 304 memory-graph 'Retained excerpt: Call with Dana Ortiz a': instant
+[full] pending 302 memory-graph 'Coforge theme': instant
 [plugins] pending 319 settings#memory 'Coforge theme': instant
-[full] pending 305 memory-graph 'Writer: Sample seed': instant
-[fresh] pending 347 overlay-customize 'Move up': meets
+[fresh] pending 345 overlay-customize 'Widget options, Sales, last 24 hours': instant
+[full] pending 303 memory-graph 'Momentuum blue theme': instant
 [plugins] pending 320 settings#memory 'Momentuum blue theme': instant
-[full] pending 306 memory-graph 'Retained excerpt: Pipeline prep: the Kes': instant
-[fresh] pending 348 overlay-customize 'Move down': meets
+[full] pending 304 memory-graph 'Retained excerpt: Call with Dana Ortiz a': instant
+[fresh] pending 347 overlay-customize 'Move up': meets
 [plugins] pending 321 settings#memory 'On': meets
-[full] pending 307 memory-graph 'Retained excerpt: I sent the Q4 pipeline': instant
+[full] pending 305 memory-graph 'Writer: Sample seed': instant
+[fresh] pending 348 overlay-customize 'Move down': meets
 [plugins] pending 322 settings#memory 'On': meets
+[full] pending 306 memory-graph 'Retained excerpt: Pipeline prep: the Kes': instant
 [fresh] pending 349 overlay-customize 'Rename': instant
-[full] pending 308 memory-graph 'World fact: Harborlight Freight wants th': instant
 [plugins] pending 323 settings#memory 'On': meets
-[fresh] pending 350 overlay-customize 'Hide': meets
-[full] pending 309 memory-graph 'World fact: Harborlight Freight asked fo': instant
+[full] pending 307 memory-graph 'Retained excerpt: I sent the Q4 pipeline': instant
 [plugins] pending 324 settings#memory 'Forget everything': instant
+[fresh] pending 350 overlay-customize 'Hide': meets
+[full] pending 308 memory-graph 'World fact: Harborlight Freight wants th': instant
+[full] pending 309 memory-graph 'World fact: Harborlight Freight asked fo': instant
+[plugins] pending 325 settings#preferences 'Expand navigation': instant
 [fresh] pending 351 overlay-customize "Widget options, Today's key commitment": instant
 [full] pending 310 memory-graph 'World fact: Jordan Lee owns the Harborli': instant
-[plugins] pending 325 settings#preferences 'Expand navigation': instant
-[full] pending 311 memory-graph 'World fact: The Kestrel Foods pilot slip': instant
-[fresh] pending 353 overlay-customize 'Move up': meets
 [plugins] pending 327 settings#preferences 'Coforge theme': instant
-[full] pending 312 memory-graph "World fact: Kestrel Foods' IT security r": instant
-[fresh] pending 355 overlay-customize 'Rename': instant
+[fresh] pending 353 overlay-customize 'Move up': meets
+[full] pending 311 memory-graph 'World fact: The Kestrel Foods pilot slip': instant
 [plugins] pending 328 settings#preferences 'Momentuum blue theme': instant
-[full] pending 313 memory-graph 'World fact: Riley Chen is chasing the Ke': instant
+[fresh] pending 355 overlay-customize 'Rename': instant
+[full] pending 312 memory-graph "World fact: Kestrel Foods' IT security r": instant
 [plugins] pending 329 settings#preferences 'Save preferences': instant
+[full] pending 313 memory-graph 'World fact: Riley Chen is chasing the Ke': instant
 [fresh] pending 356 overlay-customize 'Hide': meets
-[full] pending 314 memory-graph 'Experience: I sent the Q4 pipeline summa': instant
 [plugins] pending 331 settings#preferences 'Coforge Navy, coral': instant
+[full] pending 314 memory-graph 'Experience: I sent the Q4 pipeline summa': instant
+[plugins] pending 332 settings#preferences 'Momentuum blue Light, brand blue': instant
 [fresh] pending 357 overlay-customize 'Widget options, Research': instant
 [fresh] pending audit wrote 359 control record(s)
 [fresh] wrote 17 finding(s), 42 matrix row(s)
 [full] pending 315 memory-graph 'World fact: The sample quarter closes on': instant
-[plugins] pending 332 settings#preferences 'Momentuum blue Light, brand blue': instant
-[full] pending 316 memory-graph 'Observation · 0.80 confidence: Both at-r': instant
 [plugins] pending 333 settings#advanced 'Collapse': instant
-[full] pending 317 memory-graph 'Entity · org: Harborlight Freight': instant
+[full] pending 316 memory-graph 'Observation · 0.80 confidence: Both at-r': instant
 [plugins] pending 335 settings#advanced 'Coforge theme': instant
-[full] pending 318 memory-graph 'Entity · person: Dana Ortiz': instant
+[full] pending 317 memory-graph 'Entity · org: Harborlight Freight': instant
 [plugins] pending 336 settings#advanced 'Momentuum blue theme': instant
-[full] pending 319 memory-graph 'Entity · person: Jordan Lee': instant
+[full] pending 318 memory-graph 'Entity · person: Dana Ortiz': instant
 [plugins] pending 337 settings#advanced 'On': meets
-[full] pending 320 memory-graph 'Entity · org: Kestrel Foods': instant
+[full] pending 319 memory-graph 'Entity · person: Jordan Lee': instant
 [plugins] pending 338 settings#advanced 'On': meets
-[full] pending 321 memory-graph 'Entity · person: Riley Chen': instant
+[full] pending 320 memory-graph 'Entity · org: Kestrel Foods': instant
 [plugins] pending 339 settings#advanced 'On': meets
-[full] pending 322 memory-graph 'Entity · concept: Q4 pipeline review': instant
-[full] pending 323 memory-graph 'Entity · person: Avery Kim': instant
+[full] pending 321 memory-graph 'Entity · person: Riley Chen': instant
 [plugins] pending 340 settings#advanced 'On': meets
+[full] pending 322 memory-graph 'Entity · concept: Q4 pipeline review': instant
 [plugins] pending 341 settings#advanced '3 (normal)': meets
-[full] pending 324 memory-sweep 'Collapse': instant
+[full] pending 323 memory-graph 'Entity · person: Avery Kim': instant
 [plugins] pending 342 settings#advanced 'Off': meets
-[full] pending 326 memory-sweep 'Coforge theme': instant
+[full] pending 324 memory-sweep 'Collapse': instant
 [plugins] pending 343 settings#advanced 'On': meets
-[full] pending 327 memory-sweep 'Momentuum blue theme': instant
+[full] pending 326 memory-sweep 'Coforge theme': instant
 [plugins] pending 344 settings#advanced 'Off': meets
-[full] pending 328 memory-sweep 'Save fact': instant
+[full] pending 327 memory-sweep 'Momentuum blue theme': instant
 [plugins] pending 345 settings#advanced '6': meets
-[full] pending 329 memory-sweep 'Save': instant
+[full] pending 328 memory-sweep 'Save fact': instant
 [plugins] pending 346 settings#advanced 'Off': meets
-[full] pending 330 memory-sweep 'Forget': instant
+[full] pending 329 memory-sweep 'Save': instant
 [plugins] pending 347 settings#advanced 'On': meets
-[full] pending 331 memory-sweep 'Save': instant
+[full] pending 330 memory-sweep 'Forget': instant
 [plugins] pending 348 settings#advanced 'On': meets
-[full] pending 332 memory-sweep 'Forget': instant
+[full] pending 331 memory-sweep 'Save': instant
 [plugins] pending 349 settings#advanced 'On': meets
-[full] pending 333 memory-sweep 'Save': instant
+[full] pending 332 memory-sweep 'Forget': instant
 [plugins] pending 350 settings#advanced '30 days': meets
-[full] pending 334 memory-sweep 'Forget': instant
+[full] pending 333 memory-sweep 'Save': instant
 [plugins] pending 351 settings#advanced 'On': meets
-[full] pending 335 memory-sweep 'Save': instant
+[full] pending 334 memory-sweep 'Forget': instant
 [plugins] pending 352 settings#advanced '7 or higher': meets
-[full] pending 336 memory-sweep 'Forget': instant
+[full] pending 335 memory-sweep 'Save': instant
 [plugins] pending 353 settings#advanced 'On': meets
-[full] pending 337 memory-sweep 'Save': instant
+[full] pending 336 memory-sweep 'Forget': instant
 [plugins] pending 354 settings#advanced 'On': meets
-[full] pending 338 memory-sweep 'Forget': instant
+[full] pending 337 memory-sweep 'Save': instant
 [plugins] pending 355 settings#advanced 'On': meets
-[full] pending 339 memory-sweep 'Save': instant
+[full] pending 338 memory-sweep 'Forget': instant
 [plugins] pending 356 settings#advanced 'Off': meets
-[full] pending 340 memory-sweep 'Forget': instant
+[full] pending 339 memory-sweep 'Save': instant
 [plugins] pending 357 settings#advanced 'Run now': instant
-[full] pending 341 memory-sweep 'Save': instant
+[full] pending 340 memory-sweep 'Forget': instant
 [plugins] pending 358 settings#advanced 'Save folder': instant
-[full] pending 342 memory-sweep 'Forget': instant
+[full] pending 341 memory-sweep 'Save': instant
 [plugins] pending 359 settings#advanced 'Off': meets
-[full] pending 343 memory-sweep 'Save': instant
+[full] pending 342 memory-sweep 'Forget': instant
 [plugins] pending 360 settings#advanced 'Off': meets
-[full] pending 344 memory-sweep 'Forget': instant
+[full] pending 343 memory-sweep 'Save': instant
 [plugins] pending 361 settings#advanced 'Check now': instant
-[full] pending 345 memory-sweep 'Reflect': instant
+[full] pending 344 memory-sweep 'Forget': instant
 [plugins] pending 362 settings#advanced 'Save timeout': instant
-[full] pending 346 memory-sweep 'Merge entities': instant
+[full] pending 345 memory-sweep 'Reflect': instant
 [plugins] pending 363 settings#advanced 'Save path': instant
-[full] pending 347 memory-sweep 'Forget everything': instant
+[full] pending 346 memory-sweep 'Merge entities': instant
 [plugins] pending 364 settings#advanced 'Save addresses': instant
-[full] pending 348 memory-sweep 'Check': instant
+[full] pending 347 memory-sweep 'Forget everything': instant
 [plugins] pending 365 settings#advanced 'On': meets
-[full] pending 349 memory-sweep 'Prepare the rest': instant
+[full] pending 348 memory-sweep 'Check': instant
 [plugins] pending 366 settings#advanced 'On': meets
-[full] pending 350 memory-encrypt 'Expand navigation': instant
+[full] pending 349 memory-sweep 'Prepare the rest': instant
 [plugins] pending 367 settings#advanced 'On': meets
-[full] pending 352 memory-encrypt 'Coforge theme': instant
+[full] pending 350 memory-encrypt 'Expand navigation': instant
 [plugins] pending 368 settings#advanced 'On': meets
-[full] pending 353 memory-encrypt 'Momentuum blue theme': instant
+[full] pending 352 memory-encrypt 'Coforge theme': instant
 [plugins] pending 369 settings-activity 'Expand navigation': instant
-[full] pending 359 memory-encrypt 'Ask me first': meets
+[full] pending 353 memory-encrypt 'Momentuum blue theme': instant
 [plugins] pending 371 settings-activity 'Coforge theme': instant
-[full] pending 361 memory-encrypt 'Save fact': instant
 [plugins] pending 372 settings-activity 'Momentuum blue theme': instant
-[full] pending 363 memory-encrypt 'Entities 7': instant
+[full] pending 359 memory-encrypt 'Ask me first': meets
 [plugins] pending 373 walkthrough-calendar 'Collapse': instant
-[full] pending 364 memory-encrypt 'Excerpts 3': instant
+[full] pending 361 memory-encrypt 'Save fact': instant
 [plugins] pending 375 walkthrough-calendar 'Coforge theme': instant
-[full] pending 365 memory-encrypt 'Observations 1': instant
+[full] pending 363 memory-encrypt 'Entities 7': instant
 [plugins] pending 376 walkthrough-calendar 'Momentuum blue theme': instant
-[full] pending 366 memory-encrypt 'Edit': instant
+[full] pending 364 memory-encrypt 'Excerpts 3': instant
 [plugins] pending 377 walkthrough-calendar 'Pick a file': native-dialog
-[full] pending 367 memory-encrypt 'Forget…': meets
+[full] pending 365 memory-encrypt 'Observations 1': instant
 [plugins] pending 378 walkthrough-calendar 'Reset to automatic discovery': meets
-[full] pending 368 memory-encrypt 'Avery Kim': instant
+[full] pending 366 memory-encrypt 'Edit': instant
 [plugins] pending 379 walkthrough-calendar 'Use this path': instant
-[full] pending 369 memory-encrypt 'Q4 pipeline review': instant
+[full] pending 367 memory-encrypt 'Forget…': meets
 [plugins] pending 380 walkthrough-calendar 'Upload this file': instant
-[full] pending 370 memory-encrypt 'Edit': instant
+[full] pending 368 memory-encrypt 'Avery Kim': instant
 [plugins] pending 381 walkthrough-calendar 'Check for calendar data now': meets
-[full] pending 371 memory-encrypt 'Forget…': meets
+[full] pending 369 memory-encrypt 'Q4 pipeline review': instant
 [plugins] pending 382 what-this-touches 'Expand navigation': instant
-[full] pending 372 memory-encrypt 'Kestrel Foods': instant
+[full] pending 370 memory-encrypt 'Edit': instant
 [plugins] pending 384 what-this-touches 'Coforge theme': instant
-[full] pending 373 memory-encrypt 'Riley Chen': instant
+[full] pending 371 memory-encrypt 'Forget…': meets
 [plugins] pending 385 what-this-touches 'Momentuum blue theme': instant
-[full] pending 374 memory-encrypt 'Edit': instant
+[full] pending 372 memory-encrypt 'Kestrel Foods': instant
+[full] pending 373 memory-encrypt 'Riley Chen': instant
 [plugins] pending 386 wizard 'Ask': instant
 [plugins] pending error-page: page has no controls by design
+[full] pending 374 memory-encrypt 'Edit': instant
 [full] pending 375 memory-encrypt 'Forget…': meets
-[full] pending 376 memory-encrypt 'Kestrel Foods': instant
 [plugins] pending 387 overlay-widget-menu 'Collapse': instant
-[full] pending 377 memory-encrypt 'Edit': instant
+[full] pending 376 memory-encrypt 'Kestrel Foods': instant
 [plugins] pending 389 overlay-widget-menu 'Coforge theme': instant
-[full] pending 378 memory-encrypt 'Forget…': meets
-[full] pending 379 memory-encrypt 'Kestrel Foods': instant
+[full] pending 377 memory-encrypt 'Edit': instant
 [plugins] pending 390 overlay-widget-menu 'Momentuum blue theme': instant
-[full] pending 380 memory-encrypt 'Edit': instant
+[full] pending 378 memory-encrypt 'Forget…': meets
 [plugins] pending 391 overlay-widget-menu 'Customize': instant
-[full] pending 381 memory-encrypt 'Forget…': meets
+[full] pending 379 memory-encrypt 'Kestrel Foods': instant
 [plugins] pending 392 overlay-widget-menu 'Not now': instant
-[full] pending 382 memory-encrypt 'Harborlight Freight': instant
+[full] pending 380 memory-encrypt 'Edit': instant
 [plugins] pending 393 overlay-widget-menu 'Open': native-dialog
-[full] pending 383 memory-encrypt 'Jordan Lee': instant
+[full] pending 381 memory-encrypt 'Forget…': meets
+[full] pending 382 memory-encrypt 'Harborlight Freight': instant
 [plugins] pending 394 overlay-widget-menu 'Try it with sample data': meets
-[full] pending 384 memory-encrypt 'Edit': instant
+[full] pending 383 memory-encrypt 'Jordan Lee': instant
 [plugins] pending 395 overlay-widget-menu 'Set up': instant
+[full] pending 384 memory-encrypt 'Edit': instant
+[plugins] pending 396 overlay-widget-menu 'Widget options, Regional Pipeline Operat': instant
 [full] pending 385 memory-encrypt 'Forget…': meets
 [full] pending 386 memory-encrypt 'Dana Ortiz': instant
-[plugins] pending 396 overlay-widget-menu 'Widget options, Regional Pipeline Operat': instant
-[full] pending 387 memory-encrypt 'Harborlight Freight': instant
 [plugins] pending 397 overlay-widget-menu 'Save': native-validation
+[full] pending 387 memory-encrypt 'Harborlight Freight': instant
 [full] pending 388 memory-encrypt 'Edit': instant
 [full] pending 389 memory-encrypt 'Forget…': meets
 [full] pending 390 memory-encrypt 'Harborlight Freight': instant
 [full] pending 391 memory-encrypt 'Edit': instant
 [full] pending 392 memory-encrypt 'Forget…': meets
-[full] pending 393 memory-encrypt 'Forget everything': instant
-[full] pending 394 memory-encrypt 'Check': instant
 [plugins] pending 407 overlay-tracker-setup 'Close': instant
-[full] pending 395 memory-encrypt 'Prepare the rest': instant
+[full] pending 393 memory-encrypt 'Forget everything': instant
 [plugins] pending 408 overlay-tracker-setup 'Open a workbook': native-dialog
-[full] pending 396 memory-encrypt 'Encrypt memory': instant
+[full] pending 394 memory-encrypt 'Check': instant
 [plugins] pending 409 overlay-tracker-setup 'Type a path or upload instead': instant
+[full] pending 395 memory-encrypt 'Prepare the rest': instant
+[full] pending 396 memory-encrypt 'Encrypt memory': instant
 [full] pending 397 mail 'Collapse': instant
-[full] pending 399 mail 'Coforge theme': instant
-[full] pending 400 mail 'Momentuum blue theme': instant
 [plugins] pending 412 overlay-customize 'Expand navigation': instant
-[full] pending 401 capabilities 'Expand navigation': instant
+[full] pending 399 mail 'Coforge theme': instant
 [plugins] pending 414 overlay-customize 'Coforge theme': instant
-[full] pending 403 capabilities 'Coforge theme': instant
+[full] pending 400 mail 'Momentuum blue theme': instant
 [plugins] pending 415 overlay-customize 'Momentuum blue theme': instant
-[full] pending 404 capabilities 'Momentuum blue theme': instant
+[full] pending 401 capabilities 'Expand navigation': instant
+[full] pending 403 capabilities 'Coforge theme': instant
 [plugins] pending 416 overlay-customize 'Done customizing': instant
-[full] pending 405 capabilities 'Re-test gate 1': instant
+[full] pending 404 capabilities 'Momentuum blue theme': instant
 [plugins] pending 419 overlay-customize 'Move down': meets
-[full] pending 406 capabilities 'Re-test gate 2': instant
-[full] pending 407 capabilities 'Re-test gate 3': instant
+[full] pending 405 capabilities 'Re-test gate 1': instant
 [plugins] pending 420 overlay-customize 'Rename': instant
-[full] pending 408 capabilities 'Re-test gate 4': instant
+[full] pending 406 capabilities 'Re-test gate 2': instant
 [plugins] pending 421 overlay-customize 'Hide': meets
-[full] pending 409 capabilities 'Re-test gate 5': instant
+[full] pending 407 capabilities 'Re-test gate 3': instant
+[full] pending 408 capabilities 'Re-test gate 4': instant
 [plugins] pending 422 overlay-customize 'Widget options, Sales, last 24 hours': instant
-[full] pending 410 capabilities 'Re-test gate 6': instant
+[full] pending 409 capabilities 'Re-test gate 5': instant
 [plugins] pending 424 overlay-customize 'Move up': meets
-[full] pending 411 peers 'Collapse': instant
+[full] pending 410 capabilities 'Re-test gate 6': instant
 [plugins] pending 425 overlay-customize 'Move down': meets
-[full] pending 413 peers 'Coforge theme': instant
+[full] pending 411 peers 'Collapse': instant
 [plugins] pending 426 overlay-customize 'Rename': instant
-[full] pending 414 peers 'Momentuum blue theme': instant
-[full] pending 415 peers 'Generate a fresh code': instant
+[full] pending 413 peers 'Coforge theme': instant
 [plugins] pending 427 overlay-customize 'Hide': meets
-[full] pending 416 peers 'Pair': instant
+[full] pending 414 peers 'Momentuum blue theme': instant
 [plugins] pending 428 overlay-customize "Widget options, Today's key commitment": instant
-[full] pending 417 settings 'Expand navigation': instant
+[full] pending 415 peers 'Generate a fresh code': instant
+[full] pending 416 peers 'Pair': instant
 [plugins] pending 430 overlay-customize 'Move up': meets
-[full] pending 419 settings 'Coforge theme': instant
+[full] pending 417 settings 'Expand navigation': instant
 [plugins] pending 431 overlay-customize 'Move down': meets
-[full] pending 420 settings 'Momentuum blue theme': instant
+[full] pending 419 settings 'Coforge theme': instant
 [plugins] pending 432 overlay-customize 'Rename': instant
-[full] pending 421 settings 'Save': instant
+[full] pending 420 settings 'Momentuum blue theme': instant
 [plugins] pending 433 overlay-customize 'Hide': meets
-[full] pending 422 settings 'button.btn.btn-secondary.btn-stack': instant
-[full] pending 423 settings 'button.btn.btn-secondary.btn-stack': instant
+[full] pending 421 settings 'Save': instant
 [plugins] pending 434 overlay-customize 'Widget options, Research': instant
-[full] pending 424 settings 'button.btn.btn-secondary.btn-stack': instant
+[full] pending 422 settings 'button.btn.btn-secondary.btn-stack': instant
 [plugins] pending 436 overlay-customize 'Move up': meets
-[full] pending 425 settings 'button.btn.btn-secondary.btn-stack': instant
+[full] pending 423 settings 'button.btn.btn-secondary.btn-stack': instant
 [plugins] pending 437 overlay-customize 'Move down': meets
-[full] pending 426 settings 'button.btn.btn-secondary.btn-stack': instant
+[full] pending 424 settings 'button.btn.btn-secondary.btn-stack': instant
+[full] pending 425 settings 'button.btn.btn-secondary.btn-stack': instant
 [plugins] pending 438 overlay-customize 'Rename': instant
-[full] pending 427 settings 'button.btn.btn-secondary.btn-stack': instant
-[full] pending 428 settings 'button.btn.btn-secondary.btn-stack': instant
+[full] pending 426 settings 'button.btn.btn-secondary.btn-stack': instant
 [plugins] pending 439 overlay-customize 'Hide': meets
+[full] pending 427 settings 'button.btn.btn-secondary.btn-stack': instant
 [plugins] pending 440 overlay-customize 'Widget options, Regional Pipeline Operat': instant
+[full] pending 428 settings 'button.btn.btn-secondary.btn-stack': instant
 [full] pending 429 settings#ai 'Collapse': instant
-[full] pending 431 settings#ai 'Coforge theme': instant
 [plugins] pending 441 overlay-customize 'Save': native-validation
-[full] pending 432 settings#ai 'Momentuum blue theme': instant
+[full] pending 431 settings#ai 'Coforge theme': instant
 [plugins] pending 443 overlay-customize 'Move up': meets
-[full] pending 433 settings#ai 'Save': instant
-[full] pending 434 settings#ai 'button.btn.btn-secondary.btn-stack': instant
+[full] pending 432 settings#ai 'Momentuum blue theme': instant
 [plugins] pending 445 overlay-customize 'Rename': instant
-[full] pending 435 settings#ai 'button.btn.btn-secondary.btn-stack': instant
+[full] pending 433 settings#ai 'Save': instant
 [plugins] pending 446 overlay-customize 'Hide': meets
-[full] pending 436 settings#ai 'button.btn.btn-secondary.btn-stack': instant
+[full] pending 434 settings#ai 'button.btn.btn-secondary.btn-stack': instant
+[full] pending 435 settings#ai 'button.btn.btn-secondary.btn-stack': instant
 [plugins] pending 447 overlay-customize 'Set up': instant
+[full] pending 436 settings#ai 'button.btn.btn-secondary.btn-stack': instant
 [full] pending 437 settings#ai 'button.btn.btn-secondary.btn-stack': instant
 [full] pending 438 settings#ai 'button.btn.btn-secondary.btn-stack': instant
 [full] pending 439 settings#ai 'button.btn.btn-secondary.btn-stack': instant
@@ -1180,9 +1180,9 @@ conditions fresh,plugins,full widths 1280 themes unkey
 [full] pending 441 settings#tools 'Expand navigation': instant
 [full] pending 443 settings#tools 'Coforge theme': instant
 [full] pending 444 settings#tools 'Momentuum blue theme': instant
+[plugins] pending 461 overlay-instance-setup 'Close': instant
 [full] pending 445 settings#tools 'Change': native-dialog
 [full] pending 446 settings#tools 'Off': meets
-[plugins] pending 461 overlay-instance-setup 'Close': instant
 [full] pending 447 settings#tools 'button.btn.btn-secondary.btn-stack': instant
 [full] pending 448 settings#tools 'button.btn.btn-secondary.btn-stack': instant
 [full] pending 449 settings#tools 'Fetch now': instant
@@ -1197,11 +1197,11 @@ conditions fresh,plugins,full widths 1280 themes unkey
 [full] pending 460 settings#preferences 'Coforge theme': instant
 [full] pending 461 settings#preferences 'Momentuum blue theme': instant
 [full] pending 462 settings#preferences 'Save preferences': instant
-[full] pending 464 settings#preferences 'Coforge Navy, coral': instant
-[full] pending 465 settings#preferences 'Momentuum blue Light, brand blue': instant
 [plugins] pending 489 overlay-purge 'Cancel': instant
 [plugins] pending audit wrote 491 control record(s)
 [plugins] wrote 27 finding(s), 45 matrix row(s)
+[full] pending 464 settings#preferences 'Coforge Navy, coral': instant
+[full] pending 465 settings#preferences 'Momentuum blue Light, brand blue': instant
 [full] pending 466 settings#advanced 'Collapse': instant
 [full] pending 468 settings#advanced 'Coforge theme': instant
 [full] pending 469 settings#advanced 'Momentuum blue theme': instant
@@ -1306,7 +1306,7 @@ conditions fresh,plugins,full widths 1280 themes unkey
 [full] pending 644 overlay-describe 'Close': instant
 [full] pending audit wrote 655 control record(s)
 [full] wrote 52 finding(s), 46 matrix row(s)
-OUT D:\20-projects\Personal Agents\.scratch\030-8-walk\walks\pending\20261129-050710
-METRIC findings=96 groups=18 pages=132 skipped=1 box-changed=3 dead=0 face-missing=0
+OUT D:\20-projects\Personal Agents\.scratch\030-8-walk\walks\pending\20261129-061725
+METRIC findings=96 groups=18 pages=132 skipped=1 box-changed=3 dead=0 quiet=3 face-missing=0
 SKIPPED 1 overlay state(s) listed in summary
 PENDING_EXIT=0

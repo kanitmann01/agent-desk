@@ -1,7 +1,7 @@
 # Layout audit summary
 
-Run folder: `D:\20-projects\Personal Agents\.scratch\030-8-walk\walks\pending\20261129-050710`
-Elapsed: 814.1s
+Run folder: `D:\20-projects\Personal Agents\.scratch\030-8-walk\walks\pending\20261129-061725`
+Elapsed: 824.8s
 Command filters: conditions=fresh,full,plugins widths=1280 themes=unkey states=46 stress=off
 
 ## Counts
@@ -342,20 +342,23 @@ Order: non-stress before stress-only, high before medium before low, then by num
 
 | verdict | controls |
 | --- | ---: |
-| instant | 897 |
+| instant | 894 |
 | meets | 231 |
 | native-dialog | 11 |
 | native-validation | 13 |
+| quiet | 3 |
 | skipped | 353 |
 
-Face verdicts: lit 412, idle 737, absent 3.
+Face verdicts: lit 405, idle 744, absent 3.
 Controls not activated (no face sample): 353.
 
-face-missing: 0 control(s) met their feedback rule with no lit face.
+Quiet reads: 3 completed with no visible change (not dead).
+
+face-missing: 0 busy control(s) showed a busy state with no lit face.
 
 ### Dead controls
 
-Dead means no request started and the page signature (body structure and text, document attributes, scroll position, path, query and hash) did not change by 1,500 ms. A change first seen after 400 ms names the millisecond it was caught.
+Dead means no request started and the page signature (body structure and text, document attributes, scroll position, path, query and hash) did not change by 1,500 ms. A change first seen after 400 ms names the millisecond it was caught. A read that finished with no visible change is quiet above, not dead.
 
 No dead controls.
 
@@ -388,7 +391,7 @@ No dead controls.
 | marketplace-search | Coforge theme | instant | idle: idle | page changed |
 | marketplace-search | Momentuum blue theme | instant | idle: idle | page changed |
 | marketplace-search | Describe a plugin in plain English | instant | idle: idle | page changed |
-| marketplace-search | Search | instant | idle: idle | no page change in 1500 ms |
+| marketplace-search | Search | quiet | idle: idle | no page change in 1500 ms |
 | marketplace-search | All | skipped | - | already selected |
 | marketplace-search | Finance | instant | idle: idle | page changed |
 | marketplace-search | Time | instant | idle: idle | page changed |
@@ -519,13 +522,13 @@ No dead controls.
 | assistant | Unkey theme | skipped | - | already selected |
 | assistant | Coforge theme | instant | idle: idle | page changed |
 | assistant | Momentuum blue theme | instant | idle: idle | page changed |
-| assistant | Ask | native-validation | lit: listening | the browser's own message on Ask the assistant; page changed |
+| assistant | Ask | native-validation | idle: listening | the browser's own message on Ask the assistant; page changed |
 | agents | Expand navigation | instant | idle: idle | label changed; page changed |
 | agents | Unkey theme | skipped | - | already selected |
 | agents | Coforge theme | instant | idle: idle | page changed |
 | agents | Momentuum blue theme | instant | idle: idle | page changed |
 | agents | Run Presentation | skipped | - | already disabled |
-| agents | Run Worksheet brief | native-validation | lit: listening | the browser's own message on e.g. the Q3 business review; page changed |
+| agents | Run Worksheet brief | native-validation | idle: listening | the browser's own message on e.g. the Q3 business review; page changed |
 | memory | Collapse | instant | idle: idle | label changed; page changed |
 | memory | Unkey theme | skipped | - | already selected |
 | memory | Coforge theme | instant | idle: idle | page changed |
@@ -537,7 +540,7 @@ No dead controls.
 | memory | button.ml-switch | skipped | - | already selected |
 | memory | Ask me first | meets | lit: working | 1 request(s); disabled; aria-busy; indicator button; page changed |
 | memory | Save automatically | skipped | - | already selected |
-| memory | Save fact | instant | lit: listening | page changed |
+| memory | Save fact | instant | idle: listening | page changed |
 | memory | Facts 0 | skipped | - | already selected |
 | memory | Entities 0 | instant | idle: idle | page changed |
 | memory | Excerpts 0 | instant | idle: idle | page changed |
@@ -565,7 +568,7 @@ No dead controls.
 | memory-encrypt | button.ml-switch | skipped | - | already selected |
 | memory-encrypt | Ask me first | meets | lit: working | 1 request(s); disabled; aria-busy; indicator button; page changed |
 | memory-encrypt | Save automatically | skipped | - | already selected |
-| memory-encrypt | Save fact | instant | lit: listening | page changed |
+| memory-encrypt | Save fact | instant | idle: listening | page changed |
 | memory-encrypt | Facts 0 | skipped | - | already selected |
 | memory-encrypt | Entities 0 | instant | idle: idle | page changed |
 | memory-encrypt | Excerpts 0 | instant | idle: idle | page changed |
@@ -750,7 +753,7 @@ No dead controls.
 | marketplace-search | Coforge theme | instant | idle: waiting | page changed |
 | marketplace-search | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-search | Describe a plugin in plain English | instant | idle: idle | page changed |
-| marketplace-search | Search | instant | idle: waiting | no page change in 1500 ms |
+| marketplace-search | Search | quiet | idle: waiting | no page change in 1500 ms |
 | marketplace-search | All | skipped | - | already selected |
 | marketplace-search | Finance | instant | idle: waiting | page changed |
 | marketplace-search | Time | instant | idle: waiting | page changed |
@@ -1127,7 +1130,7 @@ No dead controls.
 | overlay-tracker-setup | Open | skipped | - | covered by svg.chart-sketch-line |
 | overlay-tracker-setup | Try it with sample data | skipped | - | covered by div.setup-open-copy "Open the workbook. Nothing is read until you confirm. Reads A copy of the file, " |
 | overlay-tracker-setup | Set up | skipped | - | covered by button.btn.btn-secondary "Type a path or upload instead" |
-| overlay-tracker-setup | Close | instant | lit: waiting | label changed; page changed |
+| overlay-tracker-setup | Close | instant | idle: waiting | label changed; page changed |
 | overlay-tracker-setup | Open a workbook | native-dialog | idle: idle | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-primary.btn-pending; indicator span.btn-busy-dot; file-picker request held; page chan |
 | overlay-tracker-setup | Type a path or upload instead | instant | idle: idle | page changed |
 | overlay-tracker-setup | Widget options, Regional Pipeline Operations Console with Quarterly Forecast and Review | skipped | - | covered by div.setup-sheet "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
@@ -1245,7 +1248,7 @@ No dead controls.
 | marketplace-search | Coforge theme | instant | idle: waiting | page changed |
 | marketplace-search | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-search | Describe a plugin in plain English | instant | idle: idle | page changed |
-| marketplace-search | Search | instant | idle: waiting | no page change in 1500 ms |
+| marketplace-search | Search | quiet | idle: waiting | no page change in 1500 ms |
 | marketplace-search | All | skipped | - | already selected |
 | marketplace-search | Finance | instant | idle: waiting | page changed |
 | marketplace-search | Time | instant | idle: waiting | page changed |
@@ -1761,7 +1764,7 @@ No dead controls.
 | overlay-tracker-setup | Not now | skipped | - | covered by div.setup-sheet "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
 | overlay-tracker-setup | Edit | skipped | - | covered by div.setup-scrim "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
 | overlay-tracker-setup | Explain this range | skipped | - | covered by div.setup-open-copy "Open the workbook. Nothing is read until you confirm. Reads A copy of the file, " |
-| overlay-tracker-setup | Close | instant | lit: waiting | label changed; page changed |
+| overlay-tracker-setup | Close | instant | idle: waiting | label changed; page changed |
 | overlay-tracker-setup | Open a workbook | native-dialog | idle: idle | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-primary.btn-pending; indicator span.btn-busy-dot; file-picker request held; page chan |
 | overlay-tracker-setup | Type a path or upload instead | instant | idle: idle | page changed |
 | overlay-tracker-setup | Widget options, Regional Pipeline Operations Console with Quarterly Forecast and Review | skipped | - | covered by div.setup-sheet "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
@@ -1855,7 +1858,7 @@ No dead controls.
 | overlay-describe | Coforge theme | skipped | - | covered by div.setup-scrim "Reading your description Close Describe the plugin you want Fill it in for me" |
 | overlay-describe | Momentuum blue theme | skipped | - | covered by div.setup-scrim "Reading your description Close Describe the plugin you want Fill it in for me" |
 | overlay-describe | Describe a plugin in plain English | skipped | - | covered by div.mkt-fill-actions "Fill it in for me" |
-| overlay-describe | Close | instant | lit: waiting | label changed; page changed |
+| overlay-describe | Close | instant | idle: waiting | label changed; page changed |
 | overlay-describe | Fill it in for me | skipped | - | already disabled |
 | overlay-describe | Search | skipped | - | already disabled |
 | overlay-describe | All | skipped | - | already selected |
