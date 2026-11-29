@@ -46,26 +46,94 @@ _ILLEGAL_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 def outline_for(brief: str, recipe: dict) -> dict:
     """A fixed deck for one brief and recipe, with no model call.
 
-    Two content slides per section, which sits in the recipe's 2-4 range.
-    Notes name that no source was supplied, so a later fill can replace them.
+    The starter keeps its two prose slides per section. A role-rich recipe
+    gets one neutral sample per role so every layout can be inspected before
+    the caller writes content. Notes name that no source was supplied.
     """
     title = " ".join(brief.split())[:60] or "Untitled"
-    slides = [{"role": "title", "title": title}]
-    for section in recipe.get("sections") or []:
-        heading = str(section.get("title") or "Section")
-        slides.append({"role": "section", "title": heading[:40]})
-        for bullet in (
-            [title[:110] or heading, "Prepared from the desk."],
-            ["What this section covers.", "One idea on the slide."],
-        ):
-            slides.append({
-                "role": "content",
-                "title": heading[:60],
-                "bullets": bullet,
-                "notes": "Sources: none supplied for this preview.",
-            })
-    slides.append({"role": "closing"})
+    rules = [row for row in recipe.get("slides") or [] if isinstance(row, dict)]
+    roles = {row.get("role") for row in rules}
+    if recipe.get("sections") and roles <= {"title", "section", "content", "closing"}:
+        slides = [{"role": "title", "title": title}]
+        for section in recipe.get("sections") or []:
+            heading = str(section.get("title") or "Section")
+            slides.append({"role": "section", "title": heading[:40]})
+            for bullet in (
+                [title[:110] or heading, "Prepared from the desk."],
+                ["What this section covers.", "One idea on the slide."],
+            ):
+                slides.append({
+                    "role": "content", "title": heading[:60], "bullets": bullet,
+                    "notes": "Sources: none supplied for this preview.",
+                })
+        slides.append({"role": "closing"})
+        return {"title": title, "slides": slides}
+    slides = [_sample_slide(row.get("role"), title, index)
+              for index, row in enumerate(rules, start=1)]
     return {"title": title, "slides": slides}
+
+
+def _sample_slide(role: str, title: str, index: int) -> dict:
+    """One neutral body in the role's accepted shape."""
+    heading = f"Sample {index}: the point of this slide"
+    slide = {"role": role, "title": heading[:60]}
+    if role == "title":
+        slide.update(title=title, subtitle="A neutral sample deck")
+    elif role == "section":
+        slide["title"] = f"Sample section {index}"
+    elif role in ("content", "bullets"):
+        slide["bullets"] = ["The sample states one point.", "The next step stays clear."]
+    elif role == "agenda":
+        slide["bullets"] = ["Context", "Evidence", "Decision"]
+    elif role == "columns":
+        slide["columns"] = [
+            {"heading": "What works", "bullets": ["Keep the useful part", "Name the owner"]},
+            {"heading": "What changes", "bullets": ["Make the trade-off clear", "Agree the next step"]},
+        ]
+    elif role == "comparison":
+        slide["comparison"] = {
+            "criteria": ["Cost", "Speed", "Risk"],
+            "options": [{"name": "Option A", "values": ["Higher", "Slower", "Lower"]},
+                        {"name": "Option B", "values": ["Lower", "Faster", "Higher"]}],
+        }
+        slide["takeaway"] = "The sample compares the trade-offs."
+    elif role == "table":
+        slide["table"] = {"header": ["Measure", "Reading"],
+                          "rows": [["Context", "Clear"], ["Evidence", "Ready"], ["Decision", "Open"]]}
+        slide["takeaway"] = "The sample keeps the detail together."
+    elif role == "metrics":
+        slide["metrics"] = [{"label": "Context", "value": "data needed"},
+                            {"label": "Decision", "value": "data needed"}]
+    elif role == "bignum":
+        slide["bignum"] = {"value": "data needed", "label": "Sample measure",
+                           "sentence": "The sample shows where one figure would sit."}
+    elif role == "bars":
+        slide["bars"] = {"label": "Sample measure",
+                         "values": [{"label": "Earlier", "value": 1},
+                                    {"label": "Current", "value": 1},
+                                    {"label": "Next", "value": 1}]}
+    elif role == "timeline":
+        slide["timeline"] = [{"date": "Next", "text": "Agree the decision"},
+                             {"date": "Then", "text": "Assign the owners"},
+                             {"date": "Finally", "text": "Review the result"}]
+    elif role == "matrix":
+        slide["matrix"] = {"axes": {"x": "Effort", "y": "Reach"},
+                           "items": [{"label": "Quick win", "x": 0.25, "y": 0.75},
+                                     {"label": "Main bet", "x": 0.75, "y": 0.75},
+                                     {"label": "Later", "x": 0.25, "y": 0.25}]}
+    elif role == "pillars":
+        slide["pillars"] = [{"heading": name, "bullets": ["Keep the promise", "Name the owner"]}
+                            for name in ("Focus", "Evidence", "Follow-through")]
+    elif role == "steps":
+        slide["steps"] = ["Agree the decision", "Assign the owners", "Review the result"]
+    elif role == "quote":
+        slide["quote"] = {"quote": "A clear decision is easier to act on.",
+                          "attribution": "Sample attribution"}
+    elif role == "closing":
+        slide["asks"] = ["Agree the decision", "Name the owners"]
+    if role not in ("title", "section", "closing"):
+        slide["notes"] = "Sources: none supplied for this preview."
+    return slide
 
 
 def write_deck(shell: bytes, recipe: dict, outline: dict) -> bytes:
@@ -676,6 +744,9 @@ def _bars_body(row: dict, rule: dict) -> str:
     usable = (baseline - y) - value_h - 0.08
     numbers = []
     for item in values:
+        if str(item.get("value") or "").strip() == "[data needed]":
+            numbers.append(0.0)
+            continue
         try:
             numbers.append(float(item.get("value")))
         except (TypeError, ValueError):
