@@ -725,8 +725,9 @@ def test_the_fetch_outlook_alerts_toggle_appears_once(env, auth):
     assert page.count("data-setting='mail_feeder'") == 1
     assert "Fetch Outlook alerts" in page
     assert "Outlook alerts (not a mailbox)" not in page
-    # The one toggle lives in the sources card and posts the person back
-    # to the tools section, like the card's other switches.
-    card = _sources_card(page)
-    assert "data-setting='mail_feeder'" in card
-    assert "value='/settings#tools'" in card
+    # The one toggle lives in the Advanced Desk card and posts the person
+    # back to the advanced section.
+    advanced = page[page.index("id='settings-advanced'"):]
+    assert "data-setting='mail_feeder'" in advanced
+    assert "value='/settings#advanced'" in advanced
+    assert "data-setting='mail_feeder'" not in _sources_card(page)
