@@ -175,9 +175,15 @@ def test_review_prompt_carries_only_asks_after_inbox_decisions(env, auth):
     status, _h, _b = env.post_json(
         f"/inbox/cards/{card['id']}/dismiss", {}, auth)
     assert status == 200
-    for number in range(23):
-        kind = ("skill.run", "insight.press", "inbox.snoozed")[number % 3]
-        text = title if kind == "skill.run" else f"Private customer and deal title {number}"
+    for number in range(25):
+        kind = ("skill.run", "insight.press", "plugin.run", "plugin.refresh",
+                "inbox.snoozed")[number % 5]
+        if kind in ("skill.run", "plugin.run"):
+            text = title
+        elif kind == "plugin.refresh":
+            text = "Private source name"
+        else:
+            text = f"Private customer and deal title {number}"
         env.server.activity_log.record(kind, text)
 
     stub = OpsEndpoint('{"ops":[]}')
@@ -198,6 +204,7 @@ def test_review_prompt_carries_only_asks_after_inbox_decisions(env, auth):
     assert all(row["text"] == ASK for row in payload["activity"][:10])
     assert title not in prompt
     assert "Private customer and deal title" not in prompt
+    assert "Private source name" not in prompt
     assert "inbox.dismissed" not in prompt
     assert "inbox.snoozed" not in prompt
 

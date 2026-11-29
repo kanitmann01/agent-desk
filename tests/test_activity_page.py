@@ -123,27 +123,31 @@ def test_ask_tables_exclude_inbox_decision_titles(env, auth):
     assert title in activity.split("<h2>Questions you asked</h2>", 1)[0]
 
 
-def test_ask_tables_keep_their_filtered_window_after_skill_and_insight_activity(env, auth):
+def test_ask_tables_keep_their_filtered_window_after_other_interactions(env, auth):
     env.server.activity_log.record("research", "what changed in the margin?")
     env.server.activity_log.record("assistant", "draft the customer follow-up")
     env.server.activity_log.record("skill.run", "revenue-note")
     env.server.activity_log.record("insight.press", "Check counter-evidence")
+    env.server.activity_log.record("plugin.run", "Private plugin name")
+    env.server.activity_log.record("plugin.refresh", "Private source name")
     for number in range(250):
         env.server.activity_log.record("inbox.snoozed", f"Private card title {number}")
 
     settings = env.request("GET", "/settings", auth)[2].decode("utf-8")
     assert "what changed in the margin?" in settings
     assert "draft the customer follow-up" in settings
-    assert "revenue-note" not in settings
-    assert "Check counter-evidence" not in settings
+    for private in ("revenue-note", "Check counter-evidence",
+                    "Private plugin name", "Private source name"):
+        assert private not in settings
 
     activity = env.request("GET", "/settings/activity", auth)[2].decode("utf-8")
     questions = activity.split("<h2>Questions you asked</h2>", 1)[1]
     assert "what changed in the margin?" in questions
     assert "draft the customer follow-up" in questions
-    assert "revenue-note" not in questions
-    assert "Check counter-evidence" not in questions
-    assert "Private card title" not in questions
+    for private in ("revenue-note", "Check counter-evidence",
+                    "Private plugin name", "Private source name",
+                    "Private card title"):
+        assert private not in questions
 
 
 def test_the_trail_keeps_older_rows_inside_its_window(env, auth):

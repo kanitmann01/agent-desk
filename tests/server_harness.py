@@ -319,9 +319,12 @@ class Booted:
         # Template packs the user installs live under AGENTDESK_TEMPLATES.
         # A boot that does not set it gets an empty temp dir, so the suite
         # never lists whatever happens to sit in the real home directory.
+        # A preset path that no longer exists is a leak from an earlier
+        # boot whose Windows cleanup failed; treating it as absent keeps a
+        # deleted temp folder from failing the next boot's template tests.
         self._decks_root = tempfile.TemporaryDirectory(prefix="agentdesk-decks-")
         self._prev_templates = os.environ.get("AGENTDESK_TEMPLATES")
-        if self._prev_templates is None:
+        if self._prev_templates is None or not Path(self._prev_templates).is_dir():
             self._templates_root = tempfile.TemporaryDirectory(prefix="agentdesk-templates-")
             os.environ["AGENTDESK_TEMPLATES"] = self._templates_root.name
         self.server = server_app.create_server(port=0, **kwargs)
@@ -370,6 +373,13 @@ class Booted:
         self.server.shutdown()
         self.server.server_close()
         self.thread.join(timeout=5)
+        # The environment goes back before the temp folders are removed: a
+        # Windows cleanup that fails must not strand this boot's template
+        # path in the process env for the next test.
+        if getattr(self, "_prev_templates", None) is None:
+            os.environ.pop("AGENTDESK_TEMPLATES", None)
+        else:
+            os.environ["AGENTDESK_TEMPLATES"] = self._prev_templates
         root = getattr(self, "_plugins_root", None)
         if root is not None:
             root.cleanup()
@@ -385,7 +395,3 @@ class Booted:
         templates_root = getattr(self, "_templates_root", None)
         if templates_root is not None:
             templates_root.cleanup()
-        if getattr(self, "_prev_templates", None) is None:
-            os.environ.pop("AGENTDESK_TEMPLATES", None)
-        elif self._prev_templates is not None:
-            os.environ["AGENTDESK_TEMPLATES"] = self._prev_templates
