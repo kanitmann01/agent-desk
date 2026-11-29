@@ -33,7 +33,8 @@ from nexuusbot.presentations.thumbs import thumbnail_from_render
 from nexuusbot.presentations.writer import package_problems, slide_texts, write_deck
 
 PACK = ROOT / "registry" / "plugins" / "presentation-starter"
-EVIDENCE = ROOT / "tests" / "fixtures" / "presentation-executive"
+EVIDENCE = (ROOT / "docs" / "evidence"
+            / "2026-11-28-presentation-templates" / "031-3-executive")
 
 # The fourteen layouts, one per slide role, in shell order.
 EXECUTIVE_LAYOUT_NAMES = [
