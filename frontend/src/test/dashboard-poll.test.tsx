@@ -19,6 +19,7 @@ const DATA: DashboardData = {
   research: { enabled: true, lastAnsweredTs: null },
   inbox: { waiting: 0 },
   agentLoop: { lastRunTs: null, nextRunTs: null, enabled: true },
+  decks: [],
   skills: [],
   layout: {
     cards: [

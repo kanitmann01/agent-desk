@@ -132,6 +132,7 @@ class DashboardState:
     desk_check: dict
     agent_loop: dict
     recommendations: tuple[dict, ...]
+    decks: tuple[dict, ...]
     update: dict
     setup: dict
     now: dt.datetime
@@ -141,8 +142,8 @@ class DashboardState:
 
         The key set is part of the API contract: version, sample,
         deskNetwork, flags, sources, sales, commitments, research, inbox,
-        deskCheck, skills, layout, plugins, recommendations, update and
-        setup, each with the nested shape the SPA reads.
+        deskCheck, decks, skills, layout, plugins, recommendations, update
+        and setup, each with the nested shape the SPA reads.
         """
         return {
             "version": self.version,
@@ -173,6 +174,7 @@ class DashboardState:
             },
             "inbox": {"waiting": self.inbox_waiting},
             "deskCheck": dict(self.desk_check),
+            "decks": [dict(row) for row in self.decks],
             "agentLoop": dict(self.agent_loop),
             "recommendations": [dict(item) for item in self.recommendations],
             "update": dict(self.update),
@@ -236,6 +238,35 @@ NO_WIDGET_CAUSES = (
 # instead of offering a button that cannot work. This is the code, not
 # the reader sentence, so changing the wording changes nothing.
 UNRUNNABLE_SOURCE_REASONS = ("no-transport",)
+
+
+def deck_rows(runs: list[dict]) -> list[dict]:
+    """Project the recent runs that wrote a deck onto the decks shape.
+
+    A row is a presentation run whose artifact carries a file; a degraded
+    run has no deck to open, and a run for another agent was never a deck.
+    The projection is small on purpose: id, title (the deck's own title,
+    else the brief that asked for it), template, variant, status, file and
+    createdAt. It is the one shape both the dashboard payload and the
+    marketplace decks read serve, so the two surfaces cannot drift.
+    """
+    rows = []
+    for run in runs:
+        if run.get("agentId") != "presentation":
+            continue
+        artifact = run.get("artifact")
+        if not isinstance(artifact, dict) or not artifact.get("file"):
+            continue
+        rows.append({
+            "id": run["id"],
+            "title": artifact.get("title") or run.get("brief") or "",
+            "template": artifact.get("templateId") or "",
+            "variant": artifact.get("variant") or "",
+            "status": run.get("status") or "",
+            "file": artifact.get("file") or "",
+            "createdAt": run.get("createdTs"),
+        })
+    return rows
 
 
 def dashboard_plugin_cards(cards: list[dict]) -> list[dict]:
@@ -364,6 +395,15 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
         except Exception:  # noqa: BLE001 - a card never breaks the dashboard
             recommendations = ()
 
+    # The decks are one read of the run store the /agents page already
+    # keeps: the recent presentation runs that wrote a file. A desk
+    # without the store (or a broken one) has no decks, and says so.
+    agents = getattr(server, "agents", None)
+    try:
+        decks = tuple(deck_rows(agents.recent() if agents is not None else []))
+    except Exception:  # noqa: BLE001 - a broken run store never breaks the dashboard
+        decks = ()
+
     try:
         from nexuusbot.server.app import update_payload
 
@@ -394,6 +434,7 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
         desk_check=desk_check,
         agent_loop=agent_loop,
         recommendations=recommendations,
+        decks=decks,
         update=update_state,
         setup=setup,
         now=instant,

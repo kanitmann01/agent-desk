@@ -271,6 +271,15 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
 .rail-collapsed .brand b,.rail-collapsed .brand-name{display:none}
 .rail-collapsed .rail .user{justify-content:center;padding:10px 0}
 .rail-collapsed .rail .user > div{display:none}
+/* The theme footer folds too: the label hides and the three swatches
+   stack down the middle of the column instead of a label row beside a
+   swatch row overflowing the narrow rail. The same three declarations
+   ride in the SPA sheet (rule R7: the wrap contract holds on the same
+   selectors in both, including rules one sheet only carries markup for
+   today; the server rail renders no theme strip yet). */
+.rail-collapsed .rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}
+.rail-collapsed .rail-theme-label{display:none}
+.rail-collapsed .rail .theme-strip{flex-direction:column;align-items:center;gap:8px}
 }
 main{padding:28px 36px 60px;max-width:1200px;width:100%;min-width:0;margin:0 auto}
 .topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
@@ -1563,6 +1572,24 @@ def _widget_html(widget: Widget) -> str:
     )
 
 
+# The collapsed mark per rail entry: two letters of the entry's own
+# word, no two alike, so the narrow rail still reads as language instead
+# of eight first letters that collide (Assistant/Agents, Memory/Mail
+# used to share theirs). Words, not icons: no icon rides in the markup.
+# The SPA rail carries the same table (Rail.tsx RAIL_MARKS); the shell
+# tests pin the two renderers together.
+RAIL_MARKS = {
+    "/": "Da",
+    "/inbox": "In",
+    "/assistant": "As",
+    "/agents": "Ag",
+    "/memory": "Me",
+    "/mail": "Ma",
+    "/marketplace": "Pl",
+    "/settings": "Se",
+}
+
+
 def _rail(active: str = "/", inbox_count: int = 0) -> str:
     """The rail, shared by every page. The entry whose href is `active`
     is the one marked as the page you are on. Each entry's label rides
@@ -1583,19 +1610,19 @@ def _rail(active: str = "/", inbox_count: int = 0) -> str:
         announces.
 
         The visible label hides when the rail narrows, so every link carries its own
-        aria-label (the Inbox link adding its waiting count) and a single-letter mark
-        for the collapsed state; aria-current marks the page being viewed. The rail
-        is words: no icon rides in the markup.
+        aria-label (the Inbox link adding its waiting count) and a two-letter mark
+        from RAIL_MARKS for the collapsed state; aria-current marks the page being
+        viewed. The rail is words: no icon rides in the markup.
         """
         current = ' aria-current="page"' if href == active else ""
         # The accessible name survives collapse: the visible label hides
         # with the wide rail, so every link carries its own aria-label,
-        # and the Inbox link names its waiting count. The letter is the
+        # and the Inbox link names its waiting count. The pair is the
         # collapsed mark.
         name = label
         if href == "/inbox" and inbox_count:
             name = f"{label}, {inbox_count} waiting"
-        mark = label[:1]
+        mark = RAIL_MARKS.get(href, label[:2])
         # The CSS cuts a label that cannot fit; the title is the full
         # word, the same one the SPA rail offers.
         return (
