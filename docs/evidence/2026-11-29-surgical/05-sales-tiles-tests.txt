@@ -1,0 +1,43 @@
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mD:/20-projects/Personal Agents/agent-desk/.worktrees/035-05-saletiles/frontend[39m
+
+ [32m✓[39m src/test/brief-decisions.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[33m 354[2mms[22m[39m
+ [32m✓[39m src/test/brief-sales-connect.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 619[2mms[22m[39m
+   [33m[2m✓[22m[39m the sales tiles connect and change their workbook[2m > [22mopens the picker from the Pipeline tile and falls back to the typed path in that tile [33m 436[2mms[22m[39m
+ [32m✓[39m src/test/setup-strip.test.tsx [2m([22m[2m14 tests[22m[2m)[22m[33m 867[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m3 passed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[32m35 passed[39m[22m[90m (35)[39m
+[2m   Start at [22m 15:15:23
+[2m   Duration [22m 2.46s[2m (transform 388ms, setup 420ms, collect 1.36s, tests 1.84s, environment 1.90s, prepare 376ms)[22m
+
+
+
+Ticket 035-5 evidence notes (2026-11-29)
+========================================
+
+Gates at finish: `npm run check` (tsc --noEmit) clean; the full frontend
+suite passed before evidence capture: 48 files, 697 tests. Above: the three
+touched/adjacent suites (brief-sales-connect, brief-decisions,
+setup-strip), 35 tests.
+
+Screenshots (dark theme, the default Unkey theme):
+- 05-sales-tiles-unconfigured-connect.png: Get started strip dismissed
+  ("Not now"); the unconfigured Pipeline tile and the unconfigured Moves
+  tile each offer Connect a workbook through the one shared walk.
+- 05-sales-tiles-configured-change.png: after a typed-path connect of
+  books/real-sales.xlsx, the Pipeline head shows the watched file name
+  with its Change workbook control (register re-points the watch; the
+  register's poll plus the reload is the re-test).
+
+Run recipe: the ticket's standard ports (5199 vite, 8765 backend) were
+held by a parallel ticket's processes, so this run used a private pair:
+`AGENTDESK_DATA=<tmp> python -m nexuusbot.server --no-browser --port 8805`
+and vite on 5299 through an untracked frontend/vite.evidence.config.ts
+(mirrors vite.config.ts; kept out of the tree via .git/info/exclude).
+Browser: a private playwright-cli session (the shared MCP browser was in
+use by the parallel ticket). The server's native file dialog cannot open
+in that session, so each connect went through the typed-path fallback,
+which is part of the wired flow. The change flow was also exercised end
+to end in the browser: Change workbook, fallback, books/next-year.xlsx,
+head re-pointed.

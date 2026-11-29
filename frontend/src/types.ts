@@ -323,6 +323,21 @@ export interface SetupData {
   sampleOffer: boolean;
 }
 
+// One recent presentation run that wrote a deck file: what the Home
+// decks cell and the Installed page's decks section list. id is the run
+// id, and a row opens its file through the existing run download route
+// (/agents/runs/<id>/download). createdAt is epoch seconds, the unit the
+// dashboard payload uses for its stamps.
+export interface DeckRun {
+  id: number;
+  title: string;
+  template: string;
+  variant: string;
+  status: string;
+  file: string;
+  createdAt: number | null;
+}
+
 export interface DashboardData {
   sample?: boolean;
   /** False when this desk's plugin runner cannot fetch web pages. Absent
@@ -357,6 +372,9 @@ export interface DashboardData {
   };
   inbox: { waiting: number };
   deskCheck?: DeskCheckSummary;
+  /** The recent presentation runs that wrote a file. Absent only on a
+   *  server older than this payload key. */
+  decks?: DeckRun[];
   recommendations?: Recommendation[];
   agentLoop?: AgentLoopSummary;
   update?: UpdateSummary;

@@ -1,0 +1,36 @@
+Ticket 035-3: deck memory facts earn their place
+Captured: 2026-11-29 15:13 on branch ticket/035-03-deck-memory-filter
+
+== The two named cases, verbose (new file tests/test_presentation_memory_filter.py) ==
+============================= test session starts =============================
+collecting ... collected 2 items
+
+tests/test_presentation_memory_filter.py::test_an_unrelated_bank_yields_no_facts_and_an_empty_receipt PASSED [ 50%]
+tests/test_presentation_memory_filter.py::test_a_fact_sharing_a_meaningful_token_survives_and_the_rest_stay_out PASSED [100%]
+
+============================== 2 passed in 6.61s ==============================
+
+== Full new test family ==
+============================= test session starts =============================
+collecting ... collected 4 items
+
+tests/test_presentation_memory_filter.py::test_an_unrelated_bank_yields_no_facts_and_an_empty_receipt PASSED [ 25%]
+tests/test_presentation_memory_filter.py::test_a_fact_sharing_a_meaningful_token_survives_and_the_rest_stay_out PASSED [ 50%]
+tests/test_presentation_memory_filter.py::test_a_deadline_brief_keeps_deadline_facts_that_name_the_same_topic PASSED [ 75%]
+tests/test_presentation_memory_filter.py::test_the_cap_of_five_still_applies_when_more_than_five_facts_match PASSED [100%]
+
+============================= 4 passed in 15.15s ==============================
+
+== Server agents family (existing receipt and recall behavior intact) ==
+..................................                                       [100%]
+34 passed in 18.44s
+
+== Presentation pipeline family (no pipeline drift) ==
+20 passed in 41.28s
+(One earlier capture attempt saw a one-off Windows socket abort
+(WinError 10053) in the harness; the family passes cleanly here and
+the flaked test passes alone with and without the change.)
+
+== Memory families untouched and green ==
+....................                                                     [100%]
+164 passed in 1.14s

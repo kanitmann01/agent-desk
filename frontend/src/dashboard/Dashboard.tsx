@@ -26,6 +26,7 @@ import PluginCardView from './PluginCardView';
 import SkillsCard from './SkillsCard';
 import CustomizeCell, { type CustomizePending } from './CustomizeCell';
 import Brief from './Brief';
+import DecksCell from './DecksCell';
 import CommandBar from '../components/CommandBar';
 import Button from '../components/Button';
 import { PhaseText, useAnnouncement, usePhase } from '../components/feedback';
@@ -779,6 +780,7 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
               skillBusyId={skillBusyId}
               onRunSkill={(id) => void runSkill(id)}
             />
+            <DecksCell decks={data.decks ?? []} />
             {answer || answerPending.shown || answerError ? (
               <section className="brief-answer" aria-label="Research answer">
                 <h2>{layoutTitle('research') ?? 'Research'}</h2>

@@ -4,6 +4,9 @@
 // honest copy and the keyboard behaviors stay.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import CommandBar from '../components/CommandBar';
@@ -12,6 +15,42 @@ import Rail from '../dashboard/Rail';
 import { dateLineFor, greetingFor } from '../fmt';
 import { AGENT_INITIALS, AGENT_NAME } from '../face/name';
 import type { DashboardData, SetupData } from '../types';
+
+// The collapsed-rail contract reads the sources the way the tokens suite
+// does: the SPA sheet, the server sheet (out of pages.py's STYLES block)
+// and the two renderer sources that carry the entry marks.
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(here, '..', '..', '..');
+const spaSheet = readFileSync(resolve(here, '..', 'index.css'), 'utf8');
+const railSource = readFileSync(resolve(here, '..', 'dashboard', 'Rail.tsx'), 'utf8');
+const serverPages = readFileSync(
+  resolve(repoRoot, 'src', 'nexuusbot', 'server', 'pages.py'),
+  'utf8',
+);
+const serverSheet = /STYLES = """(.*?)"""/s.exec(serverPages)?.[1] ?? '';
+
+const RAIL_ENTRIES = [
+  '/',
+  '/inbox',
+  '/assistant',
+  '/agents',
+  '/memory',
+  '/mail',
+  '/marketplace',
+  '/settings',
+];
+
+/** The href-mark pairs of a renderer's RAIL_MARKS table, quote-style agnostic. */
+function markEntries(source: string, tableHeader: string): Array<[string, string]> {
+  const start = source.indexOf(tableHeader);
+  if (start === -1) return [];
+  const open = source.indexOf('{', start);
+  const close = source.indexOf('}', open);
+  if (open === -1 || close === -1) return [];
+  return Array.from(
+    source.slice(open + 1, close).matchAll(/["']([^"']+)["']\s*:\s*["']([^"']+)["']/g),
+  ).map((match) => [match[1], match[2]] as [string, string]);
+}
 
 const DATA: DashboardData = {
   version: '0.0.0-test',
@@ -124,11 +163,13 @@ describe('the rail', () => {
     expect(link).toHaveAttribute('href', '/agents');
     expect(nav).toContainElement(link);
     // The entry sits directly after its neighbour Assistant, keeps the
-    // single-letter mark the collapsed rail shows, and like Assistant
-    // is a server page: the SPA never marks it current.
+    // two-letter mark the collapsed rail shows (Assistant's is "As", so
+    // no two entries share one), and like Assistant is a server page:
+    // the SPA never marks it current.
     const assistant = screen.getByRole('link', { name: 'Assistant' });
     expect(link.previousElementSibling).toBe(assistant);
-    expect(link.querySelector('.rail-mark')).toHaveTextContent('A');
+    expect(link.querySelector('.rail-mark')).toHaveTextContent('Ag');
+    expect(assistant.querySelector('.rail-mark')).toHaveTextContent('As');
     expect(link).not.toHaveAttribute('aria-current');
   });
 
@@ -179,6 +220,83 @@ describe('the rail', () => {
     expect(document.querySelector('.app')).toHaveClass('rail-collapsed');
     const toggle = screen.getByRole('button', { name: 'Expand navigation' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+// Ticket 035-15: the collapsed rail reads at a glance. Every entry shows
+// its own mark (words, not icons: two letters, no two alike), the theme
+// footer collapses without overflowing, and the two renderers and two
+// style sheets stay pinned together.
+describe('the collapsed rail reads at a glance', () => {
+  it('gives every SPA entry its own two-letter mark: no two marks match', () => {
+    render(<Rail inboxWaiting={2} />);
+    const marks = Array.from(document.querySelectorAll('.rail .rail-mark')).map(
+      (mark) => mark.textContent,
+    );
+    expect(marks).toHaveLength(RAIL_ENTRIES.length);
+    expect(new Set(marks).size, `duplicate marks: ${marks.join(' ')}`).toBe(
+      RAIL_ENTRIES.length,
+    );
+    // Words, not icons: each mark is a capital pair of the entry's own
+    // word, so the narrow rail still reads as language.
+    for (const mark of marks) {
+      expect(mark).toMatch(/^[A-Z][a-z]$/);
+    }
+  });
+
+  it('gives the server rail the same eight distinct marks', () => {
+    const entries = markEntries(serverPages, 'RAIL_MARKS = {');
+    expect(entries, 'the server rail carries no RAIL_MARKS table').not.toHaveLength(0);
+    expect(entries).toHaveLength(RAIL_ENTRIES.length);
+    const marks = entries.map(([, mark]) => mark);
+    expect(new Set(marks).size, `duplicate marks: ${marks.join(' ')}`).toBe(
+      RAIL_ENTRIES.length,
+    );
+    for (const mark of marks) {
+      expect(mark).toMatch(/^[A-Z][a-z]$/);
+    }
+  });
+
+  it('keeps the two renderers on one mark per entry, in one order', () => {
+    expect(Object.fromEntries(markEntries(railSource, 'RAIL_MARKS: Record<string, string> = {')))
+      .toEqual(Object.fromEntries(markEntries(serverPages, 'RAIL_MARKS = {')));
+    expect(markEntries(railSource, 'RAIL_MARKS: Record<string, string> = {').map(([href]) => href))
+      .toEqual(RAIL_ENTRIES);
+    expect(markEntries(serverPages, 'RAIL_MARKS = {').map(([href]) => href))
+      .toEqual(RAIL_ENTRIES);
+  });
+
+  it('collapses the theme footer in both sheets: the label hides and the swatches stack, centered', () => {
+    // The wide footer is a label beside a swatch row on a space-between
+    // row: in the 68px column that overflows. Collapsed, the label hides
+    // and the swatches stack down the middle of the rail. The same three
+    // declarations must exist in both sheets (rule R7: the wrap contract
+    // holds on the same selectors in both, including rules one sheet
+    // only carries markup for today).
+    const footerRules = [
+      '.rail-collapsed .rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}',
+      '.rail-collapsed .rail-theme-label{display:none}',
+      '.rail-collapsed .rail .theme-strip{flex-direction:column;align-items:center;gap:8px}',
+    ];
+    for (const [name, sheet] of [
+      ['the SPA sheet', spaSheet],
+      ['the server sheet', serverSheet],
+    ] as Array<[string, string]>) {
+      for (const rule of footerRules) {
+        expect(sheet, `${name} misses ${rule}`).toContain(rule);
+      }
+    }
+  });
+
+  it('keeps the collapsed column at 68px in both sheets: the two-letter marks fit without widening', () => {
+    for (const [name, sheet] of [
+      ['the SPA sheet', spaSheet],
+      ['the server sheet', serverSheet],
+    ] as Array<[string, string]>) {
+      expect(sheet, `${name} moved the collapsed width`).toContain(
+        '.app.rail-collapsed{grid-template-columns:68px 1fr}',
+      );
+    }
   });
 });
 
