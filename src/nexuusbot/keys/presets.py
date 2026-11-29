@@ -1,8 +1,7 @@
 """The preset catalog: verified base URLs and the consoles that hand out keys.
 
-Every base URL comes from the provider research pass (docs/research/byok/
-04-multi-key-models.md section 6) and the console URL is the page that
-issues a key, so the two first-run stumbles (where do I get a key, what
+Every base URL comes from the provider research pass and the console URL
+is the page that issues a key, so the two first-run stumbles (where do I get a key, what
 is the base URL) are answered by facts rather than documentation reading.
 Local presets mark the key optional: they need no secret and no keychain.
 """

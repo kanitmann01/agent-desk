@@ -251,7 +251,6 @@ tests/test_curator.py
 tests/test_dashboard_state.py
 tests/test_demo_data.py
 tests/test_demo_readiness.py
-tests/test_demo_walkthrough_exists.py
 tests/test_deskcheck.py
 tests/test_deskcheck_fixes.py
 tests/test_docstring_gate.py
@@ -443,7 +442,6 @@ tests/test_skill_refine.py
 tests/test_skills_lifecycle.py
 tests/test_smoke_first_plugin.py
 tests/test_sources_v2.py
-tests/test_specs_numbering.py
 tests/test_start_cmd.py
 tests/test_start_command.py
 tests/test_studio_install.py

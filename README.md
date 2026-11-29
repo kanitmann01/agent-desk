@@ -107,7 +107,7 @@ Run the backend test suite from the repository root:
 
 ```bash
 python -m pytest tests -q --no-header
-python tools/demo_readiness.py
+python tests/browser/demo_readiness.py
 python tools/ci_local.py
 ```
 
@@ -132,7 +132,7 @@ The slow run is this option's only current use. It lets the `full` condition's R
 
 ```bash
 uv run --no-project --with playwright --with keyring --with cryptography \
-  python tools/layout_audit.py --pending-audit \
+  python tests/browser/layout_audit.py --pending-audit \
   --conditions fresh,plugins,full --widths 1280 --themes unkey \
   --no-stress --fail-on none --jobs 3 \
   --continue-request-path /research --mock-delay-ms 4000 --out <dir>
@@ -141,7 +141,7 @@ uv run --no-project --with playwright --with keyring --with cryptography \
 The face walkthrough photographs the agent's face in every mood and on every surface. It boots the same isolated desk as the layout audit and starts the dev-only review sheet from `frontend/`:
 
 ```bash
-uv run --no-project --with playwright --with keyring --with cryptography python tools/face_walkthrough.py
+uv run --no-project --with playwright --with keyring --with cryptography python tests/browser/face_walkthrough.py
 ```
 
 `--sheet-only` photographs the review sheet alone and boots no desk. Exit codes: 0 when every planned photograph was taken and every check passed (surfaces with no face are listed, not failed), 1 when a check failed or a planned photograph is missing, and 2 when the desk, the browser or the dev server did not start.
@@ -156,8 +156,7 @@ uv run --no-project --with playwright --with keyring --with cryptography python 
 | [Marketplace operator guide](docs/ops/marketplace-operator.md) | Installs, publishing, policy import, audit export, and kill switch. |
 | [Distribution guide](docs/ops/distribution.md) | Nuitka build, AppLocker template, and update channel. |
 | [Licensing](docs/licensing.md) | Core, plugin SDK, and third-party license boundaries. |
-| [Demo script](DEMO.md) | One manager's morning with Nexuus Bot. |
-| [Evidence](docs/evidence/) | Dated screenshots, gate transcripts, and walkthrough records. |
+| [MVP walk](MVP.md) | One manager's morning with Nexuus Bot. |
 
 The running app also exposes `/what-this-touches`, `/audit/export.csv`, and `/marketplace/trust` for local IT review.
 

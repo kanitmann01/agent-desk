@@ -68,7 +68,7 @@ tolerated only there, never globally.
 | environment-and-tooling | `agentdesk-probe-` | `Temporary directory prefix of probe runs.` | Spec 032 out-of-scope items 1 and 2 | A founder-approved migration spec. |
 | environment-and-tooling | `agentdesk-shadow` | `The Excel shadow store name.` | Spec 032 out-of-scope items 1 and 2 | A founder-approved migration spec. |
 | environment-and-tooling | `agentdesk-face-` | `Temporary directory prefix of face walkthrough runs.` | Spec 032 out-of-scope items 1 and 2 | A founder-approved migration spec. |
-| environment-and-tooling | `agentdesk_mock_endpoint` | `The module name the walk tools load tools/mock_endpoint.py under.` | Spec 032 tooling contract | A founder-approved migration spec. |
+| environment-and-tooling | `agentdesk_mock_endpoint` | `The module name the walk tools load tests/browser/mock_endpoint.py under.` | Spec 032 tooling contract | A founder-approved migration spec. |
 | environment-and-tooling | `agent-desk-core` | `The provenance comment in settings.py naming the development sandbox where spec 028 was authored.` | Spec 032 ticket 01a classification | The next edit of that comment. |
 | browser-and-secrets | `agentdesk.railCollapsed` | `Browser storage key for the rail collapsed state, in the SPA source, the committed bundle, the server-rendered fallback script and the walkthrough tools.` | Spec 032 story 38, out-of-scope item 3 | A founder-approved migration spec. |
 | browser-and-secrets | `agentdesk.setupDismissed` | `Browser storage key for the get-started dismissal state.` | Spec 032 story 38, out-of-scope item 3 | A founder-approved migration spec. |
