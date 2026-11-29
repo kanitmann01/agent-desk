@@ -122,7 +122,7 @@ export default function Shell({ inboxWaiting, active = '/' }: ShellProps) {
   const [collapsed, setCollapsed] = useState(storedCollapsed);
   const [menuOpen, setMenuOpen] = useState(false);
   const current = RAIL_ENTRIES.find((entry) => isCurrentPath(entry.href, active));
-  const sectionName = current?.label ?? 'Dashboard';
+  const sectionName = current?.label ?? AGENT_NAME;
   // The class lands on the .app shell, exactly where the stylesheet's
   // collapsed rules read it; the server pages do the same in app.js.
   useEffect(() => {

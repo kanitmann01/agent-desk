@@ -17,7 +17,7 @@ from nexuusbot.server import pages
 
 GOLDEN = ROOT / "tests" / "fixtures" / "server-shell-rail.json"
 PAGES = [
-    "/agents", "/inbox", "/assistant", "/memory", "/memory/graph",
+    "/", "/agents", "/inbox", "/assistant", "/memory", "/memory/graph",
     "/memory/sweep", "/memory/encrypt",
     "/mail", "/settings", "/settings/activity",
     "/capabilities", "/peers", "/walkthrough/calendar", "/what-this-touches",
@@ -59,6 +59,19 @@ def test_every_server_page_carries_one_mount_asset_pair_and_fallback(booted, pat
     assert page.count('id="main-rail-fallback"') == 1, path
     assert page.count('id="main-rail"') == 0, path
     assert '<nav class="rail"' in page and 'aria-label="Main"' in page, path
+
+
+@pytest.mark.parametrize("path,active", [
+    ("/", "/"),
+    ("/walkthrough/calendar", ""),
+    ("/what-this-touches", ""),
+    ("/peers", "/peers"),
+])
+def test_mount_keeps_the_server_pages_active_path(booted, path, active):
+    page = _get(booted, path)
+    mount = re.search(r'<div id="server-shell-root"[^>]*></div>', page)
+    assert mount, path
+    assert f'data-active="{active}"' in mount.group(), path
 
 
 @pytest.mark.parametrize("scripted", [False, True], ids=["no-script", "scripted"])

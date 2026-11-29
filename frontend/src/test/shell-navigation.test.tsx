@@ -101,6 +101,12 @@ describe('the current-page rule', () => {
     render(<Shell inboxWaiting={0} active="/marketplace/installed" />);
     expect(document.querySelector('.sh-phone-current')).toHaveTextContent('Plugins');
   });
+
+  it.each(['', '/peers'])('marks no entry and keeps the product label for %s', (active) => {
+    render(<Shell inboxWaiting={0} active={active} />);
+    expect(document.querySelector('.sh-rail [aria-current="page"]')).toBeNull();
+    expect(document.querySelector('.sh-phone-current')).toHaveTextContent('Nexuus Bot');
+  });
 });
 
 describe('the shell chrome', () => {

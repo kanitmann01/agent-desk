@@ -108,10 +108,13 @@ def test_slash_falls_back_to_the_rendered_dashboard_without_a_build(booted, monk
     status, _h, body = booted.request("GET", "/", headers)
     assert status == 200
     page = body.decode("utf-8")
-    # The rendered fallback, not the shell: widget articles and its own script.
+    # The rendered dashboard, not the SPA document: widget articles and
+    # the server shell island, with no reference to the SPA index.
     assert 'data-widget-id="sales-24h"' in page
+    assert 'id="server-shell-root"' in page
+    assert "/static/spa/assets/server-shell.js" in page
     assert "/static/app.js" in page
-    assert "static/spa" not in page
+    assert "/static/spa/index.html" not in page
 
 
 def test_spa_assets_serve_with_correct_mime(booted, monkeypatch, tmp_path):

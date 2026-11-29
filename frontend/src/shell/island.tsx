@@ -6,7 +6,7 @@ import Shell from './Shell';
 
 const root = document.getElementById('server-shell-root');
 if (root) {
-  const active = root.dataset.active || '/';
+  const active = root.dataset.active ?? '/';
   const inboxWaiting = Number(root.dataset.inboxWaiting || 0);
   createRoot(root).render(
     <StrictMode>

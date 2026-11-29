@@ -1839,6 +1839,8 @@ def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, dat
     return f"""{document_head(PRODUCT_NAME)}
 <div class="app">
 {_rail("/", inbox_count)}
+<link rel="stylesheet" href="/static/spa/assets/server-shell.css">
+<div id="server-shell-root" class="server-shell-mount" data-active="/" data-inbox-waiting="{inbox_count}"></div>
 <main id="main">
 <p class="page-status" id="page-note" role="status" hidden></p>
 {status_line(notice, notice_kind)}
@@ -1856,6 +1858,7 @@ def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, dat
 {page_footer(version, note="Cards show only what their connected sources report.")}
 </main>
 </div>
+<script type="module" src="/static/spa/assets/server-shell.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>
