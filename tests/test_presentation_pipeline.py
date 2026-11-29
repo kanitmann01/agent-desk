@@ -18,7 +18,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
-for _p in (str(ROOT / "src"), str(ROOT / "tools"), str(ROOT / "tests")):
+for _p in (str(ROOT / "src"), str(ROOT / "tests" / "browser"),
+           str(ROOT / "tests")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 

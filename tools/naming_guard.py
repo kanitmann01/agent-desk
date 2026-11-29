@@ -93,7 +93,6 @@ EM_ROOTS = (
 )
 EM_FILES = (
     ROOT / "README.md",
-    ROOT / "DEMO.md",
     ROOT / "frontend" / "README.md",
     ROOT / "frontend" / "package.json",
     ROOT / "frontend" / "index.html",

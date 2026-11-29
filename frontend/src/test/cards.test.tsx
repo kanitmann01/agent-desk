@@ -71,39 +71,40 @@ describe('the sales card', () => {
     expect(document.querySelector('.card canvas')).toBeNull();
   });
 
-  it('connects a workbook through the picker, then the manual path', async () => {
-    const fetchMock = vi.fn(
-      async (url: RequestInfo | URL, _init?: RequestInit) => {
-        if (String(url).includes('/pick')) {
-          return Response.json({ path: null });
-        }
-        return Response.json({});
-      },
+  it('shows not-connected status without a second workbook connect control', () => {
+    render(
+      <SalesCard
+        sales={{ enabled: true, mode: 'unconfigured', status: null }}
+        onRefetch={NOOP_REFETCH}
+        onExpired={NOOP_EXPIRED}
+      />,
     );
+    expect(screen.getByText('Not connected')).toBeInTheDocument();
+    expect(screen.getByText(/No workbook is connected yet/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Connect a workbook' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Connect a workbook' })).toBeNull();
+    expect(screen.queryByLabelText('Workbook path')).toBeNull();
+  });
+
+  it('keeps Re-test now after the first snapshot', async () => {
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL) => Response.json({}));
     vi.stubGlobal('fetch', fetchMock);
     const onRefetch = vi.fn(NOOP_REFETCH);
     const user = userEvent.setup();
     render(
       <SalesCard
-        sales={{ enabled: true, mode: 'unconfigured', status: null }}
+        sales={{
+          enabled: true,
+          mode: 'live',
+          status: { configured: true, state: 'first' },
+        }}
         onRefetch={onRefetch}
         onExpired={NOOP_EXPIRED}
       />,
     );
-    expect(document.querySelector('.card canvas')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Connect a workbook' }));
-    // The picker yielded nothing, so the manual path appears with its error.
-    expect(
-      await screen.findByText('The file dialog did not open. Type the workbook path below and press Connect.'),
-    ).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Workbook path'), 'C:\\books\\sales.xlsx');
-    await user.click(screen.getByRole('button', { name: 'Connect' }));
-    const connectCall = fetchMock.mock.calls.find(([u]) => String(u) === '/sources/excel-watch');
-    expect(connectCall?.[0]).toBe('/sources/excel-watch');
-    // The manual form closes on success and the card returns to its
-    // normal unconfigured prompt, fed by the refetch.
-    expect(await screen.findByRole('button', { name: 'Connect a workbook' })).toBeInTheDocument();
-    expect(screen.queryByLabelText('Workbook path')).toBeNull();
+    expect(screen.getByText(/First snapshot taken/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Re-test now' }));
+    expect(fetchMock.mock.calls.some(([url]) => String(url) === '/sources/excel-watch/retest')).toBe(true);
     expect(onRefetch).toHaveBeenCalled();
   });
 
@@ -491,7 +492,7 @@ describe('the plugin card', () => {
 });
 
 describe('the card overflow menus', () => {
-  it('offers Connect a workbook and Open settings when sales is unconfigured', async () => {
+  it('offers only Open settings when sales is unconfigured', async () => {
     const user = userEvent.setup();
     render(
       <SalesCard
@@ -503,7 +504,7 @@ describe('the card overflow menus', () => {
     await user.click(screen.getByRole('button', { name: /^Widget options/ }));
     const menu = screen.getByRole('menu', { name: /^Widget options/ });
     expect(menu).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: 'Connect a workbook' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Connect a workbook' })).toBeNull();
     const settings = screen.getByRole('menuitem', { name: 'Open settings' });
     expect(settings).toHaveAttribute('href', '/settings');
   });

@@ -8,8 +8,8 @@ activity trail renders. The old /activity page that first used it is a
 
 # The decision vocabulary and the plain word each renders as.
 DECISIONS = {
-    "inbox.approved": "approved",
-    "inbox.denied": "denied",
+    "inbox.approved": "accepted",
+    "inbox.denied": "dismissed",
     "inbox.edited": "edited",
     "inbox.snoozed": "snoozed",
     "inbox.more-info": "more-info",

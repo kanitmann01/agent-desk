@@ -23,22 +23,11 @@
       "kind": "dated-archive",
       "paths": [
         "archive/*",
-        "docs/evidence/*",
-        "docs/tickets/*",
-        "docs/plans/*",
-        "docs/ideas/*",
-        "docs/research/*",
         "docs/research.md",
-        "docs/superpowers/*",
         "docs/plugins/*",
-        "docs/merge/*",
-        "docs/design/*",
-        "docs/demo/*",
-        "TODO.md",
-        "specs/0[0-2][0-9]-*.md",
-        "specs/032-*.md"
+        "docs/design/inspirations/Agent-Desk-Design-Inspirations.pdf"
       ],
-      "reason": "Dated evidence, tickets, plans, ideas, research, old specs, design records and archives record what was produced then; specs 030 and 031 are live and stay in scope (ticket 06 updates them).",
+      "reason": "Dated research, plugin records, design provenance and archives keep their original wording; the retained design PDF is pinned by the naming test.",
       "pinned_as": "unchanged provenance"
     }
   ]

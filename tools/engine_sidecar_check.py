@@ -35,7 +35,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "tools")):
+for _path in (str(ROOT / "src"), str(ROOT / "tests" / "browser")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -46,11 +46,11 @@ MOCK_MODEL = "mock-chat"
 
 
 def _load_mock():
-    """The mock endpoint module, by path (tools is not a package)."""
+    """The mock endpoint module, by path (tests/browser is not a package)."""
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
-        "agentdesk_mock_endpoint", ROOT / "tools" / "mock_endpoint.py")
+        "agentdesk_mock_endpoint", ROOT / "tests" / "browser" / "mock_endpoint.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

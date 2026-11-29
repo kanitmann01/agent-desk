@@ -22,7 +22,7 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tests" / "browser"))
 
 import server_harness
 from nexuusbot.agentloop.loop import LoopContext
@@ -85,7 +85,7 @@ def test_parse_reply_is_strict():
 
 
 class _MockEndpoint:
-    """The real tools/mock_endpoint.py server on an OS-picked loopback port."""
+    """The real tests/browser/mock_endpoint.py server on an OS-picked loopback port."""
 
     def __init__(self) -> None:
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), MockEndpointHandler)

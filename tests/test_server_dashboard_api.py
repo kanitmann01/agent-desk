@@ -119,7 +119,7 @@ def test_first_run_payload_has_every_section_in_the_honest_states(booted, auth):
     # The whole contract: nothing missing, nothing extra.
     assert sorted(payload) == [
         "agentLoop", "commitments", "deskCheck", "deskNetwork", "flags",
-        "inbox", "layout", "plugins", "recommendations", "research", "sales",
+        "inbox", "layout", "learned", "plugins", "recommendations", "research", "sales",
         "sample", "setup", "skills", "sources", "update", "version",
     ]
     # The marketplace's fact, reported on the dashboard too: production
