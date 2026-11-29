@@ -1,7 +1,8 @@
 """The activity log: what the manager did, through the app only.
 
 Entries come from app surfaces: research and assistant asks, skill runs,
-insight presses, and memory edits and deletes. The log never sees
+insight presses, memory edits and deletes, and plugin runs and source
+refreshes. The log never sees
 keystrokes or the screen. It is readable by the user on the settings
 page, because a log kept about you belongs to you.
 """
@@ -19,7 +20,11 @@ from nexuusbot.locking import serialized as _serialized, store_lock
 ASK_KINDS = ("research", "assistant")
 INTERACTION_KINDS = ASK_KINDS + (
     "skill.run", "insight.press", "memory.edit", "memory.delete",
+    "plugin.run", "plugin.refresh",
 )
+# Plugin work is counted and explained, but a repeated run or refresh is
+# never a proposal: the person is doing the work, not asking for a skill.
+PLUGIN_KINDS = ("plugin.run", "plugin.refresh")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS activity (
@@ -95,6 +100,24 @@ class ActivityLog:
             list(kinds),
         ).fetchall()
         return {row[0]: int(row[1]) for row in rows}
+
+    @_serialized
+    def count_since(self, kind: str, text: str, since: float,
+                    until: float | None = None) -> int:
+        """How many rows of one kind named `text` in a time window.
+
+        The window is inclusive at both ends when `until` is given; an
+        absent upper bound counts everything since `since`. The comparison
+        is exact on text, so a caller counts one subject's rows without
+        reading the trail.
+        """
+        sql = "SELECT COUNT(*) FROM activity WHERE kind = ? AND text = ? AND ts >= ?"
+        params: list = [kind, text, since]
+        if until is not None:
+            sql += " AND ts <= ?"
+            params.append(until)
+        row = self.conn.execute(sql, params).fetchone()
+        return int(row[0]) if row else 0
 
     @_serialized
     def entries(self, limit: int = 200,

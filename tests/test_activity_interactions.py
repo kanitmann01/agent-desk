@@ -239,7 +239,7 @@ def test_interaction_kinds_carry_memory_edits_and_asks_stay_ask_only():
     assert ASK_KINDS == ("research", "assistant")
     assert INTERACTION_KINDS == (
         "research", "assistant", "skill.run", "insight.press",
-        "memory.edit", "memory.delete",
+        "memory.edit", "memory.delete", "plugin.run", "plugin.refresh",
     )
 
 

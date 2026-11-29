@@ -252,6 +252,7 @@ from nexuusbot.server.core import (
     PREFERRED_PORT,
     SRC_CALENDAR,
     SRC_EXCEL,
+    SRC_MAIL,
     SRC_RESEARCH,
     STATUS_CONNECTED,
     STATUS_NOT_CONNECTED,
@@ -2618,6 +2619,9 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         if excel is None:
             return
         excel.retest()
+        # The person did the work whether or not the workbook changed, so
+        # every completed re-test is recorded; an unchanged read still counts.
+        self._log_activity("plugin.refresh", SRC_EXCEL)
         if self._is_form_submit():
             self._send_notice_redirect("/", "Re-tested the workbook just now.")
             return
@@ -2643,6 +2647,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         if calendar is None:
             return
         calendar.retest()
+        self._log_activity("plugin.refresh", SRC_CALENDAR)
         self._maybe_briefs()
         if self._is_form_submit():
             self._send_notice_redirect("/", "Re-tested the calendar just now.")
@@ -5935,6 +5940,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                                   "reconnect": "/settings"})
             return
         status = mail.retest()
+        self._log_activity("plugin.refresh", SRC_MAIL)
         if server.inbox is not None:
             self._evaluate_inbox(server.inbox)
         if self._is_form_submit():
@@ -6107,6 +6113,9 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             )
             return
         fetch = server.mail.fetch_now()
+        # The alert pass is a source refresh on its own: it ran, so it is
+        # recorded even when it brings back no new message.
+        self._log_activity("plugin.refresh", SRC_MAIL)
         self._respond_form_or_json(target, {"ran": True, "fetch": fetch})
 
     def _mail_address_save(self) -> None:
@@ -7889,6 +7898,11 @@ def create_server(
             mail=mail if bool(settings_store.get("mail_enabled")) else None,
             research=research_store,
         )
+    # A retest runs the plugin's data source, so the runtime tells the
+    # activity log; the runtime stays free of the server's stores. An
+    # injected runtime joins the same seam when it exposes on_run.
+    if plugins is not None and activity_log is not None and hasattr(plugins, "on_run"):
+        plugins.on_run = lambda plugin_id: activity_log.record("plugin.run", plugin_id)
 
     if peer_store is None:
         peer_store = _default_peer_store()

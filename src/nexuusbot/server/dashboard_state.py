@@ -22,7 +22,14 @@ from nexuusbot.calendar.watcher import STATE_EMPTY
 from nexuusbot.layout import resolved_layout
 from nexuusbot.plugins.cards import card_to_api
 from nexuusbot.server import demo_data
-from nexuusbot.server.core import SOURCE_IDS, SRC_RESEARCH, STATUS_CONNECTED, SourceStatus
+from nexuusbot.server.core import (
+    SOURCE_IDS,
+    SRC_CALENDAR,
+    SRC_EXCEL,
+    SRC_RESEARCH,
+    STATUS_CONNECTED,
+    SourceStatus,
+)
 
 # The three steps between a fresh desk and the morning loop, in the order
 # a person takes them: id, title, reason, the page a link opens, and the
@@ -223,6 +230,54 @@ def recommendation_payload(card) -> dict:
     }
 
 
+# How often the person must have refreshed one source this week before its
+# card's why line says so: three is the smallest count the sentence reads
+# as a pattern rather than a single errand.
+REFRESH_NOTE_THRESHOLD = 3
+REFRESH_WINDOW_SECONDS = 7 * 24 * 60 * 60
+
+
+def refresh_note(activity, subject: str, now_ts: float) -> str:
+    """The sentence a source card's why line adds after repeated refreshes.
+
+    The count is exact and limited to the last seven days, so a card says
+    what the person did this week rather than what they once did. A missing
+    or unreadable log reads as no note: an explanation never breaks the
+    dashboard.
+    """
+    if activity is None:
+        return ""
+    try:
+        count = activity.count_since(
+            "plugin.refresh", subject, now_ts - REFRESH_WINDOW_SECONDS, now_ts)
+    except Exception:  # noqa: BLE001 - a note never breaks the dashboard
+        return ""
+    if count < REFRESH_NOTE_THRESHOLD:
+        return ""
+    return f"You refreshed this {count} times this week."
+
+
+def with_refresh_note(status, activity, subject: str, now_ts: float):
+    """The same source status with the refresh count on its why line.
+
+    Only a status that already carries a cause gains the sentence: a source
+    that cannot be read has a why line to explain, while a fresh card has
+    nothing to justify. The status is copied, never mutated, because the
+    watch's own dict may be read again.
+    """
+    if not isinstance(status, dict) or not str(status.get("cause") or "").strip():
+        return status
+    note = refresh_note(activity, subject, now_ts)
+    if not note:
+        return status
+    enriched = dict(status)
+    cause = str(status["cause"]).rstrip()
+    if not cause.endswith("."):
+        cause += "."
+    enriched["cause"] = f"{cause} {note}"
+    return enriched
+
+
 # A plugin with no widget has no card to show. Its install still lists on
 # the marketplace Installed page; only the home screen drops the empty card.
 # Both the old operator text and the reader sentence are matched, so a card
@@ -284,12 +339,17 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
         return settings is None or bool(settings.get(key))
 
     instant = now if now is not None else dt.datetime.now()
+    now_ts = instant.timestamp()
+    activity = getattr(server, "activity_log", None)
     excel_enabled = allowed("excel_enabled")
     calendar_enabled = allowed("calendar_enabled")
     research_enabled = allowed("endpoint_enabled")
 
     excel = server.excel
     sales_status = excel.status() if excel is not None else None
+    # The source card's why line names the person's own refreshes when a
+    # source has failed often enough to be worth explaining.
+    sales_status = with_refresh_note(sales_status, activity, SRC_EXCEL, now_ts)
     if not excel_enabled:
         sales = SourceState("disabled", sales_status)
     elif sales_status is not None and sales_status.get("configured"):
@@ -303,7 +363,10 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
     elif calendar is None:
         commitments = SourceState("unavailable", None)
     else:
-        commitments = SourceState("live", calendar.status())
+        commitments = SourceState(
+            "live",
+            with_refresh_note(calendar.status(), activity, SRC_CALENDAR, now_ts),
+        )
 
     audit_conn = server.audit_conn
     last_answered_ts = (
@@ -328,7 +391,6 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
     layout_entries = resolved_layout(server.layout, enabled_plugin_ids(server))
     custom_titles = {entry["key"]: entry["title"] for entry in layout_entries if entry["title"]}
     inbox_waiting = len(server.inbox.waiting()) if server.inbox is not None else 0
-    activity = getattr(server, "activity_log", None)
     learned_count = activity.count() if activity is not None else 0
 
     # The desk check is one more read of the same collaborators. A crashing

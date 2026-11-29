@@ -4,7 +4,9 @@ A pattern that has reached about five similar interactions proposes once; a
 dismissed pattern stays quiet for its cooldown while a genuinely new
 pattern can still propose. Asks can activate a skill or plugin directly;
 completed skill runs, insight presses and memory edits or deletes stay
-proposals. The proposal carries the pattern, the count,
+proposals. Plugin runs and source refreshes are read out of the trail
+before clustering: the person already did that work, so repetition never
+proposes a skill for it. The proposal carries the pattern, the count,
 and an honest will/will-not body, and its metadata is everything Accept
 needs to activate the skill. With autonomy on and skills_auto_create
 set, the same pattern becomes an active agent-made skill on the spot
@@ -21,7 +23,12 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from nexuusbot.inbox.store import InboxStore
-from nexuusbot.repetition.activity import ASK_KINDS, ActivityLog, INTERACTION_KINDS
+from nexuusbot.repetition.activity import (
+    ASK_KINDS,
+    INTERACTION_KINDS,
+    PLUGIN_KINDS,
+    ActivityLog,
+)
 from nexuusbot.repetition.cluster import cluster_requests, pattern_hash, similarity
 from nexuusbot.repetition.skills import SkillStore
 
@@ -86,7 +93,13 @@ class Consolidator:
     def consolidate(self, now: datetime | None = None) -> dict:
         """One pass: cluster, find a countable new pattern, propose once."""
         now = now or datetime.fromtimestamp(self.clock()).astimezone()
-        interactions = self.activity.entries(500, kinds=INTERACTION_KINDS)
+        # Plugin runs and refreshes are counted by the learned line, but
+        # they are the person doing the work: repetition never turns them
+        # into a skill proposal.
+        interactions = [
+            row for row in self.activity.entries(500, kinds=INTERACTION_KINDS)
+            if row["kind"] not in PLUGIN_KINDS
+        ]
         if not interactions:
             return {"proposed": False}
         texts = [e["text"] for e in interactions]
