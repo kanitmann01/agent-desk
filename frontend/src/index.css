@@ -241,6 +241,15 @@ input[type="text"],input[type="search"],input[type="url"],input:not([type]),text
   .rail-collapsed .brand b,.rail-collapsed .brand-name{display:none}
   .rail-collapsed .rail .user{justify-content:center;padding:10px 0 4px}
   .rail-collapsed .rail .user > div{display:none}
+  /* The theme footer folds too: the label hides and the three swatches
+     stack down the middle of the column instead of a label row beside a
+     swatch row overflowing the narrow rail. The same three declarations
+     ride in the server sheet (rule R7: the wrap contract holds on the
+     same selectors in both, including rules one sheet only carries
+     markup for today). */
+  .rail-collapsed .rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}
+  .rail-collapsed .rail-theme-label{display:none}
+  .rail-collapsed .rail .theme-strip{flex-direction:column;align-items:center;gap:8px}
 }
 .dot{width:7px;height:7px;border-radius:var(--r-pill);background:var(--accent);display:inline-block;flex:none}
 .dot.amber{background:var(--accent)}
