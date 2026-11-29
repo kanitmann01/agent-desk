@@ -1473,9 +1473,9 @@ document.querySelectorAll('[data-check]').forEach(function (el) {
 })();
 
 // The rail stays mounted while the server-rendered main region changes.
-// Dashboard and marketplace links keep their full-document boundary; every
-// other rail link fetches HTML, adopts only main, then runs this same page
-// script again so the existing controls bind to the new region.
+// Dashboard, marketplace, and pages carrying scripts keep their full-document
+// boundary; every other rail link fetches HTML, adopts only main, then runs
+// this same page script again so the existing controls bind to the new region.
 (function () {
   if (window.__nexuusRailBound) return;
   window.__nexuusRailBound = true;
@@ -1543,6 +1543,10 @@ document.querySelectorAll('[data-check]').forEach(function (el) {
       var nextMain = parsed.getElementById('main');
       var nextRail = parsed.getElementById('main-rail');
       if (!nextMain || !nextRail) throw new Error('not a desk page');
+      if (nextMain.querySelector('script')) {
+        fullLoad(url);
+        return;
+      }
       if (push) window.history.pushState({nexuusRail: true}, '',
         url.pathname + url.search + url.hash);
       document.title = parsed.title;
@@ -1550,6 +1554,10 @@ document.querySelectorAll('[data-check]').forEach(function (el) {
       document.getElementById('main').replaceWith(document.importNode(nextMain, true));
       focusPage(url.hash);
       bindPage(url);
+      var rail = document.querySelector('.rail');
+      var menu = document.querySelector('.phone-menu');
+      if (rail) rail.classList.remove('rail-open');
+      if (menu) menu.setAttribute('aria-expanded', 'false');
     }).catch(function () {
       if (id === requestId) fullLoad(url);
     });

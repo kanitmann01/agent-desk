@@ -4,10 +4,11 @@ Run with:
     uv run --no-project --with playwright --with openpyxl --with keyring \
         --with cryptography python tests/browser/rail.py
 
-The focused W5 check boots the server-rendered desk, not the SPA dashboard.
-It proves rail identity, document-load count, state, history, focus, form
-binding, full-load boundaries and the no-script fallback. Proof lives under
-.scratch/defluff-hermes-2026-11-28/proof/W5-427/.
+The focused W8 check boots the server-rendered desk with the real SPA assets.
+It proves the Memory island survives rail and history navigation, rail identity,
+document-load count, state, focus, form binding, phone-menu dismissal,
+full-load boundaries and the no-script fallback. Proof lives under
+.scratch/defluff-hermes-2026-11-28/proof/W8-429/rail-scripts/.
 """
 from __future__ import annotations
 
@@ -30,13 +31,18 @@ for _name in (
 
 import demo_readiness as readiness  # noqa: E402
 from nexuusbot.server import app as server_app  # noqa: E402
-from playwright.sync_api import sync_playwright  # noqa: E402
+from nexuusbot.server import memory_api as server_memory_api  # noqa: E402
+from playwright.sync_api import (  # noqa: E402
+    TimeoutError as PlaywrightTimeoutError,
+    sync_playwright,
+)
 
-OUT = Path(r"D:\20-projects\Personal Agents\.scratch\defluff-hermes-2026-11-28\proof\W5-427")
+OUT = Path(r"D:\20-projects\Personal Agents\.scratch\defluff-hermes-2026-11-28\proof\W8-429\rail-scripts")
+MEMORY_ISLAND_FILTER = "#memory-loop-root label[for='ml-filter']"
 
 
 def _shot(page, label: str) -> str:
-    path = OUT / f"{label}.png"
+    path = OUT / "screenshots" / f"{label}.png"
     page.screenshot(path=str(path), full_page=True)
     return str(path)
 
@@ -110,6 +116,73 @@ def _navigate(assertions: list[str], page, artifacts: list[str], label: str,
     artifacts.append(_shot(page, label))
     print(f"[pass] {label}", flush=True)
     return state
+
+
+def _wait_memory_island(page) -> None:
+    try:
+        page.wait_for_selector(MEMORY_ISLAND_FILTER, timeout=10000)
+    except PlaywrightTimeoutError:
+        pass
+
+
+def _real_spa_memory(page, desk, artifacts: list[str], assertions: list[str]) -> None:
+    page.goto(desk.base + "/inbox", wait_until="domcontentloaded")
+    page.wait_for_selector("#main-rail", timeout=30000)
+    before = _state(page)["loads"]
+
+    page.locator("#main-rail a[href='/memory']").click()
+    page.wait_for_function(
+        "() => location.pathname === '/memory'"
+        " && document.querySelector('#main h1')"
+        " && document.querySelector('#main h1').textContent.includes('Memory')",
+        timeout=30000,
+    )
+    _wait_memory_island(page)
+    marker = page.locator(MEMORY_ISLAND_FILTER)
+    _check(assertions, marker.count() == 1 and marker.inner_text() == "Filter",
+           "a real-SPA Memory rail click mounts the island-only Filter control")
+    state = _state(page)
+    _check(assertions, state["loads"] == before + 1,
+           "a Memory page carrying a script takes one full document load")
+    page.evaluate("window.__rail = document.getElementById('main-rail')")
+    _check(assertions, _state(page)["railSame"],
+           "the Memory island keeps its loaded document's rail node mounted")
+    _check(assertions, state["current"] == "/memory",
+           "the full-loaded Memory page marks the current rail link")
+    artifacts.append(_shot(page, "11-real-spa-memory-island"))
+    print("[pass] real-SPA Memory rail click mounts the island", flush=True)
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    menu = page.locator(".phone-menu")
+    menu.click()
+    _check(assertions, page.locator(".rail.rail-open").count() == 1,
+           "the phone menu opens before a rail swap")
+    _check(assertions, menu.get_attribute("aria-expanded") == "true",
+           "the open phone menu reports aria-expanded true")
+    page.locator("#main-rail a[href='/settings']").click()
+    _wait_page(page, "/settings", "Settings")
+    _check(assertions, page.locator(".rail.rail-open").count() == 0,
+           "a successful rail swap closes the phone menu")
+    _check(assertions, menu.get_attribute("aria-expanded") == "false",
+           "a successful rail swap resets the phone menu aria-expanded")
+    print("[pass] a successful swap closes the phone menu", flush=True)
+
+    loads = _state(page)["loads"]
+    page.go_back()
+    page.wait_for_function(
+        "() => location.pathname === '/memory'"
+        " && document.querySelector('#main h1')"
+        " && document.querySelector('#main h1').textContent.includes('Memory')",
+        timeout=30000,
+    )
+    _wait_memory_island(page)
+    marker = page.locator(MEMORY_ISLAND_FILTER)
+    _check(assertions, marker.count() == 1 and marker.inner_text() == "Filter",
+           "Back to a real-SPA Memory page mounts the island-only Filter control")
+    _check(assertions, _state(page)["loads"] == loads + 1,
+           "Back to a Memory page carrying a script takes a full document load")
+    artifacts.append(_shot(page, "12-real-spa-back-memory-island"))
+    print("[pass] Back mounts the real-SPA Memory island", flush=True)
 
 
 def _run(page, desk, artifacts: list[str], assertions: list[str], spa_dir: Path) -> None:
@@ -208,7 +281,8 @@ def _no_script(browser, desk, artifacts: list[str], assertions: list[str]) -> No
 
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "failure.png").unlink(missing_ok=True)
+    (OUT / "screenshots").mkdir(parents=True, exist_ok=True)
+    (OUT / "screenshots" / "failure.png").unlink(missing_ok=True)
     for stale_video in OUT.glob("page@*.webm"):
         stale_video.unlink()
     folder = Path(tempfile.mkdtemp(prefix="defluff-rail-"))
@@ -216,7 +290,8 @@ def main() -> int:
     data_dir.mkdir()
     keychain = folder / "rail-keychain.json"
     original_spa = server_app.SPA_DIR
-    server_app.SPA_DIR = folder / "no-spa"
+    original_memory_spa = server_memory_api.SPA_DIR
+    missing_spa = folder / "no-spa"
     desk = readiness.Desk(data_dir, keychain, readiness._free_udp_port())
     desk.login()
     artifacts: list[str] = []
@@ -239,6 +314,10 @@ def main() -> int:
         page = context.new_page()
         token = desk.server.sessions.bootstrap_token()
         page.goto(f"{desk.base}/auth/{token}", wait_until="domcontentloaded")
+        _real_spa_memory(page, desk, artifacts, assertions)
+        page.set_viewport_size({"width": 1280, "height": 900})
+        server_app.SPA_DIR = missing_spa
+        server_memory_api.SPA_DIR = missing_spa
         _run(page, desk, artifacts, assertions, original_spa)
         _no_script(browser, desk, artifacts, assertions)
         video = page.video
@@ -287,6 +366,7 @@ def main() -> int:
     finally:
         playwright.stop()
         server_app.SPA_DIR = original_spa
+        server_memory_api.SPA_DIR = original_memory_spa
         desk.close()
         readiness._remove(folder)
 
