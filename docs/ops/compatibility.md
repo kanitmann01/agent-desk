@@ -37,6 +37,7 @@ tolerated only there, never globally.
 | data-and-local-state | `agent-desk/calendar_sync.json` | `The OneDrive calendar hint file path and its search candidates.` | Spec 032 story 35, out-of-scope item 1 | A founder-approved migration spec. |
 | data-and-local-state | `agent-desk` | `The OneDrive folder name in the calendar hint setup copy and search paths.` | Spec 032 story 35, out-of-scope item 1 | A founder-approved migration spec. |
 | environment-and-tooling | `AGENTDESK_DATA` | `The data-root override variable: name and precedence kept in code, tooling and operator documentation.` | Spec 032 story 36, out-of-scope item 2 | A founder-approved migration spec. |
+| environment-and-tooling | `AGENTDESK_DEV_BACKEND` | `The dev-server backend override variable in the vite config: it moves the proxied desk server the dev origin talks to.` | Ticket 035-11 (the dev server's proxy target), Spec 032 out-of-scope item 2 | A founder-approved migration spec. |
 | environment-and-tooling | `AGENTDESK_CALENDAR_FILE` | `The calendar-file override variable: name and precedence kept.` | Spec 032 story 36, out-of-scope item 2 | A founder-approved migration spec. |
 | environment-and-tooling | `AGENTDESK_LLM_BASE` | `The LLM endpoint variable: name and precedence kept.` | Spec 032 story 36, out-of-scope item 2 | A founder-approved migration spec. |
 | environment-and-tooling | `AGENTDESK_LLM_KEY` | `The LLM key variable: name and precedence kept.` | Spec 032 story 36, out-of-scope item 2 | A founder-approved migration spec. |
