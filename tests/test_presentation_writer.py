@@ -109,6 +109,15 @@ def test_a_starter_deck_reopens_with_the_recipe_order_and_notes():
             assert after[name] == data
 
 
+def test_starter_dark_placeholder_runs_keep_the_layout_ink():
+    shell = (PACK / "shells" / "starter-dark.pptx").read_bytes()
+    blob = write_deck(shell, RECIPE, outline_for("the Q3 review", RECIPE))
+    slide = read_parts(blob)["ppt/slides/slide3.xml"].decode("utf-8")
+    title, body = slide.split('name="Body"', 1)
+    for region in (title, body):
+        assert '<a:solidFill><a:srgbClr val="F4F4F2"/></a:solidFill>' in region
+
+
 def test_a_title_only_shell_is_filled_in_the_recipe_region():
     shell = build_shell(variant="light", body_placeholder=False)
     blob = write_deck(shell, RECIPE, outline_for("a competitor note", RECIPE))

@@ -393,7 +393,8 @@ def _title_shape_for(title: str, role: str, layout_part: str, parts: dict) -> st
     ph = found["ph"] if found else f'<p:ph type="{wanted}"/>'
     xfrm = found["xfrm"] if found else ""
     pt = _resolved_pt(parts, layout_part, ph) if found else None
-    return _ph_shape(2, "Title", xfrm, _paragraph(_plain_run(title, pt)), ph)
+    fill = found["fill"] if found else None
+    return _ph_shape(2, "Title", xfrm, _paragraph(_plain_run(title, pt, fill)), ph)
 
 
 def _body_from_layout(bullets: list[str], layout_part: str, parts: dict) -> str:
@@ -406,7 +407,8 @@ def _body_from_layout(bullets: list[str], layout_part: str, parts: dict) -> str:
     ph = found["ph"] if found else '<p:ph type="body" idx="1"/>'
     xfrm = found["xfrm"] if found else ""
     pt = _resolved_pt(parts, layout_part, ph) if found else None
-    return _ph_shape(3, "Body", xfrm, _bullet_paragraphs(bullets, pt), ph)
+    fill = found["fill"] if found else None
+    return _ph_shape(3, "Body", xfrm, _bullet_paragraphs(bullets, pt, fill), ph)
 
 
 def _body_box(bullets: list[str], region: list) -> str:
@@ -889,24 +891,25 @@ def _comparison_frame(row: dict, rule: dict) -> str:
     return _table_frame({"table": grid}, rule)
 
 
-def _bullet_paragraphs(bullets: list[str], pt: int | None = None) -> str:
-    """One bulleted paragraph per line, with no typeface of its own.
+def _bullet_paragraphs(bullets: list[str], pt: int | None = None,
+                       fill: str | None = None) -> str:
+    """One bulleted paragraph per line, using the layout's explicit ink.
 
     `pt` is the inherited size. It is written only when that size is under 14.
     """
     if not bullets:
-        return _paragraph(_plain_run("", pt))
+        return _paragraph(_plain_run("", pt, fill))
     rows = []
     for bullet in bullets:
         rows.append(
             '<a:p><a:pPr marL="342900" indent="-285750"><a:buChar char="•"/></a:pPr>'
-            + _plain_run(bullet, pt) + "</a:p>"
+            + _plain_run(bullet, pt, fill) + "</a:p>"
         )
     return "".join(rows)
 
 
-def _plain_run(text: str, pt: int | None = None) -> str:
-    """A run with no colour and no typeface.
+def _plain_run(text: str, pt: int | None = None, fill: str | None = None) -> str:
+    """A run with the layout's explicit ink when it supplies one.
 
     The size stays off when the inherited size is at least 14 pt, so a
     master that says 44 or 32 keeps that size. A smaller size, or no
@@ -915,10 +918,9 @@ def _plain_run(text: str, pt: int | None = None) -> str:
     size = ""
     if pt is None or int(pt) < 14:
         size = ' sz="1400"'
-    return (
-        f'<a:r><a:rPr lang="en-US"{size} dirty="0"/>'
-        f"<a:t>{_xml_text(text)}</a:t></a:r>"
-    )
+    props = (f'<a:rPr lang="en-US"{size} dirty="0">{fill}</a:rPr>'
+             if fill else f'<a:rPr lang="en-US"{size} dirty="0"/>')
+    return f"<a:r>{props}<a:t>{_xml_text(text)}</a:t></a:r>"
 
 
 def _xml_text(value: str) -> str:
@@ -984,7 +986,7 @@ def _body_placeholder(layout_xml: bytes) -> dict | None:
 
 
 def _shapes(layout_xml: bytes) -> list[dict]:
-    """Each placeholder shape: its ph element, transform, and point size."""
+    """Each placeholder shape: its ph element, transform, size and explicit ink."""
     text = layout_xml.decode("utf-8", "replace")
     found = []
     for match in re.finditer(r"<p:sp>.*?</p:sp>", text):
@@ -993,10 +995,12 @@ def _shapes(layout_xml: bytes) -> list[dict]:
         if not ph:
             continue
         xfrm = re.search(r"<a:xfrm>.*?</a:xfrm>", block)
+        fill = re.search(r"<a:solidFill>.*?</a:solidFill>", block)
         found.append({
             "ph": ph.group(0),
             "xfrm": xfrm.group(0) if xfrm else "",
             "pt": _declared_pt(block),
+            "fill": fill.group(0) if fill else "",
         })
     return found
 

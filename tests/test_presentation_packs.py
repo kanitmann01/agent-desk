@@ -28,6 +28,7 @@ from nexuusbot.presentations.ooxml import (
     working_recipe,
 )
 from nexuusbot.presentations.packs import load_packs
+from nexuusbot.presentations.thumbs import thumbnail_from_render, variant_thumb
 from nexuusbot.presentations.tools import inspect_file, run_tool
 from nexuusbot.registry.install import install_from_registry, tree_digest
 from nexuusbot.registry.index import load_index
@@ -201,6 +202,17 @@ def test_the_shipped_shells_are_the_neutral_builder():
     assert b"Title Slide" in joined and b"Content" in joined
     assert SAMPLE_TEXT.encode() in parts["ppt/slides/slide1.xml"]
     assert b"Thank you" in parts["ppt/slideLayouts/slideLayout4.xml"]
+
+
+def test_the_starter_thumbnails_are_fresh_renders_not_drawn_stand_ins():
+    renders = EVIDENCE / "starter-thumbnails" / "renders"
+    for variant in ("dark", "light"):
+        thumb = (PACK / "thumbs" / f"{variant}.png").read_bytes()
+        assert thumb != variant_thumb(variant), variant
+        render = (renders / f"{variant}.png").read_bytes()
+        assert thumb == thumbnail_from_render(render), variant
+        width, height = struct.unpack(">II", thumb[16:24])
+        assert (width, height) == (320, 180), variant
 
 
 def test_document_properties_carry_the_product_name():
