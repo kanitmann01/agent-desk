@@ -1,0 +1,142 @@
+run D:\20-projects\Personal Agents\.scratch\030-8-walk\walks\matrix\20261129-052433
+conditions fresh,plugins,full,long-values widths 1280 themes unkey
+[full] booted http://127.0.0.1:64200
+[full] 33 combination(s)
+[plugins] booted http://127.0.0.1:64198
+[fresh] booted http://127.0.0.1:64199
+[plugins] 32 combination(s)
+[fresh] 29 combination(s)
+[plugins] seeded: 4 plugin(s) installed, overflow fixture installed
+[full] seeded: sample data on, 4 plugin(s) installed, overflow fixture installed, sample tracker open
+[fresh 1280 unkey] dashboard: measured n=0 8755ms
+[plugins 1280 unkey] dashboard: measured n=2 8914ms
+[fresh 1280 unkey] marketplace: measured n=0 1121ms
+[full 1280 unkey] dashboard: measured n=10 9488ms
+[plugins 1280 unkey] marketplace: measured n=0 1162ms
+[fresh 1280 unkey] marketplace-search: measured n=0 1086ms
+[full 1280 unkey] marketplace: measured n=0 1144ms
+[plugins 1280 unkey] marketplace-search: measured n=0 1104ms
+[fresh 1280 unkey] marketplace-category-research: measured n=0 1098ms
+[full 1280 unkey] marketplace-search: measured n=0 1121ms
+[plugins 1280 unkey] marketplace-category-research: measured n=0 1100ms
+[fresh 1280 unkey] marketplace-category-reference: measured n=0 1106ms
+[full 1280 unkey] marketplace-category-research: measured n=0 1115ms
+[plugins 1280 unkey] marketplace-category-reference: measured n=0 1156ms
+[fresh 1280 unkey] marketplace-category-communication: measured n=0 1113ms
+[full 1280 unkey] marketplace-category-reference: measured n=0 1153ms
+[plugins 1280 unkey] marketplace-category-communication: measured n=0 1129ms
+[fresh 1280 unkey] marketplace-plugin-competitor-watch: measured n=2 1347ms
+[full 1280 unkey] marketplace-category-communication: measured n=0 1130ms
+[plugins 1280 unkey] marketplace-plugin-competitor-watch: measured n=2 1311ms
+[fresh 1280 unkey] marketplace-plugin-excel-report: measured n=2 1315ms
+[full 1280 unkey] marketplace-plugin-competitor-watch: measured n=2 1316ms
+[plugins 1280 unkey] marketplace-plugin-excel-report: measured n=2 1318ms
+[fresh 1280 unkey] marketplace-plugin-presentation-starter: measured n=0 1159ms
+[full 1280 unkey] marketplace-plugin-excel-report: measured n=2 1298ms
+[plugins 1280 unkey] marketplace-plugin-presentation-starter: measured n=0 1180ms
+[fresh 1280 unkey] marketplace-plugin-presentation-templates: measured n=0 1150ms
+[full 1280 unkey] marketplace-plugin-presentation-starter: measured n=0 1200ms
+[plugins 1280 unkey] marketplace-plugin-presentation-templates: measured n=0 1167ms
+[fresh 1280 unkey] marketplace-manage-excel-report: measured n=2 1165ms
+[full 1280 unkey] marketplace-plugin-presentation-templates: measured n=0 1197ms
+[plugins 1280 unkey] marketplace-manage-excel-report: measured n=2 1219ms
+[fresh 1280 unkey] marketplace-pack-none: measured n=0 1077ms
+[full 1280 unkey] marketplace-manage-excel-report: measured n=2 1212ms
+[plugins 1280 unkey] marketplace-pack-none: measured n=0 1095ms
+[fresh 1280 unkey] marketplace-installed: measured n=0 1066ms
+[full 1280 unkey] marketplace-pack-none: measured n=0 1102ms
+[plugins 1280 unkey] marketplace-installed: measured n=0 1170ms
+[fresh 1280 unkey] marketplace-publishers: measured n=0 1049ms
+[full 1280 unkey] marketplace-installed: measured n=0 1186ms
+[plugins 1280 unkey] marketplace-publishers: measured n=0 1081ms
+[fresh 1280 unkey] marketplace-publisher-agent-desk: measured n=0 1124ms
+[full 1280 unkey] marketplace-publishers: measured n=0 1096ms
+[plugins 1280 unkey] marketplace-publisher-agent-desk: measured n=0 1141ms
+[fresh 1280 unkey] marketplace-studio: measured n=1 1189ms
+[full 1280 unkey] marketplace-publisher-agent-desk: measured n=0 1146ms
+[plugins 1280 unkey] marketplace-studio: measured n=1 1192ms
+[fresh 1280 unkey] marketplace-admin: measured n=1 1053ms
+[full 1280 unkey] marketplace-studio: measured n=1 1222ms
+[plugins 1280 unkey] marketplace-admin: measured n=1 1082ms
+[fresh 1280 unkey] marketplace-trust: measured n=0 1118ms
+[full 1280 unkey] marketplace-admin: measured n=1 1234ms
+[plugins 1280 unkey] marketplace-trust: measured n=0 1155ms
+[fresh 1280 unkey] marketplace-notfound: measured n=0 1061ms
+[full 1280 unkey] marketplace-trust: measured n=0 1170ms
+[plugins 1280 unkey] marketplace-notfound: measured n=0 1066ms
+[fresh 1280 unkey] inbox: measured n=0 1065ms
+[full 1280 unkey] marketplace-notfound: measured n=0 1092ms
+[plugins 1280 unkey] inbox: measured n=0 1113ms
+[fresh 1280 unkey] settings: measured n=0 1110ms
+[fresh 1280 unkey] settings#ai: measured n=0 566ms
+[fresh 1280 unkey] settings#tools: measured n=0 562ms
+[plugins 1280 unkey] settings: measured n=0 1156ms
+[full 1280 unkey] inbox: measured n=0 1279ms
+[fresh 1280 unkey] settings#memory: measured n=0 569ms
+[plugins 1280 unkey] settings#ai: measured n=0 566ms
+[fresh 1280 unkey] settings#preferences: measured n=0 570ms
+[plugins 1280 unkey] settings#tools: measured n=0 564ms
+[full 1280 unkey] settings: measured n=0 1166ms
+[plugins 1280 unkey] settings#memory: measured n=0 566ms
+[full 1280 unkey] settings#ai: measured n=0 582ms
+[fresh 1280 unkey] settings#advanced: measured n=0 688ms
+[plugins 1280 unkey] settings#preferences: measured n=0 576ms
+[full 1280 unkey] settings#tools: measured n=0 563ms
+[full 1280 unkey] settings#memory: measured n=0 567ms
+[fresh 1280 unkey] settings-activity: measured n=0 1119ms
+[plugins 1280 unkey] settings#advanced: measured n=0 714ms
+[full 1280 unkey] settings#preferences: measured n=0 573ms
+[plugins 1280 unkey] settings-activity: measured n=0 1128ms
+[full 1280 unkey] settings#advanced: measured n=0 692ms
+[full 1280 unkey] settings-activity: measured n=0 1164ms
+[fresh 1280 unkey] overlay-widget-menu: skipped n=0 8480ms (no widget overflow trigger on this dashboard)
+[plugins 1280 unkey] overlay-widget-menu: measured n=2 13156ms
+[full 1280 unkey] overlay-widget-menu: measured n=10 13660ms
+[fresh 1280 unkey] overlay-customize: measured n=0 13008ms
+[fresh] wrote 8 finding(s), 29 matrix row(s)
+[long-values] booted http://127.0.0.1:50470
+[long-values] 27 combination(s)
+[long-values] API fixture D:\20-projects\Personal Agents\.worktrees\030-8-walk\tests\browser\layout_fixtures\long-values.api.json
+[long-values] seeded: sample data on, 4 plugin(s) installed, sample tracker open
+[plugins 1280 unkey] overlay-tracker-setup: measured n=2 13190ms
+[full 1280 unkey] overlay-tracker-setup: measured n=10 13608ms
+[long-values 1280 unkey] dashboard: measured n=5 9071ms
+[long-values 1280 unkey] marketplace: measured n=0 1110ms
+[long-values 1280 unkey] marketplace-search: measured n=0 1117ms
+[long-values 1280 unkey] marketplace-category-research: measured n=0 1098ms
+[long-values 1280 unkey] marketplace-category-reference: measured n=0 1119ms
+[long-values 1280 unkey] marketplace-category-communication: measured n=0 1096ms
+[long-values 1280 unkey] marketplace-plugin-competitor-watch: measured n=2 1325ms
+[plugins 1280 unkey] overlay-customize: measured n=2 13009ms
+[long-values 1280 unkey] marketplace-plugin-excel-report: measured n=2 1349ms
+[plugins 1280 unkey] overlay-instance-setup: measured n=2 1543ms
+[long-values 1280 unkey] marketplace-plugin-presentation-starter: measured n=0 1143ms
+[full 1280 unkey] overlay-customize: measured n=3 13092ms
+[long-values 1280 unkey] marketplace-plugin-presentation-templates: measured n=0 1188ms
+[plugins 1280 unkey] overlay-purge: measured n=0 1522ms
+[plugins] wrote 18 finding(s), 32 matrix row(s)
+[full 1280 unkey] overlay-instance-setup: measured n=2 1561ms
+[long-values 1280 unkey] marketplace-manage-excel-report: measured n=2 1170ms
+[long-values 1280 unkey] marketplace-pack-none: measured n=0 1062ms
+[full 1280 unkey] overlay-purge: measured n=0 1533ms
+[long-values 1280 unkey] marketplace-installed: measured n=0 1145ms
+[full 1280 unkey] overlay-describe: measured n=0 1553ms
+[long-values 1280 unkey] marketplace-publishers: measured n=0 1076ms
+[full] wrote 43 finding(s), 33 matrix row(s)
+[long-values 1280 unkey] marketplace-publisher-agent-desk: measured n=0 1137ms
+[long-values 1280 unkey] marketplace-studio: measured n=1 1190ms
+[long-values 1280 unkey] marketplace-admin: measured n=1 1216ms
+[long-values 1280 unkey] marketplace-trust: measured n=0 1137ms
+[long-values 1280 unkey] marketplace-notfound: measured n=0 1057ms
+[long-values 1280 unkey] inbox: measured n=0 1211ms
+[long-values 1280 unkey] settings: measured n=0 1151ms
+[long-values 1280 unkey] settings#ai: measured n=0 549ms
+[long-values 1280 unkey] settings#tools: measured n=0 562ms
+[long-values 1280 unkey] settings#memory: measured n=0 568ms
+[long-values 1280 unkey] settings#preferences: measured n=0 575ms
+[long-values 1280 unkey] settings#advanced: measured n=0 701ms
+[long-values 1280 unkey] settings-activity: measured n=0 1156ms
+[long-values] wrote 13 finding(s), 27 matrix row(s)
+OUT D:\20-projects\Personal Agents\.scratch\030-8-walk\walks\matrix\20261129-052433
+METRIC findings=82 groups=15 pages=120 skipped=1 box-changed=0 dead=0 face-missing=0
+SKIPPED 1 overlay state(s) listed in summary

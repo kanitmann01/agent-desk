@@ -1,0 +1,76 @@
+
+> nexuusbot-dashboard-spa@0.1.0 test
+> vitest run src/test/server-shell-signals.test.tsx
+
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mD:/20-projects/Personal Agents/.worktrees/030-8-walk/frontend[39m
+
+ [31m❯[39m src/test/server-shell-signals.test.tsx [2m([22m[2m13 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[32m 132[2mms[22m[39m
+   [32m✓[39m the server shell maps page signals[2m > [22mshows working with the declared label and looks at the placeholder centre[32m 31[2mms[22m[39m
+   [32m✓[39m the server shell maps page signals[2m > [22mshows done for 1.6 seconds on a successful landing outcome, then idle[32m 9[2mms[22m[39m
+   [32m✓[39m the server shell maps page signals[2m > [22mholds blocked with the failure words until the outcome line leaves the document[32m 12[2mms[22m[39m
+   [32m✓[39m the server shell maps page signals[2m > [22mturns a stuck wait into blocked with the watchdog note words until the note goes[32m 7[2mms[22m[39m
+   [32m✓[39m the server shell maps page signals[2m > [22mlistens to a focused input in main and ends on blur[32m 6[2mms[22m[39m
+   [32m✓[39m the server shell maps page signals[2m > [22mlistens to a focused textarea in main and ends on blur[32m 5[2mms[22m[39m
+   [32m✓[39m the server shell maps page signals[2m > [22mshows working for any busy control on a server page, declared or not[32m 23[2mms[22m[39m
+   [32m✓[39m the server shell maps page signals[2m > [22mprefers the phase line words over the busy button on a declared wait[32m 9[2mms[22m[39m
+   [32m✓[39m the server shell maps page signals[2m > [22mtakes a generic busy control down quietly when its aria-busy clears[32m 7[2mms[22m[39m
+[31m   [31m×[31m the server shell maps page signals[2m > [22mdoes not take over an island region that draws its own mood[39m[32m 9[2mms[22m[39m
+[31m     → [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"idle"[32m[31m[2m) // element.getAttribute("data-mood") === "idle"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="idle"[31m
+Received:
+[31m  data-mood="working"[31m[39m
+[31m   [31m×[31m the server shell maps page signals[2m > [22mdoes not take over an island button that draws its own mood[39m[32m 6[2mms[22m[39m
+[31m     → [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"idle"[32m[31m[2m) // element.getAttribute("data-mood") === "idle"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="idle"[31m
+Received:
+[31m  data-mood="working"[31m[39m
+   [32m✓[39m the server shell maps page signals[2m > [22mtakes a quiet wait end down without a failure hold[32m 4[2mms[22m[39m
+   [32m✓[39m the server shell maps page signals[2m > [22mleaves no listener behind: an event after cleanup never reaches the face[32m 4[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 2 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/test/server-shell-signals.test.tsx[2m > [22mthe server shell maps page signals[2m > [22mdoes not take over an island region that draws its own mood
+[31m[1mError[22m: [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"idle"[32m[31m[2m) // element.getAttribute("data-mood") === "idle"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="idle"[31m
+Received:
+[31m  data-mood="working"[31m[39m
+[36m [2m❯[22m src/test/server-shell-signals.test.tsx:[2m191:18[22m[39m
+    [90m189| [39m      [35mawait[39m [33mPromise[39m[33m.[39m[34mresolve[39m()[33m;[39m
+    [90m190| [39m    })[33m;[39m
+    [90m191| [39m    [34mexpect[39m(face)[33m.[39m[34mtoHaveAttribute[39m([32m'data-mood'[39m[33m,[39m [32m'idle'[39m)[33m;[39m
+    [90m   | [39m                 [31m^[39m
+    [90m192| [39m  })[33m;[39m
+    [90m193| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/test/server-shell-signals.test.tsx[2m > [22mthe server shell maps page signals[2m > [22mdoes not take over an island button that draws its own mood
+[31m[1mError[22m: [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"idle"[32m[31m[2m) // element.getAttribute("data-mood") === "idle"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="idle"[31m
+Received:
+[31m  data-mood="working"[31m[39m
+[36m [2m❯[22m src/test/server-shell-signals.test.tsx:[2m202:18[22m[39m
+    [90m200| [39m      [35mawait[39m [33mPromise[39m[33m.[39m[34mresolve[39m()[33m;[39m
+    [90m201| [39m    })[33m;[39m
+    [90m202| [39m    [34mexpect[39m(face)[33m.[39m[34mtoHaveAttribute[39m([32m'data-mood'[39m[33m,[39m [32m'idle'[39m)[33m;[39m
+    [90m   | [39m                 [31m^[39m
+    [90m203| [39m  })[33m;[39m
+    [90m204| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m11 passed[39m[22m[90m (13)[39m
+[2m   Start at [22m 05:33:24
+[2m   Duration [22m 1.14s[2m (transform 83ms, setup 107ms, collect 175ms, tests 132ms, environment 474ms, prepare 85ms)[22m
+

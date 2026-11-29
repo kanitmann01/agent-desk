@@ -4,6 +4,7 @@
 // Fake timers pin the gates; the fetch mock can hold each response.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { listFaceActivities, resetFaceStore } from '../face/store';
 import MemoryGraph from '../memory/MemoryGraph';
 import MemoryLoop from '../memory/loop/MemoryLoop';
 import type { LoopState, RemovalPlan } from '../memory/loop/types';
@@ -162,8 +163,35 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetFaceStore();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe('the learning settings wait', () => {
+  it('puts the capture mode wait on the face from the region line at request rank', async () => {
+    const base = state();
+    serve({ ...base, capture: { ...base.capture, autoApprove: true } });
+    render(<MemoryLoop pollMs={0} />);
+    await flush();
+    expect(listFaceActivities()).toEqual([]);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Ask me first' }));
+    await flush(999);
+    // The button's own gate is quiet (pass rank); the region line claims
+    // the face as a request from one second, above the waiting count.
+    expect(listFaceActivities().filter(
+      (entry) => entry.mood === 'working' && entry.source === 'request',
+    )).toHaveLength(0);
+
+    await flush(1);
+    await flush();
+    const working = listFaceActivities().filter(
+      (entry) => entry.mood === 'working' && entry.source === 'request',
+    );
+    expect(working).toHaveLength(1);
+    expect(working[0].label).toMatch(/Saving when facts are reviewed/);
+  });
 });
 
 describe('loop feedback', () => {
