@@ -22,6 +22,8 @@ export interface UseFaceWaitArgs extends FaceWaitOptions {
   active: boolean;
   /** The phase line's label, shown in the face tooltip. */
   label?: string;
+  /** The row the working eyes step down (the plugin description fill). */
+  stepIndex?: number;
   /** The no-flicker gate; 0 registers on the next render, 100 is the default. */
   delayMs?: number;
   scope?: FaceScope;
@@ -42,6 +44,7 @@ export function useFaceWait(claimId: string, {
   quiet = false,
   delayMs = 100,
   scope = 'global',
+  stepIndex,
 }: UseFaceWaitArgs): void {
   // Past the gate: the claim lives from here until the wait ends or the
   // component unmounts.
@@ -79,7 +82,7 @@ export function useFaceWait(claimId: string, {
 
   useEffect(() => {
     if (!shown) return undefined;
-    claimWait(claimId, { mood, label, quiet, scope });
+    claimWait(claimId, { mood, label, quiet, scope, stepIndex });
     return () => {
       releaseWait(claimId, {
         done: endedRef.current,
@@ -87,7 +90,7 @@ export function useFaceWait(claimId: string, {
         quiet: quietRef.current,
       });
     };
-  }, [shown, claimId, mood, label, quiet, scope]);
+  }, [shown, claimId, mood, label, quiet, scope, stepIndex]);
 
   // The failure the component keeps: blocked with its text until it clears,
   // independent of the wait's own claim.

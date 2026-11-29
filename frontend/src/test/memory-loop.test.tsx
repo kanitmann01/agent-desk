@@ -304,6 +304,8 @@ describe('MemoryLoop', () => {
     await user.click(within(row).getByRole('button', { name: 'Forget…' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Acme renews in February.' });
+    // A memory removal is procedural: it mounts no face (spec 030).
+    expect(dialog.querySelector('[data-face-slot], .face-box')).toBeNull();
     expect(within(dialog).getByText('Observations removed')).toBeTruthy();
     expect(within(dialog).getByText('Acme renews in February and has 40 seats.')).toBeTruthy();
     expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }));

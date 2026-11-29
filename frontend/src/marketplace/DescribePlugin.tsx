@@ -6,10 +6,14 @@
 // with the fields preselected. With no AI connection saved the dialog is
 // an honest invitation (add a connection, or take the walk as it is); any
 // other no-fill, such as a failed probe, submits the form as it always did.
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FocusEvent, type FormEvent } from 'react';
 import Button from '../components/Button';
 import ModalSheet from '../components/ModalSheet';
 import { useBusy } from '../components/useBusy';
+import FaceSlot from '../face/FaceSlot';
+import { useFaceActions } from '../face/FaceProvider';
+import { useFaceActivity } from '../face/useFaceActivity';
+import { useFaceWait } from '../face/useFaceWait';
 import { getJson, postJson } from '../api';
 
 /** One row of the fill: the field, its chosen label, and the why. */
@@ -64,10 +68,68 @@ export default function DescribePlugin() {
   const [busy, setBusy] = useState(false);
   const empty = description.trim() === '';
   const formRef = useRef<HTMLFormElement>(null);
+  // The dialog's own face (spec 029/030): listening at the words field,
+  // working down the rows while the fill runs, done when filled, and
+  // blocked with the refusal when it does not run.
+  const [wordsFocused, setWordsFocused] = useState(false);
+  const [fillStep, setFillStep] = useState(0);
+  const actions = useFaceActions();
   // The probe is the first wait: the door disables at once and says it is
   // checking only after 100 ms, so a fast answer never flashes. The dialog
   // takeover owns the face while it is open, so the probe stays quiet (spec 030).
   const probeBusy = useBusy(probing, 100, { quiet: true });
+
+  // The eyes step down the five rows while the model fills them; the wait
+  // itself keeps the tenth-of-a-second gate.
+  useEffect(() => {
+    if (phase.kind !== 'asking') {
+      setFillStep(0);
+      return undefined;
+    }
+    setFillStep(0);
+    const timer = window.setInterval(() => {
+      setFillStep((step) => Math.min(FIELD_ORDER.length - 1, step + 1));
+    }, 400);
+    return () => window.clearInterval(timer);
+  }, [phase.kind]);
+
+  // The words field leaves with the fill; no gaze may outlive it.
+  useEffect(() => {
+    if (phase.kind === 'writing') return;
+    setWordsFocused(false);
+    actions.setLookTarget(null);
+  }, [phase.kind, actions]);
+
+  useFaceActivity({
+    mood: 'listening',
+    scope: 'modal',
+    label: 'Listening to your description',
+    active: phase.kind === 'writing' && wordsFocused,
+  });
+  useFaceWait('describe-fill', {
+    active: phase.kind === 'asking',
+    mood: 'working',
+    label: 'Filling your choices in',
+    stepIndex: fillStep,
+    scope: 'modal',
+    failed: phase.kind === 'failed' ? phase.message : false,
+  });
+  useFaceActivity({
+    mood: 'done',
+    scope: 'modal',
+    label: 'The choices are filled in',
+    active: phase.kind === 'filled',
+  });
+
+  /** The face looks at the field the manager is writing in. */
+  function onWordsFocus(event: FocusEvent<HTMLInputElement>) {
+    setWordsFocused(true);
+    const rect = event.currentTarget.getBoundingClientRect();
+    actions.setLookTarget({
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+    });
+  }
 
   /**
    * Ask whether a fill is possible, then open the dialog or submit the form.
@@ -154,6 +216,7 @@ export default function DescribePlugin() {
           : phase.kind === 'invite' ? 'The fill needs an AI connection'
           : 'Reading your description'}
         busy={phase.kind === 'asking'}
+        face={<FaceSlot slot="modal" size="sm" />}
         onClose={() => { if (!busy) setPhase({ kind: 'closed' }); }}
       >
         {phase.kind === 'invite' ? (
@@ -179,6 +242,8 @@ export default function DescribePlugin() {
             <input id="mkt-describe-words" type="text" className="mkt-describe-input"
                    value={description} autoComplete="off"
                    placeholder="A morning list of my mail, or last week's sales by region"
+                   onFocus={onWordsFocus}
+                   onBlur={() => setWordsFocused(false)}
                    onChange={(event) => setDescription(event.target.value)} />
             <div className="mkt-fill-actions">
               <Button tone="primary" onClick={() => { void onFill(); }}

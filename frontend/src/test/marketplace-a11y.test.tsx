@@ -74,6 +74,8 @@ describe('marketplace keyboard access', () => {
     const trigger = screen.getByRole('button', { name: 'Install plugin' });
     await user.click(trigger);
     const dialog = screen.getByRole('dialog', { name: 'Install AR Aging' });
+    // A consent review is procedural: it mounts no face (spec 030).
+    expect(dialog.querySelector('[data-face-slot], .face-box')).toBeNull();
     const close = within(dialog).getByRole('button', { name: 'Close permission review' });
     const confirm = within(dialog).getByRole('button', { name: 'Install plugin' });
     await waitFor(() => expect(close).toHaveFocus());
@@ -102,6 +104,8 @@ describe('marketplace keyboard access', () => {
     const trigger = screen.getByRole('button', { name: 'Uninstall' });
     await user.click(trigger);
     const dialog = screen.getByRole('dialog', { name: 'Uninstall AR Aging' });
+    // An uninstall is procedural: it mounts no face (spec 030).
+    expect(dialog.querySelector('[data-face-slot], .face-box')).toBeNull();
     // Focus moves into the dialog, onto its first control.
     const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
     const confirm = within(dialog).getByRole('button', { name: 'Uninstall' });

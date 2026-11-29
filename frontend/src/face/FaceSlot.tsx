@@ -39,7 +39,9 @@ export default function FaceSlot({ slot, size = 'md', config, className }: FaceS
   }
 
   return (
-    <span className={`face-slot face-slot-${slot}`} data-face-slot={slot}>
+    // Decorative in both places: out of the accessibility tree and out of
+    // the focus order, so a dialog's focus trap and Tab order do not change.
+    <span className={`face-slot face-slot-${slot}`} data-face-slot={slot} aria-hidden="true">
       <AgentFace
         size={size}
         mood={state.mood}

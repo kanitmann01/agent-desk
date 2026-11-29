@@ -521,6 +521,8 @@ describe('the second review defects', () => {
 
     await user.click(screen.getByRole('button', { name: 'Roll back' }));
     const dialog = screen.getByRole('dialog', { name: 'Roll back AR Aging' });
+    // A rollback is procedural: it mounts no face (spec 030).
+    expect(dialog.querySelector('[data-face-slot], .face-box')).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Roll back' }));
 
     expect(await screen.findByText('Rolled back AR Aging from 1.2.0 to 1.1.0.')).toBeInTheDocument();

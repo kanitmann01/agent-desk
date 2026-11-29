@@ -14,6 +14,7 @@ import ModalSheet from './ModalSheet';
 import RowSelectGrid, { type GridPreview } from './RowSelectGrid';
 import { announce } from './feedback';
 import { useBusy } from './useBusy';
+import { useFaceActivity } from '../face/useFaceActivity';
 
 /** One of the three ways a workbook gets opened. */
 export type OpenWay =
@@ -132,6 +133,8 @@ interface InstanceWalkProps {
   chooseLead?: (ctx: ChooseCtx) => ReactNode;
   /** An empty row selection is a finished choice and means every row. */
   allowEmptyRows?: boolean;
+  /** The dialog face to sit beside the heading; only the tracker passes one. */
+  face?: ReactNode;
 }
 
 type Phase = 'lead' | 'open' | 'choose' | 'confirm';
@@ -149,7 +152,7 @@ export type WalkAction = 'pick' | 'stage' | 'upload' | 'confirm' | 'accept' | 'a
 export default function InstanceWalk({
   title, onClose, requests, onDone, unreachable, steps, stepNumber,
   openLead, openTrail, lead, chooseFooter, confirmBody, outsideNoun, onChoiceChanged,
-  chooseLead, allowEmptyRows = false,
+  chooseLead, allowEmptyRows = false, face,
 }: InstanceWalkProps) {
   const [phase, setPhase] = useState<Phase>(lead ? 'lead' : 'open');
   const [preview, setPreview] = useState<GridPreview | null>(null);
@@ -164,6 +167,15 @@ export default function InstanceWalk({
   // the gate stays quiet and each wait holds one activity (spec 030).
   const busyShown = useBusy(busy, 100, { quiet: true });
   const [error, setError] = useState('');
+  // The dialog face (spec 030): a failure the walk keeps holds blocked with
+  // its cause until the failure clears. Only a dialog that mounts the face
+  // registers it, so the marketplace's instance sheet stays face-free.
+  useFaceActivity({
+    mood: 'blocked',
+    scope: 'modal',
+    label: error,
+    active: Boolean(face) && error !== '',
+  });
   // A request that answers after the reader closed the sheet reports its
   // outcome on the page they returned to (spec 027, F5).
   const mounted = useRef(true);
@@ -353,7 +365,7 @@ export default function InstanceWalk({
   const tryRequest: WalkTry = <T,>(request: () => Promise<T>) => tryRun('ask', request);
 
   return (
-    <ModalSheet open title={title} onClose={onClose} busy={busy} error={error}>
+    <ModalSheet open title={title} onClose={onClose} busy={busy} error={error} face={face}>
       <ol className="setup-steps">
         {steps.map((label, index) => {
           const n = index + 1;

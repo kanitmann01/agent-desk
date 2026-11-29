@@ -160,6 +160,8 @@ describe('installed plugins', () => {
     await user.click(screen.getByRole('button', { name: 'Purge data' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Purge data for AR Aging' });
+    // A purge is procedural: it mounts no face (spec 030).
+    expect(dialog.querySelector('[data-face-slot], .face-box')).toBeNull();
     const confirm = within(dialog).getByRole('button', { name: 'Purge data' });
     const field = within(dialog).getByLabelText(/Type delete-data:ar-aging to confirm/);
     const phrase = within(dialog).getByText('delete-data:ar-aging');

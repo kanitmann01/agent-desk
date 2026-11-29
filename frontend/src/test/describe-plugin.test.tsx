@@ -5,8 +5,18 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetFaceStore } from '../face/store';
 import MarketplaceApp from '../marketplace/MarketplaceApp';
 import { catalog } from './marketplace-fixtures';
+
+/** The dialog's own face, beside its heading (spec 029/030). */
+function dialogFace(): HTMLElement | null {
+  return document.querySelector('[data-face-slot="modal"] .face-box');
+}
+
+function dialogMood(): string | null {
+  return dialogFace()?.getAttribute('data-mood') ?? null;
+}
 
 function jsonResponse(data: unknown, status = 200): Response {
   return {
@@ -66,6 +76,7 @@ describe('describing a plugin (spec 024)', () => {
   });
   afterEach(() => {
     cleanup();
+    resetFaceStore();
     vi.unstubAllGlobals();
   });
 
@@ -237,5 +248,80 @@ describe('describing a plugin (spec 024)', () => {
     expect(within(dialog).queryByText(/Add an AI connection/)).toBeNull();
     expect(within(dialog).getByRole('link', { name: 'Continue without the fill' }))
       .toHaveAttribute('href', '/wizard');
+  });
+
+  // The dialog's own face (spec 029 user story 21, spec 030 "the two
+  // working dialogs"). One test per mood the ticket names.
+  it('gives the dialog face listening while the words are typed', async () => {
+    stubServer(true);
+    const form = await openDescribe();
+    await userEvent.click(within(form).getByRole('button'));
+    const dialog = await screen.findByRole('dialog');
+
+    await userEvent.click(within(dialog).getByLabelText('Describe the plugin you want'));
+
+    await waitFor(() => expect(dialogMood()).toBe('listening'));
+    expect(dialogFace()).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('fills with the face working, the row index stepping as the fields fill', async () => {
+    let release: (value: Response) => void = () => {};
+    const held = new Promise<Response>((resolve) => { release = resolve; });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/wizard/availability')) return jsonResponse({ autofill: true });
+      if (url.includes('/wizard/start')) return held;
+      return jsonResponse(catalog());
+    }));
+
+    const form = await openDescribe();
+    await userEvent.click(within(form).getByRole('button'));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Describe the plugin you want'),
+                         'A morning list of my mail');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fill it in for me' }));
+
+    await waitFor(() => expect(dialogMood()).toBe('working'));
+    const firstStep = dialogFace()?.getAttribute('data-step');
+    expect(firstStep).toBe('0');
+    // The eyes step down the rows while the model fills them.
+    await waitFor(() => expect(dialogFace()?.getAttribute('data-step')).not.toBe(firstStep));
+
+    release(jsonResponse(FILLED, 201));
+    expect(await within(dialog).findByText('My mail')).toBeInTheDocument();
+  });
+
+  it('gives the dialog face done when the choices are filled', async () => {
+    stubServer(true);
+    const form = await openDescribe();
+    await userEvent.click(within(form).getByRole('button'));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Describe the plugin you want'),
+                         'A morning list of my mail');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fill it in for me' }));
+
+    expect(await within(dialog).findByText('My mail')).toBeInTheDocument();
+    await waitFor(() => expect(dialogMood()).toBe('done'));
+  });
+
+  it('gives the dialog face blocked, with the cause, when the fill is refused', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/wizard/availability')) return jsonResponse({ autofill: true });
+      if (url.includes('/wizard/start')) return jsonResponse({ error: 'boom' }, 500);
+      return jsonResponse(catalog());
+    }));
+
+    const form = await openDescribe();
+    await userEvent.click(within(form).getByRole('button'));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Describe the plugin you want'),
+                         'A morning list of my mail');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fill it in for me' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The fill did not run');
+    await waitFor(() => expect(dialogMood()).toBe('blocked'));
+    // The cause is the visible refusal, not a generic stuck pose.
+    expect(dialogFace()).toHaveAttribute('title', expect.stringContaining('The fill did not run'));
   });
 });

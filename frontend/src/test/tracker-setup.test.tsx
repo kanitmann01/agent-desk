@@ -2,12 +2,23 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import TrackerCard from '../dashboard/TrackerCard';
+import { resetFaceStore } from '../face/store';
 import type { PluginCard } from '../types';
 
 afterEach(() => {
   cleanup();
+  resetFaceStore();
   vi.unstubAllGlobals();
 });
+
+/** The dialog's own face, beside its heading (spec 029/030). */
+function dialogFace(): HTMLElement | null {
+  return document.querySelector('[data-face-slot="modal"] .face-box');
+}
+
+function dialogMood(): string | null {
+  return dialogFace()?.getAttribute('data-mood') ?? null;
+}
 
 function jsonResponse(body: unknown, status = 200) {
   return Promise.resolve({
@@ -440,5 +451,97 @@ describe('tracker setup sheet', () => {
     release(undefined);
     expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument();
     expect(screen.queryByText('Choosing the columns')).not.toBeInTheDocument();
+  });
+
+  // The dialog's own face (spec 029 user story 22, spec 030 "the two
+  // working dialogs"). One test per state the ticket names.
+  it('gives the dialog face thinking while the columns are chosen', async () => {
+    const user = userEvent.setup();
+    let release: (value: unknown) => void = () => {};
+    const pending = new Promise((resolve) => { release = resolve; });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/widgets/settings')) return jsonResponse({});
+      if (target.endsWith('/pick')) return jsonResponse({ preview: openPreview });
+      if (target.endsWith('/suggest')) {
+        await pending;
+        return jsonResponse({
+          proposal: {
+            labelColumn: 'Region', valueColumn: 'Booked', aggregate: 'sum',
+            reason: 'Booked looks like the amount.', source: 'model',
+          },
+        });
+      }
+      return jsonResponse({}, 404);
+    }));
+    render(<TrackerCard card={setupCard} onRefetch={async () => {}} onExpired={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
+
+    await waitFor(() => expect(dialogMood()).toBe('thinking'));
+    expect(document.querySelector('[data-face-slot="rail"]')).toBeNull();
+
+    release(undefined);
+    expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument();
+  });
+
+  it('gives the dialog face done when a proposal is ready', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/widgets/settings')) return jsonResponse({});
+      if (target.endsWith('/pick')) return jsonResponse({ preview: openPreview });
+      if (target.endsWith('/suggest')) {
+        return jsonResponse({
+          proposal: {
+            labelColumn: 'Region', valueColumn: 'Booked', aggregate: 'sum',
+            reason: 'Booked looks like the amount.', source: 'model',
+          },
+        });
+      }
+      return jsonResponse({}, 404);
+    }));
+    render(<TrackerCard card={setupCard} onRefetch={async () => {}} onExpired={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
+
+    expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument();
+    await waitFor(() => expect(dialogMood()).toBe('done'));
+  });
+
+  it('gives the dialog face blocked, with the cause, when the suggestion fails', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/widgets/settings')) return jsonResponse({});
+      if (target.endsWith('/pick')) return jsonResponse({ preview: openPreview });
+      if (target.endsWith('/suggest')) throw new TypeError('network down');
+      return jsonResponse({}, 404);
+    }));
+    render(<TrackerCard card={setupCard} onRefetch={async () => {}} onExpired={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The dashboard could not reach its own server; nothing was suggested.');
+    await waitFor(() => expect(dialogMood()).toBe('blocked'));
+    expect(dialogFace()).toHaveAttribute('title', expect.stringContaining('nothing was suggested'));
+  });
+
+  it('leaves the dialog face idle with the hint when no model is configured', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/widgets/settings')) return jsonResponse({});
+      if (target.endsWith('/pick')) return jsonResponse({ preview: openPreview });
+      if (target.endsWith('/suggest')) return jsonResponse({ proposal: null, available: false });
+      return jsonResponse({}, 404);
+    }));
+    render(<TrackerCard card={setupCard} onRefetch={async () => {}} onExpired={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
+
+    expect(await screen.findByRole('link', { name: 'Your AI' })).toHaveAttribute('href', '/settings');
+    await waitFor(() => expect(dialogMood()).toBe('idle'));
   });
 });
