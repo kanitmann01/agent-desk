@@ -352,9 +352,13 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
             "lastRunTs": full.get("lastRunTs"),
             "nextRunTs": full.get("nextRunTs"),
             "enabled": bool(full.get("enabled", False)),
+            "running": bool(full.get("running", False)),
+            "currentStep": full.get("currentStep"),
+            "lastOk": full.get("lastOk"),
         }
     except Exception:  # noqa: BLE001 - the loop never breaks the dashboard
-        agent_loop = {"lastRunTs": None, "nextRunTs": None, "enabled": False}
+        agent_loop = {"lastRunTs": None, "nextRunTs": None, "enabled": False,
+                      "running": False, "currentStep": None, "lastOk": None}
 
     # Recommendations are an enrichment of the same payload: a desk without a
     # builder (or a broken one) still renders every other decision.

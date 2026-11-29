@@ -1,0 +1,79 @@
+=== INVERTED: endpoint-fields-dropped ===
+file: src/nexuusbot/agentloop/loop.py
+command: python -m pytest tests/test_server_agentloop_api.py -k 'status_carries or last_ok_turns' -q
+FF                                                                       [100%]
+================================== FAILURES ===================================
+___ test_status_carries_the_running_step_and_last_verdict_without_deadlock ____
+
+env = <server_harness.Booted object at 0x000002533577EF90>
+auth = {'Cookie': 'agentdesk_session=qPdWzEcwLZIT0UTtHpSrdH__WPvDszjEHBDzNZQaBCY', 'Host': '127.0.0.1:58087'}
+tmp_path = WindowsPath('C:/Users/mannk/AppData/Local/Temp/pytest-of-mannk/pytest-4581/test_status_carries_the_runnin0')
+
+    def test_status_carries_the_running_step_and_last_verdict_without_deadlock(env, auth, tmp_path):
+        """The two fields spec 029 described, correct during and after a step.
+
+        The step asks the loop for its own status while it runs; that read must
+        not deadlock on the pass's state lock, and it must name the step as the
+        one running. After the step returns, the payload names no step and says
+        the last one ended well.
+        """
+        entered = threading.Event()
+        release = threading.Event()
+        seen_inside: dict = {}
+
+        def slow(ctx):
+            """Block the pass open after proving a status read inside it works."""
+            seen_inside.update(env.server.agent_loop.status())
+            entered.set()
+            release.wait(5)
+            return {"ok": True}
+
+        loop = AgentLoop(env.server, data_dir=tmp_path / "claim",
+                         steps=[Step("slow", 100, lambda settings: True, slow)])
+        env.server.agent_loop = loop
+        assert loop.run_now() is True
+        try:
+            assert entered.wait(5), "a step's own status read deadlocked"
+            payload = _get_json(env, auth, "/api/agent-loop")
+            assert payload["running"] is True
+>           assert payload["currentStep"] == "slow"
+                   ^^^^^^^^^^^^^^^^^^^^^^
+E           KeyError: 'currentStep'
+
+tests\test_server_agentloop_api.py:126: KeyError
+___ test_last_ok_turns_false_after_a_step_raises_and_true_after_a_good_one ____
+
+env = <server_harness.Booted object at 0x0000025335713610>
+tmp_path = WindowsPath('C:/Users/mannk/AppData/Local/Temp/pytest-of-mannk/pytest-4581/test_last_ok_turns_false_after0')
+
+    def test_last_ok_turns_false_after_a_step_raises_and_true_after_a_good_one(env, tmp_path):
+        """A failed step is recorded as the last step not ending well."""
+        def boom(ctx):
+            raise RuntimeError("the step broke")
+
+        def good(ctx):
+            return {"ok": True}
+
+        loop = AgentLoop(
+            env.server, data_dir=tmp_path / "claim",
+            steps=[Step("boom", 100, lambda settings: True, boom),
+                   Step("good", 200, lambda settings: True, good)])
+        loop.run_pass(only={"boom"})
+>       assert loop.status()["currentStep"] is None
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'currentStep'
+
+tests\test_server_agentloop_api.py:152: KeyError
+------------------------------ Captured log call ------------------------------
+ERROR    nexuusbot.agentloop:loop.py:334 agent loop step boom failed
+Traceback (most recent call last):
+  File "D:\20-projects\Personal Agents\.worktrees\030-6-background\src\nexuusbot\agentloop\loop.py", line 315, in _run_steps
+    outcome = step.run(context)
+  File "D:\20-projects\Personal Agents\.worktrees\030-6-background\tests\test_server_agentloop_api.py", line 142, in boom
+    raise RuntimeError("the step broke")
+RuntimeError: the step broke
+=========================== short test summary info ===========================
+FAILED tests/test_server_agentloop_api.py::test_status_carries_the_running_step_and_last_verdict_without_deadlock
+FAILED tests/test_server_agentloop_api.py::test_last_ok_turns_false_after_a_step_raises_and_true_after_a_good_one
+2 failed, 14 deselected in 1.30s
+exit: 1

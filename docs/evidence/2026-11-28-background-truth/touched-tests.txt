@@ -1,0 +1,27 @@
+=== touched suites (review round) ===
+command: cd frontend && npx vitest run shell-navigation server-shell-signals server-shell-island plugins-navigation feedback-marketplace marketplace-discover marketplace-pack review-marketplace
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mD:/20-projects/Personal Agents/.worktrees/030-6-background/frontend[39m
+
+ [32m✓[39m src/test/server-shell-signals.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[32m 116[2mms[22m[39m
+ [32m✓[39m src/test/server-shell-island.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 280[2mms[22m[39m
+ [32m✓[39m src/test/plugins-navigation.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[32m 236[2mms[22m[39m
+ [32m✓[39m src/test/marketplace-pack.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[32m 269[2mms[22m[39m
+ [32m✓[39m src/test/shell-navigation.test.tsx [2m([22m[2m19 tests[22m[2m)[22m[33m 652[2mms[22m[39m
+ [32m✓[39m src/test/marketplace-discover.test.tsx [2m([22m[2m9 tests[22m[2m)[22m[33m 942[2mms[22m[39m
+ [32m✓[39m src/test/feedback-marketplace.test.tsx [2m([22m[2m21 tests[22m[2m)[22m[33m 3426[2mms[22m[39m
+   [33m[2m✓[22m[39m the marketplace says every wait (spec 027)[2m > [22mnames the admin approval and the kill-switch action while they run [33m 725[2mms[22m[39m
+   [33m[2m✓[22m[39m the marketplace says every wait (spec 027)[2m > [22mdisables Search and names it while the searched catalog reloads [33m 330[2mms[22m[39m
+   [33m[2m✓[22m[39m the marketplace says every wait (spec 027)[2m > [22mnames each plugin detail lifecycle action while it runs [33m 406[2mms[22m[39m
+ [32m✓[39m src/test/review-marketplace.test.tsx [2m([22m[2m20 tests[22m[2m)[22m[33m 4051[2mms[22m[39m
+   [33m[2m✓[22m[39m the review defects[2m > [22mM2: keeps every row inert while any installed action is in flight [33m 328[2mms[22m[39m
+   [33m[2m✓[22m[39m the review defects[2m > [22mM6: announces a setup outcome after the sheet closed mid-request [33m 536[2mms[22m[39m
+   [33m[2m✓[22m[39m the second review defects[2m > [22mM4: keeps the installed purge dialog through a failure and refuses a cancel in flight [33m 586[2mms[22m[39m
+   [33m[2m✓[22m[39m the second review defects[2m > [22mM4: keeps the detail purge dialog through a failure and refuses a cancel in flight [33m 597[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m8 passed[39m[22m[90m (8)[39m
+[2m      Tests [22m [1m[32m91 passed[39m[22m[90m (91)[39m
+[2m   Start at [22m 03:02:09
+[2m   Duration [22m 5.89s[2m (transform 841ms, setup 675ms, collect 4.80s, tests 9.97s, environment 5.69s, prepare 872ms)[22m
+
+exit: 0

@@ -22,12 +22,23 @@ function signal(name: string, detail: object) {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  // The server page also reads the quiet background truth; these cases
+  // are about the page's own signals, so the desk answers idle.
+  vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) =>
+    String(url) === '/api/agent-loop'
+      ? Response.json({
+        enabled: true, intervalMinutes: 60, lastRunTs: null, nextRunTs: null,
+        running: false, currentStep: null, lastOk: null, lastSteps: [],
+      })
+      : Response.json({ inbox: { waiting: 0 }, deskCheck: { attention: 0, top: null } }),
+  ));
 });
 
 afterEach(() => {
   cleanup();
   resetFaceStore();
   document.body.innerHTML = '';
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.useRealTimers();
 });

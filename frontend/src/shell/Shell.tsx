@@ -7,20 +7,29 @@
 // full-height Input Well column under the shell's own class prefix
 // (sh-), styled by this folder's stylesheet, so the component needs
 // neither the app stylesheet nor a rename of any token.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getJson } from '../api';
 import FaceSlot from '../face/FaceSlot';
 import { useFaceActions } from '../face/FaceProvider';
 import { AGENT_INITIALS, AGENT_NAME } from '../face/name';
 import type { FacePoint } from '../face/store';
 import ThemePicker from '../theme/ThemePicker';
-import type { DashboardData } from '../types';
+import type { AgentLoopSummary, DashboardData, DeskCheckSummary } from '../types';
 import { isCurrentPath, RAIL_ENTRIES } from './navigation';
 import './shell.css';
+
+/** The payload a host that already polls the dashboard passes down. */
+export interface BackgroundTruth {
+  agentLoop?: AgentLoopSummary | null;
+  deskCheck?: DeskCheckSummary | null;
+  inboxWaiting?: number;
+}
 
 interface ShellProps {
   /** The count of waiting Inbox items. Omitted: the shell reads it from the dashboard payload itself. */
   inboxWaiting?: number;
+  /** The page's own background reading; when present the shell adds no poll. */
+  background?: BackgroundTruth;
   /** The current path, which drives the current-page rule and the phone bar's section name. */
   active?: string;
   /** Server pages announce their waits and outcomes through document events. */
@@ -58,11 +67,16 @@ export function RailEntries({ active, inboxWaiting }: RailEntriesProps) {
 
 const RAIL_KEY = 'agentdesk.railCollapsed';
 
-// The shell reads the dashboard payload at the app's own cadence: every
-// 8 seconds while the tab is visible, paused while it is hidden. A host
-// that already polls the same payload passes its value down instead, so
-// the Dashboard keeps one poll.
+// The shell reads the desk's background truth at the app's cadence: every
+// 8 seconds while the tab is visible with no pass, every 2 while a pass
+// runs, and never while it is hidden. A host that already polls the same
+// payload passes its values down instead, so no page runs two polls.
 const POLL_MS = 8000;
+const PASS_POLL_MS = 2000;
+
+const PASS_ACTIVITY = 'shell-background-pass';
+const WAITING_ACTIVITY = 'shell-background-waiting';
+const BLOCKED_ACTIVITY = 'shell-background-blocked';
 
 const PAGE_WAIT_ID = 'server-page-wait';
 const PAGE_OUTCOME_ID = 'server-page-outcome';
@@ -210,42 +224,195 @@ function storedCollapsed(): boolean {
   }
 }
 
+/** The loop status payload: the dashboard summary plus the pass truth. */
+interface LoopStatus extends AgentLoopSummary {
+  running?: boolean;
+  currentStep?: string | null;
+  lastOk?: boolean | null;
+}
+
+interface BackgroundReading {
+  loop: LoopStatus | null;
+  check: DeskCheckSummary | null;
+  inbox: number;
+  /** The loop status could not answer, which is a broken desk. */
+  broken: boolean;
+}
+
+const EMPTY_READING: BackgroundReading = { loop: null, check: null, inbox: 0, broken: false };
+
 /**
- * The count of waiting Inbox items: the host's value when it passes one
- * down, otherwise a quiet read of the dashboard payload. A failed or
- * unreadable tick keeps the last reading; the rail raises nothing.
+ * The desk's background truth: a host's values when one passes them down,
+ * otherwise a quiet poll of the loop status and the dashboard payload.
+ *
+ * The poll runs only while the document is visible; its cadence is 2 s
+ * while a pass runs and 8 s otherwise. An absent loop (503) is asked once
+ * and then left alone; a status that cannot answer marks the desk broken.
  */
-function useInboxWaiting(hostCount: number | undefined): number {
-  const [count, setCount] = useState(0);
-  const hosted = hostCount !== undefined;
+function useBackgroundTruth(
+  host: BackgroundTruth | undefined,
+  initialInbox: number,
+  poll: boolean,
+): BackgroundReading {
+  const [reading, setReading] = useState<BackgroundReading>({
+    ...EMPTY_READING,
+    inbox: initialInbox,
+  });
+  const hosted = host !== undefined;
   useEffect(() => {
-    if (hosted) return undefined;
-    let latest = 0;
+    if (hosted || !poll) return undefined;
     let alive = true;
-    /** One quiet read; a tick that cannot reach the server keeps the last reading. */
-    async function read() {
-      if (document.visibilityState !== 'visible') return;
-      const readNumber = ++latest;
+    let timer: number | undefined;
+    let passRunning = false;
+    let loopAbsent = false;
+
+    /** One visible tick: the loop status, then the dashboard payload. */
+    async function tick() {
+      if (document.visibilityState !== 'visible') {
+        schedule();
+        return;
+      }
+      if (!loopAbsent) {
+        try {
+          const res = await getJson('/api/agent-loop');
+          if (!alive) return;
+          if (res.status === 503) {
+            // No loop on this desk: no mood, no repeated failing request.
+            loopAbsent = true;
+            passRunning = false;
+            setReading((current) => ({ ...current, loop: null, broken: false }));
+          } else if (res.ok && res.data && typeof res.data === 'object') {
+            const status = res.data as LoopStatus;
+            passRunning = status.running === true;
+            setReading((current) => ({ ...current, loop: status, broken: false }));
+          } else if (res.status !== 401) {
+            passRunning = false;
+            setReading((current) => ({ ...current, broken: true }));
+          }
+        } catch {
+          passRunning = false;
+          setReading((current) => ({ ...current, broken: true }));
+        }
+      }
       try {
         const res = await getJson('/api/dashboard');
-        if (!alive || readNumber !== latest) return;
+        if (!alive) return;
         const data = res.data as Partial<DashboardData> | null;
-        if (res.ok && data && typeof data.inbox?.waiting === 'number') {
-          setCount(data.inbox.waiting);
+        if (res.ok && data && typeof data === 'object') {
+          setReading((current) => ({
+            ...current,
+            check: data.deskCheck ?? null,
+            inbox: typeof data.inbox?.waiting === 'number'
+              ? data.inbox.waiting
+              : current.inbox,
+          }));
         }
       } catch {
-        // A tick that cannot reach the server is not a user action: the
-        // last reading stays, the next tick tries again.
+        // A tick that cannot reach the server keeps the last reading.
       }
+      schedule();
     }
-    void read();
-    const timer = window.setInterval(() => void read(), POLL_MS);
+
+    /** The next tick, at the cadence the pass state calls for. */
+    function schedule() {
+      if (!alive) return;
+      timer = window.setTimeout(() => void tick(), passRunning ? PASS_POLL_MS : POLL_MS);
+    }
+
+    if (document.visibilityState === 'visible') void tick();
+    else schedule();
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [hosted]);
-  return hosted ? (hostCount as number) : count;
+  }, [hosted, poll]);
+  if (hosted) {
+    return {
+      loop: (host.agentLoop as LoopStatus | null | undefined) ?? null,
+      check: host.deskCheck ?? null,
+      inbox: host.inboxWaiting ?? initialInbox,
+      broken: false,
+    };
+  }
+  return reading;
+}
+
+/**
+ * Map the background reading onto the face: a running pass is working at
+ * the pass rank, waiting Inbox items are waiting, a fatal check or a
+ * broken loop is blocked, and one done follows an advanced, good run.
+ * An off loop adds nothing.
+ */
+function useBackgroundMood(reading: BackgroundReading): void {
+  const actions = useFaceActions();
+  // undefined before any reading; null after one whose loop has not
+  // completed a pass yet, so the first run time a page sees is news.
+  const lastRun = useRef<number | null | undefined>(undefined);
+  const { loop, check, inbox, broken } = reading;
+
+  useEffect(() => {
+    if (loop?.running) {
+      actions.setActivity({
+        id: PASS_ACTIVITY,
+        mood: 'working',
+        label: loop.currentStep ? `Working on ${loop.currentStep}` : undefined,
+        source: 'pass',
+        scope: 'global',
+      });
+    } else {
+      actions.removeActivity(PASS_ACTIVITY);
+    }
+
+    if (inbox > 0) {
+      actions.setActivity({
+        id: WAITING_ACTIVITY,
+        mood: 'waiting',
+        label: `${inbox} waiting in Inbox`,
+        source: 'pass',
+        scope: 'global',
+      });
+    } else {
+      actions.removeActivity(WAITING_ACTIVITY);
+    }
+
+    const fatal = check?.top?.severity === 'fatal';
+    // A failed last step stands until a later one ends well; while a pass
+    // runs, the running mood speaks and this holds back.
+    const lastStepFailed = Boolean(
+      loop && !loop.running && loop.enabled && loop.lastOk === false,
+    );
+    if (broken || fatal || lastStepFailed) {
+      actions.setActivity({
+        id: BLOCKED_ACTIVITY,
+        mood: 'blocked',
+        label: fatal ? check?.top?.title : undefined,
+        source: 'pass',
+        scope: 'global',
+      });
+    } else {
+      actions.removeActivity(BLOCKED_ACTIVITY);
+    }
+
+    if (loop?.enabled) {
+      const next = typeof loop.lastRunTs === 'number' ? loop.lastRunTs : null;
+      const previous = lastRun.current;
+      if (previous !== undefined) {
+        // null is an observed run time awaiting the first completion; the
+        // first number after it is the done this visible page witnessed.
+        const from = previous ?? Number.NEGATIVE_INFINITY;
+        if (next !== null && next > from && loop.lastOk === true) {
+          actions.notifyDone();
+        }
+      }
+      lastRun.current = next;
+    }
+  }, [actions, loop, check, inbox, broken]);
+
+  useEffect(() => () => {
+    actions.removeActivity(PASS_ACTIVITY);
+    actions.removeActivity(WAITING_ACTIVITY);
+    actions.removeActivity(BLOCKED_ACTIVITY);
+  }, [actions]);
 }
 
 /**
@@ -258,9 +425,19 @@ function useInboxWaiting(hostCount: number | undefined): number {
   * count behind the badge, read from the dashboard payload when no host
   * passes it down.
   */
-export default function Shell({ inboxWaiting, active = '/', serverPage = false }: ShellProps) {
+export default function Shell({
+  inboxWaiting,
+  background,
+  active = '/',
+  serverPage = false,
+}: ShellProps) {
   useServerPageSignals(serverPage);
-  const waiting = useInboxWaiting(inboxWaiting);
+  // A server page carries a first-paint inbox count but still polls for the
+  // background truth; the Dashboard passes its whole reading down instead.
+  const poll = serverPage || inboxWaiting === undefined;
+  const reading = useBackgroundTruth(background, inboxWaiting ?? 0, poll);
+  useBackgroundMood(reading);
+  const waiting = reading.inbox;
   const [collapsed, setCollapsed] = useState(storedCollapsed);
   const [menuOpen, setMenuOpen] = useState(false);
   const current = RAIL_ENTRIES.find((entry) => isCurrentPath(entry.href, active));

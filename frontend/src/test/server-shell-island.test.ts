@@ -26,11 +26,20 @@ beforeEach(() => {
   vi.resetModules();
   mounted.render.mockClear();
   mounted.unmount.mockClear();
+  vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) =>
+    String(url) === '/api/agent-loop'
+      ? Response.json({
+        enabled: true, intervalMinutes: 60, lastRunTs: null, nextRunTs: null,
+        running: false, currentStep: null, lastOk: null, lastSteps: [],
+      })
+      : Response.json({ inbox: { waiting: 0 }, deskCheck: { attention: 0, top: null } }),
+  ));
 });
 
 afterEach(() => {
   mounted.unmount();
   document.body.innerHTML = '';
+  vi.unstubAllGlobals();
 });
 
 describe('the server shell island mount', () => {
