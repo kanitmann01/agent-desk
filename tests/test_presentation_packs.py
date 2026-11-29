@@ -8,6 +8,7 @@ import hashlib
 import io
 import json
 import re
+import shutil
 import struct
 import sys
 import zipfile
@@ -30,7 +31,7 @@ from nexuusbot.presentations.ooxml import (
 from nexuusbot.presentations.packs import load_packs
 from nexuusbot.presentations.thumbs import thumbnail_from_render, variant_thumb
 from nexuusbot.presentations.tools import inspect_file, run_tool
-from nexuusbot.registry.install import install_from_registry, tree_digest
+from nexuusbot.registry.install import install_from_registry, rollback, tree_digest
 from nexuusbot.registry.index import load_index
 from nexuusbot.validator.core import validate_plugin
 
@@ -190,6 +191,162 @@ def test_installing_the_starter_uses_the_registry_pin(tmp_path):
     assert record["ok"] is True
     assert record["sha256"] == tree_digest(PACK)
     assert (tmp_path / "presentation-starter-0.1.0" / "manifest.json").is_file()
+
+
+def _synthetic_template_registry(tmp_path, releases):
+    """A local-release registry carrying one synthetic template pack.
+
+    `releases` is (version, name, template id) per release. The pack reuses
+    the shipped starter's shell and briefing recipe so the validator sees a
+    complete pack, and the index pins each tree by its own digest.
+    """
+    registry = tmp_path / "synthetic-registry"
+    pinned = []
+    for version, name, template_id in releases:
+        pack = registry / "plugins" / "deck-kit" / version
+        (pack / "shells").mkdir(parents=True)
+        (pack / "recipes").mkdir(parents=True)
+        (pack / "shells" / "deck-dark.pptx").write_bytes(
+            (PACK / "shells" / "starter-dark.pptx").read_bytes())
+        (pack / "recipes" / "briefing.json").write_bytes(
+            (PACK / "recipes" / "briefing.json").read_bytes())
+        manifest = {
+            "schemaVersion": 1,
+            "id": "deck-kit",
+            "name": "Deck kit",
+            "version": version,
+            "publisher": "acme-tools",
+            "class": "declarative",
+            "engines": {"dashboardHost": ">=0.1.0 <2.0.0"},
+            "license": "MIT",
+            "permissions": {
+                "filesystem": {"read": [], "write": []},
+                "network": {"allow": []},
+                "llm": {"allow": False},
+                "shell": "none",
+            },
+            "activationEvents": ["onCommand:presentation"],
+            "contributes": {"presentationTemplates": [{
+                "id": template_id,
+                "name": name,
+                "variants": {"dark": "shells/deck-dark.pptx"},
+                "recipes": ["recipes/briefing.json"],
+            }]},
+        }
+        (pack / "manifest.json").write_text(
+            json.dumps(manifest, indent=2), encoding="utf-8")
+        pinned.append({"version": version, "sha256": tree_digest(pack),
+                       "source": "local", "yanked": False})
+    index = {
+        "schemaVersion": 1,
+        "plugins": [{
+            "id": "deck-kit", "publisher": "acme-tools",
+            "latest": pinned[-1]["version"], "risk": "low",
+            "class": "declarative", "releases": pinned,
+        }],
+    }
+    (registry / "index.json").write_text(
+        json.dumps(index, indent=2) + "\n", encoding="utf-8")
+    return registry
+
+
+def test_an_installed_template_pack_reaches_the_loader_and_the_picker(
+        tmp_path, monkeypatch):
+    """The marketplace install directory is a discovery source.
+
+    install_from_registry writes data/plugins/<plugin>-<version>/; the
+    loader and the /agents picker must both see the template it carries,
+    and an installed plugin without templates must stay out of the picker.
+    """
+    registry = _synthetic_template_registry(
+        tmp_path, [("0.1.0", "Deck kit", "deck-kit")])
+    data = tmp_path / "data"
+    install_from_registry(registry, "deck-kit", version="0.1.0",
+                          destination=data / "plugins")
+    install_from_registry(REGISTRY, "competitor-watch", version="0.1.0",
+                          destination=data / "plugins")
+    installed_root = data / "plugins" / "deck-kit-0.1.0"
+    assert (installed_root / "manifest.json").is_file()
+
+    packs = load_packs(REGISTRY, tmp_path / "user", plugins_dir=data / "plugins")
+    ids = {pack.id for pack in packs}
+    assert "deck-kit" in ids
+    assert "competitor-watch" not in ids
+    installed = next(pack for pack in packs if pack.id == "deck-kit")
+    assert installed.source == "installed"
+    assert installed.root == installed_root
+
+    monkeypatch.setenv("AGENTDESK_DATA", str(data))
+    booted = server_harness.Booted()
+    try:
+        auth = booted.exchange()
+        status, _headers, body = booted.request("GET", "/agents", auth)
+        page = body.decode("utf-8")
+        assert status == 200
+        assert 'value="deck-kit"' in page
+        assert "Deck kit" in page
+        assert 'value="competitor-watch"' not in page
+    finally:
+        booted.close()
+
+
+def test_installed_wins_a_shipped_id_and_the_user_dir_wins_the_installed(tmp_path):
+    """Precedence: shipped < installed < AGENTDESK_TEMPLATES."""
+    registry = _synthetic_template_registry(
+        tmp_path, [("0.1.0", "Marketplace minimal", "minimal")])
+    data = tmp_path / "data"
+    install_from_registry(registry, "deck-kit", version="0.1.0",
+                          destination=data / "plugins")
+    user_dir = tmp_path / "user"
+    user_pack = user_dir / "minimal"
+    shutil.copytree(data / "plugins" / "deck-kit-0.1.0", user_pack)
+    manifest = json.loads(
+        (user_pack / "manifest.json").read_text(encoding="utf-8"))
+    manifest["contributes"]["presentationTemplates"][0]["name"] = "Desk minimal"
+    (user_pack / "manifest.json").write_text(
+        json.dumps(manifest, indent=2), encoding="utf-8")
+
+    packs = load_packs(REGISTRY, user_dir, plugins_dir=data / "plugins")
+    minimal = next(pack for pack in packs if pack.id == "minimal")
+    assert minimal.name == "Desk minimal"
+    assert minimal.source == "installed"
+    assert minimal.root == user_pack
+
+    packs = load_packs(REGISTRY, tmp_path / "empty-user",
+                       plugins_dir=data / "plugins")
+    minimal = next(pack for pack in packs if pack.id == "minimal")
+    assert minimal.name == "Marketplace minimal"
+    assert minimal.source == "installed"
+    assert minimal.root == data / "plugins" / "deck-kit-0.1.0"
+
+
+def test_the_lockfile_pointer_decides_which_installed_version_is_live(tmp_path):
+    """An update leaves both versions on disk; the lock names the live one."""
+    registry = _synthetic_template_registry(
+        tmp_path,
+        [("0.1.0", "Deck kit one", "deck-kit"),
+         ("0.2.0", "Deck kit two", "deck-kit")],
+    )
+    data = tmp_path / "data"
+    destination = data / "plugins"
+    install_from_registry(registry, "deck-kit", version="0.1.0",
+                          destination=destination)
+    install_from_registry(registry, "deck-kit", version="0.2.0",
+                          destination=destination)
+    assert (destination / "deck-kit-0.1.0").is_dir()
+    assert (destination / "deck-kit-0.2.0").is_dir()
+
+    def live():
+        packs = load_packs(REGISTRY, tmp_path / "user", plugins_dir=destination)
+        return next(pack for pack in packs if pack.id == "deck-kit")
+
+    assert live().version == "0.2.0"
+    assert live().name == "Deck kit two"
+
+    rollback(destination, "deck-kit", to_version="0.1.0")
+    assert live().version == "0.1.0"
+    assert live().name == "Deck kit one"
+    assert live().root == destination / "deck-kit-0.1.0"
 
 
 def test_the_shipped_shells_are_the_neutral_builder():
