@@ -3245,7 +3245,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def _send_agents_page(self, notice: str = "", notice_kind: str = "status",
-                          typed_agent: str = "", typed_brief: str = "") -> None:
+                          typed_agent: str = "", typed_brief: str = "",
+                          typed_ideas: str = "") -> None:
         """Render the agents page: the roster with a run form per agent,
         and the run history with each run's receipt.
 
@@ -3253,13 +3254,15 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         could not open renders the roster with the honest absent-history
         note rather than an empty history that would claim no run ever
         happened. A form post's outcome rides the query as `notice`, and
-        a refusal keeps the typed brief through `agent` and `brief`.
+        a refusal keeps the typed brief through `agent` and `brief`, the
+        typed deck direction through `ideas`.
         """
         query = parse_qs(self.path.partition("?")[2])
         notice = notice or query.get("notice", [""])[0]
         notice_kind = query.get("notice_kind", [notice_kind])[0]
         typed_agent = typed_agent or query.get("agent", [""])[0]
         typed_brief = typed_brief or query.get("brief", [""])[0]
+        typed_ideas = typed_ideas or query.get("ideas", [""])[0]
         server = self.server  # type: ignore[attr-defined]
         runs = (
             server.agents.recent() if server.agents is not None else []
@@ -3286,6 +3289,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             research_sentence="" if research_ready else "Web research needs a provider URL in settings.",
             notice=notice, notice_kind=notice_kind,
             typed_agent=typed_agent, typed_brief=typed_brief,
+            typed_ideas=typed_ideas,
         )
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
@@ -3440,17 +3444,23 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
 
         A run with the endpoint off or unconfigured is the named degraded
         row and no file. A run that names a pack the loader does not have
-        is a 400, and nothing is stored.
+        is refused: a form post lands back on the deck page with the
+        notice its sibling refusals use, a JSON caller keeps the 400 and
+        learns the valid template and recipe ids. Typed ideas are trimmed
+        and capped like the brief, then folded into it as a Direction
+        line before planning, so the plan and fill prompts carry them.
         """
         server = self.server  # type: ignore[attr-defined]
         brief = body.get("brief")
         typed_brief = brief if isinstance(brief, str) else ""
+        ideas = body.get("ideas")
+        typed_ideas = ideas if isinstance(ideas, str) else ""
         if not isinstance(brief, str) or not brief.strip():
             if self._is_form_submit():
                 self._send_agents_page(
                     notice="Type a topic first: the box was empty, so no deck was built.",
                     notice_kind="alert", typed_agent="presentation",
-                    typed_brief=typed_brief)
+                    typed_brief=typed_brief, typed_ideas=typed_ideas)
                 return
             self._send_json(
                 400,
@@ -3465,7 +3475,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                     notice=f"The topic is longer than {BRIEF_MAX_CHARS} "
                            "characters; shorten it.",
                     notice_kind="alert", typed_agent="presentation",
-                    typed_brief=typed_brief[:BRIEF_MAX_CHARS])
+                    typed_brief=typed_brief[:BRIEF_MAX_CHARS],
+                    typed_ideas=typed_ideas[:BRIEF_MAX_CHARS])
                 return
             self._send_json(
                 400,
@@ -3473,6 +3484,24 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                           " characters; shorten it"},
             )
             return
+        if isinstance(ideas, str) and ideas.strip():
+            direction = ideas.strip()
+            if len(direction) > BRIEF_MAX_CHARS:
+                if self._is_form_submit():
+                    self._send_agents_page(
+                        notice=f"The ideas are longer than {BRIEF_MAX_CHARS} "
+                               "characters; shorten them.",
+                        notice_kind="alert", typed_agent="presentation",
+                        typed_brief=typed_brief,
+                        typed_ideas=typed_ideas[:BRIEF_MAX_CHARS])
+                    return
+                self._send_json(
+                    400,
+                    {"error": f"the ideas are longer than {BRIEF_MAX_CHARS}"
+                              " characters; shorten them"},
+                )
+                return
+            brief = f"{brief}\nDirection: {direction}"
         if server.agents is None:
             self._send_store_missing(
                 self._store_missing(
@@ -3481,7 +3510,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                             "deck was built.")),
                 render=lambda notice: self._send_agents_page(
                     notice=notice, notice_kind="alert", typed_agent="presentation",
-                    typed_brief=typed_brief))
+                    typed_brief=typed_brief, typed_ideas=typed_ideas))
             return
         ready, sentence = self._presentation_endpoint()
         if not ready:
@@ -3502,10 +3531,22 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             recipe_ok = any(path.endswith(f"/{recipe}.json") or path == f"{recipe}.json"
                             for path in pack.recipes)
         if pack is None or variant not in pack.variants or not recipe_ok:
+            if self._is_form_submit():
+                self._send_agents_page(
+                    notice="Choose a template, a variant and a recipe from the picker; "
+                           "the page lists what is installed.",
+                    notice_kind="alert", typed_agent="presentation",
+                    typed_brief=typed_brief, typed_ideas=typed_ideas)
+                return
+            recipe_ids = sorted({
+                path.rsplit("/", 1)[-1].removesuffix(".json")
+                for item in packs.values() for path in item.recipes
+            })
             self._send_json(
                 400,
                 {"error": "choose a template, a variant and a recipe from the"
-                          " /agents page"},
+                          " /agents page",
+                 "templates": sorted(packs), "recipes": recipe_ids},
             )
             return
         recipe_doc = pack.recipe(recipe)

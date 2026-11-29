@@ -1,0 +1,17 @@
+ticket 035-2 (deck form): targeted suites, 2026-11-29
+
+== python -m pytest tests/test_server_agents.py -q
+38 passed in 20.61s
+
+== python -m pytest tests/test_ui_feedback.py -q
+57 passed in 28.24s
+
+== python -m pytest tests/test_presentation_pipeline.py -q
+22 passed in 49.31s
+
+Known flake, not from this ticket: tests/test_presentation_pipeline.py
+ intermittently fails on this Windows machine (WinError 32 while
+ tests/server_harness.py close() deletes the decks temp dir and soffice
+ still holds preview/deck.pdf, or a harness read timeout during a real
+ render). Reproduced on the base commit 1091b9a8 with the same commands,
+ both alone and in combined runs; reruns pass.

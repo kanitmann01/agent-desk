@@ -33,6 +33,7 @@ from nexuusbot.presentations.pipeline import (
     gather,
     guard_numbers,
     outline_from_fill,
+    plan_prompt,
     run_fill,
 )
 from nexuusbot.presentations.writer import read_parts, slide_texts
@@ -416,6 +417,83 @@ def test_an_unticked_form_source_stays_off_and_the_watch_file_is_read():
         assert "revenue is the topic" not in fill
         assert "the page changed" in fill
         assert 'name="sources_form"' in booted.request("GET", "/agents", auth)[2].decode("utf-8")
+    finally:
+        booted.close()
+
+
+def _planning_llm(seen):
+    """A stub endpoint that records every prompt and answers a valid deck."""
+
+    def llm(prompt, timeout=30):
+        seen.append(prompt)
+        if "Presentation plan" in prompt:
+            return json.dumps({"sections": [
+                {"id": "context", "title": "Context"},
+                {"id": "findings", "title": "Findings"},
+                {"id": "next", "title": "What we do next"},
+            ]})
+        return json.dumps({"title": "Noted", "bullets": ["No figure was supplied."], "citations": []})
+
+    return llm
+
+
+def test_typed_ideas_ride_the_plan_and_fill_prompts():
+    seen = []
+    booted = server_harness.Booted(llm=_planning_llm(seen))
+    booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
+
+    def fake_renderer(argv, timeout):
+        out = Path(argv[argv.index("--outdir") + 1])
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "deck.pdf").write_bytes(b"%PDF-1.4")
+        (out / "slide1.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        return SimpleNamespace(returncode=0, renderer="libreoffice")
+
+    booted.server.presentation_runner = fake_renderer
+    try:
+        auth = booted.exchange()
+        status, _h, body = booted.post_json(
+            "/agents/run",
+            {"agent": "presentation", "brief": "the Q3 review",
+             "template": "starter", "variant": "dark", "recipe": "briefing",
+             "ideas": "  keep it to five slides, audience is the board  "},
+            auth,
+        )
+        assert status == 200, body
+        payload = json.loads(body)
+        assert payload["status"] == "ok", payload
+        direction = "Direction: keep it to five slides, audience is the board"
+        plan = next(p for p in seen if "Presentation plan" in p)
+        assert direction in plan
+        assert "the Q3 review" in plan
+        fill = next(p for p in seen if "Presentation fill" in p)
+        assert direction in fill
+    finally:
+        booted.close()
+
+
+def test_a_run_without_ideas_sends_the_prompt_text_from_before():
+    seen = []
+    booted = server_harness.Booted(llm=_planning_llm(seen))
+    booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    try:
+        auth = booted.exchange()
+        status, _h, body = booted.post_json(
+            "/agents/run",
+            {"agent": "presentation", "brief": "the Q3 review",
+             "template": "starter", "variant": "dark", "recipe": "briefing"},
+            auth,
+        )
+        assert status == 200, body
+        assert json.loads(body)["status"] == "ok"
+        recipe = json.loads(
+            (ROOT / "registry/plugins/presentation-starter/recipes/briefing.json")
+            .read_text(encoding="utf-8"))
+        assert seen[0] == plan_prompt("the Q3 review", recipe)
+        for prompt in seen:
+            assert "Direction:" not in prompt
+        fill = next(p for p in seen if "Presentation fill" in p)
+        assert "Topic: the Q3 review\n" in fill
     finally:
         booted.close()
 

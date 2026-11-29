@@ -239,6 +239,24 @@ def test_the_agents_forms_wait_on_the_run_history(booted):
     assert "This takes about a minute" in presentation
 
 
+def test_the_deck_form_carries_the_ideas_disclosure(booted):
+    page = _get(booted, "/agents")
+    forms = re.findall(
+        r"<form[^>]*action=[\"']/agents/run[\"'][^>]*>.*?</form>", page, flags=re.S)
+    presentation = next(f for f in forms if 'value="presentation"' in f)
+    details = re.search(r"<details[^>]*>.*?</details>", presentation, flags=re.S)
+    assert details is not None, "the deck form has an expandable ideas disclosure"
+    block = details.group(0)
+    assert 'class="deck-tools"' in block
+    assert "direction" in block.lower()
+    assert _attr(block, "for", "ideas-presentation")
+    textarea = re.search(r"<textarea[^>]*>", block)
+    assert textarea is not None
+    assert _attr(textarea.group(0), "name", "ideas")
+    assert _attr(textarea.group(0), "rows", "4")
+    assert "placeholder=" in textarea.group(0)
+
+
 def test_the_memory_model_forms_wait_where_their_results_land(booted):
     fact = booted.server.memory.add("Priya Shah owns the Acme renewal.", source="page")
     assert fact is not None
