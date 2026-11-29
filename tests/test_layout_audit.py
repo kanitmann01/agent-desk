@@ -1,7 +1,7 @@
-"""Unit tests for the pure parts of tools/layout_audit.py.
+"""Unit tests for the pure parts of tests/browser/layout_audit.py.
 
 Playwright is not needed and never imported here. The browser probe and the
-selftest are exercised by `python tools/layout_audit.py --selftest`; these
+selftest are exercised by `python tests/browser/layout_audit.py --selftest`; these
 tests cover the matrix, coverage accounting, fixture loading and pending
 verdict rules that can be checked without a browser.
 """
@@ -20,7 +20,7 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tests" / "browser"))
 
 import layout_audit as audit  # noqa: E402
 

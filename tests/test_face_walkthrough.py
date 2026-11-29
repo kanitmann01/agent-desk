@@ -1,4 +1,4 @@
-"""Unit tests for tools/face_walkthrough.py.
+"""Unit tests for tests/browser/face_walkthrough.py.
 
 Playwright is never imported and no desk is started here. The boot is driven
 against a stand-in for the server factory that records every call, and the
@@ -18,7 +18,7 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tests" / "browser"))
 
 import face_walkthrough as face  # noqa: E402
 import layout_audit as audit  # noqa: E402

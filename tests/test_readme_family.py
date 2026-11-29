@@ -21,14 +21,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 README = ROOT / "README.md"
 PROVENANCE = ROOT / "docs" / "readme" / "README.md"
-DEMO = ROOT / "DEMO.md"
 GLOSSARY = ROOT / "GLOSSARY.md"
 DESIGN = ROOT / "DESIGN.md"
 DESIGN_LANGUAGE = ROOT / "docs" / "design-language.md"
 FRONTEND_README = ROOT / "frontend" / "README.md"
 FRONTEND_PACKAGE = ROOT / "frontend" / "package.json"
 FRONTEND_LOCK = ROOT / "frontend" / "package-lock.json"
-DEMO_TOOL = ROOT / "tools" / "demo_walkthrough.py"
 README_FAMILY_TEMPORARY = ROOT / "tools" / "naming" / "temporary" / "readme-family.json"
 ALLOWLIST = ROOT / "tools" / "naming" / "allowlist.json"
 
@@ -75,14 +73,13 @@ README_INSTRUCTION_TARGETS = (
     "docs/ops/marketplace-operator.md",
     "docs/ops/distribution.md",
     "docs/licensing.md",
-    "DEMO.md",
-    "docs/evidence",
+    "MVP.md",
     "tools/agent-desk.cmd",
     "tools/agent-desk.command",
-    "tools/demo_readiness.py",
+    "tests/browser/demo_readiness.py",
     "tools/ci_local.py",
-    "tools/layout_audit.py",
-    "tools/face_walkthrough.py",
+    "tests/browser/layout_audit.py",
+    "tests/browser/face_walkthrough.py",
     "src/nexuusbot/feeder",
     "src/nexuusbot/server",
     "docs/readme/dashboard.png",
@@ -138,35 +135,6 @@ def test_the_design_language_title_names_the_product():
     assert first == "# Design language: Nexuus Bot", (
         f"the design-language title is {first!r}"
     )
-
-
-def test_the_demo_script_says_nexuus_bot_in_spoken_and_written_copy():
-    text = _normalized(DEMO)
-    assert "demo of Nexuus Bot" in text, "the demo intro still says the old name"
-    assert '"This is Nexuus Bot.' in text, "the spoken opening still says the old name"
-    assert "Agent Desk" not in text and "AgentDesk" not in text, (
-        "written or spoken demo copy still carries an old display form"
-    )
-
-
-def test_the_demo_script_keeps_its_retained_commands_exact():
-    text = _normalized(DEMO)
-    # The environment prefix, the launcher filenames and the backup data
-    # folder are compatibility contracts: exact spellings, unchanged.
-    assert "set AGENTDESK_DATA=%TEMP%\\demo-desk-1" in text
-    assert "tools\\agent-desk.cmd" in text
-    assert ".agent-desk-backup" in text
-
-
-def test_the_demo_walkthrough_tool_says_nexuus_bot():
-    source = _text(DEMO_TOOL)
-    assert "Nexuus Bot servers" in source, (
-        "the walkthrough docstring still says the old name"
-    )
-    assert '"Nexuus Bot demo walkthrough"' in source, (
-        "the walkthrough's banner print still says the old name"
-    )
-    assert "AGENTDESK_DATA" in source, "the retained environment prefix moved"
 
 
 def test_the_frontend_readme_and_package_description_say_nexuus_bot():
@@ -300,18 +268,18 @@ def test_the_keychain_sentence_claims_only_what_the_code_does(monkeypatch):
 
 
 def test_the_capture_instructions_install_the_browser_and_miss_nothing():
-    sys.path.insert(0, str(ROOT / "tools"))
+    sys.path.insert(0, str(ROOT / "tests" / "browser"))
     import layout_audit
 
     provenance = _text(PROVENANCE)
     # (1) The step the instructions left out: installing the browser the
     # audit drives, before the capture command.
     install_at = provenance.index("playwright install chromium")
-    capture_at = provenance.index("tools/layout_audit.py")
+    capture_at = provenance.index("tests/browser/layout_audit.py")
     assert install_at < capture_at, (
         "the browser install step must come before the capture command"
     )
-    audit_source = _text(ROOT / "tools" / "layout_audit.py")
+    audit_source = _text(ROOT / "tests" / "browser" / "layout_audit.py")
     assert "playwright.chromium.launch" in audit_source, (
         "the audit no longer drives Chromium; the documented install must "
         "name what the tool launches"

@@ -5,9 +5,8 @@ way its story reads it: the prose names the product Nexuus Bot, the
 retained distribution, marketplace and legal contracts keep their exact
 spellings, the marketplace guide states the runtime data root and the
 bundle install folder as two separate facts, no instruction promises an
-installer or an executable the build does not make, and Specs 030 and
-031 start from the renamed vocabulary. The checks read tracked files
-only: no desk, no walk, no application.
+installer or an executable the build does not make. The checks read
+tracked files only: no desk, no walk, no application.
 """
 
 import importlib.util
@@ -19,12 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DISTRIBUTION = ROOT / "docs" / "ops" / "distribution.md"
 MARKETPLACE = ROOT / "docs" / "ops" / "marketplace-operator.md"
 LICENSING = ROOT / "docs" / "licensing.md"
-SPEC_030 = ROOT / "specs" / "030-one-shell-and-the-face-on-every-wait.md"
-SPEC_031 = ROOT / "specs" / "031-three-presentation-templates.md"
 TEMPORARY = ROOT / "tools" / "naming" / "temporary" / "operator-guides.json"
-
-OLD_FORMS = ("Agent Desk", "AgentDesk", "agentdesk", "agent-desk",
-             "agent_desk")
 
 
 def _text(path):
@@ -136,35 +130,6 @@ def test_the_licensing_guide_names_the_product_and_legal_bytes_hold():
         ROOT / "pyproject.toml")
 
 
-def test_spec_030_names_the_product_and_depends_on_spec_032():
-    text = _text(SPEC_030)
-    assert ("The agent's name is Nexuus Bot, and the product is Nexuus Bot "
-            "too") in text
-    assert "Copy or prompt changes that speak as Nexuus Bot" not in text, (
-        "the conflicting copy exclusion is still absolute"
-    )
-    assert "Copy or prompt wording beyond the product name" in text
-    assert "Spec 032 completes the rename before shell and face work starts" \
-        in text
-    assert not any(form in text for form in OLD_FORMS), (
-        "Spec 030 still carries an old product form"
-    )
-
-
-def test_spec_031_depends_on_spec_032_and_keeps_its_templates():
-    text = _text(SPEC_031)
-    assert "Spec 032 completes the rename before presentation work starts" \
-        in text
-    assert "the product and the agent are Nexuus Bot" in text
-    assert ("The three template directions: executive review, working "
-            "session (consulting-style), minimal.") in text
-    assert ("Twelve shared slide roles plus two per template, with "
-            "shape-drawn exhibits and no chart objects.") in text
-    assert not any(form in text for form in OLD_FORMS), (
-        "Spec 031 still carries an old product form"
-    )
-
-
 def test_the_family_files_carry_no_unclassified_old_display_occurrence():
     """Every remaining old form in the family's files is a covered
     retained identifier, and none leans on this family's entries."""
@@ -178,8 +143,7 @@ def test_the_family_files_carry_no_unclassified_old_display_occurrence():
             if family == "operator-guides"] == []
     for rel in ("docs/ops/distribution.md",
                 "docs/ops/marketplace-operator.md",
-                "docs/licensing.md",
-                "specs/030-one-shell-and-the-face-on-every-wait.md"):
+                "docs/licensing.md"):
         path = Path(rel)
         for number, line in g.file_lines(path, None):
             for span in g.occurrences(line):
