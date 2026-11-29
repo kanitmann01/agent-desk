@@ -18,6 +18,7 @@ src/nexuusbot/llm.py
 src/nexuusbot/locking.py
 src/nexuusbot/settings.py
 src/nexuusbot/agentloop/__init__.py
+src/nexuusbot/agentloop/digest.py
 src/nexuusbot/agentloop/loop.py
 src/nexuusbot/agentloop/schedule.py
 src/nexuusbot/agents/__init__.py
@@ -29,6 +30,7 @@ src/nexuusbot/assistant/audit.py
 src/nexuusbot/assistant/context.py
 src/nexuusbot/assistant/loop.py
 src/nexuusbot/assistant/research_store.py
+src/nexuusbot/assistant/sessions.py
 src/nexuusbot/assistant/threadlog.py
 src/nexuusbot/calendar/__init__.py
 src/nexuusbot/calendar/breakdown.py
@@ -50,6 +52,9 @@ src/nexuusbot/excel/store.py
 src/nexuusbot/excel/watcher.py
 src/nexuusbot/excel/xlsx.py
 src/nexuusbot/feeder/__init__.py
+src/nexuusbot/feeder/calendar_contract.py
+src/nexuusbot/feeder/calendar_runner.py
+src/nexuusbot/feeder/calendar_writer.py
 src/nexuusbot/feeder/contract.py
 src/nexuusbot/feeder/platform.py
 src/nexuusbot/feeder/runner.py
@@ -57,6 +62,8 @@ src/nexuusbot/feeder/writer.py
 src/nexuusbot/feeder/collectors/__init__.py
 src/nexuusbot/feeder/collectors/mac_notifications.py
 src/nexuusbot/feeder/collectors/wpn.py
+src/nexuusbot/feeder/collectors/wpn_reminders.py
+src/nexuusbot/feeder/collectors/wpn_store.py
 src/nexuusbot/inbox/__init__.py
 src/nexuusbot/inbox/budget.py
 src/nexuusbot/inbox/core.py
@@ -236,6 +243,7 @@ tests/test_agentloop.py
 tests/test_agents_runner.py
 tests/test_agents_store.py
 tests/test_alias_identity.py
+tests/test_assistant_sessions.py
 tests/test_brand_naming.py
 tests/test_briefs.py
 tests/test_bundle_metadata.py
@@ -249,12 +257,14 @@ tests/test_compatibility_table.py
 tests/test_config.py
 tests/test_consents.py
 tests/test_curator.py
+tests/test_dashboard_decks.py
 tests/test_dashboard_state.py
 tests/test_demo_data.py
 tests/test_demo_readiness.py
 tests/test_demo_walkthrough_exists.py
 tests/test_deskcheck.py
 tests/test_deskcheck_fixes.py
+tests/test_digest_store.py
 tests/test_docstring_gate.py
 tests/test_element_vocabulary.py
 tests/test_engine_boundary.py
@@ -262,11 +272,13 @@ tests/test_engine_sidecar_smoke.py
 tests/test_engine_tools_route.py
 tests/test_enterprise_workflow.py
 tests/test_excel_core.py
+tests/test_excel_mapping.py
 tests/test_excel_shadow.py
 tests/test_excel_watcher.py
 tests/test_excel_xlsx.py
 tests/test_face_walkthrough.py
 tests/test_feedback_walkthrough.py
+tests/test_feeder_calendar.py
 tests/test_feeder_contract.py
 tests/test_feeder_macos.py
 tests/test_feeder_platform.py
@@ -354,6 +366,7 @@ tests/test_plugins_runtime.py
 tests/test_presentation_cli.py
 tests/test_presentation_executive.py
 tests/test_presentation_fit.py
+tests/test_presentation_memory_filter.py
 tests/test_presentation_minimal.py
 tests/test_presentation_packs.py
 tests/test_presentation_pipeline.py
