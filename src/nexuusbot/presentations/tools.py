@@ -220,7 +220,7 @@ def build_deck(outline: dict, pack: TemplatePack, recipe_id: str, variant: str,
     shell = pack.shell_path(variant)
     if shell is None:
         raise ToolError(400, f"Variant {variant!r} is not in template {pack.id!r}.")
-    cleaned = _clean_outline(outline, outline.get("title") or "Untitled")
+    cleaned = clean_outline(outline, outline.get("title") or "Untitled")
     _refuse_roles_without_rules(cleaned, pack, recipe_id, recipe)
     fitted, notes = fit_outline(cleaned, recipe, _shorten, 0, sources=[], min_pt=14)
     try:
@@ -340,7 +340,7 @@ def _create(payload: dict, packs: list[TemplatePack], root: Path, runner) -> dic
         if not isinstance(raw_outline, dict):
             raise ToolError(400, "outline must be an object.")
         title = _text(payload, "brief", limit=500) or str(raw_outline.get("title") or "Untitled")
-        outline = _clean_outline(raw_outline, title)
+        outline = clean_outline(raw_outline, title)
     else:
         brief = _text(payload, "brief", required=True, limit=500)
         outline = outline_for(brief, pack.recipe(recipe_id) or {})
@@ -398,7 +398,7 @@ def _variant(payload: dict, pack: TemplatePack) -> str:
     return variant
 
 
-def _clean_outline(raw: dict, title: str) -> dict:
+def clean_outline(raw: dict, title: str) -> dict:
     """Validate and shorten a caller's outline before the fit step."""
     slides = raw.get("slides")
     if not isinstance(slides, list) or not slides:
