@@ -2582,6 +2582,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             detail=kind + ":" + str(answer.get("source") or "none")
             + (": staged " + staged if staged else ""),
         )
+        if str(answer.get("text") or "").strip():
+            self._log_activity("insight.press", press_label(kind))
         self._send_json(200, answer)
 
     def _excel_watch_pick(self) -> None:
@@ -5120,6 +5122,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         # The run counts as use (spec 016 section 6.6): the curator's
         # staleness clock reads it, and a used stale skill reactivates.
         server.skills.record_use(skill_id)
+        if answer.status == "ok":
+            self._log_activity("skill.run", skill["name"])
         if self._is_form_submit():
             # The answer region is filled by the script; without it the
             # run still happened, and the notice says so on the dashboard.
@@ -5523,6 +5527,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             "insight.press", target=card.id,
             detail="reply-draft:" + source + (": staged " + card_id if staged else ""),
         )
+        self._log_activity("insight.press", press_label("reply-draft"))
         if self._is_form_submit():
             where = ("the reply is in the card's draft, ready to edit"
                      if staged else "the draft is on the card; the card's "
@@ -6583,6 +6588,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             detail=kind + ":" + str(answer.get("source") or "none")
             + (": staged " + staged if staged else ""),
         )
+        if str(answer.get("text") or "").strip():
+            self._log_activity("insight.press", press_label(kind))
         if staged:
             # The card exists now, so the inbox badge and any notification
             # follow it, exactly as a hand-typed reply draft does.
@@ -7985,8 +7992,8 @@ def create_server(
 
 # -- learned focus topics (spec 016 section 6.5, the learn-topics step) -----
 
-# The same ask window Consolidator.consolidate reads: the last 500 asks
-# through the app's own surfaces.
+# The same 500-row window Consolidator.consolidate reads, filtered to asks
+# through the app's own surfaces before the SQL limit.
 _LEARN_TOPICS_WINDOW = 500
 
 

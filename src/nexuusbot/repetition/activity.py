@@ -1,8 +1,9 @@
 """The activity log: what the manager asked, through the app only.
 
-Entries come from app surfaces (research and assistant asks today); the
-log never sees keystrokes or the screen. It is readable by the user on
-the settings page, because a log kept about you belongs to you.
+Entries come from app surfaces: research and assistant asks, skill runs,
+and insight presses. The log never sees keystrokes or the screen. It is
+readable by the user on the settings page, because a log kept about you
+belongs to you.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from collections.abc import Callable
 from nexuusbot.locking import serialized as _serialized, store_lock
 
 ASK_KINDS = ("research", "assistant")
+INTERACTION_KINDS = ASK_KINDS + ("skill.run", "insight.press")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS activity (
@@ -34,7 +36,7 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
 
 
 class ActivityLog:
-    """Asked-for text, thread-safe: every method serializes on one lock
+    """Interaction text, thread-safe: every method serializes on one lock
     (see _serialized). Stores sharing a connection with the skills store
     (the default boot's repetition.sqlite3) share its lock too."""
 

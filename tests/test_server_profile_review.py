@@ -176,8 +176,9 @@ def test_review_prompt_carries_only_asks_after_inbox_decisions(env, auth):
         f"/inbox/cards/{card['id']}/dismiss", {}, auth)
     assert status == 200
     for number in range(23):
-        env.server.activity_log.record(
-            "inbox.snoozed", f"Private customer and deal title {number}")
+        kind = ("skill.run", "insight.press", "inbox.snoozed")[number % 3]
+        text = title if kind == "skill.run" else f"Private customer and deal title {number}"
+        env.server.activity_log.record(kind, text)
 
     stub = OpsEndpoint('{"ops":[]}')
     try:
