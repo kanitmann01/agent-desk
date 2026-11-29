@@ -1,0 +1,26 @@
+=== PLANTED: useBusy(busy) with neither failed nor quiet ===
+[41m[1m FAIL [22m[49m src/test/primitive-outcomes.test.ts[2m > [22mevery busy primitive call site names its outcome[2m > [22msets failed or quiet at every useBusy(, usePhase(, PhaseLine, PendingBody, PendingShape and shared Button pending call site
+[31m[1mAssertionError[22m: 1 call site(s) set neither failed nor quiet:
+dashboard/SkillsCard.tsx:73 call useBusy sets neither failed nor quiet: expected 'dashboard/SkillsCard.tsx:73 call useB…' to be '' // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[31m+ dashboard/SkillsCard.tsx:73 call useBusy sets neither failed nor quiet[39m
+
+[36m [2m❯[22m src/test/primitive-outcomes.test.ts:[2m127:95[22m[39m
+    [90m125| [39m      .map((site) => `${site.file}:${site.line} ${site.kind} ${site.na…
+    [90m126| [39m      [33m.[39m[34mjoin[39m([32m'\n'[39m)[33m;[39m
+    [90m127| [39m    expect(report, `${missing.length} call site(s) set neither failed …
+    [90m   | [39m                                                                                              [31m^[39m
+    [90m128| [39m  })[33m;[39m
+    [90m129| [39m})[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (2)[39m
+[2m   Start at [22m 13:43:29
+[2m   Duration [22m 1.25s[2m (transform 26ms, setup 115ms, collect 202ms, tests 179ms, environment 504ms, prepare 84ms)[22m
+

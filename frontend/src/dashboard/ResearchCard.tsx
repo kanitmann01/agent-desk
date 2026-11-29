@@ -51,8 +51,10 @@ export default function ResearchCard({
 }: ResearchCardProps) {
   const phaseText = busyPhase ?? RESEARCH_BUSY;
   // The placeholder is the answer's own shape, so the result replaces it
-  // in place; nothing shows under 100 ms.
-  const pending = usePhase(busy, phaseText);
+  // in place; nothing shows under 100 ms. The ask's face story is told by
+  // the dashboard's answer phase (thinking, with the failure line), so the
+  // card's own gate stays quiet and only extends that wait.
+  const pending = usePhase(busy, phaseText, 100, 10000, { quiet: true });
   const stamp = !enabled
     ? { fresh: false, text: 'Paused' }
     : lastAnsweredTs !== null
@@ -70,7 +72,7 @@ export default function ResearchCard({
     >
       {pending.shown ? (
         <div className="answer answer-pending" aria-busy="true">
-          <PendingBody phase={phaseText} slow={pending.slow} lines={4} />
+          <PendingBody phase={phaseText} slow={pending.slow} lines={4} quiet />
         </div>
       ) : answer && (
         <div className="answer" key={answerSeq}>

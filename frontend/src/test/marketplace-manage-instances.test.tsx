@@ -6,10 +6,20 @@
 // A plain plugin shows no setup entry; an alias never opens a second
 // config surface; a refused action surfaces the server's error, never a
 // silent no-op.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MarketplaceApp from '../marketplace/MarketplaceApp';
+import FaceSlot from '../face/FaceSlot';
+import { listFaceActivities, resetFaceStore } from '../face/store';
+
+/** The waits the reader's own work holds (quiet duplicates sit at pass rank). */
+function requestWaits(): string[] {
+  return listFaceActivities()
+    .filter((entry) => entry.source === 'request')
+    .map((entry) => `${entry.mood}:${entry.label ?? ''}`);
+}
+import { AGENT_NAME } from '../face/name';
 import { detail, detailResponse, installed } from './marketplace-fixtures';
 
 function jsonResponse(data: unknown, status = 200): Response {
@@ -200,7 +210,9 @@ describe('the manage view configures a config-backed plugin', () => {
   });
   afterEach(() => {
     cleanup();
+    resetFaceStore();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
     window.history.replaceState({}, '', '/');
   });
 
@@ -232,6 +244,61 @@ describe('the manage view configures a config-backed plugin', () => {
     expect(setUp).toHaveClass('btn-primary');
     const emptyCell = within(section).getByText(/No instances yet/).closest('td');
     expect(setUp.compareDocumentPosition(emptyCell as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('lights the face during the create wait and holds blocked when the create is refused (030-1)', async () => {
+    // The create POST holds until the test refuses it, so the wait and its
+    // failure are both observable.
+    let refuse!: (answer: { status: number; body: unknown }) => void;
+    const held = new Promise<{ status: number; body: unknown }>((resolve) => { refuse = resolve; });
+    // The shared stub answers every route; only the create is held here.
+    const { fetchMock: baseFetch } = stubFetch(listing({ instances: [] }));
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (init?.method === 'POST' && url === '/api/plugins/qbr-pack/instances') {
+        const answer = await held;
+        return jsonResponse(answer.body, answer.status);
+      }
+      return baseFetch(input, init);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(
+      <>
+        <FaceSlot slot="rail" />
+        <MarketplaceApp />
+      </>,
+    );
+    const section = await loadedInstances();
+    fireEvent.click(within(section).getByRole('button', { name: 'Set up a new instance' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Set up an instance' });
+    fireEvent.change(within(dialog).getByLabelText('Instance name'), { target: { value: 'Watch two' } });
+
+    // One press, past its two chained gates (the walk's, then the
+    // button's own): the face is working, naming the create.
+    vi.useFakeTimers();
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Create instance' }));
+    });
+    expect(listFaceActivities()).toEqual([]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(requestWaits()).toEqual([]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(requestWaits()).toEqual(['working:Creating…']);
+    const face = document.querySelector('[data-face-slot="rail"] .face-box');
+    expect(face).toHaveAttribute('data-mood', 'working');
+    expect(face).toHaveAttribute('title', `${AGENT_NAME}: Creating…`);
+
+    // The refusal ends the wait under a failure: blocked with the cause,
+    // held until the sheet clears it.
+    await act(async () => {
+      refuse({ status: 409, body: { error: 'config:name-taken', message: 'That name is already in use.' } });
+    });
+    expect(face).toHaveAttribute('data-mood', 'blocked');
+    expect(face).toHaveAttribute('title', `${AGENT_NAME}: That name is already in use.`);
   });
 
   it('creates an instance from the Set up sheet and walks on to the workbook', async () => {
