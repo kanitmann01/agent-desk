@@ -3,7 +3,7 @@
 
 The bundle carries no application executable. The only binary is the Python
 Software Foundation signed python.exe from the python.org Windows embeddable
-package; application code ships as source (nexuusbot plus the agentdesk
+package; application code ships as source (the canonical package beside its
 compatibility alias) and runtime dependencies ship as Windows wheels unpacked
 into python/Lib/site-packages. The embeddable's python313._pth is patched so
 those locations import: a ._pth file makes the interpreter ignore PYTHONPATH,
@@ -69,7 +69,7 @@ PYTHON_LICENSE_NAME = "PYTHON-LICENSE.txt"
 
 # The ._pth rewrite. Each line is a path relative to python/ (the file's own
 # directory) or an import statement: python313.zip is the stdlib, "." is the
-# interpreter directory, ".." puts the bundle root (nexuusbot, agentdesk) on
+# interpreter directory, ".." puts the bundle root (both source packages) on
 # sys.path, and Lib/site-packages holds the vendored wheels. "import site" is
 # uncommented so site.main() runs and the vendored packages behave like a
 # normal install.
