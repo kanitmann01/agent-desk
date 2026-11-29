@@ -45,7 +45,8 @@ The template's character, and where the ticket's display floors live:
   draws nothing, so their decks are unchanged (the Executive suite still
   passes untouched).
 - One figure that fills a slide: the `bignum` role draws its value at
-  72 pt in the accent over the label in muted and one sentence.
+  72 pt in Segoe UI Light and the accent over the label in muted and one
+  sentence.
 - A quote: the `quote` role (new in the tool surface's role list) draws
   the quotation at 32 pt in Segoe UI Light and the attribution under it
   at 16 pt in the accent.
@@ -60,7 +61,7 @@ The template's character, and where the ticket's display floors live:
 
 ## 2. Structural tests, one per rule, both variants
 
-`tests/test_presentation_minimal.py` (22 tests, all green). They were
+`tests/test_presentation_minimal.py` (24 tests, all green). They were
 written first and failed before the implementation (the import of
 `MINIMAL_FONTS` was the first red):
 
@@ -113,8 +114,11 @@ too long for its box is shortened once (the shorten seam is called once;
 the fit note names the slide), and what the box still cannot hold moves
 to continuation slides that keep the body's context (the figure and its
 label for `bignum`, the attribution for `quote`), the way a table's
-continuation repeats its header. One test per rule, each failing before
-the change:
+continuation repeats its header. The budget prefers the rule's drawn
+size (`body.minPt`) over the caller's generic floor, then falls back to
+the caller and finally 18 pt, so the tool path's 14 pt floor cannot make
+a 32 pt quote or an 18 pt bignum sentence look smaller on paper than it
+draws. One test per rule, each failing before the change:
 
 - `test_a_long_bignum_sentence_shortens_once_then_moves_to_the_next_slide`
 - `test_a_long_quote_shortens_once_then_moves_to_the_next_slide`
@@ -130,7 +134,10 @@ the change:
 attribution optional), else a named 422. Tests:
 `test_create_through_the_tools_writes_a_quote` (create through
 `presentation_create`, inspect reads the quote and its attribution
-back), `test_create_refuses_a_quote_without_its_text`,
+back), `test_create_fits_a_300_character_quote_at_the_rule_size` (the
+review's tool-seam regression: exactly 300 characters, two quote slides,
+shorten and continuation notes, clean package),
+`test_create_refuses_a_quote_without_its_text`,
 `test_create_refuses_a_role_the_minimal_recipe_does_not_have` (pillars
 against Minimal is a named refusal).
 
@@ -178,7 +185,9 @@ the matrix shows both axes, six accent dots and their labels; the quote
 stands large with its accent attribution; the closing shows three asks.
 Title and content bands are disjoint on every slide. Exit code 0, no
 FAIL. Transcript: `image-verdicts.txt` (58 lines: two contrast lines,
-56 verdicts).
+56 verdicts). The independent review's P2 fix changed the bignum value
+to the display face, so the specimen pass, all 56 images and both
+thumbnails were regenerated; the verdict stayed 56/56 PASS.
 
 Contrast arithmetic (exact, from the palette):
 - dark: text 16.74:1, accent 7.84:1, muted 6.88:1, header text 7.84:1
@@ -215,3 +224,64 @@ section numeral and quote branches are guarded by their recipe slots, so
 the starter and the Executive review draw nothing new. The Working
 session template had not landed on origin/main when this branch was
 pushed; its ticket can add `steps` beside `quote` the same way.
+
+## 9. Independent review round, 2026-11-28
+
+The independent review returned "fix first" on PR #420 with two P1/P2
+items and three P3 suggestions. Fix commit:
+`f3e2d045c95ba05d2902b36e3496e39bdd8283c0` (`031-5 review: fit at the
+drawn size and use the display face`). The evidence refresh is the
+following commit.
+
+### P1: the rule's drawn size wins
+
+Before the fix, `_fit_single` let the caller's generic `min_pt=14` win
+over the quote rule's 32 pt, so the tool path kept a 300-character quote
+on one slide. Red run (recorded in `review-red.txt`):
+
+```text
+FAILED tests/test_presentation_minimal.py::test_create_fits_a_300_character_quote_at_the_rule_size
+E       AssertionError: assert 1 == 2
+FAILED tests/test_presentation_minimal.py::test_a_written_bignum_value_uses_the_display_face
+```
+
+The fix is the reviewer's precedence, exactly:
+`min_pt = int(box.get("minPt") or min_pt or 18)`. It applies to both
+single-line roles, so the bignum sentence's named 18 pt box also wins.
+The new tool-seam test drives `run_tool("presentation_create")` with a
+300-character quote and asserts the original plus continuation, the
+shorten and continuation notes, and `package_problems == []`. Green run
+(recorded in `review-green.txt`): `2 passed in 0.22s`. The existing
+bignum fit test now passes the caller's 14 pt floor explicitly, proving
+the rule's 18 pt size still wins.
+
+### P2: the bignum value uses the display face
+
+The Minimal recipe's `bignum` slot now names `display_face`, so the value
+run carries `<a:latin typeface="Segoe UI Light"/>`. The written slide 9
+assertion failed red with Segoe UI and passes green. The 72 pt size was
+approved by the reviewer and is unchanged.
+
+Commands, from the worktree root:
+
+```bash
+python -m pytest tests/test_presentation_minimal.py::test_a_written_bignum_value_uses_the_display_face tests/test_presentation_minimal.py::test_create_fits_a_300_character_quote_at_the_rule_size -q
+python -m pytest tests/test_presentation_minimal.py tests/test_presentation_fit.py tests/test_presentation_tools.py tests/test_presentation_executive.py tests/test_presentation_packs.py tests/test_presentation_pipeline.py tests/test_presentation_writer.py -q
+python -I docs/evidence/2026-11-28-presentation-templates/031-5-minimal/specimen.py
+python -I docs/evidence/2026-11-28-presentation-templates/031-5-minimal/check_images.py
+python -I docs/evidence/2026-11-28-presentation-templates/031-5-minimal/regenerate_thumbs.py
+```
+
+Targeted suites: 117 passed. Minimal suite: 24 passed. Regenerated
+specimen: exit 0, 56 images. Regenerated verdicts: exit 0, 56/56 PASS,
+no verdict flipped. Regenerated thumbnails: dark 5326 bytes, light 5346
+bytes; the hash pin passes.
+
+### P3 decisions
+
+- The generated `src/nexuus_bot.egg-info/SOURCES.txt` line is removed
+  from the branch diff; it is build output, not part of this change.
+- The quote refusal now says `role quote needs a quote`, matching the
+  writer's optional attribution (the smaller fix).
+- The pre-existing `_split_bullet` unbroken-token tail-drop edge is
+  unchanged and skipped, as the reviewer suggested.

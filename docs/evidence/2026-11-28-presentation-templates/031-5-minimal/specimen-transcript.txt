@@ -1,7 +1,7 @@
 {
   "variant": "dark",
   "deck": "D:\\20-projects\\Personal Agents\\.worktrees\\031-5-minimal\\docs\\evidence\\2026-11-28-presentation-templates\\031-5-minimal\\specimen\\dark\\deck.pptx",
-  "bytes": 48521,
+  "bytes": 48524,
   "slides": 14,
   "inspect_ok": true,
   "problems": [],
@@ -231,7 +231,7 @@
 {
   "variant": "light",
   "deck": "D:\\20-projects\\Personal Agents\\.worktrees\\031-5-minimal\\docs\\evidence\\2026-11-28-presentation-templates\\031-5-minimal\\specimen\\light\\deck.pptx",
-  "bytes": 48517,
+  "bytes": 48520,
   "slides": 14,
   "inspect_ok": true,
   "problems": [],
