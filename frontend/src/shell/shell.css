@@ -25,8 +25,8 @@
   background:transparent;border-right:1px solid var(--sh-rule);
 }
 .sh-brand{display:flex;align-items:center;gap:8px;padding:2px 8px 18px}
-.sh-brand-name{font-family:var(--font-display);font-size:20px;font-weight:var(--heading-weight,560);letter-spacing:-.02em;white-space:normal;min-width:0}
-:root[data-theme="momentuum"] .sh-brand-name,[data-theme-preview="momentuum"] .sh-brand-name{font-size:16px}
+.sh-brand .sh-brand-name{font-family:var(--font-display);font-size:20px;font-weight:var(--heading-weight,560);letter-spacing:-.02em;white-space:normal;min-width:0}
+:root[data-theme="momentuum"] .sh-brand .sh-brand-name,[data-theme-preview="momentuum"] .sh-brand .sh-brand-name{font-size:16px}
 .sh-rail-mark{display:none;font-family:var(--font-mono);font-weight:600;font-size:14px}
 .sh-phone-bar{display:none}
 .sh-rail a{
@@ -76,7 +76,7 @@
   .rail-collapsed .sh-rail .sh-rail-toggle{justify-content:center;gap:0}
   .rail-collapsed .sh-rail-toggle .sh-rail-toggle-label{display:none}
   .rail-collapsed .sh-brand{justify-content:center;padding:2px 0 18px;gap:0}
-  .rail-collapsed .sh-brand b,.rail-collapsed .sh-brand-name{display:none}
+  .rail-collapsed .sh-brand b,.rail-collapsed .sh-brand .sh-brand-name{display:none}
   .rail-collapsed .sh-rail .sh-user{justify-content:center;padding:10px 0 4px}
   .rail-collapsed .sh-rail .sh-user > div{display:none}
 }

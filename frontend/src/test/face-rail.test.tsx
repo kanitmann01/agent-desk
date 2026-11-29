@@ -155,7 +155,7 @@ describe('rail brand placement and collapsed layout', () => {
 
     // Verify desktop collapsed rule centers the 32px face inside the 68px rail without clipping.
     expect(shellCss).toContain('.rail-collapsed .sh-brand{justify-content:center;padding:2px 0 18px;gap:0}');
-    expect(shellCss).toContain('.rail-collapsed .sh-brand b,.rail-collapsed .sh-brand-name{display:none}');
+    expect(shellCss).toContain('.rail-collapsed .sh-brand b,.rail-collapsed .sh-brand .sh-brand-name{display:none}');
   });
 
   it('wraps App in FaceProvider so the dashboard renders the rail face on load', async () => {
