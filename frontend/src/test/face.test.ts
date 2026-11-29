@@ -1,5 +1,6 @@
-import { createElement, type ReactNode } from 'react';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, createElement, type ReactNode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AgentFace from '../face/AgentFace';
 import { createFaceBrain, prefersReducedMotion, type FaceClock } from '../face/brain';
@@ -10,7 +11,8 @@ import {
   FACE_PRESETS,
   resolveFaceConfig,
 } from '../face/config';
-import { FaceProvider, useFaceActions, useFaceContext } from '../face/FaceProvider';
+import { useFaceActions, useFaceContext, useFaceState } from '../face/FaceProvider';
+import { listFaceActivities, resetFaceStore } from '../face/store';
 import FaceSlot from '../face/FaceSlot';
 import {
   comparePriority,
@@ -137,6 +139,7 @@ function parseEyeTransform(transform: string): { x: number; y: number; sx: numbe
 
 afterEach(() => {
   cleanup();
+  resetFaceStore();
   document.body.innerHTML = '';
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -410,7 +413,7 @@ describe('face brain animation and DOM styles', () => {
   });
 });
 
-describe('AgentFace, FaceProvider, FaceSlot, and useFaceActivity', () => {
+describe('AgentFace, face store, FaceSlot, and useFaceActivity', () => {
   it('renders AgentFace as decorative, non-focusable, with native title and click squash only', () => {
     const sched = createFakeScheduler(0.5);
     const { container } = render(
@@ -456,7 +459,9 @@ describe('AgentFace, FaceProvider, FaceSlot, and useFaceActivity', () => {
   }
 
   function renderDesk(children: ReactNode) {
-    return render(createElement(FaceProvider, { trackPointer: false }, children));
+    // No provider since spec 030: the store is module-level, so a test
+    // mounts the surface bare and every root in the document shares it.
+    return render(children);
   }
 
   it('resolves priority order across concurrent activities and cleans up on unmount', () => {
@@ -479,8 +484,8 @@ describe('AgentFace, FaceProvider, FaceSlot, and useFaceActivity', () => {
     // Drop request -> blocked outranks waiting/pass/listening.
     rerender(
       createElement(
-        FaceProvider,
-        { trackPointer: false },
+        'div',
+        null,
         createElement(FaceSlot, { slot: 'rail' }),
         createElement(ActivityProbe, { mood: 'listening', key: 'listen' }),
         createElement(ActivityProbe, { mood: 'working', source: 'pass', key: 'pass' }),
@@ -493,8 +498,8 @@ describe('AgentFace, FaceProvider, FaceSlot, and useFaceActivity', () => {
     // Drop blocked -> waiting outranks pass/listening.
     rerender(
       createElement(
-        FaceProvider,
-        { trackPointer: false },
+        'div',
+        null,
         createElement(FaceSlot, { slot: 'rail' }),
         createElement(ActivityProbe, { mood: 'listening', key: 'listen' }),
         createElement(ActivityProbe, { mood: 'working', source: 'pass', key: 'pass' }),
@@ -506,8 +511,8 @@ describe('AgentFace, FaceProvider, FaceSlot, and useFaceActivity', () => {
     // Drop waiting -> pass outranks listening.
     rerender(
       createElement(
-        FaceProvider,
-        { trackPointer: false },
+        'div',
+        null,
         createElement(FaceSlot, { slot: 'rail' }),
         createElement(ActivityProbe, { mood: 'listening', key: 'listen' }),
         createElement(ActivityProbe, { mood: 'working', source: 'pass', key: 'pass' }),
@@ -518,8 +523,8 @@ describe('AgentFace, FaceProvider, FaceSlot, and useFaceActivity', () => {
     // Drop pass -> listening remains; drop listening -> idle.
     rerender(
       createElement(
-        FaceProvider,
-        { trackPointer: false },
+        'div',
+        null,
         createElement(FaceSlot, { slot: 'rail' }),
         createElement(ActivityProbe, { mood: 'listening', key: 'listen' }),
       ),
@@ -528,8 +533,8 @@ describe('AgentFace, FaceProvider, FaceSlot, and useFaceActivity', () => {
 
     rerender(
       createElement(
-        FaceProvider,
-        { trackPointer: false },
+        'div',
+        null,
         createElement(FaceSlot, { slot: 'rail' }),
       ),
     );
@@ -555,8 +560,8 @@ describe('AgentFace, FaceProvider, FaceSlot, and useFaceActivity', () => {
     // Modal activity drives the modal face.
     rerender(
       createElement(
-        FaceProvider,
-        { trackPointer: false },
+        'div',
+        null,
         createElement(FaceSlot, { slot: 'rail' }),
         createElement(ActivityProbe, { mood: 'blocked', scope: 'global', key: 'g' }),
         createElement(FaceSlot, { slot: 'modal' }),
@@ -571,8 +576,8 @@ describe('AgentFace, FaceProvider, FaceSlot, and useFaceActivity', () => {
     // Closing the modal restores the rail slot and the global mood.
     rerender(
       createElement(
-        FaceProvider,
-        { trackPointer: false },
+        'div',
+        null,
         createElement(FaceSlot, { slot: 'rail' }),
         createElement(ActivityProbe, { mood: 'blocked', scope: 'global', key: 'g' }),
       ),
@@ -612,13 +617,55 @@ describe('AgentFace, FaceProvider, FaceSlot, and useFaceActivity', () => {
     expect(container.querySelector('.face-box')).toHaveAttribute('data-mood', 'waiting');
   });
 
-  it('safely renders FaceSlot and useFaceActivity outside FaceProvider', () => {
-    function Isolated() {
-      useFaceActivity({ mood: 'thinking' });
+  it('mounts with no provider: an activity lands in the shared store and the face sees it', () => {
+    function Bare() {
+      useFaceActivity({ mood: 'thinking', label: 'One ask' });
       return createElement(FaceSlot, { slot: 'rail' });
     }
-    const { container } = render(createElement(Isolated));
-    expect(container.querySelector('.face-box')).toHaveAttribute('data-mood', 'idle');
+    const { container } = render(createElement(Bare));
+    expect(container.querySelector('.face-box')).toHaveAttribute('data-mood', 'thinking');
+    expect(container.querySelector('.face-box')).toHaveAttribute('title', `${AGENT_NAME}: One ask`);
+    expect(listFaceActivities().map((entry) => entry.mood)).toContain('thinking');
+  });
+
+  it('returns the same resolved shape from useFaceState', () => {
+    let seen: unknown = null;
+    function Probe() {
+      seen = useFaceState();
+      return null;
+    }
+    render(createElement(Probe));
+    expect(seen).toEqual({
+      mood: 'idle',
+      label: undefined,
+      stepIndex: undefined,
+      hasModalSlot: false,
+      lookTarget: null,
+      config: ACTIVE_FACE_CONFIG,
+    });
+  });
+
+  it('shares one store across two React roots in one document', () => {
+    const first = document.createElement('div');
+    const second = document.createElement('div');
+    document.body.append(first, second);
+    const rootA = createRoot(first);
+    const rootB = createRoot(second);
+    act(() => {
+      rootA.render(
+        createElement(ActivityProbe, { mood: 'thinking', label: 'Two roots, one ask' }),
+      );
+      rootB.render(createElement(FaceSlot, { slot: 'rail' }));
+    });
+    const face = second.querySelector('.face-box');
+    expect(face).toHaveAttribute('data-mood', 'thinking');
+    expect(face).toHaveAttribute('title', `${AGENT_NAME}: Two roots, one ask`);
+    act(() => {
+      rootA.unmount();
+      rootB.unmount();
+    });
+    first.remove();
+    second.remove();
   });
 
   it('does not re-render activity consumers on pointermove or repeated identical lookTarget', () => {
@@ -639,8 +686,8 @@ describe('AgentFace, FaceProvider, FaceSlot, and useFaceActivity', () => {
 
     const { getByText } = render(
       createElement(
-        FaceProvider,
-        { trackPointer: true },
+        'div',
+        null,
         createElement(FaceSlot, { slot: 'rail' }),
         createElement(StableConsumer),
       ),
@@ -670,8 +717,8 @@ describe('AgentFace, FaceProvider, FaceSlot, and useFaceActivity', () => {
 
     const { container, getByText } = render(
       createElement(
-        FaceProvider,
-        { trackPointer: false },
+        'div',
+        null,
         createElement(FaceSlot, { slot: 'modal' }),
         createElement(DoneTrigger, { label: 'Modal finished', scope: 'modal' }),
         createElement(GlobalDoneButton),
@@ -759,12 +806,12 @@ describe('face configuration presets and per-eye expression channels', () => {
     brain.destroy();
   });
 
-  it('applies config CSS custom properties on AgentFace and flows through FaceProvider', () => {
+  it('applies config CSS custom properties on AgentFace through the slot', () => {
     const { container } = render(
       createElement(
-        FaceProvider,
-        { trackPointer: false, config: FACE_PRESETS.instrument },
-        createElement(FaceSlot, { slot: 'rail' }),
+        'div',
+        null,
+        createElement(FaceSlot, { slot: 'rail', config: FACE_PRESETS.instrument }),
       ),
     );
     const face = container.querySelector('.face-box') as HTMLElement;

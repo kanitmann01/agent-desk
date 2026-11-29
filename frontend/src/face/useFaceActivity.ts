@@ -19,10 +19,10 @@ export interface UseFaceActivityOptions {
 }
 
 /**
- * Report an activity to FaceProvider with automatic cleanup on unmount.
+ * Report an activity to the face store with automatic cleanup on unmount.
  *
- * Safe no-op when rendered outside FaceProvider so isolated component tests
- * continue to work without wrapping.
+ * The store is module-level (spec 030), so an activity lands even without a
+ * provider: it is visible to every root and island in the document.
  */
 export function useFaceActivity({
   mood,
@@ -33,12 +33,9 @@ export function useFaceActivity({
   active = true,
 }: UseFaceActivityOptions): void {
   const id = useId();
-  const actions = useFaceActions();
-  const setActivity = actions?.setActivity;
-  const removeActivity = actions?.removeActivity;
+  const { setActivity, removeActivity } = useFaceActions();
 
   useEffect(() => {
-    if (!setActivity || !removeActivity) return undefined;
     if (!active) {
       removeActivity(id);
       return undefined;
