@@ -1555,7 +1555,8 @@ document.querySelectorAll('[data-check]').forEach(function (el) {
       if (id !== requestId) return;
       var parsed = new DOMParser().parseFromString(html, 'text/html');
       var nextMain = parsed.getElementById('main');
-      var nextRail = parsed.getElementById('main-rail');
+      var nextRail = parsed.getElementById('main-rail')
+        || parsed.getElementById('main-rail-fallback');
       if (!nextMain || !nextRail) throw new Error('not a desk page');
       if (nextMain.querySelector('script')) {
         fullLoad(url);
@@ -1568,6 +1569,10 @@ document.querySelectorAll('[data-check]').forEach(function (el) {
       document.getElementById('main').replaceWith(document.importNode(nextMain, true));
       focusPage(url.hash);
       bindPage(url);
+      var shellMenu = document.querySelector('.sh-phone-menu');
+      if (shellMenu && shellMenu.getAttribute('aria-expanded') === 'true') {
+        shellMenu.click();
+      }
       var rail = document.querySelector('.rail');
       var menu = document.querySelector('.phone-menu');
       if (rail) rail.classList.remove('rail-open');
