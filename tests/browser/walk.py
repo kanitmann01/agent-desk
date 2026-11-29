@@ -309,7 +309,7 @@ def step_dismiss(page, desk, data_dir: Path, keychain: Path):
         assertions.append(f"learned after dismiss: {learned_after_dismiss}")
         assert learned_after_dismiss >= learned_before + 1
         desk.close()
-        restarted = readiness.Desk(data_dir, keychain, readiness._free_udp_port())
+        restarted = readiness.Desk(data_dir, keychain)
         restarted.login()
         try:
             token = restarted.server.sessions.bootstrap_token()
@@ -351,7 +351,7 @@ def main() -> int:
     data_dir = folder / "data"
     data_dir.mkdir()
     keychain = folder / "walk-keychain.json"
-    desk = readiness.Desk(data_dir, keychain, readiness._free_udp_port())
+    desk = readiness.Desk(data_dir, keychain)
     desk.login()
     try:
         with sync_playwright() as playwright:

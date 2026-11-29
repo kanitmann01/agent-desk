@@ -41,7 +41,6 @@ from nexuusbot.mail.store import MailStore
 from nexuusbot.memory.profile import LearnedProfileStore
 from nexuusbot.memory.store import MemoryStore
 from nexuusbot.engine import Action, TurnResult
-from nexuusbot.peers.store import PeerStore
 from nexuusbot.plugins.runtime import PluginRuntime
 from nexuusbot.probe.core import UNKNOWN, GateResult
 from nexuusbot.repetition.activity import ActivityLog
@@ -109,10 +108,6 @@ def _inert_ledger():
     boot with no injection falls through to create_server's _default_ledger(),
     which writes the real ~/.agent-desk/ledger.sqlite3."""
     return Ledger(":memory:")
-
-
-def _inert_peer_store():
-    return PeerStore(sqlite3.connect(":memory:", check_same_thread=False), time.time)
 
 
 def _inert_keys_store():
@@ -286,14 +281,6 @@ class Booted:
         # The ledger joins the inert defaults for the same reason: a boot
         # with no injection must never create the real ledger.sqlite3.
         kwargs.setdefault("ledger", _inert_ledger())
-
-        # The peer store joins the inert in-memory defaults: without
-        # this, a boot with no injection falls through to
-        # create_server's _default_peer_store(), which writes the real
-        # ~/.agent-desk/peers.sqlite3. Discovery is never started by a
-        # boot (only the peers page starts it), so no boot in the suite
-        # sends a UDP packet unless its test asks for the peers page.
-        kwargs.setdefault("peer_store", _inert_peer_store())
         # The connections store and the keychain join the inert defaults:
         # no boot in the suite creates the real keys.sqlite3 or touches a
         # real OS keychain; tests that care inject their own inspectable

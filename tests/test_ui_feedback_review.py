@@ -156,7 +156,7 @@ class _SettingScan(HTMLParser):
 
 SETTING_PAGES = (
     "/settings", "/inbox", "/assistant", "/agents", "/memory", "/mail",
-    "/capabilities", "/peers",
+    "/capabilities",
 )
 
 

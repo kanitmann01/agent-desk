@@ -46,7 +46,6 @@ describe('the server shell island mount', () => {
   it.each([
     ['/walkthrough/calendar', 'data-active=""', ''],
     ['/what-this-touches', 'data-active=""', ''],
-    ['/peers', 'data-active="/peers"', '/peers'],
     ['/', '', '/'],
   ])('%s mounts with the server active path and marker', async (_page, attribute, expected) => {
     document.body.innerHTML = `<div id="server-shell-root" ${attribute}></div>`;

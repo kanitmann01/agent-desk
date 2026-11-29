@@ -356,17 +356,5 @@ def test_a_refused_page_action_names_its_cause_on_the_landing_page(
     # A refusal: the unknown id's named cause must ride the chain
     # (303 /plugins?notice=... -> 302 /marketplace/installed?notice=...)
     # and be on the page the user lands on, not die in the double redirect.
-    _status, page = _follow_page(running, "POST", "/plugins/no-such-plugin/share")
+    _status, page = _follow_page(running, "POST", "/plugins/no-such-plugin/enable")
     assert "no installed plugin no-such-plugin" in page
-
-
-def test_a_confirmed_page_action_reports_the_outcome_on_the_landing_page(
-        running, tmp_path, monkeypatch):
-    monkeypatch.setattr(server_app, "SPA_DIR", COMMITTED_SPA)
-    zip_path = valid_zip(tmp_path / "plugin.zip")
-    status, _ = running.post("/api/plugins/install",
-                             {"zip_path": str(zip_path), "source": "zip"})
-    assert status == 200
-
-    _status, page = _follow_page(running, "POST", "/plugins/sales-delta-widget/share")
-    assert "sales-delta-widget is now shared with paired desks." in page
