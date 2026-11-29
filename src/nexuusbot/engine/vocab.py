@@ -87,6 +87,15 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
         args=(),
         undo_kinds=(),
     ),
+    ToolSpec(
+        name="author_plugin",
+        summary="Author one declarative dashboard tile from a plain-English "
+                "description; the desk validates it through the wizard's own "
+                "compiler and installs it desk-made in pilot mode, undoable "
+                "from the ledger.",
+        args=("description",),
+        undo_kinds=("plugin-install",),
+    ),
 )
 
 

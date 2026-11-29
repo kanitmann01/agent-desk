@@ -25,7 +25,7 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
 
 from nexuusbot.engine import TurnResult
 from nexuusbot.server import app as server_app
-from server_harness import Booted, FakeEngine, _engine_actions
+from server_harness import Booted, FakeEngine, _engine_actions, _inert_plugins
 
 FACT = "The Harborlight Freight renewal is settled for this quarter."
 CARD_TITLE = "The desk suggests a look at the renewal"
@@ -587,3 +587,200 @@ def test_the_boot_mints_its_tokens_with_the_secrets_module():
         assert isinstance(token, str) and len(token) >= 32
     finally:
         booted.close()
+
+
+# ---- the author_plugin tool (spec 035-12) ------------------------------------
+#
+# The loop's model can propose a tile as a job: one declared tool whose
+# handler runs the wizard compiler and validator, installs in pilot mode
+# with source and maker recorded exactly like a desk-made plugin, and
+# writes ONE ledger entry whose undo uninstalls. An illegal proposal is
+# refused at the boundary with its cause; a legal one produces the same
+# draft the wizard path would.
+
+CSV_WORDS = "sales totals from exports/*.csv every monday"
+
+
+def _csv_slug() -> str:
+    """The plugin id fragment the composer derives from the description."""
+    from nexuusbot.wizard.core import safe_slug
+
+    return safe_slug(CSV_WORDS)
+
+
+def _author_boot(tmp_path):
+    """A booted desk whose endpoint fills the CSV walk and answers the
+    authoring ask with copy only: the deterministic skeleton composes."""
+    import json as _json
+
+    def fake(prompt: str) -> str:
+        if "your suggestion for the manifest itself" in prompt:
+            return _json.dumps({"title": "Export row counter",
+                                "description": "The rows behind your exports."})
+        if "Fill in the four choices" in prompt:
+            if "Something nice" not in prompt:
+                return _json.dumps({
+                    "source": "A CSV file", "detail": "exports/*.csv",
+                    "show": "The rows behind it", "look": "A table",
+                    "update": "Monday morning"})
+            # An ask the model cannot place: its labels are outside the
+            # tables, so they are dropped and the choice never completes.
+            return _json.dumps({"source": "A salesforce org"})
+        return _json.dumps({"title": "Export row counter",
+                            "description": "The rows behind your exports."})
+
+    return Booted(llm=fake, plugins=_inert_plugins(tmp_path))
+
+
+def test_author_plugin_installs_pilot_with_one_ledger_entry_and_working_undo(tmp_path):
+    """A legal proposal: the tile installs desk-made in pilot mode, ONE
+    undoable ledger entry stands under it, and the undo uninstalls."""
+    booted = _author_boot(tmp_path)
+    try:
+        status, _h, body = _engine_post(booted, {"tool": "author_plugin", "args": {
+            "description": CSV_WORDS}})
+        assert status == 201, body
+        made = json.loads(body)
+        plugin_id = made["pluginId"]
+        assert plugin_id == f"wizard-{_csv_slug()}"
+        assert made["entryId"]
+        assert made["pilot"] is True
+        record = booted.server.plugins.record(plugin_id)
+        assert record["state"] == "enabled"
+        assert record["pilot_views_left"] > 0
+        assert record["source"] == "desk"
+        assert record["maker"] == "desk"
+        # ONE ledger entry, the real undo kind, and the undo uninstalls.
+        entries = [row for row in _ledger_json(booted)
+                   if row["action"] == "plugin.authored"]
+        assert len(entries) == 1
+        entry = entries[0]
+        assert entry["undoable"] is True
+        assert entry["id"] == made["entryId"]
+        status, _h, _b = _undo(booted, made["entryId"])
+        assert status == 200
+        assert booted.server.plugins.record(plugin_id)["state"] == "uninstalled"
+        # The audit trail names both the tool call and the new model call.
+        tool_rows = [row for row in _audit_rows(booted)
+                     if row.get("action") == "engine.tool"
+                     and row.get("target") == "author_plugin"]
+        assert tool_rows and tool_rows[0]["status"] == "ok"
+        author_rows = [row for row in _audit_rows(booted)
+                       if row.get("action") == "llm.wizard.author"]
+        assert author_rows and author_rows[0]["status"] == "ok"
+    finally:
+        booted.close()
+
+
+def test_author_plugin_produces_the_same_draft_the_wizard_path_would(tmp_path):
+    """A legal proposal's manifest is byte-identical to the one the wizard
+    path composes from the same description and the same endpoint."""
+    booted = _author_boot(tmp_path)
+    try:
+        auth = booted.exchange()
+        status, _h, body = _engine_post(booted, {"tool": "author_plugin", "args": {
+            "description": CSV_WORDS}})
+        assert status == 201
+        made = json.loads(body)
+        started = json.loads(booted.post_json("/wizard/start",
+                                              {"description": CSV_WORDS}, auth)[2])
+        assert started["state"] == "preview"
+        assert started["draft"] == made["manifest"]
+    finally:
+        booted.close()
+
+
+def test_author_plugin_refuses_an_illegal_proposal_with_its_cause(tmp_path):
+    """An ask outside the vocabulary is refused with its cause; nothing
+    installs and no ledger entry exists."""
+    booted = _author_boot(tmp_path)
+    try:
+        before = _ledger_json(booted)
+        status, _h, body = _engine_post(booted, {"tool": "author_plugin", "args": {
+            "description": "Send an email to the team every Friday."}})
+        assert status == 422
+        payload = json.loads(body)
+        assert payload["error"] == "wizard:unbuildable"
+        assert "sending mail" in payload["message"]
+        assert _ledger_json(booted) == before
+        assert booted.server.plugins.list_records() == []
+    finally:
+        booted.close()
+
+
+def test_author_plugin_refuses_a_description_that_completes_no_choice(tmp_path):
+    """Words that name no buildable choice are a refusal with the cause,
+    never a guessed default tile."""
+    booted = _author_boot(tmp_path)
+    try:
+        before = _ledger_json(booted)
+        status, _h, body = _engine_post(booted, {"tool": "author_plugin", "args": {
+            "description": "Something nice for the team."}})
+        assert status == 422
+        assert json.loads(body)["error"] == "wizard:unanswered"
+        assert _ledger_json(booted) == before
+        assert booted.server.plugins.list_records() == []
+    finally:
+        booted.close()
+
+
+def test_author_plugin_refuses_a_second_tile_of_the_same_ask(tmp_path):
+    """A description whose tile the desk already holds is refused before
+    anything installs again."""
+    booted = _author_boot(tmp_path)
+    try:
+        first = _engine_post(booted, {"tool": "author_plugin", "args": {
+            "description": CSV_WORDS}})
+        assert first[0] == 201
+        status, _h, body = _engine_post(booted, {"tool": "author_plugin", "args": {
+            "description": CSV_WORDS}})
+        assert status == 409 and b"already holds" in body
+        records = booted.server.plugins.list_records()
+        assert len(records) == 1
+    finally:
+        booted.close()
+
+
+def test_author_plugin_refuses_without_a_ledger_before_anything_installs(tmp_path):
+    """No ledger: nothing installs, because installing nothing without
+    the ledger is the tool's own rule."""
+    booted = _author_boot(tmp_path)
+    try:
+        booted.server.ledger = None
+        status, _h, body = _engine_post(booted, {"tool": "author_plugin", "args": {
+            "description": CSV_WORDS}})
+        assert status == 409 and b"ledger is not available" in body
+        assert booted.server.plugins.list_records() == []
+    finally:
+        booted.close()
+
+
+def test_author_plugin_refuses_with_autonomy_off(tmp_path):
+    """Autonomy off: the refusal names why and nothing installs."""
+    booted = _author_boot(tmp_path)
+    try:
+        booted.server.settings.set("autonomy", False)
+        before = _ledger_json(booted)
+        status, _h, body = _engine_post(booted, {"tool": "author_plugin", "args": {
+            "description": CSV_WORDS}})
+        assert status == 409 and b"Autonomy is off" in body
+        assert _ledger_json(booted) == before
+        assert booted.server.plugins.list_records() == []
+    finally:
+        booted.close()
+
+
+def test_author_plugin_uninstalls_when_the_ledger_record_fails(tmp_path):
+    """An unrecordable ledger entry un-installs, exactly like the desk's
+    own authoring: a write without its entry is not a write this desk keeps."""
+    booted = _author_boot(tmp_path)
+    try:
+        booted.server.ledger.record = _broken_record
+        status, _h, body = _engine_post(booted, {"tool": "author_plugin", "args": {
+            "description": CSV_WORDS}})
+        assert status == 500 and b"could not answer" in body
+        records = booted.server.plugins.list_records()
+        assert [r["state"] for r in records] == ["uninstalled"]
+    finally:
+        booted.close()
+

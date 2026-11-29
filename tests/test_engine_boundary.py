@@ -38,6 +38,7 @@ from nexuusbot.engine import (
     TOOL_SPECS,
     prompt_for,
     run_turn,
+    tool_by_name,
 )
 from nexuusbot.ledger.store import Ledger
 
@@ -403,6 +404,60 @@ def test_an_overlong_argument_is_refused_not_truncated():
     assert "title is longer than" in result.note
 
 
+# ---- the author_plugin tool (spec 035-12) -----------------------------------
+
+
+def test_author_plugin_is_declared_with_its_ledger_shape():
+    """The authoring tool is one of the desk's declared hands: its one
+    argument is the description, and it declares the real ledger undo
+    kind a tile install lands under, so it is a write, never a read."""
+    spec = tool_by_name("author_plugin")
+    assert spec is not None
+    assert spec.args == ("description",)
+    assert spec.undo_kinds == ("plugin-install",)
+    assert spec.read_only is False
+    assert "author_plugin" in prompt_for("ctx")
+
+
+def test_an_author_plugin_call_parses_with_its_description():
+    """A legal call becomes an action carrying the description and the
+    tool's own undo kinds."""
+    home = _installed_home()
+    spy = _SpawnSpy(stdout=_call_events([
+        {"tool": "author_plugin",
+         "args": {"description": "A morning list of my mail."}},
+    ]))
+    result = run_turn("ctx", connection=CONNECTION, home=home, spawn=spy)
+    assert [action.tool for action in result.actions] == ["author_plugin"]
+    assert result.actions[0].args == {
+        "description": "A morning list of my mail."}
+    assert result.actions[0].undo_kinds == ("plugin-install",)
+
+
+def test_an_author_plugin_call_without_its_description_is_refused():
+    """A call with no description is named and dropped at the boundary."""
+    home = _installed_home()
+    spy = _SpawnSpy(stdout=_call_events([{"tool": "author_plugin", "args": {}}]))
+    result = run_turn("ctx", connection=CONNECTION, home=home, spawn=spy)
+    assert result.actions == ()
+    assert any("description" in sentence for sentence in result.refusals)
+
+
+def test_an_overlong_description_is_refused_not_truncated():
+    """A description past its documented length is refused by name, the
+    same rule every other write argument takes."""
+    home = _installed_home()
+    spy = _SpawnSpy(stdout=_call_events([
+        {"tool": "author_plugin",
+         "args": {"description": "d" * (ARG_MAX_CHARS["description"] + 1)}},
+    ]))
+    result = run_turn("ctx", connection=CONNECTION, home=home, spawn=spy)
+    assert result.actions == ()
+    assert any("description is longer than" in sentence
+               for sentence in result.refusals)
+
+
+
 def test_output_past_the_stdout_cap_kills_the_process():
     """A runaway child is killed at the cap and the turn answers failed.
 
@@ -458,7 +513,7 @@ def test_availability_is_the_pinned_cli_file_inside_the_home():
 
 def test_actions_carry_the_desk_vocabulary_only():
     """Every declared tool declares a real undo kind or is read-only."""
-    known = {"card-added", "memory-fact"}
+    known = {"card-added", "memory-fact", "plugin-install"}
     for spec in TOOL_SPECS:
         if spec.read_only:
             assert spec.undo_kinds == ()
@@ -466,4 +521,5 @@ def test_actions_carry_the_desk_vocabulary_only():
             assert spec.undo_kinds
             assert set(spec.undo_kinds) <= known
     assert {spec.name for spec in TOOL_SPECS} == {
-        "desk_names", "add_card", "propose_fact", "desk_probes"}
+        "desk_names", "add_card", "propose_fact", "desk_probes",
+        "author_plugin"}

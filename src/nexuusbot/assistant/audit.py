@@ -59,6 +59,7 @@ VOCABULARY: list[tuple[str, str, str]] = [
     ("llm.breakdown", "endpoint", "Meeting breakdowns are sent to the company LLM endpoint, meeting name only."),
     ("llm.rank", "endpoint", "The desk sends the titles of waiting recommendations and the facts they cite to the company LLM endpoint so it can rank them; the row names the model and the request size, never the text."),
     ("llm.wizard", "endpoint", "Your plain-English plugin description, with the app's fixed list of data-source kinds, is sent to the company LLM endpoint so the wizard can draft its questions and the plugin manifest. No workbook, calendar or mail data is attached."),
+    ("llm.wizard.author", "endpoint", "Your plain-English plugin description and the choices it filled in are sent to the company LLM endpoint so it can propose the tile's copy and a manifest suggestion. The suggestion is floored to the same permissions and sources every plugin has before the validator judges it; no workbook, calendar or mail data is attached."),
     # The pressed-card press (spec 017 workstream 3): the reply draft or
     # explanation a pressed card spends, audited on both doors (the SPA's
     # JSON route and the no-JS page) with the same row.
@@ -167,6 +168,7 @@ VOCABULARY: list[tuple[str, str, str]] = [
     # The desk's own plugin (spec 034, ticket 034-5): the consolidation
     # pass compiled a repeated tile ask and installed it desk-made.
     ("plugin.created", "decision", "The desk noticed the same tile ask coming back and built and installed a plugin for it by itself, in pilot mode, with an Undo on Activity. The row names the plugin, never the ask's words."),
+    ("plugin.authored", "decision", "A tile was authored from a plain-English description, by your AI connection in the wizard or by the desk's engine, through the same validator every plugin passes, in pilot mode, with an Undo on Activity that removes it. The row names the plugin, never the description's words."),
     ("skill.refined", "decision", "The desk rewrote one of its own skills from the queued feedback through the endpoint, as a new version with an Undo that restores the earlier prompt. The row names the skill, never the prompt or the feedback."),
     ("llm.skill-refine", "endpoint", "One desk-made skill's prompt and the queued feedback about it were sent to the company LLM endpoint so the skill can be rewritten. The row names the model and the request's size, never the prompt or the feedback's words."),
     ("skill.curated", "decision", "The weekly curator moved unused, unpinned, desk-made skills between active, stale and archived, after writing a snapshot. The row carries the pass's counts; each move is its own Undo row on Activity."),

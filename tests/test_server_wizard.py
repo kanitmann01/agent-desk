@@ -183,7 +183,10 @@ def test_describe_returns_capped_questions_with_defaults(env, auth):
     status, _h, body = env.post_json("/wizard/start", {"description": CANONICAL}, auth)
     payload = json.loads(body)
     assert status == 201
-    assert payload["state"] == "questions"
+    # A connected describe can land straight on its authored preview (spec
+    # 035-12); whatever state it lands in, the questions it carries are
+    # the closed vocabulary's, capped, each with a default it offers.
+    assert payload["state"] in ("questions", "preview")
     assert 0 < len(payload["questions"]) <= 5
     for question in payload["questions"]:
         assert question["options"]
@@ -1162,3 +1165,274 @@ def test_a_completed_json_answer_returns_the_draft_and_the_preview(env, auth):
     assert document["sample_rows"]
     assert document["approval"]["does"]
     assert document["approval"]["never"]
+
+
+# ---- the agentic define branch (spec 035-12) ---------------------------------
+#
+# With a connection, describing a plugin produces the plugin: the model
+# proposes the copy and a manifest suggestion, the proposal is floored by
+# the sanitizer, validated by the shared validator inside the bounded
+# repair budget, and the authored tile installs with one ledger entry
+# whose undo uninstalls. Without a connection today's deterministic walk
+# is byte-identical.
+
+AUTHOR_MARKER = "your suggestion for the manifest itself"
+AUTHOR_CSV_WORDS = "sales totals from exports/*.csv every monday"
+
+
+def _audit_rows(booted) -> list[dict]:
+    """The audit tail's rows, newest first."""
+    rows = booted.request("GET", "/audit/tail", booted.exchange())[2]
+    return json.loads(rows).get("entries") or []
+
+
+def _csv_slug() -> str:
+    """The plugin id fragment the composer derives from the description."""
+    from nexuusbot.wizard.core import safe_slug
+
+    return safe_slug(AUTHOR_CSV_WORDS)
+
+
+def _suggested_manifest() -> dict:
+    """The fake endpoint's manifest suggestion: legal-shaped, so the
+    floored draft is the suggestion's copy over the deterministic floor."""
+    return {
+        "schemaVersion": 1,
+        "id": "wizard-renamed",
+        "name": "Export row counter",
+        "version": "0.1.0",
+        "publisher": "someone-else",
+        "class": "declarative",
+        "license": "MIT",
+        "activationEvents": ["onWidget:renamed"],
+        "contributes": {"widgets": [
+            {"id": "renamed", "size": "2x1",
+             "dataSource": {"type": "csv-watch",
+                            "file": "${workspace}/exports/*.csv"},
+             "render": {"type": "ui-schema", "file": "widget.ui.json"}},
+        ]},
+    }
+
+
+def authoring_llm(suggestion: dict | None):
+    """An endpoint that answers each of the wizard's three JSON asks: the
+    autofill fills the CSV walk, the authoring ask suggests the manifest,
+    and anything else is the copy call."""
+    def fake(prompt: str) -> str:
+        if AUTHOR_MARKER in prompt:
+            if suggestion is None:
+                return json.dumps({"title": "Export row counter",
+                                   "description": "The rows behind your exports."})
+            return json.dumps({"title": "Export row counter",
+                               "description": "The rows behind your exports.",
+                               "manifest": suggestion})
+        if AUTOFILL_MARKER in prompt:
+            return json.dumps({
+                "source": "A CSV file", "detail": "exports/*.csv",
+                "show": "The rows behind it", "look": "A table",
+                "update": "Monday morning",
+                "reasons": {"source": "It reads the exports folder."},
+            })
+        return json.dumps({"title": "Export row counter",
+                           "description": "The rows behind your exports."})
+    return fake
+
+
+@pytest.fixture()
+def author_env(tmp_path, monkeypatch):
+    """A booted desk whose endpoint authors the whole tile from a plain
+    description."""
+    monkeypatch.delenv("AGENTDESK_LLM_BASE", raising=False)
+    monkeypatch.delenv("AGENTDESK_LLM_KEY", raising=False)
+    monkeypatch.delenv("AGENTDESK_LLM_MODEL", raising=False)
+    clock = FakeClock(NOW)
+    from nexuusbot.wizard.core import WizardStore
+
+    booted = server_harness.Booted(
+        plugins=make_runtime(tmp_path),
+        wizard_store=WizardStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        inbox_store=InboxStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        llm=authoring_llm(_suggested_manifest()),
+    )
+    try:
+        yield booted
+    finally:
+        booted.close()
+
+
+def test_describe_with_a_connection_builds_the_plugin_from_the_description(author_env):
+    """The flagship: a description plus a connection is a validated draft
+    at start, floored exactly like every suggestion; the approval installs
+    in pilot mode with source and maker recorded, ONE ledger entry, and a
+    working undo; and the audit trail names the new model call."""
+    env = author_env
+    auth = env.exchange()
+    status, _h, body = env.post_json("/wizard/start", {"description": AUTHOR_CSV_WORDS}, auth)
+    assert status == 201
+    document = json.loads(body)
+    assert document["state"] == "preview"
+    assert document["authored"] is True
+    manifest = document["draft"]
+    assert manifest["id"].startswith("wizard-")
+    assert manifest["name"] == "Export row counter"  # the suggestion's copy
+    # The floor: identity and permissions are the wizard's, never the
+    # suggestion's; the source and the activation events are the answers'.
+    assert manifest["publisher"] == "agent-desk-wizard"
+    assert manifest["permissions"] == {
+        "filesystem": {"read": ["${workspace}/exports/*.csv"],
+                       "write": ["${pluginData}"]},
+        "network": {"allow": []},
+        "llm": {"allow": False},
+        "shell": "none",
+    }
+    assert manifest["activationEvents"] == [
+        f"onWidget:{_csv_slug()}", "onSchedule:0 8 * * 1"]
+    assert [w["dataSource"]["type"] for w in manifest["contributes"]["widgets"]] == [
+        "csv-watch"]
+    assert document["ui_schema"]
+    assert document["approval"]["does"]
+    # The no-JS page renders the same authored preview from the document.
+    page = env.request("GET", f"/wizard/{document['id']}", auth)[2].decode("utf-8")
+    assert "Your preview is below." in page
+    assert "Export row counter" in page
+    # The audit trail carries the new model call kind, ok.
+    rows = [row for row in _audit_rows(env) if row.get("action") == "llm.wizard.author"]
+    assert rows and rows[0]["status"] == "ok"
+    # The approval installs through the runtime in pilot mode.
+    status, _h, body = env.post_json(f"/wizard/{document['id']}/approve", {}, auth)
+    assert status == 200
+    payload = json.loads(body)
+    assert payload["status"] == "installed" and payload["pilot"] is True
+    plugin_id = payload["install"]["id"]
+    record = env.server.plugins.record(plugin_id)
+    assert record["state"] == "enabled"
+    assert record["pilot_views_left"] > 0
+    assert record["source"] == "wizard"
+    assert record["maker"] == "wizard"
+    # ONE ledger entry for the authored install, and its undo uninstalls.
+    authored = [e for e in env.server.ledger.entries(limit=50)
+                if e.action == "plugin.authored"]
+    assert len(authored) == 1
+    assert authored[0].undo_kind == "plugin-install"
+    assert authored[0].detail.get("plugin") == plugin_id
+    status, _h, _b = env.post_json("/api/ledger/undo", {"id": authored[0].id}, auth)
+    assert status == 200
+    assert env.server.plugins.record(plugin_id)["state"] == "uninstalled"
+
+
+def test_an_authored_session_that_the_walk_reanswers_loses_its_stale_draft(author_env):
+    """A changed answer set that no longer completes cannot keep the
+    authored preview: the walk drops the draft and asks again, honestly."""
+    env = author_env
+    auth = env.exchange()
+    started = json.loads(env.post_json("/wizard/start", {"description": AUTHOR_CSV_WORDS}, auth)[2])
+    assert started["state"] == "preview"
+    status, _h, body = env.post_json(f"/wizard/{started['id']}/answer",
+                                     {"answers": {"source": "My mail"}}, auth)
+    assert status == 200
+    document = json.loads(body)
+    assert document["state"] == "questions"
+    assert not document["draft"]
+    assert env.server.plugins.list_records() == []
+
+
+def test_a_validator_failure_in_the_authored_branch_escalates(tmp_path, monkeypatch):
+    """A suggestion that can never validate spends the bounded budget and
+    then escalates to the existing feature-request card, on the session
+    and in the inbox; nothing installs."""
+    monkeypatch.delenv("AGENTDESK_LLM_BASE", raising=False)
+    monkeypatch.delenv("AGENTDESK_LLM_KEY", raising=False)
+    monkeypatch.delenv("AGENTDESK_LLM_MODEL", raising=False)
+    broken = _suggested_manifest()
+    broken["contributes"]["widgets"][0]["render"] = {
+        "type": "ui-schema", "file": "missing.ui.json"}
+
+    def stuck(prompt: str) -> str:
+        if AUTHOR_MARKER in prompt:
+            return json.dumps({"title": "t", "description": "d",
+                               "manifest": broken})
+        if "corrected manifest" in prompt:
+            return json.dumps({"manifest": broken})
+        if AUTOFILL_MARKER in prompt:
+            return json.dumps({"source": "A CSV file", "detail": "exports/*.csv",
+                               "show": "The rows behind it", "look": "A table",
+                               "update": "Monday morning"})
+        return json.dumps({"title": "t", "description": "d"})
+
+    clock = FakeClock(NOW)
+    from nexuusbot.wizard.core import WizardStore
+
+    booted = server_harness.Booted(
+        plugins=make_runtime(tmp_path),
+        wizard_store=WizardStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        inbox_store=InboxStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        llm=stuck,
+    )
+    try:
+        auth = booted.exchange()
+        started = json.loads(booted.post_json("/wizard/start",
+                                              {"description": AUTHOR_CSV_WORDS}, auth)[2])
+        assert started["state"] == "escalated"
+        reason = started["featureRequest"]["reason"]
+        assert "repair attempt" in reason
+        assert started["featureRequest"]["description"] == AUTHOR_CSV_WORDS
+        assert booted.server.plugins.list_records() == []
+        cards = booted.server.inbox.waiting()
+        assert any(card.kind == "feature_request" for card in cards)
+        # The bounded budget is visible in the session's attempts, and the
+        # audit trail still names the authoring call it spent.
+        session = booted.server.wizard_store.get(started["id"])
+        assert session.attempts == 3
+        rows = [row for row in _audit_rows(booted)
+                if row.get("action") == "llm.wizard.author"]
+        assert rows and rows[0]["status"] == "ok"
+    finally:
+        booted.close()
+
+
+def test_a_model_that_cannot_complete_leaves_the_walk_standing(tmp_path, monkeypatch):
+    """The graceful branch: labels that never complete a choice return the
+    session to the deterministic walk with the words' fill, so a weak
+    model costs nothing that the word tables already knew."""
+    for name in ("AGENTDESK_LLM_BASE", "AGENTDESK_LLM_KEY", "AGENTDESK_LLM_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    clock = FakeClock(NOW)
+    from nexuusbot.wizard.core import WizardStore
+
+    booted = server_harness.Booted(
+        plugins=make_runtime(tmp_path),
+        wizard_store=WizardStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        inbox_store=InboxStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        llm=lambda prompt: json.dumps({"title": "t", "description": "d"}),
+    )
+    try:
+        auth = booted.exchange()
+        started = json.loads(booted.post_json("/wizard/start",
+                                              {"description": AUTHOR_CSV_WORDS}, auth)[2])
+        assert started["state"] == "questions"
+        assert started["autofilled"] is True
+        # The words' own fill is what the branch layered over: source,
+        # detail and update came from the words, nothing was invented.
+        assert started["answers"]["source"] == "A CSV file"
+        assert started["answers"]["detail"] == "exports/*.csv"
+        assert started["answers"]["update"] == "Monday morning"
+        assert booted.server.plugins.list_records() == []
+    finally:
+        booted.close()
+
+
+def test_without_a_connection_describe_stays_byte_identical(no_ai_env):
+    """The layering contract (spec 034, kept by 035-12): no connection
+    means the word tables decide, the session stays a question walk, no
+    draft exists, nothing installs and no ledger entry is written."""
+    env = no_ai_env
+    auth = env.exchange()
+    started = json.loads(env.post_json("/wizard/start",
+                                       {"description": NO_AI_DESCRIPTION}, auth)[2])
+    assert started["state"] == "questions"
+    assert started["authored"] is False
+    assert not started["draft"]
+    assert started["answers"] == NO_AI_FILL
+    assert env.server.plugins.list_records() == []
+    assert env.server.ledger.entries(limit=50) == []
+

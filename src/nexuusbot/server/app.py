@@ -788,6 +788,29 @@ def _plugin_audit_detail(action: str, result: dict) -> str:
     return ""
 
 
+def _zip_and_install(plugins: PluginRuntime, draft: dict, *, source: str,
+                     maker: str | None = None) -> dict:
+    """Zip one validated wizard draft and install it through the runtime.
+
+    The runtime validates again (it is the only judge), installs in pilot
+    mode, and records the source and maker provenance on its entry; the
+    one shared body keeps the wizard approval, the desk's own authoring
+    and the engine's authoring tool on exactly the same install path.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        plugin_dir = Path(tmp) / draft["manifest"]["id"]
+        plugin_dir.mkdir()
+        (plugin_dir / "manifest.json").write_text(
+            json.dumps(draft["manifest"], indent=2), encoding="utf-8")
+        (plugin_dir / "widget.ui.json").write_text(
+            json.dumps(draft["ui_schema"], indent=2), encoding="utf-8")
+        zip_path = Path(tmp) / "wizard-plugin.zip"
+        with zipfile.ZipFile(zip_path, "w") as zf:
+            for file in plugin_dir.rglob("*"):
+                zf.write(file, file.relative_to(plugin_dir).as_posix())
+        return plugins.install(zip_path, source=source, maker=maker)
+
+
 class DeskPluginMaker:
     """The compile-and-install port the consolidator's plugin branch
     drives (spec 034): one repeated tile ask in, one installed desk-made
@@ -832,18 +855,8 @@ class DeskPluginMaker:
         session = WizardSession(id=f"desk-{secrets.token_hex(6)}",
                                 description=sample)
         draft = WizardCompiler(None).build(session, filled)
-        with tempfile.TemporaryDirectory() as tmp:
-            plugin_dir = Path(tmp) / draft["manifest"]["id"]
-            plugin_dir.mkdir()
-            (plugin_dir / "manifest.json").write_text(
-                json.dumps(draft["manifest"], indent=2), encoding="utf-8")
-            (plugin_dir / "widget.ui.json").write_text(
-                json.dumps(draft["ui_schema"], indent=2), encoding="utf-8")
-            zip_path = Path(tmp) / "desk-plugin.zip"
-            with zipfile.ZipFile(zip_path, "w") as zf:
-                for file in plugin_dir.rglob("*"):
-                    zf.write(file, file.relative_to(plugin_dir).as_posix())
-            result = self.plugins.install(zip_path, source="desk", maker="desk")
+        result = _zip_and_install(self.plugins, draft, source="desk",
+                                  maker="desk")
         return {**result, "pattern": pattern_hash(sample)}
 
     def remove(self, plugin_id: str) -> None:
@@ -2210,6 +2223,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             "add_card": self._engine_tool_add_card,
             "propose_fact": self._engine_tool_propose_fact,
             "desk_probes": self._engine_tool_desk_probes,
+            "author_plugin": self._engine_tool_author_plugin,
         }
         try:
             status, payload = handlers[spec.name](args)
@@ -2321,6 +2335,89 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                                    "nothing was proposed.")}
         self._audit("memory.capture", target="engine", detail="1 proposal")
         return 201, {"tool": "propose_fact", "entryId": entry_id}
+
+    def _engine_tool_author_plugin(self, args: dict) -> tuple[int, dict]:
+        """Author one declarative tile from a description (spec 035-12).
+
+        The proposal goes through the same path the wizard's own build
+        takes: the layered fill, the floored manifest suggestion, the
+        shared validator and the bounded repair budget. A legal proposal
+        installs desk-made in pilot mode (source and maker recorded,
+        exactly like DeskPluginMaker) under ONE ledger entry whose undo
+        uninstalls; an unrecordable entry un-installs. An illegal
+        proposal installs nothing and is refused with its cause: an ask
+        outside the vocabulary names what cannot be built, an ask whose
+        words complete no choice names that, and a tile the desk already
+        holds is never built twice.
+        """
+        server = self.server  # type: ignore[attr-defined]
+        plugins = server.plugins
+        if plugins is None:
+            return self._store_missing("plugin runtime").as_json()
+        if server.ledger is None:
+            return self._store_missing(
+                "ledger", status=409,
+                sentence="The ledger is not available, so no tile was "
+                         "authored.").as_json()
+        refusal = self._engine_write_refusal("engine.author", "plugins")
+        if refusal is not None:
+            return refusal
+        description = str(args.get("description") or "").strip()
+        if not description:
+            return 400, {"error": "the author_plugin call needs a description"}
+        maker = DeskPluginMaker(plugins)
+        if maker.already_made(description):
+            return 409, {
+                "error": ("The desk already holds that plugin, so nothing "
+                          "was authored.")}
+        compiler = self._wizard_compiler()
+        answers, _reasons = compiler.autofill_with_reasons(description)
+        session = WizardSession(id=f"engine-{secrets.token_hex(6)}",
+                                description=description)
+        try:
+            draft = compiler.build_from_description(session, answers=answers)
+        except WizardError as exc:
+            return exc.status, {"error": exc.code, "message": str(exc)}
+        if draft is None:
+            return 422, {
+                "error": "wizard:unanswered",
+                "message": ("the description did not complete a buildable "
+                            "choice, so there is no tile to author")}
+        plugin_id = draft["manifest"]["id"]
+        try:
+            result = _zip_and_install(plugins, draft, source="desk",
+                                      maker="desk")
+        except PluginError as exc:
+            return exc.status, {"error": exc.code, "message": str(exc)}
+        before = json.dumps({"id": plugin_id, "installed": False},
+                            sort_keys=True).encode("utf-8")
+        try:
+            entry = server.ledger.record(
+                actor="agent",
+                action="plugin.authored",
+                subject=f"plugin:{plugin_id}",
+                why=(f"Made the plugin {plugin_id} from a described ask;"
+                     " undo removes it."),
+                undo_kind="plugin-install",
+                before=before,
+                detail={"plugin": plugin_id,
+                        "pattern": pattern_hash(description)},
+            )
+        except Exception:  # noqa: BLE001 - the write un-installs, then 500s
+            LOG.exception("engine author_plugin could not record its entry")
+            try:
+                plugins.uninstall(plugin_id)
+            except PluginError:
+                pass
+            raise
+        conn = server.audit_conn
+        if conn is not None:
+            audit_store.record(conn, "plugin.authored", target=plugin_id,
+                               detail=f"plugin {plugin_id}; ledger {entry.id}")
+        return 201, {"tool": "author_plugin", "pluginId": plugin_id,
+                     "entryId": entry.id, "pilot": True,
+                     "manifest": draft["manifest"],
+                     "ui_schema": draft["ui_schema"]}
 
     def _engine_write_refusal(self, action: str, noun: str) -> tuple[int, dict] | None:
         """The write gate: may_act as today, with a plain refusal otherwise.
@@ -7354,7 +7451,11 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                 return
             session = wizard.create(description)
             self._advance_describe(session, description)
-            self._send_json(201, wizard.get(session.id).to_json())
+            # The reshaped session document (spec 035-11), so a JSON
+            # client reads the same preview an authored describe lands on
+            # that the answer endpoint and the no-JS page render.
+            self._send_json(201, self._wizard_session_document(
+                wizard.get(session.id)))
             return
         if len(parts) < 2:
             self._send_error_page(404, "Nothing here", "No wizard page lives at this address.")
@@ -7382,6 +7483,16 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         endpoint answered and its labels checked out, its answers win on the
         fields they named. A field nothing determined is simply still open,
         and the questions are the closed vocabulary's, never invented.
+
+        With an AI connection the describe path then takes the model-driven
+        build branch (spec 035-12): the layered answers and the endpoint's
+        floored manifest suggestion go through the shared validator with
+        the bounded repair budget, and a complete proposal lands the
+        session straight on its preview, authored. A proposal that cannot
+        complete leaves the walk standing; one that cannot validate after
+        the budget escalates to the feature-request card, like any build
+        refusal. Without a connection none of this runs, and the
+        deterministic flow is today's byte for byte.
         """
         compiler = self._wizard_compiler()
         if compiler is None:
@@ -7398,6 +7509,20 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         session.answers = merge_answers(session.answers, filled)
         session.questions = questions_for_answers(session.answers)
         session.state = "questions"
+        if compiler.llm is not None:
+            try:
+                draft = compiler.build_from_description(session,
+                                                        answers=session.answers)
+            except WizardError as exc:
+                self._escalate(session, exc)
+                return
+            except Exception:  # noqa: BLE001 - a failed branch keeps the walk
+                LOG.exception("wizard authoring branch failed; keeping the walk")
+            else:
+                if draft is not None:
+                    session.authored = True
+                    session.draft = draft
+                    session.state = "preview"
         self.server.wizard_store.save(session)  # type: ignore[attr-defined]
 
     def _wizard_compiler(self):
@@ -7417,8 +7542,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         inner, endpoint, model = self._effective_llm(DEFAULT_JOB)
         conn = server.audit_conn
 
-        def audited_llm(prompt: str) -> str:
-            """The wizard's prompt call, recorded as llm.wizard.
+        def audited(prompt: str, kind: str) -> str:
+            """One wizard model call under one audit kind.
 
             Endpoint and model are those resolved when the compiler was built, so the
             row names the client that actually answered (a saved connection answers
@@ -7428,17 +7553,27 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             try:
                 result = inner(prompt)
             except Exception as exc:  # noqa: BLE001 - audit then re-raise
-                audit_store.record(conn, "llm.wizard", target=endpoint,
+                audit_store.record(conn, kind, target=endpoint,
                                    status="error", model=model,
                                    request_bytes=len(prompt.encode("utf-8")),
                                    detail=str(exc)[:200])
                 raise
-            audit_store.record(conn, "llm.wizard", target=endpoint,
+            audit_store.record(conn, kind, target=endpoint,
                                status="ok", model=model,
                                request_bytes=len(prompt.encode("utf-8")))
             return result
 
-        return WizardCompiler(audited_llm)
+        def audited_llm(prompt: str) -> str:
+            """The wizard's fill, copy and repair calls, recorded as llm.wizard."""
+            return audited(prompt, "llm.wizard")
+
+        def audited_author_llm(prompt: str) -> str:
+            """The model-driven build branch's one call (spec 035-12),
+            recorded as llm.wizard.author: its own kind, so the trail
+            says what the description was asked to build."""
+            return audited(prompt, "llm.wizard.author")
+
+        return WizardCompiler(audited_llm, author_llm=audited_author_llm)
 
     def _wizard_session_or_404(self, session_id: str):
         """The session an action names, or None with the store's own
@@ -7514,9 +7649,14 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         # Only every question on the chosen path answered builds anything.
         # Anything short of that re-renders the walk with what is answered so
         # far, which is what keeps the workbook from being filled in behind
-        # a manager who chose something else.
+        # a manager who chose something else. A draft a previous answer set
+        # produced cannot survive a changed one: the walk drops it and asks
+        # again, so no stale preview outlives the answers it was built from.
         session.questions = questions_for_answers(answers)
         if resolve_choice(answers) is None:
+            if session.state in ("preview", "building") and session.draft:
+                session.state = "questions"
+                session.draft = None
             wizard.save(session)
             self._respond_form_or_json(f"/wizard/{session_id}",
                                        self._wizard_session_document(session))
@@ -7564,23 +7704,30 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             self._respond_form_or_json(f"/wizard/{session_id}",
                                        {"error": "wizard:not-in-preview"}, 409)
             return
-        import tempfile
-        import zipfile
-
-        with tempfile.TemporaryDirectory() as tmp:
-            plugin_dir = Path(tmp) / session.draft["manifest"]["id"]
-            plugin_dir.mkdir()
-            (plugin_dir / "manifest.json").write_text(
-                json.dumps(session.draft["manifest"], indent=2), encoding="utf-8")
-            (plugin_dir / "widget.ui.json").write_text(
-                json.dumps(session.draft["ui_schema"], indent=2), encoding="utf-8")
-            zip_path = Path(tmp) / "wizard-plugin.zip"
-            with zipfile.ZipFile(zip_path, "w") as zf:
-                for file in plugin_dir.rglob("*"):
-                    zf.write(file, file.relative_to(plugin_dir).as_posix())
-            result = plugins.install(zip_path, source="wizard")
+        # An AI-authored session's install rides the same reversibility
+        # rule as the desk's own authoring (spec 035-12): maker recorded,
+        # ONE ledger entry whose undo uninstalls, and an entry that
+        # cannot be recorded un-installs. A manager-walked draft keeps
+        # today's install (no ledger), because the manager approved it.
+        maker = "wizard" if session.authored else None
+        result = _zip_and_install(plugins, session.draft, source="wizard",
+                                  maker=maker)
         session.state = "approved"
         session.draft = {**session.draft, "installed": result}
+        if session.authored:
+            recorded = self._record_authored_plugin(session, result, plugins)
+            if not recorded:
+                # The install was rolled back: the session goes back to
+                # its preview honestly, no added screen, no stuck state.
+                session.state = "preview"
+                session.draft = {k: v for k, v in session.draft.items()
+                                 if k != "installed"}
+                wizard.save(session)
+                self._respond_form_or_json(f"/wizard/{session_id}", {
+                    "error": "ledger:unavailable",
+                    "message": ("The ledger is not available, so the authored "
+                                "tile was removed and nothing was added.")}, 409)
+                return
         wizard.save(session)
         summary = approval_summary(session.draft["manifest"])
         self._respond_form_or_json(f"/wizard/{session_id}", {
@@ -7598,6 +7745,56 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             return
         self._escalate(session, WizardError("wizard:escalated", reason, 422))
         self._send_redirect(f"/wizard/{session_id}")
+
+    def _record_authored_plugin(self, session, result: dict, plugins) -> bool:
+        """The one ledger entry an AI-authored install pays (spec 035-12),
+        plus its audit row.
+
+        The entry is the plugin-install undo kind the Activity page
+        already knows how to reverse: the undo uninstalls the tile. An
+        entry that cannot be recorded un-installs, exactly like the
+        desk's own authoring, and False comes back so the caller answers
+        honestly instead of showing an added screen nothing stands behind.
+        """
+        ledger = getattr(self.server, "ledger", None)
+        if ledger is None:
+            self._uninstall_authored(plugins, result.get("id"))
+            return False
+        plugin_id = str(result.get("id") or "")
+        before = json.dumps({"id": plugin_id, "installed": False},
+                            sort_keys=True).encode("utf-8")
+        try:
+            entry = ledger.record(
+                actor="agent",
+                action="plugin.authored",
+                subject=f"plugin:{plugin_id}",
+                why=(f"Made the plugin {plugin_id} from your description;"
+                     " undo removes it."),
+                undo_kind="plugin-install",
+                before=before,
+                detail={"plugin": plugin_id,
+                        "pattern": pattern_hash(session.description)},
+            )
+        except Exception:  # noqa: BLE001 - the write rolled itself back
+            LOG.exception("authored plugin install could not record its entry")
+            self._uninstall_authored(plugins, plugin_id)
+            return False
+        conn = self.server.audit_conn
+        if conn is not None:
+            audit_store.record(conn, "plugin.authored", target=plugin_id,
+                               detail=f"plugin {plugin_id}; ledger {entry.id}")
+        return True
+
+    @staticmethod
+    def _uninstall_authored(plugins, plugin_id: str) -> None:
+        """The un-create an unrecordable authored install demands; a
+        runtime that refuses too leaves the refusal to the log, since the
+        answer path cannot do more than say the truth."""
+        try:
+            plugins.uninstall(plugin_id)
+        except PluginError:
+            LOG.exception("the authored plugin %s could not be un-installed "
+                          "after its ledger entry failed", plugin_id)
 
     def _escalate(self, session, exc: WizardError) -> None:
         """The honest dead-end: a feature-request card in the inbox, the
