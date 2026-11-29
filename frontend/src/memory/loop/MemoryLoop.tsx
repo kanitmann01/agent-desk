@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { getJson, postJson } from '../../api';
 import { AGENT_NAME } from '../../face/name';
+import { useFaceWait } from '../../face/useFaceWait';
 import { SkeletonLine, WaitButton, WaitLine, useBusy, useWaitPhase } from '../feedback';
 import {
   CHANNEL_HINT, channelList, count, LIST_CAP, methodLabel, observationWriter, removeLabel, removedSummary, stamp, TARGET_NOUN,
@@ -78,10 +79,19 @@ export default function MemoryLoop({ endpoint = '/api/memory/loop', pollMs = 800
   const [notice, setNotice] = useState<string | null>(null);
   const [plan, setPlan] = useState<RemovalPlan | null>(null);
   const [previewing, setPreviewing] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
   const [removedCount, setRemovedCount] = useState(0);
   const [tab, setTab] = useState<Tab>('facts');
   const [filter, setFilter] = useState('');
+  useFaceWait('memory-first-read', {
+    active: load.state === 'loading',
+    delayMs: 1000,
+    label: 'Reading your memory…',
+    mood: 'reading',
+    quiet: true,
+    failed: load.state === 'failed' ? load.message : false,
+  });
 
   const refresh = useCallback(async () => {
     const initial = loadRef.current.state !== 'ready';
@@ -141,9 +151,13 @@ export default function MemoryLoop({ endpoint = '/api/memory/loop', pollMs = 800
 
   const askRemoval = useCallback(async (type: TargetType, id: number): Promise<Ack> => {
     setPreviewing(true);
+    setPreviewError(null);
     const outcome = await actOutcome('/api/memory/remove/preview', { target: { type, id } }, 'That could not be checked.');
     setPreviewing(false);
-    if (!outcome.ok) return { ok: false, message: outcome.message };
+    if (!outcome.ok) {
+      setPreviewError(outcome.message);
+      return { ok: false, message: outcome.message };
+    }
     setPlan((outcome.data as { plan: RemovalPlan }).plan);
     return { ok: true };
   }, [actOutcome]);
@@ -236,7 +250,7 @@ export default function MemoryLoop({ endpoint = '/api/memory/loop', pollMs = 800
           }}
         />
       </div>
-      {previewing && <RemovePreviewSkeleton />}
+      {previewing && <RemovePreviewSkeleton failed={previewError ?? false} />}
       {plan && <RemoveDialog plan={plan} onCancel={closePlan} onConfirm={confirmRemoval} />}
       {undo && <UndoBar undo={undo} onUndo={runUndo} onExpire={dropUndo} />}
     </div>
@@ -247,8 +261,10 @@ type ActOutcome = (url: string, body: unknown, failure: string) => Promise<Outco
 
 /** One place for the quiet refresh line and its failure, never a wipe. */
 function RefreshLine({ active, error, onRetry }: { active: boolean; error: string | null; onRetry: () => void }) {
-  // A refresh's end is not news, so it never reaches the face (spec 030).
-  const busy = useBusy(active, 100, { quiet: true });
+  // A refresh's end is not news, but its read still holds the face.
+  const busy = useBusy(active, 100, {
+    quiet: true, label: 'Refreshing memory…', mood: 'reading', failed: error ?? false,
+  });
   if (error) {
     return (
       <p className="ml-refresh-line" role="alert">
@@ -470,14 +486,16 @@ function Review({ data, actOutcome, onChanged }: { data: LoopState; actOutcome: 
         <span className="ml-tile-count">{count(data.candidates.length, 'candidate')}</span>
         {data.candidates.length > 1 && (
           <WaitButton className="ml-btn" active={all} disabled={pending !== null} idle="Approve all"
-            working={`Approving ${progress.done} of ${progress.total}...`} onClick={approveAll} />
+            working={`Approving ${progress.done} of ${progress.total}...`} onClick={approveAll}
+            failed={progress.failed > 0 ? `${progress.failed} could not be saved.` : false} />
         )}
       </div>
       {result && <p className="ml-feedback-result" role="status">{result}</p>}
       {all && (
         <WaitLine active working={`Approving ${progress.done} of ${progress.total} candidates…`}
           slow="Still approving candidates… This is taking longer than usual. You can leave this page."
-          className="ml-feedback-phase" />
+          className="ml-feedback-phase"
+          failed={progress.failed > 0 ? `${progress.failed} could not be saved.` : false} />
       )}
       {data.candidates.length === 0 ? (
         <div className="ml-empty">
@@ -557,7 +575,8 @@ function CandidateItem({ candidate, pending, blocked, error, onDecide }: {
       <div className="ml-actions">
         <WaitButton className="ml-btn ml-btn-primary" active={pending === 'accept'} disabled={blocked}
           idle={editing ? 'Save edited' : 'Approve'} working="Saving..."
-          onClick={() => onDecide(candidate, 'accept', editing ? text : undefined)} />
+          onClick={() => onDecide(candidate, 'accept', editing ? text : undefined)}
+          failed={error?.message ?? false} />
         {!editing && candidate.type === 'fact' && (
           <button type="button" className="ml-btn" disabled={blocked} onClick={() => setEditing(true)}>Edit</button>
         )}
@@ -566,12 +585,13 @@ function CandidateItem({ candidate, pending, blocked, error, onDecide }: {
             onClick={() => { setEditing(false); setText(candidate.text); }}>Cancel edit</button>
         )}
         <WaitButton className="ml-btn" active={pending === 'dismiss'} disabled={blocked}
-          idle="Reject" working="Rejecting..." onClick={() => onDecide(candidate, 'dismiss')} />
+          idle="Reject" working="Rejecting..." onClick={() => onDecide(candidate, 'dismiss')}
+          failed={error?.message ?? false} />
       </div>
       {pending && (
         <WaitLine active working={pending === 'dismiss' ? 'Rejecting this candidate…' : 'Saving this fact…'}
           slow="Still saving… This is taking longer than usual. You can leave this page."
-          className="ml-feedback-phase" />
+          className="ml-feedback-phase" failed={error?.message ?? false} />
       )}
       {error && (
         <p className="ml-feedback-error" role="alert">
@@ -591,11 +611,13 @@ function CandidateItem({ candidate, pending, blocked, error, onDecide }: {
  * well as the button. A pending switch says so at 100 ms and names the wait
  * under the row from one second.
  */
-function Switch({ id, label, hint, on, disabled, pending = false, onToggle }: {
-  id: string; label: string; hint?: string; on: boolean; disabled?: boolean; pending?: boolean; onToggle: () => void;
+function Switch({ id, label, hint, on, disabled, pending = false, failed = false, onToggle }: {
+  id: string; label: string; hint?: string; on: boolean; disabled?: boolean; pending?: boolean;
+  failed?: string | boolean; onToggle: () => void;
 }) {
-  // The wait line under the row carries the face; the gate stays quiet (spec 030).
-  const busy = useBusy(pending, 100, { quiet: true });
+  // The wait line under the row carries the face while it waits; the gate stays
+  // quiet and holds the refusal once the line is gone (spec 030).
+  const busy = useBusy(pending, 100, { quiet: true, failed });
   return (
     <div className={`ml-switch-row${disabled ? ' is-disabled' : ''}`}>
       <span className="ml-switch-label" id={`${id}-label`}>
@@ -606,11 +628,9 @@ function Switch({ id, label, hint, on, disabled, pending = false, onToggle }: {
         className="ml-switch" disabled={disabled || pending} aria-busy={busy || undefined} onClick={onToggle}>
         <span className="ml-switch-knob" />
       </button>
-      {pending && (
-        <WaitLine active working={`Saving ${label}…`}
-          slow="Still saving this setting… This is taking longer than usual. You can leave this page."
-          className="ml-feedback-phase ml-switch-wait" />
-      )}
+      <WaitLine active={pending} working={`Saving ${label}…`}
+        slow="Still saving this setting… This is taking longer than usual. You can leave this page."
+        className="ml-feedback-phase ml-switch-wait" failed={failed} />
     </div>
   );
 }
@@ -627,9 +647,11 @@ function CaptureSettings({ data, actOutcome, onChanged }: { data: LoopState; act
   const [pendingAuto, setPendingAuto] = useState<'ask' | 'auto' | null>(null);
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
   const [result, setResult] = useState<string | null>(null);
-  // The wait line under the segments carries the face; the gates stay quiet (spec 030).
-  const askBusy = useBusy(pendingKey === 'memory_auto_approve' && pendingAuto === 'ask', 100, { quiet: true });
-  const autoBusy = useBusy(pendingKey === 'memory_auto_approve' && pendingAuto === 'auto', 100, { quiet: true });
+  // The wait line under the segments carries the face while it waits; the gates
+  // stay quiet and hold the refusal once the line is gone (spec 030).
+  const autoFailed = error?.key === 'memory_auto_approve' ? error.message : false;
+  const askBusy = useBusy(pendingKey === 'memory_auto_approve' && pendingAuto === 'ask', 100, { quiet: true, failed: autoFailed });
+  const autoBusy = useBusy(pendingKey === 'memory_auto_approve' && pendingAuto === 'auto', 100, { quiet: true, failed: autoFailed });
   /** Flip one setting, then re-read so the switches show the stored value. */
   const toggle = async (key: string) => {
     if (pendingKey) return;
@@ -661,6 +683,7 @@ function CaptureSettings({ data, actOutcome, onChanged }: { data: LoopState; act
       <Switch id="ml-sw-capture" label="Learn facts as you work" on={capture.enabled}
         pending={pendingKey === 'memory_capture'}
         disabled={pendingKey !== null && pendingKey !== 'memory_capture'}
+        failed={error?.key === 'memory_capture' ? error.message : false}
         onToggle={() => toggle('memory_capture')} />
       <fieldset className="ml-fieldset" disabled={!capture.enabled || pendingKey !== null}>
         <legend>Read from</legend>
@@ -669,6 +692,7 @@ function CaptureSettings({ data, actOutcome, onChanged }: { data: LoopState; act
             hint={CHANNEL_HINT[channel.id]}
             on={channel.on} disabled={!capture.enabled}
             pending={pendingKey === channel.setting}
+            failed={error?.key === channel.setting ? error.message : false}
             onToggle={() => toggle(channel.setting)} />
         ))}
       </fieldset>
@@ -686,13 +710,13 @@ function CaptureSettings({ data, actOutcome, onChanged }: { data: LoopState; act
             disabled={pendingKey !== null}
             onClick={() => !capture.autoApprove && chooseAuto(true)}>Save automatically</button>
         </div>
-        {pendingKey === 'memory_auto_approve' && (
-          <WaitLine active working={pendingAuto === 'auto' ? 'Saving facts as they are found…' : 'Saving when facts are reviewed…'}
-            slow={pendingAuto === 'auto'
-              ? 'Still saving facts as they are found… This is taking longer than usual. You can leave this page.'
-              : 'Still saving this setting… This is taking longer than usual. You can leave this page.'}
-            className="ml-feedback-phase" />
-        )}
+        <WaitLine active={pendingKey === 'memory_auto_approve'}
+          working={pendingAuto === 'auto' ? 'Saving facts as they are found…' : 'Saving when facts are reviewed…'}
+          slow={pendingAuto === 'auto'
+            ? 'Still saving facts as they are found… This is taking longer than usual. You can leave this page.'
+            : 'Still saving this setting… This is taking longer than usual. You can leave this page.'}
+          className="ml-feedback-phase"
+          failed={error?.key === 'memory_auto_approve' ? error.message : false} />
       </fieldset>
       <p className="ml-note">{data.extractor.detail}</p>
       {data.lastCapture?.cause && (
@@ -756,7 +780,7 @@ function AddFact({ actOutcome, onChanged }: { actOutcome: ActOutcome; onChanged:
           onChange={(e) => { setText(e.target.value); setEmpty(false); setError(null); }} />
         {empty && <p className="ml-field-error" id="ml-add-error">Type the fact first, in one sentence.</p>}
         <WaitButton className="ml-btn ml-btn-primary" type="submit" active={saving}
-          idle="Save fact" working="Saving..." />
+          idle="Save fact" working="Saving..." failed={error ?? false} />
         {error && (
           <p className="ml-feedback-error" role="alert">
             {error}
@@ -767,7 +791,7 @@ function AddFact({ actOutcome, onChanged }: { actOutcome: ActOutcome; onChanged:
         {saving && (
           <WaitLine active working="Saving your fact…"
             slow="Still saving your fact… This is taking longer than usual. You can leave this page."
-            className="ml-feedback-phase" />
+            className="ml-feedback-phase" failed={error ?? false} />
         )}
       </form>
       <p className="ml-note">Saved as typed. If it states a new value for something already known, the older fact is marked replaced.</p>
@@ -809,6 +833,13 @@ function Knowledge({ data, tab, onTab, filter, onFilter, onRemove, onKeep, onRef
   const [reflectError, setReflectError] = useState<string | null>(null);
   const [reflectResult, setReflectResult] = useState<string | null>(null);
   const reflectPhase = useWaitPhase(reflectActive);
+  useFaceWait('memory-reflect-line', {
+    active: reflectPhase !== 'idle',
+    delayMs: 0,
+    label: 'Asking your AI for observations…',
+    mood: 'thinking',
+    failed: reflectError ?? false,
+  });
   /** Run one reflection on the AI; the result or its cause is said in place. */
   const askAi = async () => {
     if (reflectActive) return;
@@ -888,9 +919,9 @@ function Knowledge({ data, tab, onTab, filter, onFilter, onRemove, onKeep, onRef
             Each entity with two or more facts gets one short observation, rewritten whenever those facts change. Reflected ones come from the AI and stay until you remove them.
           </p>
           <WaitButton className="ml-btn" active={reflectActive} disabled={data.extractor.mode !== 'model'}
-            idle="Ask your AI for observations" working="Asking your AI..."
+            idle="Ask your AI for observations" working="Asking your AI..." mood="thinking"
             title={data.extractor.mode !== 'model' ? 'Needs a working AI connection' : undefined}
-            onClick={() => void askAi()} />
+            onClick={() => void askAi()} failed={reflectError ?? false} />
         </div>
         {reflectError && (
           <p className="ml-feedback-error" role="alert">
@@ -981,7 +1012,7 @@ function RowActions({ onRemove, removeText, onEdit }: {
       <div className="ml-row-buttons">
         {onEdit && <button type="button" className="ml-btn" onClick={onEdit}>Edit</button>}
         <WaitButton className="ml-btn ml-btn-remove" active={active} idle={removeText}
-          working="Checking..." onClick={() => void forget()} />
+          working="Checking..." mood="reading" onClick={() => void forget()} failed={error ?? false} />
       </div>
       {error && (
         <p className="ml-feedback-error" role="alert">
@@ -1081,7 +1112,7 @@ function FactItem({ fact, factsById, onRemove, onKeep, onEntity, onEdit }: {
           <p className="ml-flag">
             Recall skips this one: {newer ? <>“{newer.text}” replaced it</> : 'a newer value replaced it'}.
             <WaitButton className="ml-text-btn" active={keeping} idle="Keep both" working="Keeping both..."
-              onClick={() => void keep()} />
+              onClick={() => void keep()} failed={keepError ?? false} />
           </p>
         )}
         {keepResult && <p className="ml-feedback-result" role="status">{keepResult}</p>}
@@ -1100,12 +1131,12 @@ function FactItem({ fact, factsById, onRemove, onKeep, onEntity, onEdit }: {
           <div className="ml-row-buttons">
             <button type="button" className="ml-btn" disabled={saving} onClick={cancel}>Cancel</button>
             <WaitButton className="ml-btn ml-btn-primary" active={saving} disabled={!text.trim()}
-              idle="Save" working="Saving..." onClick={() => void save()} />
+              idle="Save" working="Saving..." onClick={() => void save()} failed={error ?? false} />
           </div>
           {saving && (
             <WaitLine active working="Saving your edit…"
               slow="Still saving your edit… This is taking longer than usual. You can leave this page."
-              className="ml-feedback-phase" />
+              className="ml-feedback-phase" failed={error ?? false} />
           )}
         </div>
       ) : (
@@ -1239,7 +1270,7 @@ function RewriteList({ rows }: { rows: RemovalPlan['observationsUpdated'] }) {
  * The placeholder for a removal check that is taking over a second: the
  * dialog's own shape, one phase line, no blocked page beyond the scrim.
  */
-function RemovePreviewSkeleton() {
+function RemovePreviewSkeleton({ failed }: { failed: string | boolean }) {
   const phase = useWaitPhase(true);
   if (phase === 'idle') return null;
   return (
@@ -1252,9 +1283,9 @@ function RemovePreviewSkeleton() {
           <SkeletonLine />
           <SkeletonLine />
         </div>
-        <WaitLine active working="Checking what else changes…"
+        <WaitLine active working="Checking what else changes…" mood="reading"
           slow="Still checking… This is taking longer than usual. You can leave this page."
-          className="ml-feedback-phase" />
+          className="ml-feedback-phase" failed={failed} />
       </div>
     </div>
   );
@@ -1326,7 +1357,7 @@ function RemoveDialog({ plan, onCancel, onConfirm }: { plan: RemovalPlan; onCanc
         {working && (
           <WaitLine active working={`Removing ${noun}…`}
             slow="Still removing… This is taking longer than usual. You can leave this page."
-            className="ml-feedback-phase" />
+            className="ml-feedback-phase" failed={error ?? false} />
         )}
         {error && (
           <p className="ml-feedback-error" role="alert">
@@ -1337,7 +1368,7 @@ function RemoveDialog({ plan, onCancel, onConfirm }: { plan: RemovalPlan; onCanc
         <div className="ml-actions ml-dialog-actions">
           <button type="button" className="ml-btn" ref={cancelRef} disabled={working} onClick={onCancel}>Cancel</button>
           <WaitButton className="ml-btn ml-btn-danger" active={working} idle={removeLabel(plan)}
-            working="Removing..." onClick={() => void confirm()} />
+            working="Removing..." onClick={() => void confirm()} failed={error ?? false} />
         </div>
       </div>
     </div>
@@ -1378,12 +1409,12 @@ function UndoBar({ undo, onUndo, onExpire }: { undo: Undo; onUndo: () => Promise
     <div className="ml-undo">
       <span role="status">{undo.summary}. You have {undo.windowS} seconds to undo.</span>
       <WaitButton className="ml-btn ml-btn-primary" active={active} idle="Undo" working="Undoing..."
-        onClick={() => void run()} />
+        onClick={() => void run()} failed={error ?? false} />
       <span className="ml-mono ml-undo-left" aria-hidden="true">{left}s</span>
       {active && (
         <WaitLine active working="Undoing the removal…"
           slow="Still undoing… This is taking longer than usual. You can leave this page."
-          className="ml-feedback-phase" />
+          className="ml-feedback-phase" failed={error ?? false} />
       )}
       {error && (
         <p className="ml-feedback-error" role="alert">
