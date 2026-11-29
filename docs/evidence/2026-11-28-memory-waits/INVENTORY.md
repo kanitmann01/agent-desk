@@ -70,7 +70,8 @@ the recall preview (`/memory/recall`), the junk sweep (`/memory/sweep`) and the
 embeddings backfill (`/memory/embeddings/backfill`). They are not island waits,
 so they are not in the tables above and are not claimed through the island's
 feedback primitives. They declare their waits with `data-wait`,
-`data-wait-label` and `data-busy`; ticket 030-4 (#444) is the one that turns a
-declared wait into a face activity on the server shell. On this branch that
-path is not merged yet, so this ticket's browser proof photographs the island
-waits and leaves those four to 030-4's own proof.
+`data-wait-label` and `data-busy`; ticket 030-4 (#444, merged into main before
+this branch's merge commit) turns a declared wait into a face activity on the
+server shell, and 030-4's own browser proof photographs that path. This ticket's
+browser proof therefore photographs the seven island waits above, not those
+four server forms.

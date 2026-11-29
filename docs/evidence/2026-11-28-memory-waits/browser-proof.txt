@@ -1,0 +1,114 @@
+taking render lock
+booting isolated desk
+launching browser
+opening authenticated desk
+seeding sample data and facts through the app's routes
+mock endpoint: 972-char prompt -> 60-char reply
+mock endpoint: 2440-char prompt -> 13-char reply
+mock endpoint: 1443-char prompt -> 575-char reply
+mock endpoint: 939-char prompt -> 60-char reply
+mock endpoint: 939-char prompt -> 60-char reply
+mock endpoint: 939-char prompt -> 60-char reply
+seeded: busy: model connection saved; busy: assistant turn saved; busy: agent run recorded; busy: 6 synthetic capability fixture(s) cached; no probe ran; busy: 3 memory fact(s) added; busy: mail watching the sample folder
+review card staged: card-Lyh7fJ2ImPM4
+opening /memory with its first read held
+first-read state: {"held": ["/api/memory/loop"], "spec": "[{\"url\":\"/api/memory/loop\",\"method\":\"GET\"}]", "scripted": null, "faces": 1, "face": {"mood": "reading", "title": "Nexuus Bot: Reading your memory\u2026"}}
+mock endpoint: 939-char prompt -> 60-char reply
+memory first read: reading, then idle
+capture setting: working, then idle
+mock endpoint: 939-char prompt -> 60-char reply
+add fact: working, then idle
+mock endpoint: 939-char prompt -> 60-char reply
+review approve: working, then idle
+mock endpoint: 2166-char prompt -> 60-char reply
+reflect: thinking, then idle
+removal check: reading, then idle
+opening /memory/graph with its first read held
+graph first read: reading, then idle
+{
+  "browser": "159.0.8154.6",
+  "viewport": {
+    "width": 1280,
+    "height": 900
+  },
+  "holds": "page-level fetch shim, requests never leave the browser while held",
+  "seeded": {
+    "sample_data": true,
+    "facts": 3,
+    "review_card": "card-Lyh7fJ2ImPM4"
+  },
+  "waits": [
+    {
+      "photograph": "memory-first-read.png",
+      "mood": "reading",
+      "title": "Nexuus Bot: Reading your memory\u2026",
+      "label_expected": "Reading your memory\u2026"
+    },
+    {
+      "photograph": "capture-setting.png",
+      "mood": "working",
+      "title": "Nexuus Bot: Saving Learn facts as you work\u2026",
+      "label_expected": "Saving Learn facts as you work\u2026"
+    },
+    {
+      "photograph": "add-fact.png",
+      "mood": "working",
+      "title": "Nexuus Bot: Saving your fact\u2026",
+      "label_expected": "Saving your fact\u2026"
+    },
+    {
+      "photograph": "review-approve.png",
+      "mood": "working",
+      "title": "Nexuus Bot: Saving this fact\u2026",
+      "label_expected": "Saving this fact\u2026"
+    },
+    {
+      "photograph": "reflect.png",
+      "mood": "thinking",
+      "title": "Nexuus Bot: Asking your AI for observations\u2026",
+      "label_expected": "Asking your AI for observations\u2026"
+    },
+    {
+      "photograph": "removal-check.png",
+      "mood": "reading",
+      "title": "Nexuus Bot: Checking what else changes\u2026",
+      "label_expected": "Checking what else changes\u2026"
+    },
+    {
+      "photograph": "graph-first-read.png",
+      "mood": "reading",
+      "title": "Nexuus Bot: Reading the graph\u2026",
+      "label_expected": "Reading the graph\u2026"
+    }
+  ],
+  "photographs": [
+    "memory-first-read.png",
+    "capture-setting.png",
+    "add-fact.png",
+    "review-approve.png",
+    "reflect.png",
+    "removal-check.png",
+    "graph-first-read.png"
+  ],
+  "external_requests": [],
+  "result": "PASS",
+  "base_head": "65a788910468e6f9646ead899c4b95f4b83537af",
+  "source_state": "working tree with ticket 030-5 changes",
+  "source_sha256": {
+    "frontend/src/memory/loop/MemoryLoop.tsx": "c046412b75d423d779858222d661c9d172fd266385bfd72c586bbcd943000e5b",
+    "frontend/src/memory/MemoryGraph.tsx": "52309e58f6ff797fc30ff3801dca147ed209dee2c4f4c614a84685e36bf5c526",
+    "frontend/src/memory/feedback.tsx": "810c5ffcd4ececef286200d3f16453ef08c4b1dfb63713ddf049c6d50ea0712e",
+    "frontend/src/face/useFaceWait.ts": "e228573addb906f22fe86cbba5c0a6bf2858024de155590a3a758e8a4b953729",
+    "src/nexuusbot/server/static/spa/assets/memory-loop.js": "046e6c6c570f107cebdf30755dd2687d3ff773b0c73df64f021bfbad4cc82269",
+    "src/nexuusbot/server/static/spa/assets/memory-graph.js": "451ba1df0d53c7193ed6a2ee883fe86f029f9d09da5394b22dbe8c8e628d90c6"
+  },
+  "isolation": {
+    "data_folder": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-memory-waits-odmx8bt_\\data",
+    "keychain": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-memory-waits-odmx8bt_\\keychain.json",
+    "model_base": "http://127.0.0.1:56010/v1",
+    "real_desk_read": false,
+    "real_keychain_read": false,
+    "real_model_key_read": false
+  }
+}
+BROWSER PROOF PASS

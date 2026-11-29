@@ -1,0 +1,29 @@
+# One fake-timer test per island wait (18 tests)
+# command: npx vitest run src/test/face-memory-waits.test.tsx --reporter=verbose
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mD:/20-projects/Personal Agents/.worktrees/030-5-memory-waits/frontend[39m
+
+ [32m✓[39m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mholds the Memory first read as reading, then returns to idle when it lands[32m 89[2mms[22m[39m
+ [32m✓[39m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mholds the graph first read as reading, then returns to idle when it lands[32m 18[2mms[22m[39m
+ [32m✓[39m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mholds a quiet graph refresh as reading and keeps a refusal blocked until retry succeeds[32m 66[2mms[22m[39m
+ [32m✓[39m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mholds a quiet Memory refresh as reading and keeps a refusal blocked until retry succeeds[32m 130[2mms[22m[39m
+ [32m✓[39m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mholds a model-backed reflection as thinking on both timelines, then done and idle[32m 123[2mms[22m[39m
+ [32m✓[39m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mholds a capture setting as working from the gate, then names it from one second[32m 34[2mms[22m[39m
+ [32m✓[39m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mholds an approval as working on both timelines, then done and idle[32m 79[2mms[22m[39m
+ [32m✓[39m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mholds the wait line activity from one second after the same single press[32m 47[2mms[22m[39m
+ [32m✓[39m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mholds a rejection as working on both timelines, then done and idle[32m 50[2mms[22m[39m
+ [32m✓[39m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mholds approve-all as working through both candidates, then done and idle[32m 65[2mms[22m[39m
+ [32m✓[39m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mholds a channel switch as working, then names it from one second[32m 50[2mms[22m[39m
+ [32m✓[39m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mholds the automatic-capture choice as working, then names it from one second[32m 57[2mms[22m[39m
+ [32m✓[39m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mkeeps a refused capture setting blocked until the retry succeeds[32m 72[2mms[22m[39m
+ [32m✓[39m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mholds a typed fact as working on both timelines, then done and idle[32m 72[2mms[22m[39m
+ [32m✓[39m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mholds a removal check as reading on both timelines, then done and idle[32m 126[2mms[22m[39m
+ [32m✓[39m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mholds a confirmed removal and its undo as working, each on both timelines[32m 205[2mms[22m[39m
+ [32m✓[39m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mholds Keep both as working, then done and idle[32m 71[2mms[22m[39m
+ [32m✓[39m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mholds a saved edit as working on both timelines, then done and idle[32m 161[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m18 passed[39m[22m[90m (18)[39m
+[2m   Start at [22m 02:26:28
+[2m   Duration [22m 4.40s[2m (transform 457ms, setup 262ms, collect 685ms, tests 1.52s, environment 1.24s, prepare 148ms)[22m
+

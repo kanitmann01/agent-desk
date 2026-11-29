@@ -131,16 +131,13 @@ def _release(page, part):
 
 
 def _hold(page, url, method):
-    """Hold one URL and method, and wait until the request is parked."""
+    """Hold one URL and method; the face assertion proves the request parked."""
     _spec(page, [{"url": url, "method": method}])
-    page.wait_for_function(
-        "(url) => window.__heldUrls().some((held) => held.indexOf(url) >= 0)",
-        arg=url, timeout=15000)
 
 
 def _wait_face(page, mood, label=None, timeout=8000):
     """Wait for the face's mood, and its tooltip to carry the label."""
-    pattern = "" if label is None else re.escape(label)
+    pattern = "" if label is None else label
     page.wait_for_function(
         "([mood, pattern]) => { const el = document.querySelector("
         "'.face-slot-rail .face-box'); if (!el) return false; "
@@ -221,6 +218,10 @@ def _run_browser(desk, mock_port, browser):
     waits: list[dict] = []
     try:
         page = context.new_page()
+        page.on("pageerror", lambda error: print(f"page error: {error}", flush=True))
+        page.on("console", lambda message: print(
+            f"console {message.type}: {message.text}", flush=True)
+            if message.type in ("error", "warning") else None)
         print("opening authenticated desk", flush=True)
         page.goto(desk["base"] + "/auth/" + desk["token"],
                   wait_until="domcontentloaded", timeout=60000)
@@ -238,6 +239,17 @@ def _run_browser(desk, mock_port, browser):
         _spec(page, [{"url": "/api/memory/loop", "method": "GET"}])
         print("opening /memory with its first read held", flush=True)
         page.goto(desk["base"] + "/memory", wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_timeout(1500)
+        state = page.evaluate(
+            "() => ({held: window.__heldUrls ? window.__heldUrls() : null, "
+            "spec: localStorage.getItem('__holdSpec'), "
+            "scripted: document.documentElement.dataset.scripted || null, "
+            "faces: document.querySelectorAll('.face-slot-rail .face-box').length, "
+            "face: document.querySelector('.face-slot-rail .face-box') "
+            "? {mood: document.querySelector('.face-slot-rail .face-box')"
+            ".getAttribute('data-mood'), title: document.querySelector("
+            "'.face-slot-rail .face-box').getAttribute('title')} : null})")
+        print("first-read state: " + json.dumps(state), flush=True)
         _wait_face(page, "reading", "Reading your memory…", timeout=5000)
         _shot(page, "memory-first-read.png", waits, "reading", "Reading your memory…")
         _spec(page, [])

@@ -1,0 +1,68 @@
+# The islands' own feedback, unchanged by 030-5
+# command: npx vitest run src/test/feedback-memory.test.tsx src/test/memory-loop.test.tsx src/test/memory-graph.test.tsx
+# The tests below hold the button's 100 ms gate and the line's one-second appearance.
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mD:/20-projects/Personal Agents/.worktrees/030-5-memory-waits/frontend[39m
+
+ [32m✓[39m src/test/memory-graph.test.tsx[2m > [22mMemoryGraph[2m > [22mdraws every node the endpoint sends and counts the pipeline[32m 87[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop[2m > [22mreads the loop and lays it out as capture, store, process and remove[32m 84[2mms[22m[39m
+ [32m✓[39m src/test/feedback-memory.test.tsx[2m > [22mloop feedback[2m > [22mshows the page skeleton only after a second, never a bare status line first[32m 86[2mms[22m[39m
+ [32m✓[39m src/test/memory-graph.test.tsx[2m > [22mMemoryGraph[2m > [22mselecting a fact shows how it was made and what it touches[32m 110[2mms[22m[39m
+ [32m✓[39m src/test/feedback-memory.test.tsx[2m > [22mloop feedback[2m > [22mkeeps the page when a poll fails and says it is the previous content[32m 30[2mms[22m[39m
+ [32m✓[39m src/test/feedback-memory.test.tsx[2m > [22mloop feedback[2m > [22mshows approve busy on its own button from 100 ms and a result in place[32m 51[2mms[22m[39m
+ [32m✓[39m src/test/feedback-memory.test.tsx[2m > [22mloop feedback[2m > [22mkeeps the dot and both labels in a busy button[32m 31[2mms[22m[39m
+ [32m✓[39m src/test/memory-graph.test.tsx[2m > [22mMemoryGraph[2m > [22mdims what is not in the selected lineage[32m 29[2mms[22m[39m
+ [32m✓[39m src/test/memory-graph.test.tsx[2m > [22mMemoryGraph[2m > [22mmoves with the arrow keys, selects with Enter and clears with Escape[32m 37[2mms[22m[39m
+ [32m✓[39m src/test/memory-graph.test.tsx[2m > [22mMemoryGraph[2m > [22mkeeps one tab stop in the picture[32m 13[2mms[22m[39m
+ [32m✓[39m src/test/memory-graph.test.tsx[2m > [22mMemoryGraph[2m > [22mbecomes a list on a narrow screen with provenance under the chosen row[32m 44[2mms[22m[39m
+ [32m✓[39m src/test/memory-graph.test.tsx[2m > [22mMemoryGraph[2m > [22mshows the designed empty state with the three ways in[32m 11[2mms[22m[39m
+ [32m✓[39m src/test/memory-graph.test.tsx[2m > [22mMemoryGraph[2m > [22mgives every fixed column and step label the full text as its title[32m 13[2mms[22m[39m
+ [32m✓[39m src/test/memory-graph.test.tsx[2m > [22mMemoryGraph[2m > [22mgives the empty ghost columns their full headings as titles[32m 10[2mms[22m[39m
+ [32m✓[39m src/test/memory-graph.test.tsx[2m > [22mMemoryGraph[2m > [22mmakes every pipeline count a keyboard stop with its full value as a title[32m 18[2mms[22m[39m
+ [32m✓[39m src/test/memory-graph.test.tsx[2m > [22mMemoryGraph[2m > [22msays so when the bank is locked[32m 6[2mms[22m[39m
+ [32m✓[39m src/test/memory-graph.test.tsx[2m > [22mgraph layout[2m > [22morders facts in time and keeps columns apart[32m 0[2mms[22m[39m
+ [32m✓[39m src/test/memory-graph.test.tsx[2m > [22mgraph layout[2m > [22mstacks taller two-line pills and keeps edges on their centres[32m 0[2mms[22m[39m
+ [32m✓[39m src/test/memory-graph.test.tsx[2m > [22mgraph layout[2m > [22msizes the entity column to its widest name, within bounds[32m 0[2mms[22m[39m
+ [32m✓[39m src/test/memory-graph.test.tsx[2m > [22mgraph layout[2m > [22mtraces a fact back to its writer and excerpt but not to its siblings[32m 0[2mms[22m[39m
+ [32m✓[39m src/test/memory-graph.test.tsx[2m > [22mgraph layout[2m > [22msteps up, down and across columns[32m 0[2mms[22m[39m
+ [32m✓[39m src/test/memory-graph.test.tsx[2m > [22mgraph layout[2m > [22mfits a label to its pill with an ellipsis[32m 0[2mms[22m[39m
+ [32m✓[39m src/test/feedback-memory.test.tsx[2m > [22mloop feedback[2m > [22mreports an approve-all partial result honestly[32m 34[2mms[22m[39m
+ [32m✓[39m src/test/feedback-memory.test.tsx[2m > [22mloop feedback[2m > [22mstops a double switch toggle and says a failed setting change in place[32m 24[2mms[22m[39m
+ [32m✓[39m src/test/feedback-memory.test.tsx[2m > [22mloop feedback[2m > [22mshows the observation placeholder after a second, then replaces it with the result[32m 55[2mms[22m[39m
+ [32m✓[39m src/test/feedback-memory.test.tsx[2m > [22mloop feedback[2m > [22mnames the slow wait after ten seconds and says the reader may leave[32m 57[2mms[22m[39m
+ [32m✓[39m src/test/feedback-memory.test.tsx[2m > [22mloop feedback[2m > [22mkeeps the typed edit and says a failed save in the row[32m 51[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop[2m > [22mapproves, rejects and edits a candidate through the inbox card routes[33m 426[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop[2m > [22mshows the excerpt a candidate came from[32m 25[2mms[22m[39m
+ [32m✓[39m src/test/feedback-memory.test.tsx[2m > [22mloop feedback[2m > [22mkeeps the removal dialog open and says a failed confirm in place[32m 90[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop[2m > [22mturns capture switches and each review segment through /settings/toggle[32m 132[2mms[22m[39m
+ [32m✓[39m src/test/feedback-memory.test.tsx[2m > [22mloop feedback[2m > [22mdisables Undo while it runs and says a failure in the bar[32m 246[2mms[22m[39m
+ [32m✓[39m src/test/feedback-memory.test.tsx[2m > [22mgraph feedback[2m > [22mshows the graph skeleton only after a second[32m 44[2mms[22m[39m
+ [32m✓[39m src/test/feedback-memory.test.tsx[2m > [22mgraph feedback[2m > [22mkeeps the picture when a refresh fails and says it is the previous picture[32m 39[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop[2m > [22mswitches automatic capture back to review from the unselected segment[33m 1132[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop[2m > [22mswitches review to automatic capture from the unselected segment[33m 1156[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop[2m > [22mgives every truncated step and capture label its full text as a title[32m 14[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop[2m > [22mgreys the channel switches when capture is off[32m 13[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop[2m > [22mswitches tabs with the arrow keys and filters rows[32m 116[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop[2m > [22mpreviews a removal, removes on confirm, then offers undo[32m 132[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop[2m > [22mcloses the removal preview on Escape without writing[32m 61[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop[2m > [22mkeeps a replaced fact on request[32m 60[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop[2m > [22madds a typed fact, and says what to do when the box is empty[33m 310[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop[2m > [22mkeeps Tab inside the removal preview[32m 104[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop[2m > [22msays what went wrong when the state cannot be read[32m 5[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop, what the page promises about each fact[2m > [22mlists each fact with where it came from and a Forget of its own[32m 19[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop, what the page promises about each fact[2m > [22medits a stored fact through the edit route[32m 272[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop, what the page promises about each fact[2m > [22mcancels an edit without writing[32m 217[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop, what the page promises about each fact[2m > [22mleaves the page title to the server page above it[32m 17[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop, what the page promises about each fact[2m > [22mdraws no graph: it is a maintenance tool, behind the disclosure the server renders[32m 15[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop, the new pieces[2m > [22mshows each rewritten observation as it reads now and after the removal[32m 51[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop, the new pieces[2m > [22mstops each stored list at eight rows with a Show all button[32m 118[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryLoop, the new pieces[2m > [22mgives the workbook channel its own switch under Read from[32m 45[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mremovedSummary[2m > [22mnames what went and what else changed[32m 0[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryGraph inside the page[2m > [22mdrops its own header without chrome and hands removals to the page[32m 85[2mms[22m[39m
+ [32m✓[39m src/test/memory-loop.test.tsx[2m > [22mMemoryGraph inside the page[2m > [22mselects the node the page asks it to focus[32m 13[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m3 passed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[32m56 passed[39m[22m[90m (56)[39m
+[2m   Start at [22m 02:26:14
+[2m   Duration [22m 6.01s[2m (transform 216ms, setup 438ms, collect 872ms, tests 5.84s, environment 1.86s, prepare 325ms)[22m
+
