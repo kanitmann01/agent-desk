@@ -143,15 +143,17 @@ def test_an_unapproved_compact_identifier_fails_the_guard():
 
 
 def test_an_old_display_form_on_a_temporary_surface_stays_tolerated():
-    """Rail.tsx carries the old wordmark today and only its ticket clears it."""
+    """The app's navigation source carries no old wordmark; only a contract
+    entry would tolerate one (030-2 moved the rail from Rail.tsx into the
+    shell, and ticket 03 had already cleared the SPA family)."""
     contract = g.load_contract()
-    rail = Path("frontend/src/dashboard/Rail.tsx")
+    rail = Path("frontend/src/shell/Shell.tsx")
     for number, line in g.file_lines(rail, None):
         for span in g.occurrences(line):
             assert g.allowlist_hit(rail, line, span,
                                    contract.allowlist) or g.temporary_hits(
                 rail, line, span, contract.temporary), (
-                f"Rail.tsx:{number} is no longer tolerated by any entry; "
+                f"Shell.tsx:{number} is no longer tolerated by any entry; "
                 "ticket 03 should have renamed it"
             )
 

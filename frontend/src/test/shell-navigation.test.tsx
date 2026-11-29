@@ -1,0 +1,238 @@
+// The shell ticket's navigation suite: one navigation definition, one
+// current-page rule, and the shell that renders both. The definition is
+// the data file; the tests hold the shell equal to it and hold the
+// definition equal to the eight entries of today's rail. The Plugins
+// route's Inbox count comes from the dashboard payload, not a constant.
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { isCurrentPath, RAIL_ENTRIES } from '../shell/navigation';
+import Shell from '../shell/Shell';
+import MarketplaceApp from '../marketplace/MarketplaceApp';
+import { catalog } from './marketplace-fixtures';
+import { THEME_KEY } from '../theme/theme';
+import type { DashboardData } from '../types';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  localStorage.removeItem('agentdesk.railCollapsed');
+  localStorage.removeItem(THEME_KEY);
+});
+
+// Today's rail, held as literals: the eight entries in order with the
+// labels and the single-letter collapsed marks they carry now. A change
+// to the definition must change this list deliberately, in the same
+// commit that changes the server-rendered fallback.
+const TODAY = [
+  { href: '/', label: 'Dashboard', mark: 'D' },
+  { href: '/inbox', label: 'Inbox', mark: 'I' },
+  { href: '/assistant', label: 'Assistant', mark: 'A' },
+  { href: '/agents', label: 'Agents', mark: 'A' },
+  { href: '/memory', label: 'Memory', mark: 'M' },
+  { href: '/mail', label: 'Mail', mark: 'M' },
+  { href: '/marketplace', label: 'Plugins', mark: 'P' },
+  { href: '/settings', label: 'Settings', mark: 'S' },
+];
+
+describe('the navigation definition', () => {
+  it('holds exactly the eight entries of today\'s rail, in order', () => {
+    expect(RAIL_ENTRIES).toHaveLength(8);
+    expect([...RAIL_ENTRIES]).toEqual(TODAY);
+  });
+
+  it('is the only list the shell draws: the rendered rail equals the definition', () => {
+    render(<Shell inboxWaiting={2} />);
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    const links = within(nav).getAllByRole('link');
+    expect(links).toHaveLength(TODAY.length);
+    links.forEach((link, index) => {
+      expect(link).toHaveAttribute('href', TODAY[index].href);
+      expect(link.querySelector('.sh-rail-label')).toHaveTextContent(TODAY[index].label);
+      expect(link.querySelector('.sh-rail-mark')).toHaveTextContent(TODAY[index].mark);
+    });
+  });
+});
+
+describe('the current-page rule', () => {
+  it('marks the root as Dashboard and nothing else', () => {
+    render(<Shell inboxWaiting={0} active="/" />);
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
+    for (const other of ['Inbox', 'Assistant', 'Agents', 'Memory', 'Mail', 'Plugins', 'Settings']) {
+      expect(screen.getByRole('link', { name: other })).not.toHaveAttribute('aria-current');
+    }
+  });
+
+  it('marks an exact server-page path as that entry', () => {
+    render(<Shell inboxWaiting={0} active="/memory" />);
+    expect(screen.getByRole('link', { name: 'Memory' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('marks a nested path as its parent entry, so a deep link into Plugins marks Plugins', () => {
+    render(<Shell inboxWaiting={0} active="/marketplace/plugin/excel-report/manage" />);
+    expect(screen.getByRole('link', { name: 'Plugins' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('is one rule for every entry, not a marketplace special case', () => {
+    expect(isCurrentPath('/', '/')).toBe(true);
+    expect(isCurrentPath('/', '/inbox')).toBe(false);
+    expect(isCurrentPath('/inbox', '/inbox')).toBe(true);
+    expect(isCurrentPath('/memory', '/memory/graph')).toBe(true);
+    expect(isCurrentPath('/memory', '/memorabilia')).toBe(false);
+    expect(isCurrentPath('/marketplace', '/marketplace')).toBe(true);
+    expect(isCurrentPath('/marketplace', '/marketplace/pack/none')).toBe(true);
+    // A lookalike prefix is not the entry: the address must own the path
+    // up to a boundary, not merely share its first characters.
+    expect(isCurrentPath('/mail', '/mailbox')).toBe(false);
+  });
+
+  it('names the phone bar section after the marked entry', () => {
+    render(<Shell inboxWaiting={0} active="/marketplace/installed" />);
+    expect(document.querySelector('.sh-phone-current')).toHaveTextContent('Plugins');
+  });
+});
+
+describe('the shell chrome', () => {
+  it('holds the face slot first in the brand row and keeps no face in the phone bar', () => {
+    render(<Shell inboxWaiting={0} />);
+    const brand = document.querySelector('.sh-rail .sh-brand') as HTMLElement;
+    expect(brand).not.toBeNull();
+    const slot = brand.querySelector('[data-face-slot="rail"]') as HTMLElement;
+    const wordmark = brand.querySelector('.sh-brand-name') as HTMLElement;
+    expect(slot).not.toBeNull();
+    expect(wordmark).toHaveTextContent('Nexuus Bot');
+    expect(brand.firstElementChild).toBe(slot);
+    const phoneBar = document.querySelector('.sh-rail .sh-phone-bar') as HTMLElement;
+    expect(phoneBar).not.toBeNull();
+    expect(phoneBar.querySelector('[data-face-slot]')).toBeNull();
+    expect(phoneBar.querySelector('.face-box')).toBeNull();
+  });
+
+  it('keeps the collapse state under the existing storage key', async () => {
+    const user = userEvent.setup();
+    render(
+      <div className="app">
+        <Shell inboxWaiting={0} />
+      </div>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Collapse navigation' }));
+    expect(document.querySelector('.app')).toHaveClass('rail-collapsed');
+    expect(localStorage.getItem('agentdesk.railCollapsed')).toBe('1');
+    await user.click(screen.getByRole('button', { name: 'Expand navigation' }));
+    expect(localStorage.getItem('agentdesk.railCollapsed')).toBe('0');
+  });
+
+  it('writes the stored theme the theme boot script reads, from the rail', async () => {
+    const user = userEvent.setup();
+    render(<Shell inboxWaiting={0} />);
+    await user.click(screen.getByRole('radio', { name: 'Coforge theme' }));
+    expect(localStorage.getItem(THEME_KEY)).toBe('coforge');
+    expect(document.documentElement.dataset.theme).toBe('coforge');
+  });
+});
+
+describe('the Inbox count on the Plugins pages', () => {
+  const PAYLOAD: DashboardData = {
+    version: '0.0.0-test',
+    flags: { excelEnabled: false, calendarEnabled: false, endpointEnabled: false },
+    sources: { connected: 0, total: 0, items: [] },
+    sales: { enabled: false, mode: 'unconfigured', status: null },
+    commitments: { enabled: false, mode: 'unavailable', status: null },
+    research: { enabled: false, lastAnsweredTs: null },
+    inbox: { waiting: 3 },
+    skills: [],
+    layout: { cards: [] },
+    plugins: { cards: [] },
+  };
+
+  /** The Plugins pages fetch their catalog; the shell fetches the dashboard payload. */
+  function routeFetch(url: RequestInfo | URL): Response {
+    if (String(url) === '/api/dashboard') return Response.json(PAYLOAD);
+    return Response.json(catalog());
+  }
+
+  it('polls the dashboard payload itself when no host passes a count', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) => routeFetch(url)));
+    render(<Shell active="/marketplace" />);
+    expect(await screen.findByText('3')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Inbox, 3 waiting' })).toBeInTheDocument();
+  });
+
+  it('shows the real waiting count on the Plugins page, replacing the fixed zero', async () => {
+    window.history.replaceState({}, '', '/marketplace');
+    vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) => routeFetch(url)));
+    render(<MarketplaceApp />);
+    await screen.findByRole('heading', { level: 1, name: 'Find plugins' });
+    expect(await screen.findByText('3')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Inbox, 3 waiting' })).toBeInTheDocument();
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('shows no count when the payload says nothing waits', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: RequestInfo | URL) =>
+        String(url) === '/api/dashboard'
+          ? Response.json({ ...PAYLOAD, inbox: { waiting: 0 } })
+          : Response.json(catalog()),
+      ),
+    );
+    render(<Shell active="/marketplace" />);
+    await screen.findByRole('link', { name: 'Inbox' });
+    expect(document.querySelector('.sh-rail .sh-count')).toBeNull();
+  });
+
+  it('keeps the count quiet when a poll fails, showing the last reading', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
+    render(<Shell active="/marketplace" />);
+    // The failed tick is not a user action: the rail shows no badge and raises nothing.
+    expect(screen.getByRole('link', { name: 'Inbox' })).toBeInTheDocument();
+    expect(document.querySelector('.sh-rail .sh-count')).toBeNull();
+  });
+});
+
+describe('the theme control from the rail on both routes', () => {
+  const DATA: DashboardData = {
+    version: '0.0.0-test',
+    flags: { excelEnabled: false, calendarEnabled: false, endpointEnabled: false },
+    sources: { connected: 0, total: 0, items: [] },
+    sales: { enabled: false, mode: 'unconfigured', status: null },
+    commitments: { enabled: false, mode: 'unavailable', status: null },
+    research: { enabled: false, lastAnsweredTs: null },
+    inbox: { waiting: 0 },
+    skills: [],
+    layout: { cards: [] },
+    plugins: { cards: [] },
+  };
+
+  it('works on the Dashboard route', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(DATA)));
+    const { default: App } = await import('../App');
+    render(<App />);
+    await screen.findByRole('navigation', { name: 'Main' });
+    await user.click(screen.getByRole('radio', { name: 'Momentuum blue theme' }));
+    expect(localStorage.getItem(THEME_KEY)).toBe('momentuum');
+    expect(document.documentElement.dataset.theme).toBe('momentuum');
+  });
+
+  it('works on the Plugins route', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({}, '', '/marketplace');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: RequestInfo | URL) =>
+        String(url) === '/api/dashboard'
+          ? Response.json(DATA)
+          : Response.json(catalog()),
+      ),
+    );
+    render(<MarketplaceApp />);
+    await screen.findByRole('navigation', { name: 'Main' });
+    await user.click(screen.getByRole('radio', { name: 'Coforge theme' }));
+    expect(localStorage.getItem(THEME_KEY)).toBe('coforge');
+    window.history.replaceState({}, '', '/');
+  });
+});
