@@ -70,10 +70,11 @@ export default function SalesCard({ sales, title, onRefetch, onExpired }: SalesC
   const [retestBusy, setRetestBusy] = useState(false);
   const heading = title ?? 'Sales, last 24 hours';
   // Nothing shows under 100 ms; the control that started the work carries
-  // its own continuous verb, and the card names the phase in one line.
-  const pickShown = useBusy(busy && busyKind === 'pick');
-  const connectShown = useBusy(busy && busyKind === 'connect');
-  const retestShown = useBusy(retestBusy);
+  // its own continuous verb, and the card names the phase in one line. The
+  // phase lines carry the face, so the gates and buttons stay quiet (spec 030).
+  const pickShown = useBusy(busy && busyKind === 'pick', 100, { quiet: true });
+  const connectShown = useBusy(busy && busyKind === 'connect', 100, { quiet: true });
+  const retestShown = useBusy(retestBusy, 100, { quiet: true });
   const connectPhase = busyKind === 'pick' ? 'Opening the file dialog' : 'Connecting the workbook';
 
   /** Connect the typed path, or say that the field is empty. */
@@ -147,7 +148,7 @@ export default function SalesCard({ sales, title, onRefetch, onExpired }: SalesC
         ]}
         foot="Read-only: the file is copied before parsing, never opened in place."
       >
-        {busy ? <PhaseLine active text={connectPhase} phaseKey={busyKind ?? ''} /> : null}
+        {busy ? <PhaseLine active text={connectPhase} phaseKey={busyKind ?? ''} mood="reading" failed={note} /> : null}
         <div className={busy ? 'w-body-stack region-busy' : 'w-body-stack'} aria-busy={busy ? 'true' : undefined}>
           <EmptyState
             icon={ICON_SHEET}
@@ -157,7 +158,7 @@ export default function SalesCard({ sales, title, onRefetch, onExpired }: SalesC
                 onClick={() => void pick()}
                 disabled={busy}
                 pending={pickShown}
-                pendingLabel="Opening..."
+                pendingLabel="Opening..." quiet
               >
                 Connect a workbook
               </Button>
@@ -184,7 +185,7 @@ export default function SalesCard({ sales, title, onRefetch, onExpired }: SalesC
                 onClick={manual}
                 disabled={busy}
                 pending={connectShown}
-                pendingLabel="Connecting..."
+                pendingLabel="Connecting..." quiet
               >
                 Connect
               </Button>
@@ -250,7 +251,7 @@ export default function SalesCard({ sales, title, onRefetch, onExpired }: SalesC
           onClick={retest}
           disabled={retestBusy}
           pending={retestShown}
-          pendingLabel="Re-testing..."
+          pendingLabel="Re-testing..." quiet
         >
           Re-test now
         </Button>
@@ -266,7 +267,7 @@ export default function SalesCard({ sales, title, onRefetch, onExpired }: SalesC
           onClick={retest}
           disabled={retestBusy}
           pending={retestShown}
-          pendingLabel="Re-testing..."
+          pendingLabel="Re-testing..." quiet
         >
           Re-test now
         </Button>
@@ -289,7 +290,7 @@ export default function SalesCard({ sales, title, onRefetch, onExpired }: SalesC
       ]}
       foot={`Watches ${fileNameOf(status.path)}, hourly, read-only. The file is copied before parsing, never opened in place.`}
     >
-      {retestBusy ? <PhaseLine active text="Re-testing the workbook" /> : null}
+      {retestBusy ? <PhaseLine active text="Re-testing the workbook" mood="reading" failed={note} /> : null}
       <div className={retestBusy ? 'w-body-stack region-busy' : 'w-body-stack'} aria-busy={retestBusy ? 'true' : undefined}>
         {body}
       </div>

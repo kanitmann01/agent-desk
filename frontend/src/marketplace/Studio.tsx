@@ -140,7 +140,10 @@ export function StudioPage() {
   const [installedNote, setInstalledNote] = useState('');
   const [loadingFrom, setLoadingFrom] = useState(false);
   const [loadingFromName, setLoadingFromName] = useState('');
-  const loadingFromShown = useBusy(loadingFrom);
+  const [loadFromError, setLoadFromError] = useState('');
+  // The copy-from wait's own status line is its only indicator, so this
+  // gate carries the face itself; a failed copy holds blocked with the text.
+  const loadingFromShown = useBusy(loadingFrom, 100, { failed: loadFromError });
   const [validation, setValidation] = useState<Verdict | null>(null);
   const [validating, setValidating] = useState(false);
   const [validationError, setValidationError] = useState('');
@@ -190,6 +193,7 @@ export function StudioPage() {
     setLoadingFromName(source?.name ?? 'the chosen plugin');
     setLoadingFrom(true);
     setInstalledNote('');
+    setLoadFromError('');
     try {
       const data = await getMarket<{ plugin: { id: string; name: string; summary: string; category: string; tags: string[]; icon: string; license: string; version: string } }>(
         `/api/marketplace/plugin/${encodeURIComponent(id)}`);
@@ -205,6 +209,7 @@ export function StudioPage() {
       });
       setInstalledNote('Descriptive fields copied. Permissions start empty; add only what the plugin needs.');
     } catch (err) {
+      setLoadFromError(marketErrorText(err));
       setInstalledNote(marketErrorText(err));
     } finally {
       setLoadingFrom(false);

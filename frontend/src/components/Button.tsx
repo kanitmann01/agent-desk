@@ -1,7 +1,10 @@
 // Buttons on the system: one solid-green primary per surface, the
 // quiet white secondary. The element is the control itself (no
 // wrapper), so form semantics, the hit area and focus stay with it.
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+// Spec 030: a wait the button shows past the 100 ms gate holds one claim
+// on the face store, labelled with the pending verb.
+import { useId, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useFaceWait, type FaceWaitOptions } from '../face/useFaceWait';
 
 type Tone = 'primary' | 'secondary';
 
@@ -16,6 +19,11 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'> & 
   pending?: boolean;
   // The continuous verb while pending; defaults to the normal label.
   pendingLabel?: string;
+  // How the wait looks on the face and how it ends (spec 030): mood,
+  // failed and quiet, as on the other busy primitives.
+  mood?: FaceWaitOptions['mood'];
+  failed?: FaceWaitOptions['failed'];
+  quiet?: FaceWaitOptions['quiet'];
 };
 
 /**
@@ -25,7 +33,9 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'> & 
  * `href` renders an anchor styled as the button; every other prop goes to
  * the button element, so form and ARIA semantics stay with the caller.
  * `pending` applies to the button element: a link navigates, it does not
- * work, so it has no pending state.
+ * work, so it has no pending state. A pending wait drives the face with the
+ * pending verb as its label, unless `quiet` hands the story to another
+ * primitive of the same wait.
  */
 export default function Button({
   children,
@@ -35,9 +45,15 @@ export default function Button({
   disabled,
   pending = false,
   pendingLabel,
+  mood,
+  failed,
+  quiet,
   ...rest
 }: ButtonProps) {
   const cls = `btn btn-${tone}${className ? ` ${className}` : ''}`;
+  const id = useId();
+  const waitLabel = pendingLabel ?? (typeof children === 'string' ? children : undefined);
+  useFaceWait(id, { active: pending, label: waitLabel, mood, failed, quiet });
   if (href !== undefined) {
     return <a className={cls} href={href}>{children}</a>;
   }

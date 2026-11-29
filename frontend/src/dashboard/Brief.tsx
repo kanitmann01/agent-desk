@@ -249,8 +249,9 @@ export default function Brief({
   const [dismissing, setDismissing] = useState<string | null>(null);
   const [dismissError, setDismissError] = useState<{ cardId: string; text: string } | null>(null);
   // The row that started the dismiss shows it after 100 ms; every other
-  // row refuses a second press until it settles.
-  const dismissShown = useBusy(dismissing !== null);
+  // row refuses a second press until it settles. The button itself carries
+  // the face (its failure holds blocked), so the gate stays quiet (spec 030).
+  const dismissShown = useBusy(dismissing !== null, 100, { quiet: true });
   /** Dismiss one recommendation, then refresh the dashboard it was on. */
   async function dismissRecommendation(cardId: string) {
     setDismissing(cardId);
@@ -283,6 +284,7 @@ export default function Brief({
           tone="secondary"
           className="btn-sm"
           disabled={dismissing !== null}
+          failed={dismissError && dismissError.cardId === row.cardId ? dismissError.text : false}
           pending={dismissShown && dismissing === row.cardId}
           pendingLabel="Dismissing..."
           onClick={() => void dismissRecommendation(row.cardId)}
