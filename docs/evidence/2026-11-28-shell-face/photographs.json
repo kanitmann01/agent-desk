@@ -1,0 +1,2160 @@
+{
+  "tool": "shell-face-evidence",
+  "version": 1,
+  "head": "aedafa8c0cf9ae23e415699a88073041724e54fd",
+  "viewport": {
+    "width": 1280,
+    "height": 1000
+  },
+  "themes": [
+    "unkey",
+    "coforge",
+    "momentuum"
+  ],
+  "moods": [
+    "idle",
+    "listening",
+    "thinking",
+    "reading",
+    "working",
+    "waiting",
+    "blocked",
+    "done"
+  ],
+  "mock_delay_ms": 6000,
+  "motion": "reduce",
+  "photographs": [
+    {
+      "theme": "unkey",
+      "surface": "rail",
+      "mood": "idle",
+      "slot": "rail",
+      "title": "Nexuus Bot",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0px) rotate(0deg) scale(1, 0.96)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, 0px) rotate(0deg) scale(1, 0.96)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "idle"
+      },
+      "name": "agents at rest",
+      "file": "photos/rail/unkey/idle-face.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "server",
+      "mood": "idle",
+      "slot": "rail",
+      "title": "Nexuus Bot",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0px) rotate(0deg) scale(1, 0.96)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, 0px) rotate(0deg) scale(1, 0.96)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "idle"
+      },
+      "name": "agents at rest",
+      "file": "photos/server/unkey/idle-page.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "rail",
+      "mood": "listening",
+      "slot": "rail",
+      "title": "Nexuus Bot: Listening",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1.02, 1.02) rotate(4deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(2.2px, -1px) rotate(0deg) scale(1.22, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(2.2px, -1px) rotate(0deg) scale(1.22, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "listening"
+      },
+      "name": "brief focused",
+      "file": "photos/rail/unkey/listening-face.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "server",
+      "mood": "listening",
+      "slot": "rail",
+      "title": "Nexuus Bot: Listening",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1.02, 1.02) rotate(4deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(2.2px, -1px) rotate(0deg) scale(1.22, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(2.2px, -1px) rotate(0deg) scale(1.22, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "listening"
+      },
+      "name": "brief focused",
+      "file": "photos/server/unkey/listening-page.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "rail",
+      "mood": "idle",
+      "slot": "rail",
+      "title": "Nexuus Bot",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0px) rotate(0deg) scale(1, 0.96)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, 0px) rotate(0deg) scale(1, 0.96)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "idle"
+      },
+      "name": "agents at rest",
+      "file": "photos/rail/coforge/idle-face.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "server",
+      "mood": "idle",
+      "slot": "rail",
+      "title": "Nexuus Bot",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0px) rotate(0deg) scale(1, 0.96)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, 0px) rotate(0deg) scale(1, 0.96)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "idle"
+      },
+      "name": "agents at rest",
+      "file": "photos/server/coforge/idle-page.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "rail",
+      "mood": "listening",
+      "slot": "rail",
+      "title": "Nexuus Bot: Listening",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1.02, 1.02) rotate(4deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(2.2px, -1px) rotate(0deg) scale(1.22, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(2.2px, -1px) rotate(0deg) scale(1.22, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "listening"
+      },
+      "name": "brief focused",
+      "file": "photos/rail/coforge/listening-face.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "server",
+      "mood": "listening",
+      "slot": "rail",
+      "title": "Nexuus Bot: Listening",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1.02, 1.02) rotate(4deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(2.2px, -1px) rotate(0deg) scale(1.22, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(2.2px, -1px) rotate(0deg) scale(1.22, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "listening"
+      },
+      "name": "brief focused",
+      "file": "photos/server/coforge/listening-page.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "rail",
+      "mood": "idle",
+      "slot": "rail",
+      "title": "Nexuus Bot",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0px) rotate(0deg) scale(1, 0.96)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, 0px) rotate(0deg) scale(1, 0.96)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "idle"
+      },
+      "name": "agents at rest",
+      "file": "photos/rail/momentuum/idle-face.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "server",
+      "mood": "idle",
+      "slot": "rail",
+      "title": "Nexuus Bot",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0px) rotate(0deg) scale(1, 0.96)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, 0px) rotate(0deg) scale(1, 0.96)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "idle"
+      },
+      "name": "agents at rest",
+      "file": "photos/server/momentuum/idle-page.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "rail",
+      "mood": "listening",
+      "slot": "rail",
+      "title": "Nexuus Bot: Listening",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1.02, 1.02) rotate(4deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(2.2px, -1px) rotate(0deg) scale(1.22, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(2.2px, -1px) rotate(0deg) scale(1.22, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "listening"
+      },
+      "name": "brief focused",
+      "file": "photos/rail/momentuum/listening-face.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "server",
+      "mood": "listening",
+      "slot": "rail",
+      "title": "Nexuus Bot: Listening",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1.02, 1.02) rotate(4deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(2.2px, -1px) rotate(0deg) scale(1.22, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(2.2px, -1px) rotate(0deg) scale(1.22, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "listening"
+      },
+      "name": "brief focused",
+      "file": "photos/server/momentuum/listening-page.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "rail",
+      "mood": "waiting",
+      "slot": "rail",
+      "title": "Nexuus Bot: 6 waiting in Inbox",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, -2.8px) rotate(0deg) scale(1.1, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, -2.8px) rotate(0deg) scale(1.1, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "waiting"
+      },
+      "name": "inbox waiting",
+      "file": "photos/rail/unkey/waiting-face.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "server",
+      "mood": "waiting",
+      "slot": "rail",
+      "title": "Nexuus Bot: 6 waiting in Inbox",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, -2.8px) rotate(0deg) scale(1.1, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, -2.8px) rotate(0deg) scale(1.1, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "waiting"
+      },
+      "name": "inbox waiting",
+      "file": "photos/server/unkey/waiting-page.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "rail",
+      "mood": "thinking",
+      "slot": "rail",
+      "title": "Nexuus Bot: Asking your AI...",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1, 1) rotate(-6deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(-2.5px, -1px) rotate(-4deg) scale(1.05, 0.42)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(-2.5px, -4px) rotate(4deg) scale(1.08, 1.18)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "thinking"
+      },
+      "name": "memory reflection",
+      "file": "photos/rail/unkey/thinking-face.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "server",
+      "mood": "thinking",
+      "slot": "rail",
+      "title": "Nexuus Bot: Asking your AI...",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1, 1) rotate(-6deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(-2.5px, -1px) rotate(-4deg) scale(1.05, 0.42)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(-2.5px, -4px) rotate(4deg) scale(1.08, 1.18)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "thinking"
+      },
+      "name": "memory reflection",
+      "file": "photos/server/unkey/thinking-page.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "rail",
+      "mood": "reading",
+      "slot": "rail",
+      "title": "Nexuus Bot: Checking...",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(-2px, 0.2px) rotate(0deg) scale(1.12, 0.56)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(-2px, 0.2px) rotate(0deg) scale(1.12, 0.56)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "reading"
+      },
+      "name": "removal preview held",
+      "file": "photos/rail/unkey/reading-face.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "server",
+      "mood": "reading",
+      "slot": "rail",
+      "title": "Nexuus Bot: Checking...",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(-2px, 0.2px) rotate(0deg) scale(1.12, 0.56)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(-2px, 0.2px) rotate(0deg) scale(1.12, 0.56)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "reading"
+      },
+      "name": "removal preview held",
+      "file": "photos/server/unkey/reading-page.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "rail",
+      "mood": "working",
+      "slot": "rail",
+      "title": "Nexuus Bot: Running Worksheet brief...",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1.02, 0.98) rotate(0deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 1.2px) rotate(14deg) scale(1.08, 0.68)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, 1.2px) rotate(-14deg) scale(1.08, 0.68)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "working"
+      },
+      "name": "worksheet wait",
+      "file": "photos/rail/unkey/working-face.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "server",
+      "mood": "working",
+      "slot": "rail",
+      "title": "Nexuus Bot: Running Worksheet brief...",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1.02, 0.98) rotate(0deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 1.2px) rotate(14deg) scale(1.08, 0.68)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, 1.2px) rotate(-14deg) scale(1.08, 0.68)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "working"
+      },
+      "name": "worksheet wait",
+      "file": "photos/server/unkey/working-page.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "rail",
+      "mood": "done",
+      "slot": "rail",
+      "title": "Nexuus Bot: Ran Worksheet brief. Its receipt is at the top of the run history.",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, -0.6px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "right": {
+          "transform": "translate(0px, -0.6px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "mood": "done"
+      },
+      "name": "worksheet landed",
+      "file": "photos/rail/unkey/done-face.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "server",
+      "mood": "done",
+      "slot": "rail",
+      "title": "Nexuus Bot: Ran Worksheet brief. Its receipt is at the top of the run history.",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, -0.6px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "right": {
+          "transform": "translate(0px, -0.6px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "mood": "done"
+      },
+      "name": "worksheet landed",
+      "file": "photos/server/unkey/done-page.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "rail",
+      "mood": "blocked",
+      "slot": "rail",
+      "title": "Nexuus Bot: Ran Worksheet brief, but it came back degraded: Company endpoint calls are turned off in settings, so this surface is paused. Everything else keeps working. Its row is at the top of the run history.",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0.8px) rotate(-14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "right": {
+          "transform": "translate(0px, 0.8px) rotate(14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "mood": "blocked"
+      },
+      "name": "run refused",
+      "file": "photos/rail/unkey/blocked-face.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "server",
+      "mood": "blocked",
+      "slot": "rail",
+      "title": "Nexuus Bot: Ran Worksheet brief, but it came back degraded: Company endpoint calls are turned off in settings, so this surface is paused. Everything else keeps working. Its row is at the top of the run history.",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0.8px) rotate(-14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "right": {
+          "transform": "translate(0px, 0.8px) rotate(14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "mood": "blocked"
+      },
+      "name": "run refused",
+      "file": "photos/server/unkey/blocked-page.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "dialog-describe",
+      "mood": "listening",
+      "slot": "modal",
+      "title": "Nexuus Bot: Listening to your description",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1.02, 1.02) rotate(4deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(1.65px, -0.75px) rotate(0deg) scale(1.22, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(1.65px, -0.75px) rotate(0deg) scale(1.22, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "listening"
+      },
+      "name": "describe listening",
+      "file": "photos/dialog-describe/unkey/listening-page.png",
+      "face_file": "photos/dialog-describe/unkey/listening-face.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "dialog-describe",
+      "mood": "working",
+      "slot": "modal",
+      "title": "Nexuus Bot: Filling your choices in",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1.02, 0.98) rotate(0deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 1.5px) rotate(14deg) scale(1.08, 0.68)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, 1.5px) rotate(-14deg) scale(1.08, 0.68)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "working"
+      },
+      "name": "describe working",
+      "file": "photos/dialog-describe/unkey/working-page.png",
+      "face_file": "photos/dialog-describe/unkey/working-face.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "dialog-describe",
+      "mood": "done",
+      "slot": "modal",
+      "title": "Nexuus Bot: The choices are filled in",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, -0.45px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "right": {
+          "transform": "translate(0px, -0.45px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "mood": "done"
+      },
+      "name": "describe done",
+      "file": "photos/dialog-describe/unkey/done-page.png",
+      "face_file": "photos/dialog-describe/unkey/done-face.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "dialog-describe",
+      "mood": "blocked",
+      "slot": "modal",
+      "title": "Nexuus Bot: The fill did not run. Your questions are ready with nothing preselected.",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0.6px) rotate(-14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "right": {
+          "transform": "translate(0px, 0.6px) rotate(14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "mood": "blocked"
+      },
+      "name": "describe blocked",
+      "file": "photos/dialog-describe/unkey/blocked-page.png",
+      "face_file": "photos/dialog-describe/unkey/blocked-face.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "dialog-tracker",
+      "mood": "thinking",
+      "slot": "modal",
+      "title": "Nexuus Bot: Choosing the columns",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1, 1) rotate(-6deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(-1.875px, -0.75px) rotate(-4deg) scale(1.05, 0.42)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(-1.875px, -3px) rotate(4deg) scale(1.08, 1.18)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "thinking"
+      },
+      "name": "tracker thinking",
+      "file": "photos/dialog-tracker/unkey/thinking-page.png",
+      "face_file": "photos/dialog-tracker/unkey/thinking-face.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "dialog-tracker",
+      "mood": "done",
+      "slot": "modal",
+      "title": "Nexuus Bot: A proposal is ready",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, -0.45px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "right": {
+          "transform": "translate(0px, -0.45px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "mood": "done"
+      },
+      "name": "tracker done",
+      "file": "photos/dialog-tracker/unkey/done-page.png",
+      "face_file": "photos/dialog-tracker/unkey/done-face.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "dialog-tracker",
+      "mood": "blocked",
+      "slot": "modal",
+      "title": "Nexuus Bot: The dashboard could not reach its own server; nothing was suggested.",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0.6px) rotate(-14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "right": {
+          "transform": "translate(0px, 0.6px) rotate(14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "mood": "blocked"
+      },
+      "name": "tracker blocked",
+      "file": "photos/dialog-tracker/unkey/blocked-page.png",
+      "face_file": "photos/dialog-tracker/unkey/blocked-face.png"
+    },
+    {
+      "theme": "unkey",
+      "surface": "dialog-tracker",
+      "mood": "idle",
+      "slot": "modal",
+      "title": "Nexuus Bot",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0px) rotate(0deg) scale(1, 0.96)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, 0px) rotate(0deg) scale(1, 0.96)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "idle"
+      },
+      "name": "tracker idle",
+      "file": "photos/dialog-tracker/unkey/idle-page.png",
+      "face_file": "photos/dialog-tracker/unkey/idle-face.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "rail",
+      "mood": "waiting",
+      "slot": "rail",
+      "title": "Nexuus Bot: 7 waiting in Inbox",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, -2.8px) rotate(0deg) scale(1.1, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, -2.8px) rotate(0deg) scale(1.1, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "waiting"
+      },
+      "name": "inbox waiting",
+      "file": "photos/rail/coforge/waiting-face.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "server",
+      "mood": "waiting",
+      "slot": "rail",
+      "title": "Nexuus Bot: 7 waiting in Inbox",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, -2.8px) rotate(0deg) scale(1.1, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, -2.8px) rotate(0deg) scale(1.1, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "waiting"
+      },
+      "name": "inbox waiting",
+      "file": "photos/server/coforge/waiting-page.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "rail",
+      "mood": "thinking",
+      "slot": "rail",
+      "title": "Nexuus Bot: Asking your AI...",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1, 1) rotate(-6deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(-2.5px, -1px) rotate(-4deg) scale(1.05, 0.42)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(-2.5px, -4px) rotate(4deg) scale(1.08, 1.18)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "thinking"
+      },
+      "name": "memory reflection",
+      "file": "photos/rail/coforge/thinking-face.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "server",
+      "mood": "thinking",
+      "slot": "rail",
+      "title": "Nexuus Bot: Asking your AI...",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1, 1) rotate(-6deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(-2.5px, -1px) rotate(-4deg) scale(1.05, 0.42)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(-2.5px, -4px) rotate(4deg) scale(1.08, 1.18)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "thinking"
+      },
+      "name": "memory reflection",
+      "file": "photos/server/coforge/thinking-page.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "rail",
+      "mood": "reading",
+      "slot": "rail",
+      "title": "Nexuus Bot: Checking...",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(-2px, 0.2px) rotate(0deg) scale(1.12, 0.56)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(-2px, 0.2px) rotate(0deg) scale(1.12, 0.56)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "reading"
+      },
+      "name": "removal preview held",
+      "file": "photos/rail/coforge/reading-face.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "server",
+      "mood": "reading",
+      "slot": "rail",
+      "title": "Nexuus Bot: Checking...",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(-2px, 0.2px) rotate(0deg) scale(1.12, 0.56)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(-2px, 0.2px) rotate(0deg) scale(1.12, 0.56)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "reading"
+      },
+      "name": "removal preview held",
+      "file": "photos/server/coforge/reading-page.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "rail",
+      "mood": "working",
+      "slot": "rail",
+      "title": "Nexuus Bot: Running Worksheet brief...",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1.02, 0.98) rotate(0deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 1.2px) rotate(14deg) scale(1.08, 0.68)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, 1.2px) rotate(-14deg) scale(1.08, 0.68)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "working"
+      },
+      "name": "worksheet wait",
+      "file": "photos/rail/coforge/working-face.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "server",
+      "mood": "working",
+      "slot": "rail",
+      "title": "Nexuus Bot: Running Worksheet brief...",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1.02, 0.98) rotate(0deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 1.2px) rotate(14deg) scale(1.08, 0.68)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, 1.2px) rotate(-14deg) scale(1.08, 0.68)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "working"
+      },
+      "name": "worksheet wait",
+      "file": "photos/server/coforge/working-page.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "rail",
+      "mood": "done",
+      "slot": "rail",
+      "title": "Nexuus Bot: Ran Worksheet brief. Its receipt is at the top of the run history.",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, -0.6px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "right": {
+          "transform": "translate(0px, -0.6px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "mood": "done"
+      },
+      "name": "worksheet landed",
+      "file": "photos/rail/coforge/done-face.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "server",
+      "mood": "done",
+      "slot": "rail",
+      "title": "Nexuus Bot: Ran Worksheet brief. Its receipt is at the top of the run history.",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, -0.6px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "right": {
+          "transform": "translate(0px, -0.6px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "mood": "done"
+      },
+      "name": "worksheet landed",
+      "file": "photos/server/coforge/done-page.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "rail",
+      "mood": "blocked",
+      "slot": "rail",
+      "title": "Nexuus Bot: Ran Worksheet brief, but it came back degraded: Company endpoint calls are turned off in settings, so this surface is paused. Everything else keeps working. Its row is at the top of the run history.",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0.8px) rotate(-14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "right": {
+          "transform": "translate(0px, 0.8px) rotate(14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "mood": "blocked"
+      },
+      "name": "run refused",
+      "file": "photos/rail/coforge/blocked-face.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "server",
+      "mood": "blocked",
+      "slot": "rail",
+      "title": "Nexuus Bot: Ran Worksheet brief, but it came back degraded: Company endpoint calls are turned off in settings, so this surface is paused. Everything else keeps working. Its row is at the top of the run history.",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0.8px) rotate(-14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "right": {
+          "transform": "translate(0px, 0.8px) rotate(14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "mood": "blocked"
+      },
+      "name": "run refused",
+      "file": "photos/server/coforge/blocked-page.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "dialog-describe",
+      "mood": "listening",
+      "slot": "modal",
+      "title": "Nexuus Bot: Listening to your description",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1.02, 1.02) rotate(4deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(1.65px, -0.75px) rotate(0deg) scale(1.22, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(1.65px, -0.75px) rotate(0deg) scale(1.22, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "listening"
+      },
+      "name": "describe listening",
+      "file": "photos/dialog-describe/coforge/listening-page.png",
+      "face_file": "photos/dialog-describe/coforge/listening-face.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "dialog-describe",
+      "mood": "working",
+      "slot": "modal",
+      "title": "Nexuus Bot: Filling your choices in",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1.02, 0.98) rotate(0deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 1.5px) rotate(14deg) scale(1.08, 0.68)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, 1.5px) rotate(-14deg) scale(1.08, 0.68)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "working"
+      },
+      "name": "describe working",
+      "file": "photos/dialog-describe/coforge/working-page.png",
+      "face_file": "photos/dialog-describe/coforge/working-face.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "dialog-describe",
+      "mood": "done",
+      "slot": "modal",
+      "title": "Nexuus Bot: The choices are filled in",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, -0.45px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "right": {
+          "transform": "translate(0px, -0.45px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "mood": "done"
+      },
+      "name": "describe done",
+      "file": "photos/dialog-describe/coforge/done-page.png",
+      "face_file": "photos/dialog-describe/coforge/done-face.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "dialog-describe",
+      "mood": "blocked",
+      "slot": "modal",
+      "title": "Nexuus Bot: The fill did not run. Your questions are ready with nothing preselected.",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0.6px) rotate(-14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "right": {
+          "transform": "translate(0px, 0.6px) rotate(14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "mood": "blocked"
+      },
+      "name": "describe blocked",
+      "file": "photos/dialog-describe/coforge/blocked-page.png",
+      "face_file": "photos/dialog-describe/coforge/blocked-face.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "dialog-tracker",
+      "mood": "thinking",
+      "slot": "modal",
+      "title": "Nexuus Bot: Choosing the columns",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1, 1) rotate(-6deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(-1.875px, -0.75px) rotate(-4deg) scale(1.05, 0.42)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(-1.875px, -3px) rotate(4deg) scale(1.08, 1.18)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "thinking"
+      },
+      "name": "tracker thinking",
+      "file": "photos/dialog-tracker/coforge/thinking-page.png",
+      "face_file": "photos/dialog-tracker/coforge/thinking-face.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "dialog-tracker",
+      "mood": "done",
+      "slot": "modal",
+      "title": "Nexuus Bot: A proposal is ready",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, -0.45px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "right": {
+          "transform": "translate(0px, -0.45px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "mood": "done"
+      },
+      "name": "tracker done",
+      "file": "photos/dialog-tracker/coforge/done-page.png",
+      "face_file": "photos/dialog-tracker/coforge/done-face.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "dialog-tracker",
+      "mood": "blocked",
+      "slot": "modal",
+      "title": "Nexuus Bot: The dashboard could not reach its own server; nothing was suggested.",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0.6px) rotate(-14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "right": {
+          "transform": "translate(0px, 0.6px) rotate(14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "mood": "blocked"
+      },
+      "name": "tracker blocked",
+      "file": "photos/dialog-tracker/coforge/blocked-page.png",
+      "face_file": "photos/dialog-tracker/coforge/blocked-face.png"
+    },
+    {
+      "theme": "coforge",
+      "surface": "dialog-tracker",
+      "mood": "idle",
+      "slot": "modal",
+      "title": "Nexuus Bot",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0px) rotate(0deg) scale(1, 0.96)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, 0px) rotate(0deg) scale(1, 0.96)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "idle"
+      },
+      "name": "tracker idle",
+      "file": "photos/dialog-tracker/coforge/idle-page.png",
+      "face_file": "photos/dialog-tracker/coforge/idle-face.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "rail",
+      "mood": "waiting",
+      "slot": "rail",
+      "title": "Nexuus Bot: 7 waiting in Inbox",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, -2.8px) rotate(0deg) scale(1.1, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, -2.8px) rotate(0deg) scale(1.1, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "waiting"
+      },
+      "name": "inbox waiting",
+      "file": "photos/rail/momentuum/waiting-face.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "server",
+      "mood": "waiting",
+      "slot": "rail",
+      "title": "Nexuus Bot: 7 waiting in Inbox",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, -2.8px) rotate(0deg) scale(1.1, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, -2.8px) rotate(0deg) scale(1.1, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "waiting"
+      },
+      "name": "inbox waiting",
+      "file": "photos/server/momentuum/waiting-page.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "rail",
+      "mood": "thinking",
+      "slot": "rail",
+      "title": "Nexuus Bot: Asking your AI...",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1, 1) rotate(-6deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(-2.5px, -1px) rotate(-4deg) scale(1.05, 0.42)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(-2.5px, -4px) rotate(4deg) scale(1.08, 1.18)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "thinking"
+      },
+      "name": "memory reflection",
+      "file": "photos/rail/momentuum/thinking-face.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "server",
+      "mood": "thinking",
+      "slot": "rail",
+      "title": "Nexuus Bot: Asking your AI...",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1, 1) rotate(-6deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(-2.5px, -1px) rotate(-4deg) scale(1.05, 0.42)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(-2.5px, -4px) rotate(4deg) scale(1.08, 1.18)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "thinking"
+      },
+      "name": "memory reflection",
+      "file": "photos/server/momentuum/thinking-page.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "rail",
+      "mood": "reading",
+      "slot": "rail",
+      "title": "Nexuus Bot: Checking...",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(-2px, 0.2px) rotate(0deg) scale(1.12, 0.56)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(-2px, 0.2px) rotate(0deg) scale(1.12, 0.56)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "reading"
+      },
+      "name": "removal preview held",
+      "file": "photos/rail/momentuum/reading-face.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "server",
+      "mood": "reading",
+      "slot": "rail",
+      "title": "Nexuus Bot: Checking...",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(-2px, 0.2px) rotate(0deg) scale(1.12, 0.56)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(-2px, 0.2px) rotate(0deg) scale(1.12, 0.56)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "reading"
+      },
+      "name": "removal preview held",
+      "file": "photos/server/momentuum/reading-page.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "rail",
+      "mood": "working",
+      "slot": "rail",
+      "title": "Nexuus Bot: Running Worksheet brief...",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1.02, 0.98) rotate(0deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 1.2px) rotate(14deg) scale(1.08, 0.68)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, 1.2px) rotate(-14deg) scale(1.08, 0.68)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "working"
+      },
+      "name": "worksheet wait",
+      "file": "photos/rail/momentuum/working-face.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "server",
+      "mood": "working",
+      "slot": "rail",
+      "title": "Nexuus Bot: Running Worksheet brief...",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1.02, 0.98) rotate(0deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 1.2px) rotate(14deg) scale(1.08, 0.68)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, 1.2px) rotate(-14deg) scale(1.08, 0.68)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "working"
+      },
+      "name": "worksheet wait",
+      "file": "photos/server/momentuum/working-page.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "rail",
+      "mood": "done",
+      "slot": "rail",
+      "title": "Nexuus Bot: Ran Worksheet brief. Its receipt is at the top of the run history.",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, -0.6px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "right": {
+          "transform": "translate(0px, -0.6px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "mood": "done"
+      },
+      "name": "worksheet landed",
+      "file": "photos/rail/momentuum/done-face.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "server",
+      "mood": "done",
+      "slot": "rail",
+      "title": "Nexuus Bot: Ran Worksheet brief. Its receipt is at the top of the run history.",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, -0.6px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "right": {
+          "transform": "translate(0px, -0.6px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "mood": "done"
+      },
+      "name": "worksheet landed",
+      "file": "photos/server/momentuum/done-page.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "rail",
+      "mood": "blocked",
+      "slot": "rail",
+      "title": "Nexuus Bot: Ran Worksheet brief, but it came back degraded: Company endpoint calls are turned off in settings, so this surface is paused. Everything else keeps working. Its row is at the top of the run history.",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0.8px) rotate(-14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "right": {
+          "transform": "translate(0px, 0.8px) rotate(14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "mood": "blocked"
+      },
+      "name": "run refused",
+      "file": "photos/rail/momentuum/blocked-face.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "server",
+      "mood": "blocked",
+      "slot": "rail",
+      "title": "Nexuus Bot: Ran Worksheet brief, but it came back degraded: Company endpoint calls are turned off in settings, so this surface is paused. Everything else keeps working. Its row is at the top of the run history.",
+      "size": "md",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0.8px) rotate(-14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "right": {
+          "transform": "translate(0px, 0.8px) rotate(14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "mood": "blocked"
+      },
+      "name": "run refused",
+      "file": "photos/server/momentuum/blocked-page.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "dialog-describe",
+      "mood": "listening",
+      "slot": "modal",
+      "title": "Nexuus Bot: Listening to your description",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1.02, 1.02) rotate(4deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(1.65px, -0.75px) rotate(0deg) scale(1.22, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(1.65px, -0.75px) rotate(0deg) scale(1.22, 1.28)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "listening"
+      },
+      "name": "describe listening",
+      "file": "photos/dialog-describe/momentuum/listening-page.png",
+      "face_file": "photos/dialog-describe/momentuum/listening-face.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "dialog-describe",
+      "mood": "working",
+      "slot": "modal",
+      "title": "Nexuus Bot: Filling your choices in",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1.02, 0.98) rotate(0deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 1.5px) rotate(14deg) scale(1.08, 0.68)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, 1.5px) rotate(-14deg) scale(1.08, 0.68)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "working"
+      },
+      "name": "describe working",
+      "file": "photos/dialog-describe/momentuum/working-page.png",
+      "face_file": "photos/dialog-describe/momentuum/working-face.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "dialog-describe",
+      "mood": "done",
+      "slot": "modal",
+      "title": "Nexuus Bot: The choices are filled in",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, -0.45px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "right": {
+          "transform": "translate(0px, -0.45px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "mood": "done"
+      },
+      "name": "describe done",
+      "file": "photos/dialog-describe/momentuum/done-page.png",
+      "face_file": "photos/dialog-describe/momentuum/done-face.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "dialog-describe",
+      "mood": "blocked",
+      "slot": "modal",
+      "title": "Nexuus Bot: The fill did not run. Your questions are ready with nothing preselected.",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0.6px) rotate(-14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "right": {
+          "transform": "translate(0px, 0.6px) rotate(14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "mood": "blocked"
+      },
+      "name": "describe blocked",
+      "file": "photos/dialog-describe/momentuum/blocked-page.png",
+      "face_file": "photos/dialog-describe/momentuum/blocked-face.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "dialog-tracker",
+      "mood": "thinking",
+      "slot": "modal",
+      "title": "Nexuus Bot: Choosing the columns",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "scale(1, 1) rotate(-6deg)",
+        "radius": "",
+        "left": {
+          "transform": "translate(-1.875px, -0.75px) rotate(-4deg) scale(1.05, 0.42)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(-1.875px, -3px) rotate(4deg) scale(1.08, 1.18)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "thinking"
+      },
+      "name": "tracker thinking",
+      "file": "photos/dialog-tracker/momentuum/thinking-page.png",
+      "face_file": "photos/dialog-tracker/momentuum/thinking-face.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "dialog-tracker",
+      "mood": "done",
+      "slot": "modal",
+      "title": "Nexuus Bot: A proposal is ready",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, -0.45px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "right": {
+          "transform": "translate(0px, -0.45px) rotate(0deg) scale(1.36, 0.56)",
+          "borderRadius": "99px 99px 4px 4px",
+          "shape": "arc"
+        },
+        "mood": "done"
+      },
+      "name": "tracker done",
+      "file": "photos/dialog-tracker/momentuum/done-page.png",
+      "face_file": "photos/dialog-tracker/momentuum/done-face.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "dialog-tracker",
+      "mood": "blocked",
+      "slot": "modal",
+      "title": "Nexuus Bot: The dashboard could not reach its own server; nothing was suggested.",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0.6px) rotate(-14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "right": {
+          "transform": "translate(0px, 0.6px) rotate(14deg) scale(1.3, 0.28)",
+          "borderRadius": "1px",
+          "shape": "flat"
+        },
+        "mood": "blocked"
+      },
+      "name": "tracker blocked",
+      "file": "photos/dialog-tracker/momentuum/blocked-page.png",
+      "face_file": "photos/dialog-tracker/momentuum/blocked-face.png"
+    },
+    {
+      "theme": "momentuum",
+      "surface": "dialog-tracker",
+      "mood": "idle",
+      "slot": "modal",
+      "title": "Nexuus Bot",
+      "size": "sm",
+      "reduced_motion": true,
+      "still_pose": true,
+      "pose": {
+        "box": "",
+        "radius": "",
+        "left": {
+          "transform": "translate(0px, 0px) rotate(0deg) scale(1, 0.96)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "right": {
+          "transform": "translate(0px, 0px) rotate(0deg) scale(1, 0.96)",
+          "borderRadius": "2px",
+          "shape": "capsule"
+        },
+        "mood": "idle"
+      },
+      "name": "tracker idle",
+      "file": "photos/dialog-tracker/momentuum/idle-page.png",
+      "face_file": "photos/dialog-tracker/momentuum/idle-face.png"
+    }
+  ],
+  "rail_measurements": [
+    {
+      "path": "/",
+      "collapsed": false,
+      "rail_x": 17,
+      "rail_width": 200,
+      "main_x": 217,
+      "main_width": 1046,
+      "classes": "app"
+    },
+    {
+      "path": "/",
+      "collapsed": true,
+      "rail_x": 17,
+      "rail_width": 68,
+      "main_x": 85,
+      "main_width": 1178,
+      "classes": "app rail-collapsed"
+    },
+    {
+      "path": "/inbox",
+      "collapsed": false,
+      "rail_x": 17,
+      "rail_width": 200,
+      "main_x": 217,
+      "main_width": 1046,
+      "classes": "app"
+    },
+    {
+      "path": "/inbox",
+      "collapsed": true,
+      "rail_x": 17,
+      "rail_width": 68,
+      "main_x": 85,
+      "main_width": 1178,
+      "classes": "app rail-collapsed"
+    },
+    {
+      "path": "/assistant",
+      "collapsed": false,
+      "rail_x": 17,
+      "rail_width": 200,
+      "main_x": 217,
+      "main_width": 1046,
+      "classes": "app"
+    },
+    {
+      "path": "/assistant",
+      "collapsed": true,
+      "rail_x": 17,
+      "rail_width": 68,
+      "main_x": 85,
+      "main_width": 1178,
+      "classes": "app rail-collapsed"
+    },
+    {
+      "path": "/agents",
+      "collapsed": false,
+      "rail_x": 17,
+      "rail_width": 200,
+      "main_x": 217,
+      "main_width": 1046,
+      "classes": "app"
+    },
+    {
+      "path": "/agents",
+      "collapsed": true,
+      "rail_x": 17,
+      "rail_width": 68,
+      "main_x": 85,
+      "main_width": 1178,
+      "classes": "app rail-collapsed"
+    },
+    {
+      "path": "/memory",
+      "collapsed": false,
+      "rail_x": 17,
+      "rail_width": 200,
+      "main_x": 217,
+      "main_width": 1046,
+      "classes": "app"
+    },
+    {
+      "path": "/memory",
+      "collapsed": true,
+      "rail_x": 17,
+      "rail_width": 68,
+      "main_x": 85,
+      "main_width": 1178,
+      "classes": "app rail-collapsed"
+    },
+    {
+      "path": "/mail",
+      "collapsed": false,
+      "rail_x": 17,
+      "rail_width": 200,
+      "main_x": 217,
+      "main_width": 1046,
+      "classes": "app"
+    },
+    {
+      "path": "/mail",
+      "collapsed": true,
+      "rail_x": 17,
+      "rail_width": 68,
+      "main_x": 85,
+      "main_width": 1178,
+      "classes": "app rail-collapsed"
+    },
+    {
+      "path": "/marketplace",
+      "collapsed": false,
+      "rail_x": 17,
+      "rail_width": 200,
+      "main_x": 217,
+      "main_width": 1046,
+      "classes": "app"
+    },
+    {
+      "path": "/marketplace",
+      "collapsed": true,
+      "rail_x": 17,
+      "rail_width": 68,
+      "main_x": 85,
+      "main_width": 1178,
+      "classes": "app rail-collapsed"
+    },
+    {
+      "path": "/settings",
+      "collapsed": false,
+      "rail_x": 17,
+      "rail_width": 200,
+      "main_x": 217,
+      "main_width": 1046,
+      "classes": "app"
+    },
+    {
+      "path": "/settings",
+      "collapsed": true,
+      "rail_x": 17,
+      "rail_width": 68,
+      "main_x": 85,
+      "main_width": 1178,
+      "classes": "app rail-collapsed"
+    }
+  ],
+  "counts": {
+    "files": 72,
+    "records": 72,
+    "themes": 3,
+    "moods": 8,
+    "still_poses": 72
+  },
+  "external_requests": [],
+  "isolation": {
+    "data_folder": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-shell-face-zlk3nr7_\\data",
+    "keychain": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-shell-face-zlk3nr7_\\keychain.json",
+    "model_base": "http://127.0.0.1:56526/v1",
+    "real_desk_read": false,
+    "real_keychain_read": false,
+    "real_model_key_read": false
+  },
+  "result": "PASS",
+  "source_state": "working tree with ticket 030-8 changes on the ticket branch from origin/main aedafa8c; no commits yet at photograph time"
+}

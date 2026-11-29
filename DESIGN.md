@@ -54,7 +54,7 @@ The desk is a quiet instrument, dark by default: near-black canvas, 1px rules, o
 - The user picks one of three themes in Settings; `theme-boot.js` applies it before first paint. Unkey (default, dark) carries the dot cell texture and the one radial light on the hero. Coforge (dark) and Momentuum (light) are flat.
 - Geist for words, Geist Mono tabular for every compared value. The greeting is 40px, the one dashboard figure is 56px, and nothing else is bigger. No `clamp()`.
 - Concentric radii: cards 8px, controls 6px, inner wells 4px, pill 6px. No shadow at rest and none on hover.
-- A 200px word rail beside a 1200px content column on a 28/36/60px rhythm.
+- A 200px word rail beside a 1200px content column on a 28/36/60px rhythm. The shell is the face's one home: one component draws the rail and its face on every page, and every wait lights it. The only places without a face are the phone strip and the procedural dialogs (consent, uninstall, rollback, purge, memory removal); the two working dialogs mount their own face and the rail face hides while they hold it.
 - Motion is 120ms on color and background only; `prefers-reduced-motion` freezes it to instant.
 - Focus is always visible; every icon-only control carries an accessible name.
 - No gradients (except that one monochrome hero light), no glass, no blur, no glow, no text shadows, no emoji in chrome, no filled icon tiles, and none of the recorded dark-glass drift palette.

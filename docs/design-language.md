@@ -191,6 +191,39 @@ first second; the region that will receive the result owns the rest.
   while the request is in flight. Pages must keep working with the script
   off.
 
+## The shell and the face
+
+The shell is the face's one home. One component draws the navigation on
+every page, and it owns the face slot in the brand row, first on the row
+and before the wordmark. The single-page app mounts the shell directly;
+each server-rendered page mounts it as an island beside the no-script
+rail, and the page script's hiding rule shows the island once scripting
+is on. The rail entries come from one definition, so the component and
+the fallback cannot drift apart. The face is decorative and out of the
+tab order in both places.
+
+Every wait lights the face. The shared busy primitives register the wait
+after the first tenth of a second and withdraw it when it ends, with the
+phase line's label as the face's label; a declared wait on a server page
+announces its start and its outcome through the page script; the
+background truth shows a pass at the lower rank, waiting items when
+nothing of higher rank runs, and a broken desk as blocked at rest. The
+eight moods are different expressions of the same face: idle, listening,
+thinking, reading, working, waiting, blocked and done. Each mood is one
+still pose under `prefers-reduced-motion`.
+
+Two places deliberately carry no face, and only these two:
+
+- the phone strip, which stays a clean menu bar with no face squeezed
+  beside the page name;
+- the procedural dialogs (consent review, uninstall, rollback, purge and
+  memory removal), which stay procedural.
+
+The two working dialogs (plugin description and tracker setup) mount the
+dialog face slot instead: while one is open the rail face leaves the
+document and only that dialog's work drives the face, so two faces never
+show and background work never takes a dialog over.
+
 ## Components and motion
 
 - Buttons, wells and cards read only the semantic tokens; state copy is
