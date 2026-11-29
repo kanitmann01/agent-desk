@@ -1,7 +1,7 @@
 """The activity page: the decision log, newest first (ticket #41).
 
 The donor approvals module's activity page, on this app's audit store:
-inbox decisions (approved, denied, edited, snoozed, more-info, pending)
+inbox decisions (accepted, dismissed, edited, snoozed, more-info, pending)
 rendered newest first, in the server-rendered design language, and the
 settings page links it. Also covers the what-this-touches honesty for
 the new vocabulary and the plugin lifecycle rows.
@@ -64,12 +64,12 @@ def test_the_activity_page_is_one_trail_under_settings(env, auth):
     status, _h, body = env.request("GET", "/settings/activity", auth)
     assert status == 200
     page = body.decode("utf-8")
-    for word in ("approved", "denied", "edited", "snoozed", "more-info"):
+    for word in ("accepted", "dismissed", "edited", "snoozed", "more-info"):
         assert word in page
     # Newest first, asserted on the table-row markup (the intro
     # paragraph names the words too, so bare words would be vacuous):
     # the dismissal (last action) precedes the edit (first action).
-    assert page.index("<b>denied</b>") < page.index("<b>edited</b>")
+    assert page.index("<b>dismissed</b>") < page.index("<b>edited</b>")
     assert "add the margin column" in page
 
 
@@ -104,7 +104,7 @@ def test_the_trail_keeps_older_rows_inside_its_window(env, auth):
         audit_store.record(env.server.audit_conn, "excel.poll",
                            detail=f"poll {i}")
     page = env.request("GET", "/settings/activity", auth)[2].decode("utf-8")
-    assert "<b>denied</b>" in page
+    assert "<b>dismissed</b>" in page
     assert "a decision from before the noise" in page
     assert "101 entries" in page
 
@@ -155,7 +155,7 @@ def test_the_kind_filter_shows_one_family(env, auth):
                        target="old-card", detail="a decision")
     page = env.request("GET", "/settings/activity?kind=Model%20call", auth)[2].decode("utf-8")
     assert "llm.research" in page
-    assert "<b>denied</b>" not in page
+    assert "<b>dismissed</b>" not in page
     assert "1 model call entries" in page
     assert "Questions you asked" not in page
     assert "href='/settings/activity'" in page
@@ -165,5 +165,5 @@ def test_an_unknown_kind_falls_back_to_the_whole_trail(env, auth):
     audit_store.record(env.server.audit_conn, "inbox.denied",
                        target="old-card", detail="a decision")
     page = env.request("GET", "/settings/activity?kind=Nonsense", auth)[2].decode("utf-8")
-    assert "<b>denied</b>" in page
+    assert "<b>dismissed</b>" in page
     assert "1 entries" in page

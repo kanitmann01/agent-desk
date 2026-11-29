@@ -681,6 +681,9 @@ export default function Brief({
             ) : (
               <p className="empty">{decisionsEmpty}</p>
             )}
+            <p className="cell-foot">
+              Learned from {data.learned?.interactions ?? 0} interactions.
+            </p>
           </section>
         ) : null}
         <article className={digestItems.length > 0 ? 'cell cell-digest' : 'cell cell-digest is-empty'} aria-labelledby="cell-digest">

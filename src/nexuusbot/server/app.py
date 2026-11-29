@@ -4119,7 +4119,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         )
 
     def _log_activity(self, kind: str, text: str) -> None:
-        """App-mediated asks only: this is the repetition detector's diet."""
+        """Record one app-mediated interaction for the learning loop."""
         if self.server.activity_log is not None:  # type: ignore[attr-defined]
             self.server.activity_log.record(kind, text)  # type: ignore[attr-defined]
 
@@ -5387,6 +5387,10 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         self._audit(
             "inbox.approved" if decision == "accept" else "inbox.denied",
             target=card.id, detail=card.title,
+        )
+        self._log_activity(
+            "inbox.accepted" if decision == "accept" else "inbox.dismissed",
+            card.title,
         )
         if self._is_form_submit():
             if decision == "accept":

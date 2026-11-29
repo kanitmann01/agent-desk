@@ -67,6 +67,12 @@ class ActivityLog:
             )
 
     @_serialized
+    def count(self) -> int:
+        """How many interactions the desk has recorded."""
+        row = self.conn.execute("SELECT COUNT(*) FROM activity").fetchone()
+        return int(row[0]) if row else 0
+
+    @_serialized
     def entries(self, limit: int = 200) -> list[dict]:
         """The newest `limit` entries, oldest first, each with its row id
         (spec 016: the profile review and its latch count by id)."""
