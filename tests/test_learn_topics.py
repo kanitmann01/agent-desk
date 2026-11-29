@@ -240,9 +240,12 @@ def test_activity_rows_carry_ids():
 
 
 def test_the_step_is_registered_after_the_desk_check():
+    # 035-16 slots the digest step into the declared gap between rank and
+    # the learning steps: a pass summarizes what it found before anything
+    # learns from it.
     assert [step.name for step in STEPS] == [
-        "deskcheck", "recommend", "rank", "learn-topics", "profile-review",
-        "skills", "curator", "update", "engine"]
+        "deskcheck", "recommend", "rank", "digest", "learn-topics",
+        "profile-review", "skills", "curator", "update", "engine"]
     taster = next(step for step in STEPS if step.name == "learn-topics")
     assert taster.enabled(SettingsStore(
         sqlite3.connect(":memory:", check_same_thread=False))) is True
