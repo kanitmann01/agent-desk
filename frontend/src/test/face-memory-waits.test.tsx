@@ -459,6 +459,54 @@ describe('Memory island waits on the shared face store', () => {
     expect(getSnapshot()).toMatchObject({ mood: 'idle' });
   });
 
+  it('clears an approve-all partial failure when a later decision succeeds', async () => {
+    vi.useFakeTimers();
+    const first = deferred<Response>();
+    const second = deferred<Response>();
+    const single = deferred<Response>();
+    let c1Calls = 0;
+    const two = state({
+      candidates: [
+        state().candidates[0],
+        { ...state().candidates[0], cardId: 'c2', text: 'Acme has 40 seats.' },
+      ],
+    });
+    serveLoop(two, (url) => {
+      if (url === '/inbox/cards/c1/accept') {
+        c1Calls += 1;
+        return c1Calls === 1 ? first.promise : single.promise;
+      }
+      if (url === '/inbox/cards/c2/accept') return second.promise;
+      return undefined;
+    });
+    render(<MemoryLoop pollMs={0} />);
+    await advance(5);
+
+    // Approve all: the first lands, the second is refused.
+    await act(async () => {
+      screen.getByRole('button', { name: 'Approve all' }).click();
+    });
+    await advance(100);
+    await act(async () => first.resolve(reply({ ok: true })));
+    await advance(0);
+    await act(async () => second.resolve(reply({ error: 'the card is locked' }, 500)));
+    await advance(0);
+    expect(getSnapshot()).toMatchObject({ mood: 'blocked', label: '1 could not be saved.' });
+
+    // One later decision of the reader's own: its start clears the stale
+    // partial-failure count, so the face is working, never still blocked.
+    await act(async () => {
+      screen.getAllByRole('button', { name: 'Approve' })[0].click();
+    });
+    await advance(100);
+    expect(getSnapshot()).toMatchObject({ mood: 'working', label: 'Saving...' });
+    await act(async () => single.resolve(reply({ ok: true })));
+    await advance(0);
+    expect(getSnapshot()).toMatchObject({ mood: 'done' });
+    await advance(DONE_DURATION_MS);
+    expect(getSnapshot()).toMatchObject({ mood: 'idle' });
+  });
+
   it('holds a channel switch as working, then names it from one second', async () => {
     vi.useFakeTimers();
     const toggle = deferred<Response>();
@@ -676,7 +724,7 @@ describe('Memory island waits on the shared face store', () => {
     expect(getSnapshot()).toMatchObject({ mood: 'idle' });
   });
 
-  it('holds a saved edit as working on both timelines, then done and idle', async () => {
+  it('holds a saved edit as working on both timelines, then idle without a done pulse', async () => {
     vi.useFakeTimers();
     const save = deferred<Response>();
     serveLoop(richState({ candidates: [] }), (url) => (url === '/memory/1/edit' ? save.promise : undefined));

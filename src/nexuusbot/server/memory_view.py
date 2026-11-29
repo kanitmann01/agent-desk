@@ -335,7 +335,10 @@ def _sweep_markup(candidates: list[SweepCandidate]) -> str:
         "assistant would drop (placeholders, its own knowledge gaps and "
         "session narration). Check what to delete; citations, orphaned "
         "observations and edge-less entities go with them.</p>"
-        '<form method="post" action="/memory/sweep">'
+        "<form method='post' action='/memory/sweep' "
+        "data-wait='#memory-maintenance' data-wait-shape='list' "
+        "data-wait-label='Deleting the checked facts...' "
+        "data-busy='Deleting...'>"
         f"<ul id='sweep-candidates' class='ml-maint-checks'>{rows}</ul>"
         "<button class='btn btn-secondary' type='submit'>Delete checked</button>"
         "</form>"

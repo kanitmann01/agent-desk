@@ -299,6 +299,20 @@ def test_get_memory_sweep_lists_candidates_with_reasons(env, auth):
     assert "revenue is 220" in page, "the page still lists the facts"
 
 
+def test_memory_sweep_form_declares_its_wait(env, auth):
+    """The sweep's DELETE is a wait like recall, backfill and encrypt:
+    it names its region, shape, line and busy word, so the page script
+    can put it on the face (spec 030)."""
+    _add_fact(env, auth, "I do not have any information about that.")
+    status, _h, body = env.request("GET", "/memory/sweep", auth)
+    page = body.decode("utf-8")
+    assert status == 200
+    assert "data-wait='#memory-maintenance'" in page
+    assert "data-wait-shape='list'" in page
+    assert "data-wait-label='Deleting the checked facts...'" in page
+    assert "data-busy='Deleting...'" in page
+
+
 def test_post_memory_sweep_deletes_candidates_and_their_orphans(env, auth):
     junk = _add_fact(env, auth, "I do not have any information about that.")
     real = _add_fact(env, auth, "revenue is 220")

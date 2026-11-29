@@ -441,6 +441,9 @@ function Review({ data, actOutcome, onChanged }: { data: LoopState; actOutcome: 
     setPending({ cardId: candidate.cardId, decision });
     setError(null);
     setResult(null);
+    // A new decision starts from no partial-failure count: a refusal that
+    // ended an earlier approve-all must not hold the face blocked now.
+    setProgress({ done: 0, total: 0, failed: 0 });
     if (decision === 'accept' && text !== undefined && text.trim() && text.trim() !== candidate.text) {
       const edited = await actOutcome(`/inbox/cards/${candidate.cardId}/edit`, { draft: text.trim() }, 'The edit was not saved.');
       if (!edited.ok) {

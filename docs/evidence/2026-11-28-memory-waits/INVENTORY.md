@@ -65,13 +65,30 @@ scan cannot silently miss an island.
 
 ## Waits on the same server-rendered page, outside the islands
 
-The Memory page also renders no-JS forms around the island: "Forget everything",
-the recall preview (`/memory/recall`), the junk sweep (`/memory/sweep`) and the
-embeddings backfill (`/memory/embeddings/backfill`). They are not island waits,
-so they are not in the tables above and are not claimed through the island's
-feedback primitives. They declare their waits with `data-wait`,
-`data-wait-label` and `data-busy`; ticket 030-4 (#444, merged into main before
-this branch's merge commit) turns a declared wait into a face activity on the
-server shell, and 030-4's own browser proof photographs that path. This ticket's
-browser proof therefore photographs seven of the island waits in the tables
-above, not those four server forms.
+The Memory page also renders no-JS forms around the island. They are not island
+waits, so they are not in the tables above and are not claimed through the
+island's feedback primitives. Ticket 030-4 (#444, merged before this branch's
+merge commit) turns a **declared** wait (`data-wait`, `data-wait-shape`,
+`data-wait-label`, `data-busy`) into a face activity on the server shell. Which
+forms declare one:
+
+| Form | Route | Declares a wait? | Label and busy word |
+|------|-------|------------------|---------------------|
+| Forget everything, first press | `/memory/forget-all` | yes | "Checking what would be forgotten..." / "Checking..." |
+| Forget everything, confirming press | `/memory/forget-all` | yes | "Forgetting every fact. This cannot be undone." / "Forgetting..." |
+| Recall preview | `/memory/recall` | yes | "Checking what the assistant would recall..." / "Checking..." |
+| Embeddings backfill (when facts remain) | `/memory/embeddings/backfill` | yes | "Preparing the rest of your facts. This asks your AI for one vector per fact." / "Preparing..." |
+| Encrypt memory (when counts are shown) | `/memory/encrypt` | yes | "Encrypting your memory. This rewrites every stored text." / "Encrypting..." |
+| Junk sweep, checked facts | `/memory/sweep` | yes, added by the 030-5 review | "Deleting the checked facts..." / "Deleting..." |
+| Reflect observations (no-script fallback only) | `/memory/reflect` | yes | "Asking your AI for observations from your saved facts..." / "Asking..." |
+| Add a fact, entity merge | `/memory/add`, `/memory/entities/merge` | no | none; they post without the declared-wait attributes |
+
+The sweep's declaration was the gap the independent review found: at review
+time its form posted without them, so the page script never dispatched the face
+event, and the earlier text in this file wrongly said it declared one. It now
+declares the wait above, and
+`tests/test_server_memory_api.py::test_memory_sweep_form_declares_its_wait`
+holds the attributes. The browser proof also drives the sweep once and
+photographs its face. The add and merge forms are outside this ticket's claims:
+they are server forms with no declared wait, not island waits.
+
