@@ -129,7 +129,7 @@ export default function TrackerSetup({
     mood: 'done',
     scope: 'modal',
     label: 'A proposal is ready',
-    active: proposal !== null,
+    active: proposals.length > 0,
   });
 
   const base = `/api/plugins/${encodeURIComponent(pluginId)}/instances/${encodeURIComponent(instanceId)}`;
