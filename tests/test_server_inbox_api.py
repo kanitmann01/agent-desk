@@ -9,6 +9,7 @@ import json
 import sqlite3
 import sys
 import threading
+import urllib.parse
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -364,6 +365,23 @@ def test_rail_carries_the_inbox_count(env, auth):
     assert "<span class=\"sh-rail-label\">Inbox</span><span class=\"sh-count\">1</span></a>" in page
 
 
-def test_unknown_card_is_a_404(env, auth):
-    status, _h, _b = env.post_json("/inbox/cards/nope/dismiss", {}, auth)
+def _post_form(env, auth, path):
+    data = urllib.parse.urlencode({}).encode("utf-8")
+    headers = {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Content-Length": str(len(data)),
+    }
+    headers.update(auth)
+    return env.request("POST", path, headers=headers, body=data)
+
+
+def test_an_unknown_card_redirects_the_form_and_keeps_the_json_404(env, auth):
+    path = "/inbox/cards/nope/dismiss"
+    status, headers, _b = _post_form(env, auth, path)
+    assert status == 303
+    location = headers.get("Location", "")
+    assert location.startswith("/inbox?notice_kind=alert&notice=")
+    assert "no card nope" in urllib.parse.unquote(location)
+    status, _h, body = env.post_json(path, {}, auth)
     assert status == 404
+    assert json.loads(body)["error"] == "no card nope"
