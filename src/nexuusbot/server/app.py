@@ -5563,6 +5563,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             return
         self._audit("inbox.snoozed", target=card.id,
                     detail="until " + datetime.fromtimestamp(until).strftime("%Y-%m-%d %H:%M"))
+        self._log_activity("inbox.snoozed", card.title)
         self._respond_form_or_json("/inbox", card.to_json(inbox.now_ts()))
 
     def _inbox_more_info(self, card_id: str) -> None:
