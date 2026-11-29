@@ -35,6 +35,11 @@ CREATE TABLE IF NOT EXISTS meta (
 # The registered workbook path, keyed here so the watch survives restarts.
 WORKBOOK_PATH_KEY = "workbook_path"
 
+# The saved sheet/column mapping (a JSON object), keyed here so a mapped
+# desk keeps reading the same sheet and columns across restarts. Absent
+# means the first sheet, read positionally: today's behavior.
+SALES_MAPPING_KEY = "sales_mapping"
+
 
 def ensure_schema(conn: sqlite3.Connection) -> None:
     """Create the snapshot tables if they are missing."""

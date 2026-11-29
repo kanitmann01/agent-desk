@@ -33,6 +33,11 @@ TOGGLES = {
     # Outlook alerts (spec 028, numbered 024 in the agent-desk-core sandbox): read the local OS notification store for
     # sender and subject lines before the mail poll; off by default.
     "mail_feeder": False,
+    # Calendar reminders (spec 035, ticket 7): read Outlook reminder toasts
+    # from the same local OS notification store into a small calendar file
+    # beside the other data. Reminders only, not a calendar; off by default,
+    # and a cloud-flow file still wins over the reminder feed.
+    "calendar_feeder": False,
     "sample_data": False,  # demo seed (#68): off until the user asks for it
     # Semantic recall (ticket #95): embeddings stay inactive until the
     # embeddings probe passes on the capabilities page, so this default

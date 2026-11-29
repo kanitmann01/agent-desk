@@ -193,7 +193,7 @@ def test_describe_returns_capped_questions_with_defaults(env, auth):
 def test_build_validates_through_the_gate_before_preview(env, auth, tmp_path):
     started = json.loads(env.post_json("/wizard/start", {"description": CANONICAL}, auth)[2])
     status, _h, _b = answer_all(env, started["id"], auth)
-    assert status == 303
+    assert status == 200  # the JSON answer reads the session document back
     session = env.server.wizard_store.get(started["id"])
     assert session.draft is not None
     # The gate: the draft directory passes the shared validator as-is.
@@ -219,7 +219,7 @@ def test_one_answer_does_not_build_anything(env, auth):
     status, _h, _b = env.post_json(f"/wizard/{started['id']}/answer",
                                    {"answers": {"source": "My mail"}}, auth)
 
-    assert status == 303
+    assert status == 200
     session = env.server.wizard_store.get(started["id"])
     assert session.state == "questions"
     assert session.draft is None
@@ -330,7 +330,7 @@ def test_the_no_code_form_flow_installs_through_the_default_runtime(tmp_path, mo
         sid = headers["Location"].rsplit("/", 1)[-1]
         status, _h, _b = booted.post_json(f"/wizard/{sid}/answer",
                                           {"answers": WORKBOOK_ANSWERS}, auth)
-        assert status == 303
+        assert status == 200
         status, _h, _b = post_form(booted, f"/wizard/{sid}/approve", {}, auth)
         assert status == 303
         records = booted.server.plugins.list_records()
@@ -473,7 +473,7 @@ def test_wizard_completes_with_no_endpoint_configured(tmp_path, monkeypatch):
         assert "Add an AI connection" in page
         assert "/settings#connections" in page
         assert booted.post_json(f"/wizard/{started['id']}/answer",
-                                {"answers": WORKBOOK_ANSWERS}, auth)[0] == 303
+                                {"answers": WORKBOOK_ANSWERS}, auth)[0] == 200
         status, _h, body = booted.request("POST", f"/wizard/{started['id']}/approve",
                                           auth, b"")
         assert status == 200
@@ -505,17 +505,20 @@ def test_the_full_no_js_walk_ends_on_an_approved_page(tmp_path, monkeypatch):
         assert status == 200
         assert "text/html" in headers["Content-Type"]
         assert 'action="/wizard/new/answer"' in body.decode("utf-8")
-        # The words make the session; the questions screen renders.
+        # The words make the session; the questions screen renders the
+        # one open question: the words' fill answered the source, so the
+        # walk asks what the tile shows and never re-asks the source.
         status, headers, _b = post_form(booted, "/wizard/new/answer",
                                         {"description": CANONICAL}, auth)
         assert status == 303
         sid = headers["Location"].rsplit("/", 1)[-1]
         page = booted.request("GET", f"/wizard/{sid}", auth)[2].decode("utf-8")
-        assert "What should this tile watch?" in page  # the source question
+        assert "What should the tile show?" in page
+        assert "What should this tile watch?" not in page
         # Answer the whole path, then the preview with its approve form.
         status, _h, _b = booted.post_json(f"/wizard/{sid}/answer",
                                           {"answers": WORKBOOK_ANSWERS}, auth)
-        assert status == 303
+        assert status == 200
         page = booted.request("GET", f"/wizard/{sid}", auth)[2].decode("utf-8")
         assert f'action="/wizard/{sid}/approve"' in page
         # Add widget: the form post redirects; no document parks anywhere.
@@ -627,7 +630,7 @@ def test_a_workbook_install_lands_in_setup_with_its_dashboard_card(tmp_path, mon
         started = json.loads(booted.post_json("/wizard/start",
                                               {"description": CANONICAL}, auth)[2])
         assert booted.post_json(f"/wizard/{started['id']}/answer",
-                                {"answers": WORKBOOK_ANSWERS}, auth)[0] == 303
+                                {"answers": WORKBOOK_ANSWERS}, auth)[0] == 200
         status, _h, _b = post_form(booted, f"/wizard/{started['id']}/approve", {}, auth)
         assert status == 303
         records = booted.server.plugins.list_records()
@@ -717,11 +720,38 @@ def test_start_without_an_ai_connection_fills_from_the_words(no_ai_env):
     assert started["autofilled"] is True
     assert started["answers"] == NO_AI_FILL
     assert started["reasons"] == {key: WORDS_REASON for key in NO_AI_FILL}
-    # The walk page renders the filled choices as the selected radios.
+    # The walk asks one question at a time (spec 035-11): the filled
+    # source is not re-asked, the show question is the page's one form,
+    # and the fill note says where the choices came from.
     page = no_ai_env.request("GET", f"/wizard/{started['id']}", auth)[2].decode("utf-8")
-    assert 'value="An Excel workbook" checked' in page
-    assert 'value="Each morning at 8" checked' in page
     assert "Filled in from your description" in page
+    assert "What should the tile show?" in page
+    assert "What should this tile watch?" not in page
+    # Answering the one open question advances the walk one page: show
+    # answered, the look question is next, and the schedule the words
+    # chose is still standing, never asked again.
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    show_index = next(i for i, q in enumerate(session.questions)
+                      if q["id"] == "show")
+    status, _h, _b = post_form(no_ai_env, f"/wizard/{started['id']}/answer",
+                               {"question": str(show_index),
+                                "answer": "The rows behind it"}, auth)
+    assert status == 303
+    page = no_ai_env.request("GET", f"/wizard/{started['id']}", auth)[2].decode("utf-8")
+    assert "How should it look?" in page
+    assert "When should it update?" not in page
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    look_index = next(i for i, q in enumerate(session.questions)
+                      if q["id"] == "look")
+    status, _h, _b = post_form(no_ai_env, f"/wizard/{started['id']}/answer",
+                               {"question": str(look_index),
+                                "answer": "A table"}, auth)
+    assert status == 303
+    # The words' schedule completes the choice: the fill survives the
+    # one-question walk, and the build runs without asking for it again.
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    assert session.state == "preview"
+    assert session.answers["update"] == "Each morning at 8"
 
 
 def test_the_describe_form_post_fills_from_the_words(no_ai_env):
@@ -850,7 +880,7 @@ def test_unbuildable_escalates_and_preserves_the_words(env, auth):
     started = json.loads(env.post_json("/wizard/start", {"description": words}, auth)[2])
     status, _h, _b = env.post_json(f"/wizard/{started['id']}/answer",
                                    {"answers": WORKBOOK_ANSWERS}, auth)
-    assert status == 303
+    assert status == 200
     inbox = json.loads(env.request("GET", "/widgets/inbox", auth)[2])
     assert inbox["waiting"] >= 1  # the feature-request card
     page = env.request("GET", f"/wizard/{started['id']}", auth)[2].decode("utf-8")
@@ -884,7 +914,7 @@ def test_repair_cap_is_capped_and_observable_then_escalates(env, auth, monkeypat
     started = json.loads(env.post_json("/wizard/start", {"description": CANONICAL}, auth)[2])
     status, _h, _b = env.post_json(f"/wizard/{started['id']}/answer",
                                    {"answers": WORKBOOK_ANSWERS}, auth)
-    assert status == 303
+    assert status == 200
     session = env.server.wizard_store.get(started["id"])
     assert session.attempts <= 3  # capped
     assert session.attempts >= 1  # observable: the counter really moved
@@ -915,9 +945,12 @@ def test_the_describe_door_opens_the_describe_page(env, auth):
     page = body.decode("utf-8")
     assert "<textarea" in page
     assert 'action="/wizard/new/answer"' in page
-    # Typing the words there creates the real session.
-    status, _h, _b = env.post_json("/wizard/new/answer", {"description": CANONICAL}, auth)
-    assert status == 303
+    # Typing the words there creates the real session; a JSON client
+    # reads the fresh session document straight back (spec 035-11).
+    status, _h, body = env.post_json("/wizard/new/answer",
+                                     {"description": CANONICAL}, auth)
+    assert status == 200
+    assert json.loads(body)["id"].startswith("wiz-")
 
 
 # ---- custom answers (the typed "Something else", spec 034-3) ----------------
@@ -1038,7 +1071,7 @@ def test_the_json_answer_contract_accepts_the_custom_field(no_ai_env):
         f"/wizard/{started['id']}/answer",
         {"question": field_index(session, "detail"),
          "answer_custom": "data/../secrets.csv"}, auth)
-    assert status == 303
+    assert status == 200
     session = no_ai_env.server.wizard_store.get(started["id"])
     assert session.state == "questions"
     assert session.draft is None
@@ -1050,7 +1083,7 @@ def test_the_json_answer_contract_accepts_the_custom_field(no_ai_env):
         f"/wizard/{started['id']}/answer",
         {"question": field_index(session, "detail"),
          "answer_custom": "sales/*.csv"}, auth)
-    assert status == 303
+    assert status == 200
     session = no_ai_env.server.wizard_store.get(started["id"])
     assert session.state == "preview"
     assert session.answers["detail"] == "sales/*.csv"
@@ -1083,3 +1116,49 @@ def test_a_custom_schedule_builds_the_clock_the_words_name(no_ai_env):
     assert session.answers["update"] == "Monday morning"
     assert session.state == "preview"
     assert "onSchedule:0 8 * * 1" in session.draft["manifest"]["activationEvents"]
+
+
+# ---- the session document for JSON clients (spec 035-11) --------------------
+
+def test_a_json_answer_returns_the_session_document(env, auth):
+    """The modal walk drives POST /wizard/<id>/answer as a JSON client and
+    reads the session document straight back: state, questions, answers,
+    reasons, and the draft once the choice completes. A form post keeps
+    the exact 303 the no-JS page needs."""
+    started = json.loads(env.post_json("/wizard/start", {"description": CANONICAL}, auth)[2])
+    status, headers, body = env.post_json(
+        f"/wizard/{started['id']}/answer",
+        {"question": 0, "answer": "My calendar"}, auth)
+    assert status == 200
+    assert "application/json" in headers["Content-Type"]
+    document = json.loads(body)
+    assert document["id"] == started["id"]
+    assert document["state"] == "questions"
+    assert document["answers"]["source"] == "My calendar"
+    assert [q["id"] for q in document["questions"]] == ["source", "show", "update"]
+    assert document["questions"][0]["default"] == "My calendar"
+    assert isinstance(document["reasons"], dict)
+    assert not document["draft"]
+    # The form post keeps its redirect; the JSON client is the only one
+    # that changed.
+    status, headers, _b = post_form(env, f"/wizard/{started['id']}/answer",
+                                    {"question": "0", "answer": "My calendar"}, auth)
+    assert status == 303
+    assert headers["Location"] == f"/wizard/{started['id']}"
+
+
+def test_a_completed_json_answer_returns_the_draft_and_the_preview(env, auth):
+    """The document the walk completes with carries the draft (the
+    manifest), the ui schema and the computed approval, so the modal can
+    render the preview step from the same answer."""
+    started = json.loads(env.post_json("/wizard/start", {"description": CANONICAL}, auth)[2])
+    status, _h, body = env.post_json(
+        f"/wizard/{started['id']}/answer", {"answers": WORKBOOK_ANSWERS}, auth)
+    assert status == 200
+    document = json.loads(body)
+    assert document["state"] == "preview"
+    assert document["draft"]["id"]
+    assert document["ui_schema"]
+    assert document["sample_rows"]
+    assert document["approval"]["does"]
+    assert document["approval"]["never"]

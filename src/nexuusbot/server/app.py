@@ -56,13 +56,17 @@ from nexuusbot.calendar.core import (
     parse_calendar_document,
 )
 from nexuusbot.calendar.watcher import (
+    FEEDER_DOCUMENT_NAME,
     STATE_EMPTY,
     CalendarBridge,
     default_calendar_candidates,
+    default_feeder_file,
 )
 from nexuusbot.capabilities import GATES, CapabilitiesCache, GateRunners, default_gate_runners
 from nexuusbot.consents import ConsentStore
-from nexuusbot.excel.watcher import ExcelWatch, default_adapters
+from nexuusbot.excel.core import WorkbookLocked, WorkbookUnreadable
+from nexuusbot.excel.watcher import ROLE_COLUMNS, ExcelWatch, default_adapters
+from nexuusbot.feeder.calendar_runner import CalendarFeeder
 from nexuusbot.inbox import service as inbox_service
 from nexuusbot.inbox.core import (
     KIND_MAIL_FOLLOW_UP,
@@ -108,7 +112,11 @@ from nexuusbot.layout import (
     parse_layout,
     resolved_layout,
 )
-from nexuusbot.feeder.platform import current_platform, default_collectors
+from nexuusbot.feeder.platform import (
+    current_platform,
+    default_collectors,
+    default_reminder_collectors,
+)
 from nexuusbot.feeder.runner import OutlookFeeder
 from nexuusbot.ledger import Ledger, LedgerError, may_act
 from nexuusbot.ledger import undo as ledger_undo
@@ -263,8 +271,10 @@ from nexuusbot.server.core import (
     plain_preview,
 )
 from nexuusbot.agentloop import AgentLoop, LoopContext, Step, register_step
+from nexuusbot.agentloop.digest import DigestStore
 from nexuusbot.agentloop.loop import (
     STEP_ORDER_CURATOR,
+    STEP_ORDER_DIGEST,
     STEP_ORDER_ENGINE,
     STEP_ORDER_LEARN_TOPICS,
     STEP_ORDER_PROFILE_REVIEW,
@@ -989,6 +999,11 @@ class NexuusBotServer(ThreadingHTTPServer):
         # "Previous conversation" chat. None means no audit store, and
         # the assistant page keeps its ask box but no chats.
         self.chats = ChatStore(audit_conn) if audit_conn is not None else None
+        # The pass digest store (ticket 035-16): one row, the latest
+        # daily summary, riding the same audit connection. None means no
+        # audit store, and the digest step writes nothing.
+        self.digests = (DigestStore(audit_conn)
+                        if audit_conn is not None else None)
         self.ledger = ledger
         env_endpoint, _key, env_model = env_config()
         self.llm_endpoint = llm_endpoint if llm_endpoint is not None else env_endpoint
@@ -2641,6 +2656,65 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             return
         self._send_json(200, excel.status())
 
+    def _excel_mapping_read(self) -> None:
+        """The saved mapping, the workbook's sheets, and one sheet's grid.
+
+        A sheet query parameter probes that sheet's bounded grid straight
+        from the workbook, so the mapping sheet shows a sheet's own
+        headers before anything is saved; a sheet the workbook does not
+        have (or cannot be read right now) answers 400 with the cause.
+        """
+        excel = self._require_store(self.server.excel, "excel watch")
+        if excel is None:
+            return
+        _, _sep, query = self.path.partition("?")
+        wanted = parse_qs(query).get("sheet", [""])[0] if query else ""
+        payload = excel.mapping_status()
+        if wanted:
+            try:
+                payload["grid"] = excel.probe_sheet(wanted)
+            except (WorkbookLocked, WorkbookUnreadable) as exc:
+                self._send_json(400, {"error": str(exc)})
+                return
+        self._send_json(200, payload)
+
+    def _excel_mapping_save(self) -> None:
+        """Save the sheet/column mapping (or clear it), then re-test.
+
+        The column names are validated against the chosen sheet's headers
+        first: a mapping the workbook cannot honor is refused with the
+        reason and nothing changes. The re-test is the save's proof: its
+        result is the status the tiles re-read. JSON callers get the
+        status (or the 400 with its error); a form submit gets the same
+        notice redirect its retest sibling uses.
+        """
+        excel = self._require_store(self.server.excel, "excel watch")
+        if excel is None:
+            return
+        body = self._read_json_body()
+        if body is None:
+            self._send_json(400, {"error": 'expected {"mapping": {...}} or {"mapping": null}'})
+            return
+        mapping = body.get("mapping")
+        if mapping is None and self._is_form_submit():
+            # A no-JS form posts the six fields flat; a blank sheet clears.
+            sheet = str(body.get("sheet") or "").strip()
+            mapping = None if not sheet else {
+                "sheet": sheet,
+                "columns": {role: str(body.get(role) or "").strip() for role in ROLE_COLUMNS},
+            }
+        if mapping is not None:
+            problem = excel.validate_mapping(mapping)
+            if problem:
+                self._send_json(400, {"error": problem})
+                return
+        excel.set_mapping(mapping)
+        excel.retest()
+        if self._is_form_submit():
+            self._send_notice_redirect("/", "The sales mapping was saved and the workbook re-tested.")
+            return
+        self._send_json(200, excel.status())
+
     def _commitment_check(self) -> None:
         """Toggle one commitment checkbox on the calendar bridge."""
         calendar = self._require_store(self.server.calendar, "calendar bridge")
@@ -3397,15 +3471,31 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         if active is not None and self.server.audit_conn is not None:  # type: ignore[attr-defined]
             turns = threadlog.turns(self.server.audit_conn,
                                     chat=active)  # type: ignore[attr-defined]
+        # The desk's own activity (ticket 035-16): the waiting suggestion
+        # cards (at most three; accept and dismiss stay in the inbox), the
+        # latest digest line, and the honest engine-absence sentence.
+        inbox = getattr(self.server, "inbox", None)
+        suggestions: list[dict] = []
+        if inbox is not None:
+            self._maybe_briefs()
+            self._evaluate_inbox(inbox)
+            suggestions = [
+                {"id": card.id, "title": card.title, "origin": card.origin}
+                for card in inbox.waiting()[:ASSISTANT_SUGGESTION_COUNT]
+            ]
+        digests = getattr(self.server, "digests", None)
+        latest_digest = digests.latest() if digests is not None else None
         page = render_assistant_page(
             turns, nexuusbot.__version__, inbox_count=self._inbox_waiting_count(),
             ai_connected=_server_resolution(self.server, "assistant") is not None,
             notice=notice, notice_kind=notice_kind, question=question,
-            chats=rows, active_chat=active)
+            chats=rows, active_chat=active, suggestions=suggestions,
+            digest=latest_digest, engine_installed=bool(engine_available()))
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def _send_agents_page(self, notice: str = "", notice_kind: str = "status",
-                          typed_agent: str = "", typed_brief: str = "") -> None:
+                          typed_agent: str = "", typed_brief: str = "",
+                          typed_ideas: str = "") -> None:
         """Render the agents page: the roster with a run form per agent,
         and the run history with each run's receipt.
 
@@ -3413,13 +3503,15 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         could not open renders the roster with the honest absent-history
         note rather than an empty history that would claim no run ever
         happened. A form post's outcome rides the query as `notice`, and
-        a refusal keeps the typed brief through `agent` and `brief`.
+        a refusal keeps the typed brief through `agent` and `brief`, the
+        typed deck direction through `ideas`.
         """
         query = parse_qs(self.path.partition("?")[2])
         notice = notice or query.get("notice", [""])[0]
         notice_kind = query.get("notice_kind", [notice_kind])[0]
         typed_agent = typed_agent or query.get("agent", [""])[0]
         typed_brief = typed_brief or query.get("brief", [""])[0]
+        typed_ideas = typed_ideas or query.get("ideas", [""])[0]
         server = self.server  # type: ignore[attr-defined]
         runs = (
             server.agents.recent() if server.agents is not None else []
@@ -3446,6 +3538,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             research_sentence="" if research_ready else "Web research needs a provider URL in settings.",
             notice=notice, notice_kind=notice_kind,
             typed_agent=typed_agent, typed_brief=typed_brief,
+            typed_ideas=typed_ideas,
         )
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
@@ -3600,17 +3693,23 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
 
         A run with the endpoint off or unconfigured is the named degraded
         row and no file. A run that names a pack the loader does not have
-        is a 400, and nothing is stored.
+        is refused: a form post lands back on the deck page with the
+        notice its sibling refusals use, a JSON caller keeps the 400 and
+        learns the valid template and recipe ids. Typed ideas are trimmed
+        and capped like the brief, then folded into it as a Direction
+        line before planning, so the plan and fill prompts carry them.
         """
         server = self.server  # type: ignore[attr-defined]
         brief = body.get("brief")
         typed_brief = brief if isinstance(brief, str) else ""
+        ideas = body.get("ideas")
+        typed_ideas = ideas if isinstance(ideas, str) else ""
         if not isinstance(brief, str) or not brief.strip():
             if self._is_form_submit():
                 self._send_agents_page(
                     notice="Type a topic first: the box was empty, so no deck was built.",
                     notice_kind="alert", typed_agent="presentation",
-                    typed_brief=typed_brief)
+                    typed_brief=typed_brief, typed_ideas=typed_ideas)
                 return
             self._send_json(
                 400,
@@ -3625,7 +3724,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                     notice=f"The topic is longer than {BRIEF_MAX_CHARS} "
                            "characters; shorten it.",
                     notice_kind="alert", typed_agent="presentation",
-                    typed_brief=typed_brief[:BRIEF_MAX_CHARS])
+                    typed_brief=typed_brief[:BRIEF_MAX_CHARS],
+                    typed_ideas=typed_ideas[:BRIEF_MAX_CHARS])
                 return
             self._send_json(
                 400,
@@ -3633,6 +3733,24 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                           " characters; shorten it"},
             )
             return
+        if isinstance(ideas, str) and ideas.strip():
+            direction = ideas.strip()
+            if len(direction) > BRIEF_MAX_CHARS:
+                if self._is_form_submit():
+                    self._send_agents_page(
+                        notice=f"The ideas are longer than {BRIEF_MAX_CHARS} "
+                               "characters; shorten them.",
+                        notice_kind="alert", typed_agent="presentation",
+                        typed_brief=typed_brief,
+                        typed_ideas=typed_ideas[:BRIEF_MAX_CHARS])
+                    return
+                self._send_json(
+                    400,
+                    {"error": f"the ideas are longer than {BRIEF_MAX_CHARS}"
+                              " characters; shorten them"},
+                )
+                return
+            brief = f"{brief}\nDirection: {direction}"
         if server.agents is None:
             self._send_store_missing(
                 self._store_missing(
@@ -3641,7 +3759,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                             "deck was built.")),
                 render=lambda notice: self._send_agents_page(
                     notice=notice, notice_kind="alert", typed_agent="presentation",
-                    typed_brief=typed_brief))
+                    typed_brief=typed_brief, typed_ideas=typed_ideas))
             return
         ready, sentence = self._presentation_endpoint()
         if not ready:
@@ -3662,10 +3780,22 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             recipe_ok = any(path.endswith(f"/{recipe}.json") or path == f"{recipe}.json"
                             for path in pack.recipes)
         if pack is None or variant not in pack.variants or not recipe_ok:
+            if self._is_form_submit():
+                self._send_agents_page(
+                    notice="Choose a template, a variant and a recipe from the picker; "
+                           "the page lists what is installed.",
+                    notice_kind="alert", typed_agent="presentation",
+                    typed_brief=typed_brief, typed_ideas=typed_ideas)
+                return
+            recipe_ids = sorted({
+                path.rsplit("/", 1)[-1].removesuffix(".json")
+                for item in packs.values() for path in item.recipes
+            })
             self._send_json(
                 400,
                 {"error": "choose a template, a variant and a recipe from the"
-                          " /agents page"},
+                          " /agents page",
+                 "templates": sorted(packs), "recipes": recipe_ids},
             )
             return
         recipe_doc = pack.recipe(recipe)
@@ -4374,6 +4504,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                                if server.settings is not None else ""),
             mail_fetch=(server.mail.status().get("fetch")
                         if server.mail is not None else None),
+            calendar_fetch=(server.calendar.status().get("fetch")
+                            if server.calendar is not None else None),
             registry_status=self._registry_status_for_settings(),
             extra_hosts=(server.settings.get("extra_allowed_hosts")
                          if server.settings is not None else ""),
@@ -4978,7 +5110,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             return
         body = self._read_json_body() or {}
         key = body.get("key")
-        if key not in ("excel_enabled", "calendar_enabled", "endpoint_enabled", "quiet_hours", "daily_cap", "mail_enabled", "mail_feeder", "sample_data", "semantic_memory", "autonomy", "suggest_headers_only", "plugin_instance_cap", "agent_loop_minutes",
+        if key not in ("excel_enabled", "calendar_enabled", "endpoint_enabled", "quiet_hours", "daily_cap", "mail_enabled", "mail_feeder", "calendar_feeder", "sample_data", "semantic_memory", "autonomy", "suggest_headers_only", "plugin_instance_cap", "agent_loop_minutes",
                        "memory_capture", "memory_auto_approve", "memory_capture_assistant",
                        "memory_capture_research", "memory_capture_workbook",
                        "memory_capture_agents", "learn_topics", "learn_profile",
@@ -5011,6 +5143,11 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             # watch that reads it: turning alerts on turns the digest on
             # as part of the same action.
             value = self._apply_mail_feeder(value)
+        elif key == "calendar_feeder":
+            # Reminders are read by the calendar bridge, so the feed
+            # needs that bridge polling: turning reminders on turns the
+            # calendar on as part of the same action.
+            value = self._apply_calendar_feeder(value)
         elif key in ("autonomy", "suggest_headers_only", "plugin_instance_cap",
                      "agent_loop_minutes", "auto_update",
                      "auto_update_plugins", "learn_topics", "learn_profile",
@@ -5234,6 +5371,43 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         if server.mail is not None and settings is not None:
             feeder = _default_outlook_feeder(settings) if value else None
             server.mail.feeder = feeder.run_once if feeder is not None else None
+        return value
+
+    def _apply_calendar_feeder(self, value) -> bool:
+        """Apply the calendar reminders switch, turning the calendar on with it.
+
+        Reminders are read by the calendar bridge, so a reminder feed
+        without its bridge would never be polled. Turning reminders on
+        therefore sets calendar_enabled too, starts the bridge exactly
+        as the calendar toggle does, polls once inside this request so
+        the card answers with a real pass, and only then wires the
+        feeder. A bridge that cannot be constructed answers with the
+        switch back off, never on with nothing to run it. Turning
+        reminders off unwires the pass; the last recorded pass stays as
+        the card's history.
+        """
+        server = self.server  # type: ignore[attr-defined]
+        settings = server.settings
+        if value and settings is not None:
+            calendar_on = bool(settings.get("calendar_enabled"))
+            if not calendar_on:
+                settings.set("calendar_enabled", True)
+            # Construct and start the bridge only when the calendar was
+            # off or no bridge exists, exactly the calendar_enabled branch.
+            if not calendar_on or server.calendar is None:
+                self._apply_source_toggles("calendar_enabled", True)
+            if server.calendar is None:
+                settings.set("calendar_feeder", False)
+                return False
+        if server.calendar is not None and settings is not None:
+            feeder = _default_calendar_feeder(settings) if value else None
+            server.calendar.set_feeder(feeder.run_once if feeder is not None else None)
+            if value:
+                # One pass now, inside the request, so the card the
+                # user just toggled answers with a real status; the
+                # pass is a local store read, quick like the mail
+                # toggle's synchronous poll.
+                _poll_calendar_once(server.calendar)
         return value
 
     def _source_allowed(self, key: str) -> bool:
@@ -6250,6 +6424,33 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             )
             return
         fetch = server.mail.fetch_now()
+        self._respond_form_or_json(target, {"ran": True, "fetch": fetch})
+
+    def _calendar_feeder_fetch_now(self) -> None:
+        """Run one calendar reminder pass now, the Settings card's button.
+
+        The pass reads the local OS notification store and writes the
+        small calendar document the bridge reads as its last candidate;
+        it makes no network call and no model call, and it never touches
+        the OneDrive file. A desk with the feed off has nothing to run,
+        which is an honest answer rather than an error page. The card's
+        form names the tools section as its return_to, and a post
+        without one (a fetch client, an empty body) lands on the sources
+        card itself, the anchor inside that same section.
+        """
+        server = self.server  # type: ignore[attr-defined]
+        body = self._read_json_body() or {}
+        target = self._form_return_to(body, "/settings#sources")
+        if server.calendar is None or getattr(server.calendar, "feeder", None) is None:
+            self._respond_form_or_json(
+                target,
+                {"ran": False, "error": "Calendar reminders are off."},
+            )
+            return
+        result = server.calendar.fetch_now()
+        # The wire shape mirrors the mail route: `fetch` is the pass's
+        # own status, not the whole bridge payload that carries it.
+        fetch = result.get("fetch") if isinstance(result, dict) else None
         self._respond_form_or_json(target, {"ran": True, "fetch": fetch})
 
     def _mail_address_save(self) -> None:
@@ -7455,8 +7656,10 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             return None
 
     def _wizard_answer(self, session_id: str) -> None:
-        """Answers in, then build with capped self-repair. Redirects to the
-        page so a plain form works without JavaScript."""
+        """Answers in, then build with capped self-repair. A form post
+        (the no-JS browser) answers with a redirect to the session page,
+        exactly as always; a JSON client (the walk sheet on the SPA
+        surface) reads the session document back and renders from it."""
         wizard = self.server.wizard_store  # type: ignore[attr-defined]
         if session_id == "new":
             # The describe screen before any session exists: the words make
@@ -7467,7 +7670,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                 return
             session = wizard.create(description)
             self._advance_describe(session, description)
-            self._send_redirect(f"/wizard/{session.id}")
+            self._respond_form_or_json(f"/wizard/{session.id}",
+                                       self._wizard_session_document(session))
             return
         session = self._wizard_session_or_404(session_id)
         if session is None:
@@ -7477,7 +7681,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             description = str(body["description"]).strip()
             session.description = description
             self._advance_describe(session, description)
-            self._send_redirect(f"/wizard/{session_id}")
+            self._respond_form_or_json(f"/wizard/{session_id}",
+                                       self._wizard_session_document(session))
             return
         answers = body.get("answers")
         refusal = None
@@ -7498,7 +7703,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                 target["custom_refusal"] = refusal["reason"]
                 target["custom_typed"] = refusal["typed"]
             wizard.save(session)
-            self._send_redirect(f"/wizard/{session_id}")
+            self._respond_form_or_json(f"/wizard/{session_id}",
+                                       self._wizard_session_document(session))
             return
         if not answers:
             # A post with no answer at all is the manager opening the walk,
@@ -7513,7 +7719,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         session.questions = questions_for_answers(answers)
         if resolve_choice(answers) is None:
             wizard.save(session)
-            self._send_redirect(f"/wizard/{session_id}")
+            self._respond_form_or_json(f"/wizard/{session_id}",
+                                       self._wizard_session_document(session))
             return
         compiler = self._require_store(self._wizard_compiler(), "wizard")
         if compiler is None:
@@ -7522,12 +7729,14 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             draft = compiler.build(session, answers)
         except WizardError as exc:
             self._escalate(session, exc)
-            self._send_redirect(f"/wizard/{session_id}")
+            self._respond_form_or_json(f"/wizard/{session_id}",
+                                       self._wizard_session_document(session))
             return
         session.draft = draft
         session.state = "preview"
         wizard.save(session)
-        self._send_redirect(f"/wizard/{session_id}")
+        self._respond_form_or_json(f"/wizard/{session_id}",
+                                   self._wizard_session_document(session))
 
     def _wizard_approve(self, session_id: str) -> None:
         """The one consolidated approval: zip the validated draft and hand
@@ -7616,26 +7825,20 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                       "featureRequest": session.feature_request},
             )
 
-    def _send_wizard_page(self, session_id: str) -> None:
-        """Render one wizard session.
+    def _wizard_session_document(self, session) -> dict:
+        """The session document the walk is driven by.
 
-        404 when the store cannot load it. The payload is the session's JSON with the
-        draft reshaped for the view: the draft itself is the manifest, because the
-        approval summary reads permissions from it, while the ui schema and a fixed
-        sample ride top-level so the view can show a shape before real data exists. The
-        installed record is passed through, since the approved screen's publish step
-        needs the plugin id.
+        The draft is reshaped for rendering: the draft itself is the
+        manifest, because the approval summary reads permissions from it,
+        while the ui schema and a fixed sample ride top-level so a shape
+        can show before real data exists. The installed record is passed
+        through, since the added step and the approved screen's publish
+        step need the plugin id. The JSON answer endpoint and the no-JS
+        page render from this one document, so the modal walk and the
+        server pages cannot drift apart.
         """
-        wizard = self.server.wizard_store  # type: ignore[attr-defined]
-        try:
-            session = wizard.get(session_id)
-        except WizardError as exc:
-            self._send_error_page(404, "Nothing here", str(exc))
-            return
         payload = session.to_json()
         draft = session.draft or {}
-        # The view's draft is the manifest (its approval summary reads
-        # permissions); the ui schema and sample rows ride top-level.
         payload["draft"] = draft.get("manifest", {}) if isinstance(draft, dict) else {}
         payload["ui_schema"] = (draft.get("ui_schema")
                                 if isinstance(draft, dict) else None)
@@ -7645,12 +7848,24 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             {"Product line": "Field services", "Change": "-2.8%"},
         ]
         payload["sample_rows"] = sample
-        # The approved screen's publish step needs the install record
-        # (the plugin id); the draft keeps it after approval.
         payload["installed"] = (draft.get("installed")
                                 if isinstance(draft, dict) else None)
         payload["approval"] = approval_summary(payload["draft"]) if payload["draft"] else {}
         payload["degradedNote"] = self._wizard_endpoint_note()
+        return payload
+
+    def _send_wizard_page(self, session_id: str) -> None:
+        """Render one wizard session.
+
+        404 when the store cannot load it. The page renders from the same
+        session document the JSON answer endpoint returns."""
+        wizard = self.server.wizard_store  # type: ignore[attr-defined]
+        try:
+            session = wizard.get(session_id)
+        except WizardError as exc:
+            self._send_error_page(404, "Nothing here", str(exc))
+            return
+        payload = self._wizard_session_document(session)
         page = render_wizard_page(payload, nexuusbot.__version__)
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
@@ -8713,6 +8928,37 @@ def _read_feeder_status() -> dict | None:
         return None
     return data if isinstance(data, dict) else None
 
+def _default_calendar_feeder(settings_store) -> CalendarFeeder:
+    """The real calendar reminder feeder: the host's reminder collectors
+    writing the document the bridge reads as its last candidate, with
+    its own status and lock files beside the other data. No network
+    call, no model call, no new thread: the pass rides the calendar
+    watch's own polls.
+    """
+    return CalendarFeeder(
+        collectors=default_reminder_collectors(),
+        path=default_feeder_file(),
+        clock=time.time,
+        status_path=default_data_dir() / "calendar-feeder-status.json",
+        lock_path=default_data_dir() / "calendar-feeder.lock",
+        platform=current_platform(),
+    )
+
+def _read_calendar_feeder_status() -> dict | None:
+    """The last persisted reminder pass, or None when there is none.
+
+    The runner writes calendar-feeder-status.json on every pass; reading
+    it at bridge construction keeps the Settings card honest across a
+    restart, the same rule the alert card follows. A missing, unreadable
+    or malformed file is ignored rather than failing a boot.
+    """
+    path = default_data_dir() / "calendar-feeder-status.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
 def _default_mail_watch(settings_store, inbox_store, mail_store) -> MailWatch | None:
     """The real mail watcher: settings decide the folder and the user's
     own address on every poll, so either saved in the app applies
@@ -9386,7 +9632,10 @@ def default_calendar_hint(explicit: str | None = None) -> Path | None:
     uses. Otherwise the reader accepts several shapes (plain OneDrive, the
     'OneDrive - Company' glob, macOS CloudStorage); the hint shows the
     first one that exists on this machine, falling back to the first
-    default, so it never names a path the reader would ignore.
+    default, so it never names a path the reader would ignore. The
+    reminder feeder's own document is never the hint: the walkthrough
+    points at where a cloud flow writes, and the flow must never be
+    pointed at the file the feeder owns.
 
     An empty AGENTDESK_CALENDAR_FILE pins the reader to no calendar and
     leaves no candidates at all. There is then no path to name, so the
@@ -9394,7 +9643,10 @@ def default_calendar_hint(explicit: str | None = None) -> Path | None:
     """
     if explicit:
         return Path(explicit)
-    candidates = default_calendar_candidates()
+    candidates = [
+        candidate for candidate in default_calendar_candidates()
+        if candidate.name != FEEDER_DOCUMENT_NAME
+    ]
     for candidate in candidates:
         if candidate.is_file():
             return candidate
@@ -9407,13 +9659,25 @@ def _default_calendar_bridge(settings_store=None) -> CalendarBridge | None:
 
     The breakdown client resolves settings over env on every call, so an
     endpoint saved in the app is used by new breakdowns without a restart;
-    with nothing configured it degrades to the generic breakdown.
+    with nothing configured it degrades to the generic breakdown. The
+    reminder feeder rides the same bridge when its toggle is on (ticket
+    035-7): every poll runs one pass ahead of the read, and the last
+    persisted pass seeds the card across a restart.
     """
     try:
         data_dir = default_data_dir()
         data_dir.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(data_dir / "calendar-bridge.sqlite3", check_same_thread=False)
-        bridge = CalendarBridge(conn)
+        feeder = (
+            _default_calendar_feeder(settings_store)
+            if settings_store is not None and bool(settings_store.get("calendar_feeder"))
+            else None
+        )
+        bridge = CalendarBridge(
+            conn,
+            feeder=feeder.run_once if feeder is not None else None,
+            fetch_status=_read_calendar_feeder_status() if feeder is not None else None,
+        )
         if settings_store is not None:
             bridge.llm = settings_chat(settings_store)
         return bridge
@@ -9545,6 +9809,146 @@ register_step(Step(name="recommend", order=STEP_ORDER_RECOMMEND,
                    enabled=_recommend_enabled, run=_run_recommend))
 register_step(Step(name="rank", order=STEP_ORDER_RANK,
                    enabled=rank_enabled, run=rank_step))
+
+
+# -- the digest step (ticket 035-16) -----------------------------------------
+#
+# One daily summary of what a pass already knows, built deterministically:
+# the pass's step notes, the inbox's waiting count, the ledger entries
+# recorded since the last digest, and the calendar's next meetings. No
+# model call, one row in the digest store; a rerun the same day replaces
+# the row. This is the summary the Digest tile can prefer over its
+# calendar-only view and the assistant page shows above the thread.
+
+DIGEST_MAX_CHANGES_NAMED = 3
+DIGEST_MAX_MEETINGS = 3
+
+# The waiting suggestion cards the assistant page surfaces (ticket
+# 035-16): two to three, capped here so the page and the inbox agree on
+# how much waiting work leads the page.
+ASSISTANT_SUGGESTION_COUNT = 3
+
+
+def _digest_enabled(settings) -> bool:
+    """The digest step runs whenever the loop runs: the summary is free
+    (no model call) and its store holds one row."""
+    return True
+
+
+def _digest_pass_line(server) -> str:
+    """The last pass's step notes as one sentence, or "" before a pass."""
+    loop = getattr(server, "agent_loop", None)
+    if loop is None:
+        return ""
+    try:
+        steps = [row for row in (loop.status().get("lastSteps") or [])
+                 if row.get("name") != "digest"]
+    except Exception:  # noqa: BLE001 - a broken status never breaks the digest
+        return ""
+    if not steps:
+        return ""
+    notes = ", ".join(
+        f"{row['name']} {'ok' if row.get('ok', True) else 'failed'}"
+        for row in steps)
+    return f"Pass: {notes}."
+
+
+def _digest_inbox_count(server) -> int:
+    """The waiting count the rail and every other surface show."""
+    inbox = getattr(server, "inbox", None)
+    if inbox is None:
+        return 0
+    try:
+        return len(inbox.waiting())
+    except Exception:  # noqa: BLE001 - an unreadable inbox counts as zero
+        return 0
+
+
+def _digest_changes_line(server, since_ts: float) -> tuple[str, int]:
+    """The ledger changes recorded since the last digest, newest first,
+    as the count sentence plus up to three named actions."""
+    ledger = getattr(server, "ledger", None)
+    if ledger is None:
+        return "Changes since the last digest: none.", 0
+    try:
+        entries = [entry for entry in ledger.entries(limit=200)
+                   if entry.ts > since_ts]
+    except Exception:  # noqa: BLE001 - an unreadable ledger counts as none
+        return "Changes since the last digest: none.", 0
+    if not entries:
+        return "Changes since the last digest: none.", 0
+    named: list[str] = []
+    for entry in entries:
+        if entry.action not in named:
+            named.append(entry.action)
+        if len(named) >= DIGEST_MAX_CHANGES_NAMED:
+            break
+    return (f"Changes since the last digest: {len(entries)}"
+            f" ({', '.join(named)})."), len(entries)
+
+
+def _digest_meetings_line(server, now) -> str:
+    """The next meetings from the calendar's no-model day view, or ""
+    with nothing upcoming."""
+    calendar = getattr(server, "calendar", None)
+    if calendar is None:
+        return ""
+    try:
+        upcoming = (calendar.day_view().get("upcoming") or [])[:DIGEST_MAX_MEETINGS]
+    except Exception:  # noqa: BLE001 - an unreadable calendar is no line
+        return ""
+    if not upcoming:
+        return ""
+    today = now.date()
+    parts = []
+    for item in upcoming:
+        try:
+            start = datetime.fromisoformat(str(item.get("time", "")))
+        except ValueError:
+            continue
+        stamp = start.strftime("%H:%M")
+        if start.date() != today:
+            stamp = start.strftime("%a %H:%M")
+        title = str(item.get("title") or "").strip()
+        if title:
+            parts.append(f"{stamp} {title}")
+    if not parts:
+        return ""
+    return f"Next up: {'; '.join(parts)}."
+
+
+def digest_step_run(ctx) -> dict:
+    """One daily digest from what the pass already knows (ticket 035-16).
+
+    Deterministic text, no model call, in the pass's declared order
+    after rank: what the steps reported, the inbox count, the ledger
+    changes since the last digest, the meetings ahead. One row; a rerun
+    the same day replaces it. A desk without the digest store writes
+    nothing and says so.
+    """
+    store = getattr(ctx.server, "digests", None)
+    if store is None:
+        return {"wrote": 0}
+    day = ctx.now.date().isoformat()
+    previous = store.latest()
+    since_ts = previous["ts"] if previous else 0.0
+    lines = [f"Desk digest for {day}."]
+    pass_line = _digest_pass_line(ctx.server)
+    if pass_line:
+        lines.append(pass_line)
+    waiting = _digest_inbox_count(ctx.server)
+    lines.append(f"Inbox: {waiting} waiting.")
+    changes_line, changes = _digest_changes_line(ctx.server, since_ts)
+    lines.append(changes_line)
+    meetings_line = _digest_meetings_line(ctx.server, ctx.now)
+    if meetings_line:
+        lines.append(meetings_line)
+    store.save(day, " ".join(lines))
+    return {"wrote": 1, "inbox": waiting, "changes": changes}
+
+
+register_step(Step(name="digest", order=STEP_ORDER_DIGEST,
+                   enabled=_digest_enabled, run=digest_step_run))
 
 # Ticket 08's learned topics and ticket 09's profile review follow, then
 # ticket 10's skills and curator steps. The bodies of the last two stay in

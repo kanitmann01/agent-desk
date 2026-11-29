@@ -379,6 +379,69 @@
 .mkt-fill-note { margin: 0 0 12px; }
 .mkt-fill-actions { display: flex; gap: 8px; }
 
+/* The wizard walk sheet (spec 035-11): one question at a time over the
+   marketplace surface, the answers so far above it with their reasons,
+   and the refusal beside the input it corrects. */
+.mkt-walk { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 12px; }
+.mkt-walk-question { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.mkt-walk-step {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.mkt-walk-ask { margin: 0; font-weight: 600; }
+.mkt-walk-choices { display: flex; flex-direction: column; gap: 6px; }
+.mkt-walk-choice { display: flex; align-items: center; gap: 8px; }
+.mkt-walk-input {
+  font: inherit;
+  padding: 8px 10px;
+  min-width: 220px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--ink);
+}
+.mkt-walk-input[aria-invalid="true"] { border-color: var(--accent-text); }
+.mkt-walk-refusal { margin: 0; font-size: 13px; color: var(--accent-text); }
+.mkt-walk-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.mkt-walk-install { display: flex; align-items: center; gap: 8px; margin: 0; }
+.mkt-walk-mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  padding: 1px 6px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-control);
+  background: var(--surface-2);
+}
+.mkt-walk-pilot {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: var(--r-control);
+  background: var(--surface-3);
+}
+.mkt-walk-summary { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; }
+.mkt-walk-summary h3 {
+  margin: 8px 0 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.mkt-walk-summary p { margin: 0; font-size: 13px; }
+
 .mkt-error-panel {
   display: flex; flex-direction: column; gap: 10px; align-items: flex-start;
   padding: 18px;

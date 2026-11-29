@@ -212,7 +212,9 @@ function jsonResponse(body: unknown, status = 200) {
 /** A fetch answer that never answers; the test resolves its gate. */
 function heldFetch() {
   const gate = deferred<Response>();
-  const fetchMock = vi.fn(() => gate.promise);
+  // The url rides the signature so tests can tell the research ask from
+  // the What changed card's own ledger read.
+  const fetchMock = vi.fn((_url: RequestInfo | URL) => gate.promise);
   vi.stubGlobal('fetch', fetchMock);
   return { gate, fetchMock };
 }
@@ -251,9 +253,11 @@ describe('the research command bar and the answer region', () => {
     expect(section.querySelector('.brief-answer-copy')).not.toBeNull();
     expect(section.querySelector('.wire-lines')).not.toBeNull();
     expect(within(section).getByRole('status')).toHaveTextContent('Asking your AI for a sourced summary');
-    // A second press during the wait starts nothing.
+    // A second press during the wait starts nothing. (The What changed
+    // card's own ledger read also rides this stub; only asks count.)
     fireEvent.click(send);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.filter(([url]) => String(url) === '/research'))
+      .toHaveLength(1);
 
     await act(async () => {
       gate.resolve(jsonResponse({
@@ -691,7 +695,8 @@ describe('the tracker setup sheet', () => {
     render(<TrackerCard card={SETUP_CARD} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
     fireEvent.click(screen.getByRole('button', { name: 'Set up' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Open a workbook' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+    // The proposal is now a labelled choice button (035-13), not "Accept".
+    fireEvent.click(await screen.findByRole('button', { name: /Booked by Region, summed/ }));
     const confirm = await screen.findByRole('button', { name: 'Confirm' });
     fireEvent.click(confirm);
     const saving = await screen.findByRole('button', { name: 'Saving...' });

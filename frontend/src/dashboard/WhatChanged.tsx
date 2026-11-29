@@ -1,0 +1,166 @@
+// The What changed card (035-16): the desk's own recent changes, read
+// from the action ledger the Activity page has always served. Rows are
+// time, action and why; an Undo button rides every change that can
+// still be reversed, posting to the undo endpoint the audit page
+// already uses, and the card re-reads the ledger so the screen shows
+// only what the server holds. An empty ledger says so plainly instead
+// of showing a blank box. Nothing here is named anything but the
+// product's own words (the glossary rule).
+import { useCallback, useEffect, useState } from 'react';
+import { getJson, postJson } from '../api';
+import type { LedgerEntry } from '../types';
+import Button from '../components/Button';
+import EmptyState from '../components/EmptyState';
+import WidgetCard from '../components/WidgetCard';
+import { clock } from './cells';
+
+// The read the card makes: the same clamp the ledger API applies, small
+// enough to stay a glance, big enough to cover a day of desk activity.
+const WHAT_CHANGED_LIMIT = 10;
+
+const UNDO_FAILED = 'That change could not be undone; the ledger says why. Try again.';
+const UNREACHABLE = 'The card could not reach the desk; the list on screen is the last one it read.';
+
+interface WhatChangedProps {
+  /** Reload the dashboard payload, so the ledger count moves with an undo. */
+  onRefetch: () => Promise<void>;
+  /** A 401 means the session expired; hand it to the shell. */
+  onExpired: () => void;
+  /** The payload's ledger change count, shown in the card's stamp. */
+  count?: number;
+}
+
+interface LedgerRead {
+  entries?: LedgerEntry[];
+}
+
+/**
+ * The Home What changed card: the recent ledger rows with their Undo
+ * buttons, or the honest empty state when the desk has changed nothing.
+ *
+ * The card reads GET /api/ledger itself (the payload carries only the
+ * count), so a poll refresh is not needed for an undo to land: the card
+ * re-reads after one.
+ */
+export default function WhatChanged({ onRefetch, onExpired, count }: WhatChangedProps) {
+  const [entries, setEntries] = useState<LedgerEntry[] | null>(null);
+  const [note, setNote] = useState('');
+  const [undoingId, setUndoingId] = useState<string | null>(null);
+
+  const readLedger = useCallback(async (): Promise<LedgerEntry[] | null> => {
+    try {
+      const res = await getJson(`/api/ledger?limit=${WHAT_CHANGED_LIMIT}`);
+      if (res.status === 401) {
+        onExpired();
+        return null;
+      }
+      const data = (res.data ?? {}) as LedgerRead;
+      return Array.isArray(data.entries) ? data.entries : [];
+    } catch {
+      setNote(UNREACHABLE);
+      return null;
+    }
+  }, [onExpired]);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const read = await readLedger();
+      if (alive && read !== null) setEntries(read);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [readLedger]);
+
+  /** Undo one change, then re-read the ledger so the list tells the truth. */
+  async function undo(id: string) {
+    setUndoingId(id);
+    setNote('');
+    let res;
+    try {
+      res = await postJson('/api/ledger/undo', { id });
+    } catch {
+      res = null;
+    }
+    setUndoingId(null);
+    if (res !== null && res.status === 401) {
+      onExpired();
+      return;
+    }
+    if (res === null || !res.ok) {
+      setNote(UNDO_FAILED);
+      return;
+    }
+    const read = await readLedger();
+    if (read !== null) setEntries(read);
+    void onRefetch();
+  }
+
+  const rows = entries ?? [];
+
+  return (
+    <section className="brief brief-what-changed" aria-label="What changed">
+      <WidgetCard
+        title="What changed"
+        span="span-12"
+        stamp={rows.length > 0
+          ? { fresh: true, text: `${count ?? rows.length} recent` }
+          : { fresh: false, text: 'none yet' }}
+        menuItems={[{ label: 'Open Activity', href: '/settings/activity' }]}
+        foot="Changes the desk makes on its own land here, newest first. Undo reverses one change; the undo itself is recorded."
+      >
+        {rows.length > 0 ? (
+          <ul className="wc-list">
+            {rows.map((entry) => {
+              const undone = Boolean(entry.undoneBy);
+              return (
+                <li className="wc-row" key={entry.id}>
+                  <span className="wc-when mono">{clock(new Date(entry.ts))}</span>
+                  <span className="wc-body">
+                    <span className="wc-action">{entry.action}</span>
+                    <span className="wc-why">{entry.why || entry.subject}</span>
+                  </span>
+                  {entry.undoable && !undone ? (
+                    <Button
+                      tone="secondary"
+                      className="btn-sm wc-undo"
+                      disabled={undoingId !== null}
+                      pending={undoingId === entry.id}
+                      pendingLabel="Undoing..."
+                      quiet
+                      aria-label={`Undo ${entry.action}`}
+                      onClick={() => void undo(entry.id)}
+                    >
+                      Undo
+                    </Button>
+                  ) : (
+                    <span className="wc-done">{undone ? 'Undone' : ''}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <EmptyState icon={ICON_LEDGER}>
+            <span>{entries === null ? 'Reading the ledger...' : 'Nothing has changed yet.'}</span>
+            <span className="w-note">
+              {entries === null
+                ? 'The desk lists its recent changes here.'
+                : 'When the desk changes something on its own, the change shows here.'}
+            </span>
+          </EmptyState>
+        )}
+        {note ? <p className="wc-note" role="status">{note}</p> : null}
+      </WidgetCard>
+    </section>
+  );
+}
+
+const ICON_LEDGER = (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M6 3.5h12a1.5 1.5 0 0 1 1.5 1.5v14A1.5 1.5 0 0 1 18 20.5H6A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5Z" />
+    <path d="M8 8h8M8 12h8M8 16h5" />
+  </svg>
+);
