@@ -72,3 +72,10 @@ tests/test_excel_mapping.py::test_saving_an_unmapped_desk_stays_untouched PASSED
 ============ vitest: whole frontend suite ============
 [2m Test Files [22m [1m[32m50 passed[39m[22m[90m (50)[39m
 [2m      Tests [22m [1m[32m717 passed[39m[22m[90m (717)[39m
+
+============ after the integration merge (tip 2fac2425, tickets 01+02+07+08) ============
+pytest tests/test_excel_mapping.py tests/test_excel_core.py tests/test_excel_watcher.py
+     tests/test_excel_xlsx.py tests/test_excel_shadow.py tests/test_server_excel_api.py: 94 passed
+pytest tests/test_server_dashboard.py tests/test_dashboard_state.py: 24 passed
+npm run check (tsc --noEmit): clean
+vitest sales-mapping-sheet + brief-sales-connect: 13 passed
