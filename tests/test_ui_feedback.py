@@ -239,6 +239,24 @@ def test_the_agents_forms_wait_on_the_run_history(booted):
     assert "This takes about a minute" in presentation
 
 
+def test_the_deck_form_carries_the_ideas_disclosure(booted):
+    page = _get(booted, "/agents")
+    forms = re.findall(
+        r"<form[^>]*action=[\"']/agents/run[\"'][^>]*>.*?</form>", page, flags=re.S)
+    presentation = next(f for f in forms if 'value="presentation"' in f)
+    details = re.search(r"<details[^>]*>.*?</details>", presentation, flags=re.S)
+    assert details is not None, "the deck form has an expandable ideas disclosure"
+    block = details.group(0)
+    assert 'class="deck-tools"' in block
+    assert "direction" in block.lower()
+    assert _attr(block, "for", "ideas-presentation")
+    textarea = re.search(r"<textarea[^>]*>", block)
+    assert textarea is not None
+    assert _attr(textarea.group(0), "name", "ideas")
+    assert _attr(textarea.group(0), "rows", "4")
+    assert "placeholder=" in textarea.group(0)
+
+
 def test_the_memory_model_forms_wait_where_their_results_land(booted):
     fact = booted.server.memory.add("Priya Shah owns the Acme renewal.", source="page")
     assert fact is not None
@@ -337,23 +355,31 @@ def test_the_wizard_model_steps_wait_on_its_progress(booted):
 
 
 def test_a_wizard_answer_that_builds_the_card_draws_the_widget_sketch():
+    """The walk renders one question per page (spec 035-11): the
+    question whose answer completes the choice draws the card sketch;
+    one step earlier, the show question keeps the plain panel."""
     from nexuusbot.wizard.core import questions_for_answers
 
-    answers = {
+    def one_form(answers):
+        page = wizard_view._questions_html({
+            "id": "wiz-demo",
+            "answers": answers,
+            "questions": questions_for_answers(answers),
+        })
+        forms = re.findall(r"<form[^>]*>.*?</form>", page, flags=re.S)
+        assert len(forms) == 1
+        return forms[0]
+
+    update = one_form({
         "source": "An Excel workbook",
         "show": "The rows behind it",
         "look": "A table",
-    }
-    page = wizard_view._questions_html({
-        "id": "wiz-demo",
-        "answers": answers,
-        "questions": questions_for_answers(answers),
     })
-    forms = re.findall(r"<form[^>]*>.*?</form>", page, flags=re.S)
-    update = next(f for f in forms if "When should it update?" in f)
+    assert "When should it update?" in update
     assert _attr(update, "data-wait-shape", wizard_view.CARD_WAIT_SHAPE)
     assert _attr(update, "data-wait-label", wizard_view.CARD_WAIT_LABEL)
-    show = next(f for f in forms if "What should the tile show?" in f)
+    show = one_form({"source": "An Excel workbook"})
+    assert "What should the tile show?" in show
     assert _attr(show, "data-wait-shape", "panel")
     assert _attr(show, "data-wait-label", wizard_view.QUESTION_WAIT_LABEL)
 

@@ -14,7 +14,13 @@ import html
 from datetime import datetime
 
 from nexuusbot.server.activity_view import DECISIONS
-from nexuusbot.server.pages import page_shell
+from nexuusbot.server.pages import page_shell, status_line
+from nexuusbot.server.settings_kit import (
+    settings_bar,
+    settings_card,
+    settings_links,
+    settings_table,
+)
 
 # Every action prefix the audit vocabulary uses, and the plain word the
 # trail calls it. Order is stable: the summary line follows it.
@@ -116,13 +122,8 @@ def _rows(entries: list[dict]) -> str:
             f"<td><b>{html.escape(word)}</b>{code}</td>"
             f"<td>{what}</td><td>{status_html}</td></tr>"
         )
-    return (
-        "<div class='table-scroll'><table class='rows'>"
-        "<thead><tr><th scope='col'>When</th>"
-        "<th scope='col'>Kind</th><th scope='col'>Action</th>"
-        "<th scope='col'>What</th><th scope='col'>Status</th></tr></thead>"
-        f"<tbody>{''.join(body)}</tbody></table></div>"
-    )
+    return settings_table(
+        ("When", "Kind", "Action", "What", "Status"), "".join(body))
 
 
 def questions_table(questions: list[dict]) -> str:
@@ -143,12 +144,7 @@ def questions_table(questions: list[dict]) -> str:
         f"<td>{html.escape(str(q.get('text', ''))[:200])}</td></tr>"
         for q in reversed(questions)
     )
-    return (
-        "<div class='table-scroll'><table class='rows'>"
-        "<thead><tr><th scope='col'>When</th>"
-        "<th scope='col'>Kind</th><th scope='col'>What you asked</th></tr></thead>"
-        f"<tbody>{body}</tbody></table></div>"
-    )
+    return settings_table(("When", "Kind", "What you asked"), body)
 
 
 def _filter_bar(entries: list[dict], kind: str | None) -> str:
@@ -171,24 +167,27 @@ def _filter_bar(entries: list[dict], kind: str | None) -> str:
             f"{html.escape(label, quote=True)}'>{html.escape(label)} "
             f"{counts[label]}</a>"
         )
-    return "<p class='settings-links'>" + "".join(links) + "</p>"
+    return settings_links("".join(links))
 
 
 def _ledger_section(ledger_entries: list) -> str:
-    """The top section: what the desk changed by itself, with Undo.
+    """The ledger section of the page, rendered as a stamped card.
 
     The rows come from the action ledger, newest first. An entry that can
     still be undone carries a POST form (so the page works without
     JavaScript); once undone, the row says when, taken from the undo entry
-    when it is still in the page window.
+    when it is still in the page window. The stamp is the card's live
+    state: how many changes can still be undone.
     """
+    intro = (
+        "<p>Every change the desk made on its own is listed here, newest "
+        "first, with the state it replaced so Undo can put it back.</p>"
+    )
     if not ledger_entries:
-        return (
-            "<h2>Changes the desk made by itself</h2>\n"
-            "<p>Every change the desk made on its own is listed here, newest "
-            "first, with the state it replaced so Undo can put it back.</p>\n"
-            "<p class='empty'>The desk hasn't changed anything by itself yet.</p>"
-        )
+        return settings_card(
+            "changes", "Changes the desk made by itself", "0 CHANGES",
+            intro + "\n<p class='empty'>The desk hasn't changed anything "
+            "by itself yet.</p>")
     stamps = {entry.id: entry.ts for entry in ledger_entries}
     rows = []
     for entry in ledger_entries:
@@ -213,14 +212,12 @@ def _ledger_section(ledger_entries: list) -> str:
         else:
             cells.append("<td class='empty'>-</td>")
         rows.append("<tr>" + "".join(cells) + "</tr>")
-    return (
-        "<h2>Changes the desk made by itself</h2>\n"
-        "<p>Every change the desk made on its own is listed here, newest "
-        "first, with the state it replaced so Undo can put it back.</p>\n"
-        "<div class='table-scroll'><table class='rows'>"
-        "<tr><th>When</th><th>What changed</th>"
-        "<th>Undo</th></tr>" + "".join(rows) + "</table></div>"
-    )
+    undoable = sum(1 for entry in ledger_entries if entry.undoable)
+    stamp = f"{undoable} UNDOABLE" if undoable else f"{len(ledger_entries)} CHANGES"
+    return settings_card(
+        "changes", "Changes the desk made by itself", stamp,
+        intro + "\n" + settings_table(("When", "What changed", "Undo"),
+                                      "".join(rows)))
 
 
 def render_audit_page(
@@ -232,7 +229,17 @@ def render_audit_page(
     ledger_entries: list | None = None,
     notice: str = "",
 ) -> str:
-    """The full trail document, newest first, inside the Settings rail."""
+    """The full trail document, newest first, as a Settings sub-tab.
+
+    The page shares the settings vocabulary through the settings kit: the
+    section bar with its own entry marked current (no script needed), its
+    sections as stamped cards whose stamps read the store counts, and its
+    notices through the shared status line, whose alert role and length
+    cap the undo-failure redirect rides. Navigation lives in the shell's
+    crumb and rail, so there is no back link here. A kind filter shows
+    only the trail card; the desk's changes and the questions belong to
+    the whole trail, so they stay out of a filtered view.
+    """
     # The filter names a family; an unknown name shows the whole trail
     # rather than an empty screen with no way to tell why.
     known = {label for _prefix, label in KINDS}
@@ -258,23 +265,26 @@ def render_audit_page(
             "workbook, install a plugin, change a setting or ask a question "
             "and it lands here, newest first.</p>"
         )
-    questions_html = "" if kind else f"""<h2>Questions you asked</h2>
-<p>The asks that flowed through research and the assistant. No
-keystrokes, no screen, and this list is yours.</p>
-{questions_table(questions)}
-"""
-    notice_html = f"<div class='alert'><p>{html.escape(notice)}</p></div>" if notice else ""
+    trail_card = settings_card(
+        "trail", "The trail", f"{len(shown)} ENTRIES",
+        _filter_bar(entries, kind)
+        + f"\n<p class='empty'>{html.escape(summary_line)}</p>\n{trail}")
+    questions_card = "" if kind else settings_card(
+        "questions", "Questions you asked", f"{len(questions)} ASKED",
+        "<p>The asks that flowed through research and the assistant. No\n"
+        "keystrokes, no screen, and this list is yours.</p>\n"
+        f"{questions_table(questions)}")
     content = f"""<h1>Activity</h1>
-{notice_html}
-<p class='empty'><a href="/settings">Back to settings</a></p>
+{status_line(notice, "alert")}
+{settings_bar("/settings/activity")}
 <p>Everything the desk recorded, newest first: inbox decisions, model
 calls, file reads, mail, plugin and registry changes, settings saves and
 peer traffic, plus the questions you typed. This is the screen behind the
 <a href="/audit/export.csv">CSV export</a> Security reads; both show the
 same rows.</p>
+<div class='settings-stack'>
 {"" if kind else _ledger_section(ledger_entries or [])}
-{_filter_bar(entries, kind)}
-<p class='empty'>{html.escape(summary_line)}</p>
-{trail}
-{questions_html}"""
+{trail_card}
+{questions_card}
+</div>"""
     return page_shell("Activity", "/settings", content, version, inbox_count=inbox_count)

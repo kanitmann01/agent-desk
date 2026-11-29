@@ -1,0 +1,31 @@
+035-13 test capture, 2026-11-29T15:36:49-05:00
+
+== npm run check (tsc --noEmit), frontend/ ==
+> nexuusbot-dashboard-spa@0.1.0 check
+> tsc --noEmit
+
+exit: 0
+
+== npm test -- tracker-setup setup-sheet-selection ==
+ [32m✓[39m src/test/setup-sheet-selection.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 2232[2mms[22m[39m
+   [33m[2m✓[22m[39m the setup sheet row selection[2m > [22mcarries the gesture selection through the confirm payload and honors the dialog contract [33m 1062[2mms[22m[39m
+   [33m[2m✓[22m[39m the setup sheet row selection[2m > [22ma pointer-down on the scrim closes the sheet and a failed confirm surfaces the error slot [33m 418[2mms[22m[39m
+ [32m✓[39m src/test/tracker-setup.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[33m 5383[2mms[22m[39m
+   [33m[2m✓[22m[39m tracker setup sheet[2m > [22mopens a workbook, highlights a suggestion, and names the instance [33m 530[2mms[22m[39m
+   [33m[2m✓[22m[39m tracker setup sheet[2m > [22man outside-workspace refusal offers the honest accept and retries the confirm [33m 532[2mms[22m[39m
+   [33m[2m✓[22m[39m tracker setup sheet[2m > [22ma typed path posts to stage and lands on the columns step [33m 612[2mms[22m[39m
+   [33m[2m✓[22m[39m tracker setup sheet[2m > [22msketches the selected chart and posts a time column over every row [33m 695[2mms[22m[39m
+   [33m[2m✓[22m[39m tracker setup sheet[2m > [22ma refused confirm can go back to the columns with the selection intact [33m 577[2mms[22m[39m
+   [33m[2m✓[22m[39m tracker setup sheet[2m > [22mtwo proposed readings render as buttons with reasons, and picking one adopts and advances [33m 494[2mms[22m[39m
+   [33m[2m✓[22m[39m tracker setup sheet[2m > [22mdeclining the proposals stays on the choose step with the grid and Continue [33m 716[2mms[22m[39m
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m22 passed[39m[22m[90m (22)[39m
+
+== npm test (whole suite) ==
+[2m Test Files [22m [1m[32m47 passed[39m[22m[90m (47)[39m
+[2m      Tests [22m [1m[32m698 passed[39m[22m[90m (698)[39m
+(no failure lines above means the suite passed)
+
+== pytest tests/test_plugin_setup_http.py tests/test_plugin_config.py tests/test_plugin_evaluate.py ==
+...................................................                      [100%]
+51 passed in 8.73s

@@ -35,6 +35,8 @@ from nexuusbot.llm import (
     uses_azure_api_key,
 )
 
+import server_harness
+
 
 class GarbageEndpoint:
     """One raw socket that answers bytes which are not HTTP (TLS
@@ -449,3 +451,79 @@ def test_gateway_headers_really_arrive_on_the_wire():
     finally:
         server.shutdown()
         server.server_close()
+
+
+# -- the ask path's per-chat semantics (ticket 035-14) -----------------------
+#
+# Chats change where a turn is stored, never how it is answered: the
+# degraded answer, the memory capture offer and the audit rows keep
+# exactly the semantics they had on the one global thread.
+
+
+@pytest.fixture()
+def booted(monkeypatch, tmp_path):
+    monkeypatch.setenv("AGENTDESK_DATA", str(tmp_path / "data"))
+    server = server_harness.Booted()
+    try:
+        yield server
+    finally:
+        server.close()
+
+
+@pytest.fixture()
+def auth(booted):
+    return booted.exchange()
+
+
+def _new_chat(booted, auth) -> int:
+    status, _h, body = booted.post_json("/assistant/new", {}, auth)
+    assert status == 201
+    return int(json.loads(body)["id"])
+
+
+def test_a_degraded_ask_stores_its_turn_in_its_own_chat(booted, auth):
+    """The endpoint is down: every chat still carries its own question
+    and the degraded cause, and no turn bleeds between chats."""
+    from nexuusbot.llm import chat as real_chat
+
+    booted.server.llm = lambda prompt: real_chat("http://127.0.0.1:9", "k", "m", prompt)
+    chat_a = _new_chat(booted, auth)
+    chat_b = _new_chat(booted, auth)
+    booted.post_json("/assistant/ask",
+                     {"question": "the A question", "chat": chat_a}, auth)
+    booted.post_json("/assistant/ask",
+                     {"question": "the B question", "chat": chat_b}, auth)
+
+    page_a = booted.request("GET", f"/assistant?chat={chat_a}", auth)[2].decode("utf-8")
+    page_b = booted.request("GET", f"/assistant?chat={chat_b}", auth)[2].decode("utf-8")
+    # The chat list above the thread shows every chat's title, so the
+    # whose-turn-is-whose assertions read the thread region alone.
+    thread_a = page_a.split('id="assistant-thread"', 1)[1]
+    thread_b = page_b.split('id="assistant-thread"', 1)[1]
+    assert "the A question" in thread_a and "[degraded]" in thread_a
+    assert "the B question" not in thread_a
+    assert "the B question" in thread_b and "[degraded]" in thread_b
+    assert "the A question" not in thread_b
+
+
+def test_the_ask_audit_rows_are_unchanged_by_chats(booted, auth):
+    """One llm.assistant row per ask, whatever chat it landed in; the
+    row names the endpoint, never the question."""
+    from nexuusbot.llm import chat as real_chat
+
+    booted.server.llm = lambda prompt: real_chat("http://127.0.0.1:9", "k", "m", prompt)
+    chat_a = _new_chat(booted, auth)
+    chat_b = _new_chat(booted, auth)
+    booted.post_json("/assistant/ask",
+                     {"question": "secret words one", "chat": chat_a}, auth)
+    booted.post_json("/assistant/ask",
+                     {"question": "secret words two", "chat": chat_b}, auth)
+
+    status, _h, body = booted.request("GET", "/audit/tail", auth)
+    entries = json.loads(body)["entries"]
+    assert status == 200
+    rows = [e for e in entries if e["action"] == "llm.assistant"]
+    assert len(rows) == 2
+    assert all(e["status"] == "error" for e in rows)
+    for entry in entries:
+        assert "secret words" not in json.dumps(entry)

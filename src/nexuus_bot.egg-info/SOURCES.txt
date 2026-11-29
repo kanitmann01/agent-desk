@@ -204,6 +204,7 @@ src/nexuusbot/server/research.py
 src/nexuusbot/server/routes.py
 src/nexuusbot/server/sales.py
 src/nexuusbot/server/selfcheck.py
+src/nexuusbot/server/settings_kit.py
 src/nexuusbot/server/settings_view.py
 src/nexuusbot/server/touches.py
 src/nexuusbot/server/wizard_view.py
@@ -353,6 +354,7 @@ tests/test_plugins_runtime.py
 tests/test_presentation_cli.py
 tests/test_presentation_executive.py
 tests/test_presentation_fit.py
+tests/test_presentation_minimal.py
 tests/test_presentation_packs.py
 tests/test_presentation_pipeline.py
 tests/test_presentation_render.py
@@ -438,6 +440,7 @@ tests/test_server_spa.py
 tests/test_server_startup_polls.py
 tests/test_server_wizard.py
 tests/test_settings_concurrency.py
+tests/test_settings_kit.py
 tests/test_setup_steps.py
 tests/test_skill_refine.py
 tests/test_skills_lifecycle.py

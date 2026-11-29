@@ -16,12 +16,14 @@ _PICKER_UNAVAILABLE = (
 
 
 @contextmanager
-def _booted_excel_report(tmp_path, pick=None, extra_plugins=()):
+def _booted_excel_report(tmp_path, pick=None, extra_plugins=(), llm=None):
     """The excel-report desk on a real port, with a picker injected.
 
     pick is the picker's body: it receives the fixture workbook and
     answers what the dialog would answer - a path, None, or a ConfigError.
-    The default opens the fixture workbook. Yields (server, book).
+    The default opens the fixture workbook. llm is the endpoint's body: it
+    answers with two or three readings in the proposals shape. Yields
+    (server, book).
     """
     from nexuusbot.plugins.runtime import PluginRuntime
 
@@ -42,10 +44,19 @@ def _booted_excel_report(tmp_path, pick=None, extra_plugins=()):
     runtime.install(root / "registry" / "plugins" / "excel-report", source="dir")
     for name in extra_plugins:
         runtime.install(root / "tests" / "fixtures" / "plugins" / name, source="dir")
+    if llm is None:
+        llm = lambda _prompt: json.dumps({"proposals": [
+            {"labelColumn": "Region", "valueColumn": "Booked", "aggregate": "sum",
+             "chart": "column", "reason": "Booked looks like the amount; Region groups rows."},
+            {"labelColumn": "Region", "valueColumn": "Booked", "aggregate": "max",
+             "chart": "column", "reason": "The largest single booking."},
+            {"labelColumn": "Region", "valueColumn": "Booked", "aggregate": "count",
+             "chart": "column", "reason": "How many rows carry a booking."},
+        ]})
     server = Booted(
         plugins=runtime,
         pick_workbook=(lambda: str(book)) if pick is None else (lambda: pick(book)),
-        llm=lambda _prompt: '{"labelColumn": "Region", "valueColumn": "Booked", "aggregate": "sum"}',
+        llm=llm,
         llm_endpoint="http://llm.test/v1",
     )
     try:
@@ -93,7 +104,15 @@ def test_open_suggest_and_confirm_lands_on_the_tracker(booted):
     assert status == 200, body
     suggested = json.loads(body)
     assert "up to 5 rows" in suggested["disclosure"]
-    assert suggested["proposal"]["valueColumn"] == "Booked"
+    # Two or three readings, each checked against the file's headers, and
+    # the legacy single-proposal key carried beside the list.
+    readings = suggested["proposals"]
+    assert 2 <= len(readings) <= 3, readings
+    for reading in readings:
+        assert reading["labelColumn"] in opened["preview"]["headers"]
+        assert reading["valueColumn"] in opened["preview"]["headers"]
+    assert suggested["proposal"] == readings[0]
+    assert readings[0]["valueColumn"] == "Booked"
     assert "q4.xlsx" not in json.dumps(suggested)
 
     status, _headers, body = server.post_json(
@@ -108,6 +127,32 @@ def test_open_suggest_and_confirm_lands_on_the_tracker(booted):
     assert card["freshness"] == "fresh"
     metrics = {element["label"]: element["value"] for element in card["payload"]["elements"] if element["kind"] == "metric"}
     assert metrics["Value"] == "15"
+
+
+def test_a_broken_endpoint_still_answers_with_offline_readings(tmp_path):
+    """The endpoint raising leaves the suggest route at 200 with the
+    offline heuristic's readings: a model-less desk still gets options."""
+    def broken_endpoint(_prompt):
+        raise RuntimeError("the endpoint is down")
+
+    with _booted_excel_report(tmp_path, llm=broken_endpoint) as pair:
+        server, _book = pair
+        auth = server.exchange()
+        status, _headers, body = server.post_json(
+            "/api/plugins/excel-report/instances/main/pick",
+            {"name": "Workbook tracker"}, auth)
+        assert status == 200, body
+        status, _headers, body = server.post_json(
+            "/api/plugins/excel-report/instances/main/suggest", {}, auth)
+        assert status == 200, body
+        suggested = json.loads(body)
+        readings = suggested["proposals"]
+        assert 2 <= len(readings) <= 3, readings
+        assert suggested["proposal"] == readings[0]
+        for reading in readings:
+            assert reading["labelColumn"] in ("Region", "Booked")
+            assert reading["valueColumn"] in ("Region", "Booked")
+            assert reading["source"] == "heuristic"
 
 
 def test_a_picker_that_cannot_open_answers_503(booted_unavailable):
