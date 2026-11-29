@@ -241,6 +241,15 @@ input[type="text"],input[type="search"],input[type="url"],input:not([type]),text
   .rail-collapsed .brand b,.rail-collapsed .brand-name{display:none}
   .rail-collapsed .rail .user{justify-content:center;padding:10px 0 4px}
   .rail-collapsed .rail .user > div{display:none}
+  /* The theme footer folds too: the label hides and the three swatches
+     stack down the middle of the column instead of a label row beside a
+     swatch row overflowing the narrow rail. The same three declarations
+     ride in the server sheet (rule R7: the wrap contract holds on the
+     same selectors in both, including rules one sheet only carries
+     markup for today). */
+  .rail-collapsed .rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}
+  .rail-collapsed .rail-theme-label{display:none}
+  .rail-collapsed .rail .theme-strip{flex-direction:column;align-items:center;gap:8px}
 }
 .dot{width:7px;height:7px;border-radius:var(--r-pill);background:var(--accent);display:inline-block;flex:none}
 .dot.amber{background:var(--accent)}
@@ -1165,3 +1174,42 @@ table.rows td.neg{color:var(--text-2)}
   .btn-busy-dot{animation:none}
   .face-box,.face-eye{transition:none!important}
 }
+
+/* 035-13: the column readings as choices. The disclosure sentence stays
+   above; each reading is one button with its pairing as the label and
+   its reason as the sub-line; declining keeps the choose step as it
+   stands. The confirm step's back control reuses the secondary button. */
+.setup-choices{display:flex;flex-direction:column;gap:8px}
+.setup-choice{
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;
+  padding:10px 14px;border:1px solid var(--rule);border-radius:var(--r-control);
+  background:var(--surface);color:var(--heading);font:inherit;cursor:pointer;
+  transition:border-color var(--dur) ease,background var(--dur) ease;
+}
+.setup-choice:hover{border-color:var(--accent);background:var(--accent-tint)}
+.setup-choice:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+.setup-choice-label{font-size:15px;font-weight:700;color:var(--heading)}
+.setup-choice-reason{font-size:13px;color:var(--text-2)}
+.setup-back{flex:none}
+
+/* ---- The decks rows (035-4) ------------------------------------------
+   The recent presentation runs that wrote a file, shared by the Home
+   decks cell and the Installed page's decks section. Rows read like the
+   skills strip: the title with its template and variant beside it, the
+   status and clock at the end, and the whole row is the open link. */
+.brief-decks{margin-top:16px}
+.decks-list{width:100%;min-width:0;margin:2px 0 0;padding:0;list-style:none;display:flex;flex-direction:column}
+.deck-row{
+  display:flex;align-items:center;width:100%;padding:12px 12px 12px 14px;gap:12px;
+  border-radius:var(--r-inner);text-decoration:none;color:inherit;
+  transition:background var(--dur) ease;
+}
+.deck-row:hover{background:var(--surface-3)}
+.deck-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.deck-name{font-size:14px;font-weight:600;line-height:1.35;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.deck-meta{color:var(--text-2);font-size:12.5px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.deck-side{flex:none;display:flex;align-items:center;gap:10px}
+.deck-status{font-size:12px;color:var(--text-2)}
+.deck-when{font-size:12px;color:var(--muted)}
+.deck-go{flex:none;color:var(--muted)}
+

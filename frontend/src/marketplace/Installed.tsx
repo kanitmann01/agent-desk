@@ -6,6 +6,7 @@ import Button from '../components/Button';
 import { announce } from '../components/feedback';
 import { useBusy } from '../components/useBusy';
 import EmptyState, { ICON_SHEET } from '../components/EmptyState';
+import { DeckRows } from '../dashboard/DecksCell';
 import { getMarket, marketErrorText, postMarket } from './client';
 import { ConsentSheet } from './ConsentSheet';
 import { MarketLink } from './context';
@@ -13,7 +14,7 @@ import { asksForWeb, canNeverFromScopes, formatBytes, formatDate, pilotBudget, s
 import { StatusChip } from './StatusChip';
 import { BUSY_WATCHDOG_TEXT, useBusyWatchdog } from './useBusyWatchdog';
 import { useDialogFocus } from './useDialogFocus';
-import type { DetailResponse, InstalledResponse, InstalledSummary } from './types';
+import type { DecksResponse, DetailResponse, InstalledResponse, InstalledSummary } from './types';
 
 type Load =
   | { kind: 'loading' }
@@ -110,6 +111,10 @@ export function InstalledPage() {
   const [confirmError, setConfirmError] = useState('');
   const [purgeRecord, setPurgeRecord] = useState<InstalledSummary | null>(null);
   const [purgeError, setPurgeError] = useState('');
+  // The decks the installed packs wrote (035-4), from the small decks
+  // read beside the installed list. null means the read has not answered
+  // (or could not): an absent read claims nothing, so the section waits.
+  const [decks, setDecks] = useState<DecksResponse['decks'] | null>(null);
   const [cannotRunIds, setCannotRunIds] = useState<Set<string>>(() => new Set());
   // What each plugin's detail said about its web use, keyed by plugin id and
   // pinned version, because capabilities belong to one release. A rollback or
@@ -152,6 +157,22 @@ export function InstalledPage() {
   }, []);
 
   useEffect(() => { void loadList(); }, [loadList, attempt]);
+
+  // The decks read rides the same attempt counter as the list, so Try
+  // again refreshes both. A failed decks read leaves the section out
+  // quietly: it is an addition beside the list, never a page failure.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const data = await getMarket<DecksResponse>('/api/marketplace/decks');
+        if (!cancelled) setDecks(Array.isArray(data.decks) ? data.decks : []);
+      } catch {
+        if (!cancelled) setDecks(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [attempt]);
 
   // Decide the cannot-run state from the transport and each plugin's own
   // capability data. The id and pinned version set is the input: a list
@@ -572,6 +593,18 @@ export function InstalledPage() {
             );
           })}
         </ul>
+      )}
+
+      {decks !== null && load.kind !== 'loading' && (
+        <section className="mkt-decks" aria-labelledby="mkt-decks-title">
+          <h2 id="mkt-decks-title">Decks</h2>
+          {decks.length > 0 ? <DeckRows decks={decks} /> : (
+            <EmptyState icon={ICON_SHEET}>
+              <span>No decks yet.</span>
+              <span className="w-note mkt-empty-line">Decks you build on the Agents page show here, newest first.</span>
+            </EmptyState>
+          )}
+        </section>
       )}
 
       <ConsentSheet

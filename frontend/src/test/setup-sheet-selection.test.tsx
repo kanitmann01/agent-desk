@@ -160,6 +160,10 @@ describe('the setup sheet row selection', () => {
           preview: { sheet: 'Data', headers: ['Region', 'Booked'], rows: PREVIEW.rows },
         });
       }
+      // Silent: the gestures under test need a sheet with nothing proposed.
+      if (url.endsWith('/suggest')) {
+        return jsonResponse({ available: true, proposals: [] });
+      }
       if (url.endsWith('/confirm')) {
         return jsonResponse({ step: 'done' });
       }

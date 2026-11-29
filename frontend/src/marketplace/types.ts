@@ -1,7 +1,7 @@
 // The marketplace JSON DTOs, mirroring src/nexuusbot/marketplace/catalog.py
 // and api.py exactly. Field names keep the server's spelling.
 
-import type { PluginElement } from '../types';
+import type { DeckRun, PluginElement } from '../types';
 
 export interface IneligibleReason {
   code: string;
@@ -132,6 +132,13 @@ export interface InstalledResponse {
   plugins: InstalledSummary[];
   policy: MarketPolicy;
   deskNetwork?: boolean;
+}
+
+// The small decks read (GET /api/marketplace/decks) the Installed page's
+// decks section fetches beside the installed list: the same rows the
+// dashboard payload carries under decks.
+export interface DecksResponse {
+  decks: DeckRun[];
 }
 
 // -- per-instance setup (T5) ----------------------------------------------

@@ -29,9 +29,21 @@ CREATE TABLE IF NOT EXISTS assistant_log (
   id INTEGER PRIMARY KEY,
   ts REAL NOT NULL,
   role TEXT NOT NULL,
-  text TEXT NOT NULL
+  text TEXT NOT NULL,
+  chat INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS assistant_chats (
+  id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL DEFAULT '',
+  created_ts REAL NOT NULL,
+  updated_ts REAL NOT NULL
 );
 """
+
+# The title the one folded chat carries (ticket 035-14): rows written
+# before the assistant had chats carry no chat id, and the migration
+# below gathers them under this name so nothing is lost.
+FOLD_TITLE = "Previous conversation"
 
 # The audit event vocabulary: every action the app can record, with the
 # plain-language statement the what-this-touches page shows. The page is
@@ -189,12 +201,16 @@ VOCABULARY: list[tuple[str, str, str]] = [
 ACTOR = "agent-desk"
 
 
-def ensure_schema(conn: sqlite3.Connection) -> None:
+def ensure_schema(conn: sqlite3.Connection,
+                  clock: Callable[[], float] = time.time) -> None:
     """Create the audit tables, adding the columns older stores lack.
 
     Append-only means the migration only ever adds columns: each ALTER is
     tried and a duplicate-column error is ignored, so the call is safe on a
-    fresh store and on one created by an earlier build.
+    fresh store and on one created by an earlier build. The assistant's
+    chat column gets the same treatment, and the log's pre-chat rows are
+    folded into one named chat so nothing a desk said before this ticket
+    is lost.
     """
     conn.executescript(SCHEMA)
     # Light migration for stores created by earlier builds: append-only
@@ -204,7 +220,46 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
             conn.execute(f"ALTER TABLE audit ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
         except sqlite3.OperationalError:
             pass  # column already there
+    try:
+        conn.execute("ALTER TABLE assistant_log ADD COLUMN chat INTEGER NOT NULL DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass  # column already there
+    _fold_pre_chat_rows(conn, clock)
     conn.commit()
+
+
+def _fold_pre_chat_rows(conn: sqlite3.Connection,
+                        clock: Callable[[], float]) -> None:
+    """Gather the log's rows that carry no chat into one named chat.
+
+    Rows written before the chat column existed hold the default 0, and
+    nothing on this build ever writes a 0 again, so the fold runs once
+    per desk in practice and is safe to re-run: a second call finds no
+    orphans. The folded chat keeps FOLD_TITLE as its title, so it is
+    never auto-titled over by a later first message.
+    """
+    orphans = conn.execute(
+        "SELECT COUNT(*) FROM assistant_log WHERE chat = 0").fetchone()
+    if not orphans or not orphans[0]:
+        return
+    row = conn.execute(
+        "SELECT id FROM assistant_chats WHERE title = ?", (FOLD_TITLE,)
+    ).fetchone()
+    now = float(clock())
+    if row:
+        chat_id = int(row[0])
+        conn.execute(
+            "UPDATE assistant_chats SET updated_ts = ? WHERE id = ?",
+            (now, chat_id),
+        )
+    else:
+        cursor = conn.execute(
+            "INSERT INTO assistant_chats (title, created_ts, updated_ts)"
+            " VALUES (?, ?, ?)",
+            (FOLD_TITLE, now, now),
+        )
+        chat_id = int(cursor.lastrowid)
+    conn.execute("UPDATE assistant_log SET chat = ? WHERE chat = 0", (chat_id,))
 
 
 def record(

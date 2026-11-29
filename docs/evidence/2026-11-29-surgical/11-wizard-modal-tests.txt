@@ -1,0 +1,28 @@
+035-11: the wizard is a modal on the website and its flow is legible
+Test evidence, captured 2026-11-29 15:39
+
+== python: tests/test_server_wizard.py tests/test_wizard_view.py tests/test_route_table.py ==
+........................................................................ [ 87%]
+..........                                                               [100%]
+82 passed in 25.59s
+
+== python: collateral suites touched by the answer contract ==
+..........................................................               [100%]
+58 passed in 29.12s
+
+== frontend: npm run check ==
+> tsc --noEmit
+
+
+== frontend: npx vitest run src/test/describe-plugin.test.tsx src/test/wizard-walk-sheet.test.tsx ==
+[2m      Tests [22m [1m[32m18 passed[39m[22m[90m (18)[39m
+[2m   Start at [22m 15:40:23
+[2m   Duration [22m 4.49s[2m (transform 461ms, setup 299ms, collect 1.07s, tests 3.55s, environment 1.11s, prepare 210ms)[22m
+
+
+== frontend: npx vitest run (whole SPA suite) ==
+[2m   Start at [22m 15:40:29
+[2m   Duration [22m 10.53s[2m (transform 2.52s, setup 10.07s, collect 23.25s, tests 76.55s, environment 49.52s, prepare 5.51s)[22m
+
+[2m Test Files [22m [1m[32m48 passed[39m[22m[90m (48)[39m
+[2m      Tests [22m [1m[32m701 passed[39m[22m[90m (701)[39m

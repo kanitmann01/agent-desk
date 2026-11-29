@@ -156,6 +156,66 @@ def test_the_loader_lists_the_starter_and_lets_an_install_win(tmp_path):
     assert packs[0].source == "installed"
 
 
+def _lockfile(parent: Path, document) -> Path:
+    plugins = parent / "plugins"
+    plugins.mkdir(parents=True, exist_ok=True)
+    lock = plugins / "lockfile.json"
+    lock.write_text(json.dumps(document), encoding="utf-8")
+    return lock
+
+
+def test_a_lockfile_that_disables_the_pack_plugin_removes_the_pack(tmp_path):
+    """The marketplace switch means off. The lockfile names the plugin
+    manifest id (`presentation-starter`), not the template id, and a pack
+    whose plugin is disabled reaches no consumer, because every one of
+    them loads through `load_packs`."""
+    lock = _lockfile(tmp_path, {
+        "plugins": {"presentation-starter": {"state": "disabled"}}, "graveyard": {},
+    })
+    assert load_packs(REGISTRY, tmp_path, lockfile=lock) == []
+    enabled = _lockfile(tmp_path / "enabled", {
+        "plugins": {"presentation-starter": {"state": "enabled"}}, "graveyard": {},
+    })
+    assert [pack.id for pack in load_packs(REGISTRY, tmp_path, lockfile=enabled)] == ["starter"]
+
+
+def test_an_absent_or_malformed_lockfile_disables_nothing(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENTDESK_DATA", str(tmp_path / "data"))
+    assert [pack.id for pack in load_packs(REGISTRY, tmp_path)] == ["starter"]
+    broken = tmp_path / "plugins" / "lockfile.json"
+    broken.parent.mkdir(parents=True, exist_ok=True)
+    broken.write_text("{not json", encoding="utf-8")
+    assert [pack.id for pack in load_packs(REGISTRY, tmp_path, lockfile=broken)] == ["starter"]
+    junk = _lockfile(tmp_path / "junk", {
+        "plugins": {"presentation-starter": "disabled"}, "graveyard": {},
+    })
+    assert [pack.id for pack in load_packs(REGISTRY, tmp_path, lockfile=junk)] == ["starter"]
+
+
+def test_a_disabled_installed_pack_is_filtered_by_its_plugin_id(tmp_path):
+    """The filter reads each manifest's plugin id in the one shared walker,
+    so an installed pack is filtered exactly like a shipped one."""
+    override = tmp_path / "local-starter"
+    override.mkdir()
+    manifest = json.loads((PACK / "manifest.json").read_text(encoding="utf-8"))
+    manifest["id"] = "local-starter-plugin"
+    manifest["contributes"]["presentationTemplates"][0]["name"] = "Desk local"
+    (override / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    lock = _lockfile(tmp_path, {
+        "plugins": {"local-starter-plugin": {"state": "disabled"}}, "graveyard": {},
+    })
+    packs = load_packs(REGISTRY, tmp_path, lockfile=lock)
+    assert [pack.id for pack in packs] == ["starter"]
+    assert packs[0].source == "shipped"
+
+
+def test_the_filter_matches_the_manifest_plugin_id_not_the_template_id(tmp_path):
+    """A lockfile entry keyed by the template id (`starter`) is not the
+    plugin id, so it disables nothing."""
+    lock = _lockfile(tmp_path, {"plugins": {"starter": {"state": "disabled"}}, "graveyard": {}})
+    assert [pack.id for pack in load_packs(REGISTRY, tmp_path, lockfile=lock)] == ["starter"]
+
+
 def test_the_leak_check_fails_a_denylisted_token_and_passes_the_starter():
     token = "denylistprobe"
     digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
