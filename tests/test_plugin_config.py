@@ -11,6 +11,7 @@ from nexuusbot.plugins.suggest import (
     DISCLOSURE_HEADERS,
     DISCLOSURE_ROWS,
     build_suggestion_request,
+    heuristic_proposals,
     propose_columns,
 )
 from nexuusbot.plugins.tracker import pace_line, read_tracker
@@ -193,22 +194,53 @@ def test_a_second_reading_is_a_signed_delta_and_a_sparkline(tmp_path):
     assert second["points"] == [15, 25]
 
 
-def test_propose_columns_uses_the_model_reply_and_ignores_a_failure(tmp_path):
+def test_propose_columns_answers_with_two_or_three_validated_readings(tmp_path):
     captured = {}
 
     def complete(prompt: str) -> str:
         captured["prompt"] = prompt
-        return '{"labelColumn": "Region", "valueColumn": "Booked", "aggregate": "sum"}'
+        return json.dumps({"proposals": [
+            {"labelColumn": "Region", "valueColumn": "Booked", "aggregate": "sum",
+             "reason": "Booked looks like the amount."},
+            {"labelColumn": "Region", "valueColumn": "Booked", "aggregate": "max",
+             "reason": "The largest single booking."},
+            # A third reading naming a column that is not in the file:
+            # dropped, not trusted.
+            {"labelColumn": "Nope", "valueColumn": "Also Nope", "aggregate": "sum"},
+        ]})
 
-    proposal = propose_columns(
+    readings = propose_columns(
         {"job": "Track booked revenue.", "sheet": "Data", "headers": ["Region", "Booked"], "rows": [["East", "10"]]},
         complete,
     )
-    assert proposal["valueColumn"] == "Booked"
     assert "East" in captured["prompt"]
+    assert [reading["aggregate"] for reading in readings] == ["sum", "max"]
+    for reading in readings:
+        assert reading["labelColumn"] in ("Region", "Booked")
+        assert reading["valueColumn"] in ("Region", "Booked")
+        assert reading["source"] == "model"
+
+
+def test_propose_columns_keeps_a_legacy_single_reading_reply():
+    readings = propose_columns(
+        {"headers": ["Region", "Booked"], "rows": [["East", "10"]]},
+        lambda _prompt: '{"labelColumn": "Region", "valueColumn": "Booked", "aggregate": "sum"}',
+    )
+    assert len(readings) == 1
+    assert readings[0]["valueColumn"] == "Booked"
+
+
+def test_propose_columns_raises_when_no_reading_survives_validation():
     with pytest.raises(ConfigError):
         propose_columns(
-            {"job": "Track booked revenue.", "sheet": "Data", "headers": ["Region"], "rows": []},
+            {"headers": ["Region", "Booked"], "rows": []},
+            lambda _prompt: json.dumps({"proposals": [
+                {"labelColumn": "Nope", "valueColumn": "Also Nope", "aggregate": "sum"},
+            ]}),
+        )
+    with pytest.raises(ConfigError):
+        propose_columns(
+            {"headers": ["Region"], "rows": []},
             lambda _prompt: "not json",
         )
 
@@ -651,25 +683,25 @@ def test_a_bad_chart_or_a_time_column_equal_to_the_value_is_refused(tmp_path):
 
 
 def test_propose_columns_keeps_a_chart_and_drops_row_indexes():
-    proposal = propose_columns(
+    readings = propose_columns(
         {"headers": ["Region", "Week", "Booked"], "rows": [["East", "2026-01-06", "10"]]},
         lambda _prompt: (
-            '{"labelColumn": "Region", "valueColumn": "Booked", "dateColumn": "Week", '
-            '"chart": "area", "aggregate": "sum", "rows": [0]}'
+            '{"proposals": [{"labelColumn": "Region", "valueColumn": "Booked", '
+            '"dateColumn": "Week", "chart": "area", "aggregate": "sum", "rows": [0]}]}'
         ),
     )
-    assert proposal["dateColumn"] == "Week"
-    assert proposal["chart"] == "area"
-    assert proposal["rows"] is None
+    assert readings[0]["dateColumn"] == "Week"
+    assert readings[0]["chart"] == "area"
+    assert readings[0]["rows"] is None
     dropped = propose_columns(
         {"headers": ["Region", "Booked"], "rows": [["East", "10"]]},
         lambda _prompt: (
-            '{"labelColumn": "Region", "valueColumn": "Booked", '
-            '"dateColumn": "Nope", "chart": "pie"}'
+            '{"proposals": [{"labelColumn": "Region", "valueColumn": "Booked", '
+            '"dateColumn": "Nope", "chart": "pie"}]}'
         ),
     )
-    assert dropped["dateColumn"] is None
-    assert dropped["chart"] == "line"
+    assert dropped[0]["dateColumn"] is None
+    assert dropped[0]["chart"] == "line"
 
 
 def test_the_heuristic_picks_a_date_column_when_the_sample_parses():
@@ -682,6 +714,32 @@ def test_the_heuristic_picks_a_date_column_when_the_sample_parses():
     assert choice["dateColumn"] == "Week"
     assert choice["chart"] == "line"
     assert choice["source"] == "heuristic"
+
+
+def test_the_heuristic_answers_with_two_or_three_distinct_readings():
+    readings = heuristic_proposals(
+        ["Region", "Booked"],
+        [["East", "10"], ["East", "40"], ["West", "4"]],
+    )
+    assert 2 <= len(readings) <= 3
+    seen = set()
+    for reading in readings:
+        assert reading["labelColumn"] in ("Region", "Booked")
+        assert reading["valueColumn"] in ("Region", "Booked")
+        assert reading["source"] == "heuristic"
+        key = (reading["valueColumn"], reading["labelColumn"], reading["aggregate"])
+        assert key not in seen
+        seen.add(key)
+    # The first reading is the offline heuristic itself.
+    assert readings[0]["valueColumn"] == "Booked"
+
+    # A file with a date column gets the latest reading as a variant.
+    dated = heuristic_proposals(
+        ["Person", "Week", "Points"],
+        [["Ada", "2026-01-06", "3"], ["Bea", "2026-01-13", "5"]],
+    )
+    assert 2 <= len(dated) <= 3
+    assert any(reading["aggregate"] == "latest" for reading in dated)
 
 
 def test_suggest_with_no_model_sends_nothing(tmp_path):
@@ -698,5 +756,32 @@ def test_suggest_with_no_model_sends_nothing(tmp_path):
     store.stage_file("excel-report", "main", book)
     result = suggest(runtime, 6, "main", headers_only=False, complete=None, plugin_id="excel-report")
     assert result["proposal"] is None
+    assert result["proposals"] == []
     assert result["disclosure"] == ""
     assert result["available"] is False
+
+
+def test_suggest_without_a_working_endpoint_answers_with_offline_readings(tmp_path):
+    from types import SimpleNamespace
+    from tests import excel_fixtures
+    from nexuusbot.plugins.setup_flow import suggest
+
+    def broken_endpoint(_prompt: str) -> str:
+        raise RuntimeError("the endpoint is down")
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    book = workspace / "q4.xlsx"
+    book.write_bytes(excel_fixtures.make_xlsx([["Region", "Booked"], ["East", 10], ["West", 5]]))
+    runtime = SimpleNamespace(data_dir=tmp_path / "data", workspace_dir=workspace)
+    store = InstanceStore(runtime.data_dir, workspace)
+    store.create("excel-report", "main", "KPI")
+    store.stage_file("excel-report", "main", book)
+    result = suggest(runtime, 6, "main", headers_only=False, complete=broken_endpoint, plugin_id="excel-report")
+    readings = result["proposals"]
+    assert 2 <= len(readings) <= 3
+    assert result["proposal"] == readings[0]
+    for reading in readings:
+        assert reading["labelColumn"] in ("Region", "Booked")
+        assert reading["valueColumn"] in ("Region", "Booked")
+        assert reading["source"] == "heuristic"

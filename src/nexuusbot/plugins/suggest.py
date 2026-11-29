@@ -309,51 +309,109 @@ def _validated_recommendation(rec, request: dict):
     }
 
 
-def propose_columns(request: dict, complete) -> dict:
-    """Ask the model which columns to track.
+def heuristic_proposals(headers: list, rows: list) -> list:
+    """Two or three readings without a model, so a model-less desk still
+    gets options.
 
-    Every failure (an endpoint that raises, an answer with no JSON object, or a
-    column name that was not in the request) raises ``config:suggest-failed`` so the
-    picker can keep the user's own choice. An unknown aggregate falls back to sum, and
-    a missing row list means every row that was sampled.
+    The first is the offline heuristic itself. The next is another number
+    column when the file carries one, read the same way. The last is a
+    different reading of the first number: the most recent value when a
+    date column exists, otherwise how many rows carry one. Readings are
+    deduplicated, so a two-column file still answers with two honest
+    options instead of one reading twice.
     """
-    prompt = (
-        "Choose which columns to track. Reply with one JSON object and nothing else, "
-        "with keys labelColumn, valueColumn, dateColumn (a header of dates or periods, "
-        "or null), chart (line, column, or area), aggregate (sum, count, latest, min, "
-        "or max), and reason. Use only the column names in this request.\n"
-        + json.dumps(request)
-    )
-    try:
-        raw = complete(prompt)
-    except Exception as exc:  # noqa: BLE001 - the picker stays where it was
-        raise ConfigError("config:suggest-failed", f"The endpoint failed: {exc}")
-    start = str(raw or "").find("{")
-    end = str(raw or "").rfind("}")
-    if start < 0 or end <= start:
-        raise ConfigError("config:suggest-failed", "The endpoint did not return a column choice.")
-    try:
-        parsed = json.loads(str(raw)[start:end + 1])
-    except ValueError as exc:
-        raise ConfigError("config:suggest-failed", f"The endpoint did not return a column choice: {exc}")
-    if not isinstance(parsed, dict):
-        raise ConfigError("config:suggest-failed", "The endpoint did not return a column choice.")
-    names = [str(cell) for cell in (request.get("headers") or [])]
-    headers = set(names)
-    by_lower = {name.lower(): name for name in names}
-    label = str(parsed.get("labelColumn") or "")
-    value = str(parsed.get("valueColumn") or "")
+    base = heuristic(headers, rows)
+    proposals = [base]
+    names = [str(cell) for cell in headers]
+    value_name = base["valueColumn"]
+
+    ranked = []
+    for index, name in enumerate(names):
+        if name == value_name:
+            continue
+        series = [_number(row[index]) for row in rows if index < len(row)]
+        series = [number for number in series if number is not None]
+        if series:
+            ranked.append((_variance(series), len(series), index))
+    ranked.sort(reverse=True)
+    if ranked:
+        index = ranked[0][2]
+        other = names[index]
+        label_name = names[_label_index(names, rows, index)]
+        date_index = _date_index(rows, index)
+        date_name = names[date_index] if date_index is not None else None
+        proposals.append({
+            "labelColumn": label_name,
+            "valueColumn": other,
+            "dateColumn": date_name,
+            "chart": "line" if date_name else "column",
+            "aggregate": "sum",
+            "rows": [
+                row_index for row_index, row in enumerate(rows)
+                if index < len(row) and _number(row[index]) is not None
+            ],
+            "reason": f"{other} is the other number column; {label_name} groups rows.",
+            "source": "heuristic",
+        })
+    if base["dateColumn"]:
+        proposals.append({
+            **base,
+            "aggregate": "latest",
+            "chart": "line",
+            "reason": f"The most recent {value_name}, instead of the total.",
+        })
+    else:
+        proposals.append({
+            **base,
+            "aggregate": "count",
+            "chart": "column",
+            "reason": f"How many rows carry a {value_name}.",
+        })
+    seen = set()
+    unique = []
+    for proposal in proposals:
+        key = (proposal["valueColumn"], proposal["labelColumn"], proposal["aggregate"])
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(proposal)
+    return unique[:3]
+
+
+_PROPOSAL_PROMPT = (
+    "Choose which columns to track. Reply with one JSON object and nothing else, "
+    'with a key "proposals" holding two or three different readings, each an object '
+    "with keys labelColumn, valueColumn, dateColumn (a header of dates or periods, "
+    "or null), chart (line, column, or area), aggregate (sum, count, latest, min, "
+    "or max), and reason (one short sentence). Make the readings differ: another "
+    "value column, another aggregate, or both. Use only the column names in this "
+    "request.\n"
+)
+
+
+def _validated_proposal(entry, headers: set, by_lower: dict) -> dict | None:
+    """One reading, kept only when it names real columns and legal values.
+
+    An unknown aggregate falls back to sum, an unknown chart to line, and a
+    date that is not a real header (or repeats the value column) is dropped.
+    """
+    if not isinstance(entry, dict):
+        return None
+    label = str(entry.get("labelColumn") or "")
+    value = str(entry.get("valueColumn") or "")
+    if not label or not value:
+        return None
     if headers and (label not in headers or value not in headers):
-        raise ConfigError("config:suggest-failed", "The suggestion named a column that is not in the file.")
-    aggregate = str(parsed.get("aggregate") or "sum").lower()
+        return None
+    aggregate = str(entry.get("aggregate") or "sum").lower()
     if aggregate not in ("sum", "count", "latest", "min", "max"):
         aggregate = "sum"
-    date = str(parsed.get("dateColumn") or "").strip()
+    date = str(entry.get("dateColumn") or "").strip()
     if not date or date.lower() == "null" or date.lower() == value.lower() or date.lower() not in by_lower:
         date = None
     else:
         date = by_lower[date.lower()]
-    chart = str(parsed.get("chart") or "line").lower()
+    chart = str(entry.get("chart") or "line").lower()
     if chart not in ("line", "column", "area"):
         chart = "line"
     return {
@@ -363,6 +421,57 @@ def propose_columns(request: dict, complete) -> dict:
         "chart": chart,
         "aggregate": aggregate,
         "rows": None,
-        "reason": str(parsed.get("reason") or f"{value} looks like the amount; {label} groups rows."),
+        "reason": str(entry.get("reason") or f"{value} looks like the amount; {label} groups rows.")[:240],
         "source": "model",
     }
+
+
+def propose_columns(request: dict, complete) -> list:
+    """Ask the model for two or three column readings.
+
+    The reply's ``proposals`` entries are each validated against the file's
+    headers; an entry naming a column that is not in the request is dropped,
+    not trusted, and duplicates collapse. A reply in the older one-reading
+    shape is still accepted as a list of one. Every other failure (an
+    endpoint that raises, an answer with no JSON object, or no reading that
+    survived validation) raises ``config:suggest-failed`` so the flow can
+    fall back to the offline readings.
+    """
+    prompt = _PROPOSAL_PROMPT + json.dumps(request)
+    try:
+        raw = complete(prompt)
+    except Exception as exc:  # noqa: BLE001 - the picker stays where it was
+        raise ConfigError("config:suggest-failed", f"The endpoint failed: {exc}")
+    text = str(raw or "")
+    start = text.find("{")
+    end = text.rfind("}")
+    if start < 0 or end <= start:
+        raise ConfigError("config:suggest-failed", "The endpoint did not return a column choice.")
+    try:
+        parsed = json.loads(text[start:end + 1])
+    except ValueError as exc:
+        raise ConfigError("config:suggest-failed", f"The endpoint did not return a column choice: {exc}")
+    if not isinstance(parsed, dict):
+        raise ConfigError("config:suggest-failed", "The endpoint did not return a column choice.")
+    entries = parsed.get("proposals")
+    if not isinstance(entries, list):
+        entries = [parsed]
+    names = [str(cell) for cell in (request.get("headers") or [])]
+    headers = set(names)
+    by_lower = {name.lower(): name for name in names}
+    readings: list = []
+    seen = set()
+    for entry in entries[:9]:
+        proposal = _validated_proposal(entry, headers, by_lower)
+        if proposal is None:
+            continue
+        key = (proposal["valueColumn"], proposal["labelColumn"], proposal["aggregate"])
+        if key in seen:
+            continue
+        seen.add(key)
+        readings.append(proposal)
+        if len(readings) == 3:
+            break
+    if not readings:
+        raise ConfigError("config:suggest-failed", "The suggestion named a column that is not in the file.")
+    return readings

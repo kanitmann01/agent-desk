@@ -1165,3 +1165,20 @@ table.rows td.neg{color:var(--text-2)}
   .btn-busy-dot{animation:none}
   .face-box,.face-eye{transition:none!important}
 }
+
+/* 035-13: the column readings as choices. The disclosure sentence stays
+   above; each reading is one button with its pairing as the label and
+   its reason as the sub-line; declining keeps the choose step as it
+   stands. The confirm step's back control reuses the secondary button. */
+.setup-choices{display:flex;flex-direction:column;gap:8px}
+.setup-choice{
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;
+  padding:10px 14px;border:1px solid var(--rule);border-radius:var(--r-control);
+  background:var(--surface);color:var(--heading);font:inherit;cursor:pointer;
+  transition:border-color var(--dur) ease,background var(--dur) ease;
+}
+.setup-choice:hover{border-color:var(--accent);background:var(--accent-tint)}
+.setup-choice:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+.setup-choice-label{font-size:15px;font-weight:700;color:var(--heading)}
+.setup-choice-reason{font-size:13px;color:var(--text-2)}
+.setup-back{flex:none}
