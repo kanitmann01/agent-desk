@@ -13,6 +13,7 @@ const frontend = resolve(here, '..', '..');
 const repo = resolve(frontend, '..');
 
 const css = readFileSync(resolve(frontend, 'src/index.css'), 'utf8');
+const shellCss = readFileSync(resolve(frontend, 'src/shell/shell.css'), 'utf8');
 const marketCss = readFileSync(resolve(frontend, 'src/marketplace/marketplace.css'), 'utf8');
 const adminCss = readFileSync(resolve(frontend, 'src/marketplace/admin-trust.css'), 'utf8');
 const html = readFileSync(resolve(frontend, 'index.html'), 'utf8');
@@ -159,6 +160,10 @@ describe('index.css speaks the DESIGN.md system', () => {
     expect(css).toContain('28px 36px 60px');
   });
 
+  it('keeps the collapsed rail column at its 68px width', () => {
+    expect(css).toContain('.app.rail-collapsed{grid-template-columns:68px 1fr}');
+  });
+
   it('sets the greeting at 40px and the one figure at 56px', () => {
     expect(css).not.toContain('clamp(');
     expect(css).toContain('font-size:40px');
@@ -254,11 +259,23 @@ const serverStylesMatch = /STYLES = """(.*?)"""/s.exec(serverPages);
 const serverStyles = serverStylesMatch ? serverStylesMatch[1] : '';
 
 describe('the rail stays on screen at every width', () => {
-  it.each([
-    ['the SPA sheet', css],
-    ['the server sheet', serverStyles],
-  ])('%s keeps the narrow-width rail pinned and wrapping', (_name, sheet) => {
-    const narrow = mediaBlock(sheet, 'max-width:980px');
+  // The app's rail is the shell component, and its rules live in the
+  // shell's own sheet; the server sheet keeps the no-script fallback.
+  it('keeps the narrow-width shell rail pinned and wrapping', () => {
+    const narrow = mediaBlock(shellCss, 'max-width:980px');
+    expect(narrow, 'no 980px media block').not.toBe('');
+    const railRule = narrow.match(/\.sh-rail\{[^}]*\}/)?.[0] ?? '';
+    expect(railRule, 'narrow rail must stay sticky').toContain('position:sticky;top:0');
+    expect(railRule, 'narrow rail must release the desktop full height').toContain('height:auto');
+    expect(railRule, 'narrow rail entries must wrap, not clip').toContain('flex-wrap:wrap');
+    expect(railRule, 'narrow rail must not scroll sideways').not.toContain('overflow-x');
+    expect(railRule, 'sticky strip must paint above the content').toContain('z-index');
+    expect(narrow, 'narrow rail opens from a menu bar').toContain('.sh-phone-bar{display:flex');
+    expect(narrow, 'narrow rail targets are 44px').toContain('min-height:44px');
+  });
+
+  it('keeps the narrow-width fallback rail pinned and wrapping', () => {
+    const narrow = mediaBlock(serverStyles, 'max-width:980px');
     expect(narrow, 'no 980px media block').not.toBe('');
     const railRule = narrow.match(/\.rail\{[^}]*\}/)?.[0] ?? '';
     expect(railRule, 'narrow rail must stay sticky').toContain('position:sticky;top:0');
@@ -272,6 +289,13 @@ describe('the rail stays on screen at every width', () => {
     // Sticky inside its own auto-sized grid row has no travel: the
     // single-column shell must become a block for the pin to work.
     expect(narrow, 'single-column shell must become a block').toContain('.app{display:block}');
+  });
+
+  it('keeps the app sheet a single column shell below the narrow breakpoint', () => {
+    const narrow = mediaBlock(css, 'max-width:980px');
+    expect(narrow, 'no 980px media block').not.toBe('');
+    expect(narrow, 'single-column shell must become a block').toContain('.app{display:block}');
+    expect(narrow, 'focused content clears the sticky strip').toContain('scroll-padding-top:64px');
   });
 
   it('keeps a nowrap helper and stacks the hero source line on narrow screens', () => {
@@ -387,6 +411,10 @@ describe('the two sheets agree on the shared header contract', () => {
     expect(decl(sheet, '.brand', 'padding')).toBe('2px 8px 18px');
   });
 
+  it('spaces the shell brand row like the fallback it will stand beside', () => {
+    expect(decl(shellCss, '.sh-brand', 'padding')).toBe(decl(serverStyles, '.brand', 'padding'));
+  });
+
   it.each([
     ['the SPA sheet', css],
     ['the server sheet', serverStyles],
@@ -437,13 +465,129 @@ describe('the committed bundle honors the contract', () => {
     expect(bundleJs).toContain('w-menu');
   });
 
-  it('carries the collapsible rail the shell ships', () => {
+  it('carries the collapsible shell rail the app ships', () => {
     // A source fix that misses the build ships an always-expanded rail:
-    // the collapsed rules and the persisted toggle must be in the bundle.
-    expect(bundleCss).toContain('.rail-collapsed');
-    expect(bundleCss).toContain('.rail-toggle{');
+    // the shell's collapsed rules and the persisted toggle must be in
+    // the bundle.
+    expect(bundleCss).toContain('.rail-collapsed .sh-rail{');
+    expect(bundleCss).toContain('.sh-rail-toggle{');
     expect(bundleJs).toContain('agentdesk.railCollapsed');
-    expect(bundleJs).toContain('rail-toggle');
+    expect(bundleJs).toContain('sh-rail-toggle');
+  });
+
+  it('carries the shell sheet the SPA loads', () => {
+    // The shell draws the rail on the Dashboard and the Plugins pages;
+    // a stale bundle without its sheet draws an unstyled rail.
+    expect(bundleCss).toContain('.sh-rail{');
+    expect(bundleCss).toContain('.sh-brand{');
+    expect(bundleJs).toContain('sh-rail-label');
+  });
+});
+
+// The shell stylesheet's contract: it colours itself only through local
+// tokens that speak either token dialect, so it can sit on an app page
+// (app tokens defined) or beside the server sheet (server tokens only)
+// and resolve the same way.
+
+/** The custom property names a stylesheet text defines. */
+function definedTokens(text: string): Set<string> {
+  return new Set([...text.matchAll(/(--[a-zA-Z][\w-]*)\s*:/g)].map((m) => m[1]));
+}
+
+/** Each local token's declared value in the shell sheet. */
+function tokenValues(text: string): Map<string, string> {
+  const values = new Map<string, string>();
+  for (const match of text.matchAll(/(--[a-zA-Z][\w-]*)\s*:\s*([^;{}]+);/g)) {
+    values.set(match[1], match[2].trim());
+  }
+  return values;
+}
+
+/** One var() reference: the token it reads and the fallback text after the first top-level comma. */
+function topLevelSplit(inner: string): [string, string] {
+  let depth = 0;
+  for (let i = 0; i < inner.length; i += 1) {
+    const ch = inner[i];
+    if (ch === '(') depth += 1;
+    else if (ch === ')') depth -= 1;
+    else if (ch === ',' && depth === 0) return [inner.slice(0, i).trim(), inner.slice(i + 1)];
+  }
+  return [inner.trim(), ''];
+}
+
+function varRefs(value: string): Array<{ name: string; fallback: string }> {
+  const refs: Array<{ name: string; fallback: string }> = [];
+  let from = 0;
+  for (;;) {
+    const start = value.indexOf('var(', from);
+    if (start === -1) return refs;
+    let depth = 0;
+    let end = start + 4;
+    for (; end < value.length; end += 1) {
+      const ch = value[end];
+      if (ch === '(') depth += 1;
+      else if (ch === ')') {
+        if (depth === 0) break;
+        depth -= 1;
+      }
+    }
+    const [name, fallback] = topLevelSplit(value.slice(start + 4, end));
+    refs.push({ name, fallback });
+    from = end + 1;
+  }
+}
+
+describe('the shell stylesheet speaks either token dialect', () => {
+  // The server sheet is the fixture: the token names it defines, and
+  // nothing else. A local token that cannot resolve against the fixture
+  // alone would go black (or blank) on a page that serves only that
+  // sheet, so the resolver below treats every app-only token as absent
+  // unless its var() carries a fallback that resolves against the
+  // fixture.
+  const serverTokenNames = definedTokens(serverStyles);
+  expect(serverTokenNames.size, 'the server sheet defines no tokens').toBeGreaterThan(0);
+  const shellTokenValues = tokenValues(shellCss);
+  const appTokenNames = definedTokens(css);
+
+  function resolvesValue(value: string, seen: Set<string>): boolean {
+    return varRefs(value).every((ref) => {
+      if (seen.has(ref.name)) return false;
+      const next = new Set(seen).add(ref.name);
+      if (ref.name.startsWith('--sh-')) {
+        const declared = shellTokenValues.get(ref.name);
+        return declared !== undefined && resolvesValue(declared, next);
+      }
+      if (serverTokenNames.has(ref.name)) return true;
+      // An app-dialect token is allowed only as the first choice of a
+      // fallback chain that ends inside the fixture.
+      if (appTokenNames.has(ref.name) && ref.fallback) return resolvesValue(ref.fallback, next);
+      return false;
+    });
+  }
+
+  it('carries no literal colour: no hex value and no rgb() call', () => {
+    for (const banned of [/#[0-9a-fA-F]{3,8}\b/, /\brgba?\(/, /\bhsla?\(/]) {
+      expect(shellCss, `literal colour survived: ${banned}`).not.toMatch(banned);
+    }
+  });
+
+  it('reads every colour through a local token that resolves against the server fixture', () => {
+    expect(shellCss, 'the shell sheet defines no local tokens').toContain('--sh-');
+    expect(resolvesValue(shellCss, new Set()), 'a var() chain cannot resolve against the server token names alone').toBe(true);
+  });
+
+  it('defines the fallback roles the rail needs', () => {
+    // The pairs the two dialects name differently, each present as an
+    // app-name-first chain ending on a server token.
+    for (const [app, server] of [
+      ['--canvas', '--bg'],
+      ['--text', '--ink-1'],
+      ['--text-2', '--ink-2'],
+      ['--muted', '--ink-3'],
+      ['--rule', '--hairline'],
+    ] as Array<[string, string]>) {
+      expect(shellCss, `no ${app} fallback to ${server}`).toContain(`var(${app},var(${server}))`);
+    }
   });
 });
 

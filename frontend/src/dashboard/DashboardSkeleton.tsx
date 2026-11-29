@@ -3,7 +3,7 @@
 // does not rearrange when the payload lands. Nothing shows under 100 ms;
 // after ten seconds the one phase line says the wait is longer than
 // usual.
-import Rail from './Rail';
+import Shell from '../shell/Shell';
 import { PhaseText, usePhase } from '../components/feedback';
 import { WireChart } from './cells';
 
@@ -27,7 +27,7 @@ export default function DashboardSkeleton() {
   return (
     <div className="app">
       <a className="skip-link" href="#dashboard-main">Skip to main content</a>
-      <Rail inboxWaiting={0} />
+      <Shell inboxWaiting={0} />
       <main id="dashboard-main" tabIndex={-1} aria-busy="true">
         <header className="hero">
           <div>

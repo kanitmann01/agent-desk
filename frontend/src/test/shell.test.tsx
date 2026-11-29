@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import CommandBar from '../components/CommandBar';
 import Dashboard from '../dashboard/Dashboard';
-import Rail from '../dashboard/Rail';
+import Shell from '../shell/Shell';
 import { dateLineFor, greetingFor } from '../fmt';
 import { AGENT_INITIALS, AGENT_NAME } from '../face/name';
 import type { DashboardData, SetupData } from '../types';
@@ -62,9 +62,9 @@ function pinClock() {
 
 describe('the rail', () => {
   it('renders the brand as plain text and the eight daily entries', () => {
-    render(<Rail inboxWaiting={2} />);
+    render(<Shell inboxWaiting={2} />);
     // The brand carries no gradient: a plain span in the ink.
-    const brand = document.querySelector<HTMLElement>('.brand-name');
+    const brand = document.querySelector<HTMLElement>('.sh-brand-name');
     expect(brand).toHaveTextContent(AGENT_NAME);
     expect(brand?.style.backgroundImage).toBe('');
     const nav = screen.getByRole('navigation', { name: 'Main' });
@@ -88,24 +88,24 @@ describe('the rail', () => {
   });
 
   it('shows no inbox count when nothing waits', () => {
-    render(<Rail inboxWaiting={0} />);
-    expect(document.querySelector('.rail .count')).toBeNull();
+    render(<Shell inboxWaiting={0} />);
+    expect(document.querySelector('.sh-rail .sh-count')).toBeNull();
   });
 
   it('keeps every entry label in its own span and names the avatar', () => {
-    render(<Rail inboxWaiting={2} />);
-    expect(document.querySelectorAll('.rail-label')).toHaveLength(8);
+    render(<Shell inboxWaiting={2} />);
+    expect(document.querySelectorAll('.sh-rail-label')).toHaveLength(8);
     // The avatar is a 30px square: its initials can be elided, so the
     // same name the user line carries is the reachable title, and the
     // initials are the approved ones.
-    expect(document.querySelector('.rail .user .avatar'))
+    expect(document.querySelector('.sh-rail .sh-user .sh-avatar'))
       .toHaveAttribute('title', AGENT_NAME);
-    expect(document.querySelector('.rail .user .avatar'))
+    expect(document.querySelector('.sh-rail .sh-user .sh-avatar'))
       .toHaveTextContent(AGENT_INITIALS);
   });
 
   it('keeps Memory and Mail on the rail', () => {
-    render(<Rail inboxWaiting={0} />);
+    render(<Shell inboxWaiting={0} />);
     const nav = screen.getByRole('navigation', { name: 'Main' });
     for (const [name, href] of [
       ['Memory', '/memory'],
@@ -118,7 +118,7 @@ describe('the rail', () => {
   });
 
   it('carries Agents beside Assistant as a server page', () => {
-    render(<Rail inboxWaiting={0} />);
+    render(<Shell inboxWaiting={0} />);
     const nav = screen.getByRole('navigation', { name: 'Main' });
     const link = screen.getByRole('link', { name: 'Agents' });
     expect(link).toHaveAttribute('href', '/agents');
@@ -128,12 +128,12 @@ describe('the rail', () => {
     // is a server page: the SPA never marks it current.
     const assistant = screen.getByRole('link', { name: 'Assistant' });
     expect(link.previousElementSibling).toBe(assistant);
-    expect(link.querySelector('.rail-mark')).toHaveTextContent('A');
+    expect(link.querySelector('.sh-rail-mark')).toHaveTextContent('A');
     expect(link).not.toHaveAttribute('aria-current');
   });
 
   it('carries a collapse control that announces its state', () => {
-    render(<Rail inboxWaiting={0} />);
+    render(<Shell inboxWaiting={0} />);
     // The rail starts expanded, and the button expands the nav, so the
     // initial state is expanded.
     const toggle = screen.getByRole('button', { name: 'Collapse navigation' });
@@ -144,7 +144,7 @@ describe('the rail', () => {
     const user = userEvent.setup();
     render(
       <div className="app">
-        <Rail inboxWaiting={4} />
+        <Shell inboxWaiting={4} />
       </div>,
     );
     const toggle = screen.getByRole('button', { name: 'Collapse navigation' });
@@ -160,7 +160,7 @@ describe('the rail', () => {
     expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
     // The inbox count stays visible while the labels hide: it is the
     // one signal worth keeping on a collapsed rail.
-    expect(document.querySelector('.rail .count')).not.toBeNull();
+    expect(document.querySelector('.sh-rail .sh-count')).not.toBeNull();
     expect(localStorage.getItem('agentdesk.railCollapsed')).toBe('1');
 
     await user.click(toggle);
@@ -173,7 +173,7 @@ describe('the rail', () => {
     localStorage.setItem('agentdesk.railCollapsed', '1');
     render(
       <div className="app">
-        <Rail inboxWaiting={0} />
+        <Shell inboxWaiting={0} />
       </div>,
     );
     expect(document.querySelector('.app')).toHaveClass('rail-collapsed');

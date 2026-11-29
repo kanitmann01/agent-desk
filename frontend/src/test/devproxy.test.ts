@@ -14,7 +14,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const frontend = resolve(here, '..', '..');
 
 const viteConfig = readFileSync(resolve(frontend, 'vite.config.ts'), 'utf8');
-const rail = readFileSync(resolve(frontend, 'src', 'dashboard', 'Rail.tsx'), 'utf8');
+// The rail's links live in the one navigation definition the shell reads;
+// the dashboard footer keeps its own hrefs beside them.
+const navigation = readFileSync(resolve(frontend, 'src', 'shell', 'navigation.ts'), 'utf8');
 const dashboard = readFileSync(resolve(frontend, 'src', 'dashboard', 'Dashboard.tsx'), 'utf8');
 
 // The backendPaths array literal in vite.config.ts, with line comments
@@ -25,11 +27,13 @@ const backendPaths = pathsMatch
       .map((m) => m[1] ?? m[2])
   : [];
 
-// Every server-page href the rail and the dashboard footer carry.
+// Every server-page href the rail's definition and the dashboard footer carry.
 function hrefsOf(source: string): string[] {
-  return [...source.matchAll(/href=["']([^"']+)["']/g)].map((m) => m[1]);
+  return [
+    ...source.matchAll(/href=["']([^"']+)["']|href:\s*'([^']+)'/g),
+  ].map((m) => m[1] ?? m[2]);
 }
-const linkedHrefs = [...new Set([...hrefsOf(rail), ...hrefsOf(dashboard)])].filter((href) =>
+const linkedHrefs = [...new Set([...hrefsOf(navigation), ...hrefsOf(dashboard)])].filter((href) =>
   href.startsWith('/'),
 );
 

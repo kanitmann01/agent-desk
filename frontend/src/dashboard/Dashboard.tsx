@@ -18,7 +18,7 @@ import { getJson, postJson } from '../api';
 import { dateLineFor, greetingFor } from '../fmt';
 import { AGENT_NAME } from '../face/name';
 import type { DashboardData, LayoutCardState } from '../types';
-import Rail from './Rail';
+import Shell from '../shell/Shell';
 import SalesCard from './SalesCard';
 import CommitmentsCard from './CommitmentsCard';
 import ResearchCard, { RESEARCH_BUSY, UNREACHABLE_SEND, type ResearchAnswer } from './ResearchCard';
@@ -674,7 +674,7 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
   return (
     <div className="app">
       <a className="skip-link" href="#dashboard-main">Skip to main content</a>
-      <Rail inboxWaiting={data.inbox.waiting} />
+      <Shell inboxWaiting={data.inbox.waiting} />
       <main id="dashboard-main" tabIndex={-1}>
         <header className="hero">
           <div>

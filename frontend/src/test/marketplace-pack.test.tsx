@@ -4,7 +4,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MarketplaceApp from '../marketplace/MarketplaceApp';
-import { packs } from './marketplace-fixtures';
+import { packs, withShellCount } from './marketplace-fixtures';
 
 function jsonResponse(data: unknown, status = 200): Response {
   return {
@@ -76,7 +76,7 @@ describe('pack install', () => {
 
   it('says packs were retired when the marketplace publishes none', async () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => jsonResponse(packs([])));
-    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('fetch', withShellCount(fetchMock));
     render(<MarketplaceApp />);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Packs are no longer offered' }))
