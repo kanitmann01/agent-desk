@@ -1,7 +1,7 @@
 // Spec 027, the dashboard and the shell: every wait the reader starts
 // says so on the control that started it, the region that will receive
 // the result shows its shape, a failure is said in place, and the first
-// load is the bento's own geometry. Fake timers pin the 100 ms gate and
+// load is the brief's own geometry. Fake timers pin the 100 ms gate and
 // the ten-second honesty line; the rest runs on real timers so the
 // rendered result is the one a person sees.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -10,15 +10,11 @@ import App from '../App';
 import Dashboard from '../dashboard/Dashboard';
 import Brief from '../dashboard/Brief';
 import PluginCardView from '../dashboard/PluginCardView';
-import SalesCard from '../dashboard/SalesCard';
-import CommitmentsCard from '../dashboard/CommitmentsCard';
 import TrackerCard from '../dashboard/TrackerCard';
 import type {
   DashboardData,
-  LayoutCardState,
   PluginCard,
   Recommendation,
-  SalesStatus,
 } from '../types';
 
 const NOOP = () => {};
@@ -47,13 +43,6 @@ const DATA: DashboardData = {
   plugins: { cards: [] },
 };
 
-const LAYOUT: LayoutCardState[] = [
-  { key: 'sales', hidden: false, title: null },
-  { key: 'commitments', hidden: false, title: null },
-  { key: 'research', hidden: false, title: null },
-  { key: 'skills', hidden: false, title: null },
-];
-
 const SKILL_DATA: DashboardData = {
   ...DATA,
   skills: [{ id: 1, name: 'Monday numbers', description: 'Summarize the sheet' }],
@@ -76,31 +65,6 @@ const RECOMMENDATION: Recommendation = {
   actionLabel: 'Open Agents',
   sample: false,
   cites: [],
-};
-
-const HEALTHY_SALES: SalesStatus = {
-  configured: true,
-  state: 'healthy',
-  path: 'C:/desk/sales.xlsx',
-  delta: { added: [['East', 10]], removed: [] },
-  rowsSeen: 12,
-  last_ok_ts: 1700000000,
-};
-
-const COMMITMENTS_HEALTHY = {
-  state: 'healthy',
-  keyEvent: {
-    id: 'evt-1',
-    subject: 'Q4 review',
-    start: '2026-11-24T10:00:00',
-    end: '2026-11-24T11:00:00',
-    location: 'Room 2',
-    attendees: 3,
-  },
-  breakdown: { subtasks: ['Prepare the numbers'], followups: [] },
-  checks: {},
-  firstDetected: '2026-11-24T08:00:00',
-  generatedAt: '2026-11-24T09:00:00',
 };
 
 const TRACKER_CARD: PluginCard = {
@@ -297,110 +261,26 @@ describe('the research command bar and the answer region', () => {
   });
 });
 
-describe('customize mode', () => {
-  it('opens with its own pending control and a panel skeleton, not a pop-in', async () => {
-    vi.useFakeTimers();
-    const layoutGate = deferred<Response>();
-    vi.stubGlobal('fetch', vi.fn(() => layoutGate.promise));
-    render(<Dashboard data={DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
-    const customize = screen.getByRole('button', { name: 'Customize' });
-    expect(customize).toBeDisabled();
-    expect(screen.queryByRole('region', { name: 'Customize dashboard' })).toBeNull();
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(100);
-    });
-    expect(customize).toHaveAttribute('aria-busy', 'true');
-    expect(customize).toHaveAccessibleName('Opening...');
-    const panel = screen.getByRole('region', { name: 'Customize dashboard' });
-    expect(panel).toHaveAttribute('aria-busy', 'true');
-    expect(panel.querySelector('.cust-panel-wire')).not.toBeNull();
-    expect(within(panel).getByRole('status')).toHaveTextContent('Reading your saved layout');
-
-    await act(async () => {
-      layoutGate.resolve(jsonResponse({ cards: LAYOUT }));
-    });
-    expect(screen.getByRole('button', { name: 'Done customizing' })).toBeInTheDocument();
-    expect(screen.getByText(/Every change saves itself/)).toBeInTheDocument();
-    expect(document.querySelector('.cust-panel-wire')).toBeNull();
-  });
-
-  it('holds every save control and shows the started one until the layout answers', async () => {
-    const postGate = deferred<Response>();
-    const fetchMock = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
-      if (String(url) === '/api/layout' && init?.method === 'POST') return postGate.promise;
-      if (String(url) === '/api/layout') return jsonResponse({ cards: LAYOUT });
-      return jsonResponse({});
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    const onRefetch = vi.fn(async () => {});
-    render(<Dashboard data={DATA} onRefetch={onRefetch} onExpired={NOOP} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
-    await screen.findByRole('button', { name: 'Done customizing' });
-    fireEvent.click(screen.getByRole('button', { name: 'Hide Research' }));
-
-    const hiding = await screen.findByRole('button', { name: 'Hiding Research...' });
-    expect(hiding).toHaveAttribute('aria-busy', 'true');
-    expect(hiding).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Hide Sales, last 24 hours' })).toBeDisabled();
-    expect(screen.getByText('Hiding Research...')).toBeInTheDocument();
-
-    await act(async () => {
-      postGate.resolve(jsonResponse({ cards: LAYOUT.map((c) => (c.key === 'research' ? { ...c, hidden: true } : c)) }));
-    });
-    expect(await screen.findByText('Research hidden')).toBeInTheDocument();
-    expect(onRefetch).toHaveBeenCalled();
-  });
-
-  it('reopens a renamed title with the typed words when the save fails', async () => {
-    const postGate = deferred<Response>();
-    vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
-      if (String(url) === '/api/layout' && init?.method === 'POST') return postGate.promise;
-      if (String(url) === '/api/layout') return jsonResponse({ cards: LAYOUT });
-      return jsonResponse({});
-    }));
-    render(<Dashboard data={DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
-    await screen.findByRole('button', { name: 'Done customizing' });
-    fireEvent.click(screen.getByRole('button', { name: 'Rename Research' }));
-    const field = screen.getByLabelText('Title for Research');
-    fireEvent.change(field, { target: { value: 'Digging' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save title' }));
-    expect(await screen.findByRole('button', { name: 'Saving...' })).toHaveAttribute('aria-busy', 'true');
-
-    await act(async () => {
-      postGate.resolve(jsonResponse({}, 503));
-    });
-    expect(await screen.findByText(/layout was not saved/)).toBeInTheDocument();
-    // The typed title is kept and the editor is open again.
-    expect(screen.getByLabelText('Title for Research')).toHaveValue('Digging');
-  });
-
-  it('runs a skill on its own row and fills the answer card with the same shaped placeholder', async () => {
+describe('a saved ask runs into the answer area', () => {
+  it('shows the running verb and the same shaped placeholder, then the answer', async () => {
     const runGate = deferred<Response>();
     vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) => {
-      if (String(url) === '/api/layout') return jsonResponse({ cards: LAYOUT });
       if (String(url) === '/skills/1/run') return runGate.promise;
       return jsonResponse({});
     }));
     render(<Dashboard data={SKILL_DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
-    await screen.findByRole('button', { name: 'Done customizing' });
     fireEvent.click(screen.getByRole('button', { name: 'Run Monday numbers' }));
     const running = await screen.findByRole('button', { name: 'Running Monday numbers...' });
     expect(running).toHaveAttribute('aria-busy', 'true');
     expect(running).toBeDisabled();
-    const answerCard = screen.getByRole('heading', { name: 'Research' }).closest('article') as HTMLElement;
-    const placeholder = answerCard.querySelector('.answer-pending');
-    expect(placeholder).not.toBeNull();
-    expect(within(answerCard).getByRole('status')).toHaveTextContent('Running the saved ask');
+    const answerRegion = await screen.findByRole('region', { name: 'Research answer' });
+    expect(within(answerRegion).getByRole('status')).toHaveTextContent('Running the saved ask');
     fireEvent.click(running);
 
     await act(async () => {
       runGate.resolve(jsonResponse({ status: 'ok', summary: 'Numbers done.' }));
     });
-    expect(await within(answerCard).findByText('Numbers done.')).toBeInTheDocument();
-    expect(answerCard.querySelector('.answer-pending')).toBeNull();
+    expect(await within(answerRegion).findByText('Numbers done.')).toBeInTheDocument();
   });
 });
 
@@ -527,41 +407,6 @@ describe('a recommendation and a card menu', () => {
     });
     await waitFor(() => expect(onRefetch).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByText('Re-testing the data source')).toBeNull());
-  });
-
-  it('re-tests the sales figure and the calendar reading in place', async () => {
-    const salesGate = deferred<Response>();
-    vi.stubGlobal('fetch', vi.fn(() => salesGate.promise));
-    render(
-      <SalesCard
-        sales={{ enabled: true, mode: 'live', status: HEALTHY_SALES }}
-        onRefetch={NOOP_REFETCH}
-        onExpired={NOOP}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: /^Widget options/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Re-test now' }));
-    expect((await screen.findByText('Re-testing the workbook')).closest('[role="status"]')).not.toBeNull();
-    await act(async () => {
-      salesGate.resolve(jsonResponse({}));
-    });
-    cleanup();
-
-    const calendarGate = deferred<Response>();
-    vi.stubGlobal('fetch', vi.fn(() => calendarGate.promise));
-    render(
-      <CommitmentsCard
-        commitments={{ enabled: true, mode: 'live', status: COMMITMENTS_HEALTHY }}
-        onRefetch={NOOP_REFETCH}
-        onExpired={NOOP}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: /^Widget options/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Re-test now' }));
-    expect((await screen.findByText('Re-testing the calendar')).closest('[role="status"]')).not.toBeNull();
-    await act(async () => {
-      calendarGate.resolve(jsonResponse({}));
-    });
   });
 });
 

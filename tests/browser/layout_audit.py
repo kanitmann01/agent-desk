@@ -1858,9 +1858,6 @@ def build_overlays() -> list[dict]:
         {"key": "overlay-tracker-setup", "route": "/", "opener": "tracker-setup",
          "conditions": ("plugins", "full"), "widths": (1024, 1280),
          "state": "overlay-tracker-setup"},
-        {"key": "overlay-customize", "route": "/", "opener": "customize",
-         "conditions": ("fresh", "data", "plugins", "full"), "widths": (1024, 1280),
-         "state": "overlay-customize"},
         {"key": "overlay-consent", "route": "/marketplace/plugin/excel-report",
          "opener": "consent", "conditions": ("data",), "widths": (1024, 1280),
          "state": "overlay-consent"},
@@ -3660,16 +3657,6 @@ def _open_overlay(page, combo: dict,
             page.wait_for_selector(".setup-sheet[role=\"dialog\"]", timeout=5000)
         except PlaywrightTimeoutError:
             return "the tracker setup sheet did not open after its trigger was clicked", True
-        return "", False
-    if opener == "customize":
-        trigger = page.locator("button", has_text="Customize").first
-        if trigger.count() == 0:
-            return "no Customize control on the dashboard", False
-        trigger.click()
-        try:
-            page.wait_for_selector(".cust-panel", timeout=5000)
-        except PlaywrightTimeoutError:
-            return "the customize panel did not open after its trigger was clicked", True
         return "", False
     if opener == "consent":
         trigger = page.locator("button", has_text="Install plugin").first
