@@ -1,0 +1,151 @@
+{
+  "template": "starter",
+  "recipe": "briefing",
+  "variant": "dark",
+  "deck": "starter/deck.pptx",
+  "slides": 4,
+  "inspect_ok": true,
+  "problems": [],
+  "slide_texts": [
+    [
+      "The quarter landed above plan"
+    ],
+    [
+      "Where the quarter landed"
+    ],
+    [
+      "Three conclusions carry the quarter",
+      "Revenue closed five percent above plan",
+      "The two new streams carried the gain",
+      "Cost held flat while volume grew"
+    ],
+    [
+      "Thank you"
+    ]
+  ],
+  "renderer": "powerpoint",
+  "images": [
+    "starter/preview/slide-1.png",
+    "starter/preview/slide-2.png",
+    "starter/preview/slide-3.png",
+    "starter/preview/slide-4.png"
+  ]
+}
+{
+  "template": "executive",
+  "recipe": "executive-dark",
+  "variant": "dark",
+  "deck": "executive/deck.pptx",
+  "slides": 4,
+  "inspect_ok": true,
+  "problems": [],
+  "slide_texts": [
+    [
+      "The quarter landed above plan",
+      "A briefing for the leadership team"
+    ],
+    [
+      "Where the quarter landed"
+    ],
+    [
+      "Three conclusions carry the quarter",
+      "Revenue closed five percent above plan",
+      "The two new streams carried the gain",
+      "Cost held flat while volume grew"
+    ],
+    [
+      "Thank you",
+      "Approve the plan",
+      "Fund pillar two",
+      "Review in January"
+    ]
+  ],
+  "renderer": "powerpoint",
+  "images": [
+    "executive/preview/slide-1.png",
+    "executive/preview/slide-2.png",
+    "executive/preview/slide-3.png",
+    "executive/preview/slide-4.png"
+  ]
+}
+{
+  "template": "working",
+  "recipe": "working-dark",
+  "variant": "dark",
+  "deck": "working/deck.pptx",
+  "slides": 4,
+  "inspect_ok": true,
+  "problems": [],
+  "slide_texts": [
+    [
+      "The quarter landed above plan",
+      "A briefing for the leadership team"
+    ],
+    [
+      "Where the quarter landed"
+    ],
+    [
+      "Three conclusions carry the quarter",
+      "Revenue closed five percent above plan",
+      "The two new streams carried the gain",
+      "Cost held flat while volume grew"
+    ],
+    [
+      "Thank you"
+    ]
+  ],
+  "renderer": "powerpoint",
+  "images": [
+    "working/preview/slide-1.png",
+    "working/preview/slide-2.png",
+    "working/preview/slide-3.png",
+    "working/preview/slide-4.png"
+  ]
+}
+minimal: no previews on attempt 1; retrying
+{
+  "template": "minimal",
+  "recipe": "minimal-dark",
+  "variant": "dark",
+  "deck": "minimal/deck.pptx",
+  "slides": 4,
+  "inspect_ok": true,
+  "problems": [],
+  "slide_texts": [
+    [
+      "The quarter landed above plan",
+      "A briefing for the leadership team"
+    ],
+    [
+      "Where the quarter landed",
+      "01"
+    ],
+    [
+      "Three conclusions carry the quarter",
+      "Revenue closed five percent above plan",
+      "The two new streams carried the gain",
+      "Cost held flat while volume grew"
+    ],
+    [
+      "Thank you",
+      "Approve the plan",
+      "Fund pillar two",
+      "Review in January"
+    ]
+  ],
+  "renderer": "powerpoint",
+  "images": [
+    "minimal/preview/slide-1.png",
+    "minimal/preview/slide-2.png",
+    "minimal/preview/slide-3.png",
+    "minimal/preview/slide-4.png"
+  ]
+}
+{
+  "panel": "before-after/one-brief.png",
+  "bullets": "before-after/one-brief-bullets.png",
+  "size": [
+    2010,
+    1372
+  ]
+}

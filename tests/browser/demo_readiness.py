@@ -73,6 +73,8 @@ The desk acting by itself (spec 023, tickets 023-3; the numbers 24 and
   R29  the pass pays the ledger toll: every action has a ledger entry
        with an undo kind, Undo works on one, and the engine step row
        says which backend ran and what it did
+  R30  a deck builds from each shipped presentation template through
+       the deck tools and passes the package checks
 """
 
 from __future__ import annotations
@@ -125,8 +127,8 @@ RAIL_BANNED_HREFS = ("/peers", "/activity", "/capabilities")
 # R24 and R25 belong to the sibling slices (spec 023, tickets 023-1 and
 # 023-2); a new check is a new number, so the walk's numbers jump there
 # on purpose.
-CHECK_COUNT = 27
-CHECK_NUMBERS = tuple(range(1, 24)) + (26, 27, 28, 29)
+CHECK_COUNT = 28
+CHECK_NUMBERS = tuple(range(1, 24)) + (26, 27, 28, 29, 30)
 # Every AGENTDESK_* variable the product reads: pinned empty so the walk
 # sees a machine with nothing configured.
 PINNED_EMPTY = (
@@ -1242,6 +1244,49 @@ def _pass_pays_the_toll(desk: Desk) -> tuple[bool, str]:
     return engine_ok and toll_ok, f"{engine_detail}; {toll_detail}"
 
 
+def _template_decks_pass() -> tuple[bool, str]:
+    """R30: build and inspect one deck from each shipped template.
+
+    The real tool surface and shipped registry do the work. A fresh
+    temporary folder holds the decks and stands in for an empty installed
+    template directory, so the walk never reads a person's own packs.
+    """
+    from nexuusbot.presentations.packs import load_packs
+    from nexuusbot.presentations.tools import run_tool
+
+    with tempfile.TemporaryDirectory(prefix="agentdesk-template-check-") as folder:
+        root = Path(folder)
+        packs = load_packs(ROOT / "registry", root / "templates")
+        outline = {
+            "title": "Readiness template check",
+            "slides": [
+                {"role": "title", "title": "Readiness template check",
+                 "subtitle": "Built through the deck tools"},
+                {"role": "bullets", "title": "The template is usable",
+                 "bullets": ["The deck was written", "The package was inspected"]},
+            ],
+        }
+        built = []
+        for template_id in ("executive", "working", "minimal"):
+            decks = root / template_id
+            created = run_tool(
+                "presentation_create",
+                {"outline": outline, "template": template_id,
+                 "recipe": f"{template_id}-dark", "variant": "dark"},
+                decks, packs=packs,
+            )
+            inspected = run_tool(
+                "presentation_inspect", {"file": created["file"]},
+                decks, packs=packs,
+            )
+            if not inspected.get("ok") or inspected.get("problems"):
+                return False, f"{template_id}: {inspected.get('problems')}"
+            if len(inspected.get("slides") or []) != created.get("slides"):
+                return False, f"{template_id}: inspect did not read back every slide"
+            built.append(f"{template_id} ({created['slides']} slides)")
+        return True, "built and inspected " + ", ".join(built)
+
+
 def _the_desk_acting(desk: Desk, report: Report, first_boot: tuple[bool, str]) -> None:
     """R26 to R29: what the desk does by itself, all of it visible and undoable."""
     report.run(26, "a fresh desk acts by itself", lambda: first_boot)
@@ -1268,7 +1313,7 @@ def walk() -> Report:
     mock.SEEN_MODELS.clear()
     threading.Thread(target=mock_server.serve_forever, daemon=True).start()
     saved = {name: os.environ.get(name) for name in ("AGENTDESK_DATA",) + PINNED_EMPTY}
-    folder = Path(tempfile.mkdtemp(prefix="agentdesk-ready-"))
+    folder = Path(tempfile.mkdtemp(prefix=f"agentdesk-ready-{os.getpid()}-"))
     report = Report()
     try:
         for name in PINNED_EMPTY:
@@ -1292,6 +1337,8 @@ def walk() -> Report:
             _forgets(desk, report)
             _real_sources(desk, folder, data_dir, report)
             _the_desk_acting(desk, report, first_boot)
+            report.run(30, "each presentation template builds a sound deck",
+                       _template_decks_pass)
         finally:
             desk.close()
     finally:

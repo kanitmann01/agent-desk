@@ -110,15 +110,22 @@ def test_desk_boot_passes_every_inert_gate_runner(
 
 
 def _leftovers() -> list[str]:
-    """The walk's temporary folders still present in the temp directory."""
+    """This process's walk folders still present in the temp directory.
+
+    The system temp folder is shared by every checkout on the machine, so
+    the walk's folder carries the process id and this check reads only
+    the folders this process could have made. The walk's contract is
+    that it adds none.
+    """
+    prefix = f"agentdesk-ready-{os.getpid()}-"
     return sorted(name for name in os.listdir(tempfile.gettempdir())
-                  if name.startswith("agentdesk-ready-"))
+                  if name.startswith(prefix))
 
 
 def test_the_walk_reports_every_check_and_the_metric(readiness, capsys):
     before = {name: os.environ.get(name)
               for name in ("AGENTDESK_DATA",) + readiness.PINNED_EMPTY}
-    folders = _leftovers()
+    folders = set(_leftovers())
 
     code = readiness.main()
 
@@ -128,14 +135,29 @@ def test_the_walk_reports_every_check_and_the_metric(readiness, capsys):
     # 25 belong to the sibling slices, so the walk's numbers jump there.
     assert [int(line[6:8]) for line in verdicts] == list(readiness.CHECK_NUMBERS)
     assert len(verdicts) == readiness.CHECK_COUNT
-    assert readiness.CHECK_NUMBERS[-1] == 29
+    assert readiness.CHECK_NUMBERS[-1] == 30
     assert all(line.startswith(("PASS R", "FAIL R")) for line in verdicts)
     passed = sum(line.startswith("PASS") for line in verdicts)
     assert lines[-1] == f"METRIC ready={passed}"
     assert code == (0 if passed == readiness.CHECK_COUNT else 1)
-    # Nothing the walk touched outlives it.
+    # Nothing the walk touched outlives it. A folder another run removed
+    # while this walk was running is not the walk's leftover.
     assert {name: os.environ.get(name) for name in before} == before
-    assert _leftovers() == folders
+    remaining = set(_leftovers())
+    assert remaining <= folders, f"the walk left {sorted(remaining - folders)}"
+
+
+def test_r30_builds_and_inspects_every_shipped_template(readiness, capsys):
+    """The check drives the real deck tools for all three shipped packs."""
+    ok, detail = readiness._template_decks_pass()
+    assert ok, detail
+    for template_id in ("executive", "working", "minimal"):
+        assert template_id in detail, detail
+    report = readiness.Report()
+    report.run(30, "each presentation template builds a sound deck",
+               lambda: (ok, detail))
+    assert report.passed == 1
+    assert "PASS R30" in capsys.readouterr().out
 
 
 def test_the_mock_endpoint_lists_models_and_remembers_what_it_was_sent(readiness):

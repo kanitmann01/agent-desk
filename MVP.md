@@ -2,7 +2,7 @@
 
 This is the definition of done. The desk is one screen for one manager. If a change does not help one of these eight steps, it is not work.
 
-Run the fast check: `python tests/browser/demo_readiness.py` must print `METRIC ready=27` with zero FAIL.
+Run the fast check: `python tests/browser/demo_readiness.py` must print `METRIC ready=28` with zero FAIL.
 
 Run the browser walk:
 
