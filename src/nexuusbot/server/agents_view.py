@@ -72,7 +72,8 @@ def _presentation_card(packs, endpoint_ready: bool, sentence: str,
     tiles = []
     recipes: list[str] = []
     variants: list[str] = []
-    for pack in packs:
+    order = {"starter": 0, "executive": 1, "working": 2, "minimal": 3}
+    for pack in sorted(packs, key=lambda item: (order.get(item.id, len(order)), item.id)):
         checked = " checked" if not tiles else ""
         thumbs = ""
         for variant in ("dark", "light"):
@@ -86,7 +87,8 @@ def _presentation_card(packs, endpoint_ready: bool, sentence: str,
             )
         tiles.append(
             f'<label class="template-tile">'
-            f'<input type="radio" name="template" value="{_esc(pack.id)}"{checked}{disabled}>'
+            f'<input type="radio" name="template" value="{_esc(pack.id)}" '
+            f'aria-label="{_esc(pack.name)}"{checked}{disabled}>'
             f'<span class="thumbs">{thumbs}</span>'
             f"<b>{_esc(pack.name)}</b></label>"
         )

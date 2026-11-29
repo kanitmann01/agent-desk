@@ -676,22 +676,27 @@ def _fresh_calendar():
     """A calendar bridge pointed at a current document, never polled."""
     from datetime import datetime, timedelta
 
-    anchor = datetime.now().astimezone().replace(
-        hour=9, minute=0, second=0, microsecond=0)
+    # Pin the clock inside today: a real late-evening now plus two hours
+    # crosses midnight, so the key-event fixture used to fail after 22:00.
+    now = datetime.now().astimezone().replace(hour=12, minute=0, second=0, microsecond=0)
+
+    def clock():
+        return now.timestamp()
+
     document = json.dumps({
-        "generatedAt": anchor.isoformat(),
+        "generatedAt": now.isoformat(),
         "events": [{
             "id": "evt-1",
             "subject": "Q4 pipeline review",
-            "start": (anchor + timedelta(hours=2)).isoformat(),
-            "end": (anchor + timedelta(hours=3)).isoformat(),
+            "start": (now + timedelta(hours=2)).isoformat(),
+            "end": (now + timedelta(hours=3)).isoformat(),
             "location": "Room Beaufort",
             "attendees": 6,
         }],
     }).encode("utf-8")
     adapters = CalendarAdapters(
         read_calendar=lambda: ("onedrive/agent-desk/calendar_sync.json", document),
-        clock=lambda: anchor.timestamp(),
+        clock=clock,
     )
     return CalendarBridge(sqlite3.connect(":memory:", check_same_thread=False),
                           adapters)

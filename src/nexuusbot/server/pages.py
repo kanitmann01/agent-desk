@@ -10,6 +10,8 @@ prohibited outright.
 """
 
 import html
+import json
+from pathlib import Path
 from typing import Iterable
 
 from nexuusbot import PRODUCT_INITIALS, PRODUCT_NAME
@@ -117,22 +119,26 @@ a:hover{text-decoration:underline}
 svg{display:block;flex:none}
 .mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
 .app{display:grid;grid-template-columns:200px 1fr;min-height:calc(100vh - 32px);margin:16px;background:var(--bg);border:1px solid var(--hairline);border-radius:var(--r-card);box-shadow:none}
+.server-shell-mount{min-width:0}
+:root[data-scripted] [data-server-shell-fallback]{display:none}
+:root[data-scripted] .server-shell-mount{display:block}
+:root:not([data-scripted]) .server-shell-mount{display:none}
 .rail{border-right:1px solid var(--hairline);background:transparent;padding:20px 16px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100%;min-width:0}
 .brand{display:flex;align-items:center;gap:10px;padding:2px 8px 18px;min-width:0}
 .brand .mark{display:none}
 .brand b,.brand-name{font-family:var(--font-display);font-size:20px;font-weight:560;letter-spacing:-.02em;min-width:0}
-.rail-mark{display:none;font-family:var(--font-mono);font-weight:600}
+.sh-rail-mark{display:none;font-family:var(--font-mono);font-weight:600}
 .phone-bar{display:none}
 .rail a,.rail .nav-off{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-control);color:var(--ink-2);text-decoration:none;font-weight:600;transition:background var(--dur) ease,color var(--dur) ease;min-width:0}
 /* A rail entry's name is an identifier a person matches exactly, so it
    keeps one line and gives way inside the rail rather than breaking; the
    link's own aria-label is the reachable full name, and the waiting
    count stays beside it. */
-.rail .rail-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rail .sh-rail-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rail a:hover{background:var(--surface-2);color:var(--ink-1);text-decoration:none}
 .rail a[aria-current="page"]{background:var(--surface-2);color:var(--heading);box-shadow:inset 2px 0 0 var(--accent);border-radius:0 var(--r-control) var(--r-control) 0}
 .rail .nav-off{opacity:.45}
-.rail .count{margin-left:8px;flex:none;white-space:nowrap;font-family:var(--font-mono);font-size:14px;font-weight:500;background:transparent;color:var(--ink-1);border-radius:0;padding:0}
+.rail .sh-count{margin-left:8px;flex:none;white-space:nowrap;font-family:var(--font-mono);font-size:14px;font-weight:500;background:transparent;color:var(--ink-1);border-radius:0;padding:0}
 .origin-line{font-size:12px;font-weight:700;color:var(--primary);letter-spacing:.06em}
 .origin-why{color:var(--ink-2);font-size:13px;border-top:1px solid var(--hairline);padding-top:8px}
 .widget h3{font-size:16px;font-weight:800;letter-spacing:-.01em}
@@ -261,11 +267,12 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
    could undo it is not there). */
 @media (min-width:981px){
 .app.rail-collapsed{grid-template-columns:68px 1fr}
+:root.rail-collapsed .app{grid-template-columns:68px 1fr}
 .rail-collapsed .rail{padding:20px 10px}
 .rail-collapsed .rail a{position:relative;justify-content:center;padding:8px 0;gap:0}
-.rail-collapsed .rail .rail-label{display:none}
-.rail-collapsed .rail .rail-mark{display:inline}
-.rail-collapsed .rail .count{position:absolute;top:4px;right:4px;margin-left:0;padding:0 5px;font-size:12px}
+.rail-collapsed .rail .sh-rail-label{display:none}
+.rail-collapsed .rail .sh-rail-mark{display:inline}
+.rail-collapsed .rail .sh-count{position:absolute;top:4px;right:4px;margin-left:0;padding:0 5px;font-size:12px}
 .rail-collapsed .rail .rail-toggle{justify-content:center;gap:0}
 .rail-collapsed .rail-toggle .rail-toggle-label{display:none}
 .rail-collapsed .brand b,.rail-collapsed .brand-name{display:none}
@@ -562,6 +569,13 @@ THEME_BOOT_JS = """\
     // Storage unavailable: the default theme.
   }
   document.documentElement.setAttribute('data-theme', id);
+  document.documentElement.setAttribute('data-scripted', '');
+  try {
+    document.documentElement.classList.toggle('rail-collapsed',
+      window.localStorage.getItem('agentdesk.railCollapsed') === '1');
+  } catch (e) {
+    // Storage unavailable: the expanded rail.
+  }
 })();
 """
 
@@ -1594,6 +1608,7 @@ document.querySelectorAll('[data-check]').forEach(function (el) {
   app.__nexuusRailBound = true;
   var apply = function (collapsed) {
     app.classList.toggle('rail-collapsed', collapsed);
+    document.documentElement.classList.toggle('rail-collapsed', collapsed);
     btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     btn.setAttribute('aria-label', collapsed ? 'Expand navigation' : 'Collapse navigation');
     btn.setAttribute('title', collapsed ? 'Expand navigation' : 'Collapse navigation');
@@ -1689,12 +1704,37 @@ def _widget_html(widget: Widget) -> str:
     )
 
 
+_NAVIGATION = tuple(json.loads(
+    (Path(__file__).with_name("static") / "navigation.json").read_text(encoding="utf-8")
+))
+
+
+def _is_current_path(address: str, active: str) -> bool:
+    """One path rule for the shell and fallback, ignoring query and hash."""
+    path = active.split("?", 1)[0].split("#", 1)[0]
+    return path == address if address == "/" else path == address or path.startswith(f"{address}/")
+
+
+def _rail_entries(active: str, inbox_count: int) -> str:
+    """The static entry markup shared with the shell's RailEntries component."""
+    badge = f'<span class="sh-count">{inbox_count}</span>' if inbox_count else ""
+    links = []
+    for item in _NAVIGATION:
+        href, label, mark = item["href"], item["label"], item["mark"]
+        current = ' aria-current="page"' if _is_current_path(href, active) else ""
+        name = f"Inbox, {inbox_count} waiting" if href == "/inbox" and inbox_count else label
+        extra = badge if href == "/inbox" else ""
+        links.append(
+            f'<a href="{html.escape(href)}"{current} aria-label="{html.escape(name)}" '
+            f'title="{html.escape(label)}">'
+            f'<span class="sh-rail-mark" aria-hidden="true">{html.escape(mark)}</span>'
+            f'<span class="sh-rail-label">{html.escape(label)}</span>{extra}</a>'
+        )
+    return "".join(links)
+
+
 def _rail(active: str = "/", inbox_count: int = 0) -> str:
-    """The rail, shared by every page. The entry whose href is `active`
-    is the one marked as the page you are on. Each entry's label rides
-    in a .rail-label span so collapse can drop the words and keep the
-    marks; the collapse control sits under the entries."""
-    badge = f'<span class="count">{inbox_count}</span>' if inbox_count else ""
+    """The no-script rail, drawn from the same navigation definition as the shell."""
     toggle = (
         '<button type="button" class="rail-toggle" aria-expanded="true" '
         'aria-label="Collapse navigation" title="Collapse navigation">'
@@ -1703,71 +1743,19 @@ def _rail(active: str = "/", inbox_count: int = 0) -> str:
         '<path d="M14.5 6.5 8 12l6.5 5.5"/></svg>'
         '<span class="rail-toggle-label">Collapse</span></button>'
     )
-
-    def entry(href: str, label: str, extra: str = "") -> str:
-        """The markup for one rail link, including the name the collapsed rail still
-        announces.
-
-        The visible label hides when the rail narrows, so every link carries its own
-        aria-label (the Inbox link adding its waiting count) and a single-letter mark
-        for the collapsed state; aria-current marks the page being viewed. The rail
-        is words: no icon rides in the markup.
-        """
-        current = ' aria-current="page"' if href == active else ""
-        # The accessible name survives collapse: the visible label hides
-        # with the wide rail, so every link carries its own aria-label,
-        # and the Inbox link names its waiting count. The letter is the
-        # collapsed mark.
-        name = label
-        if href == "/inbox" and inbox_count:
-            name = f"{label}, {inbox_count} waiting"
-        mark = label[:1]
-        # The CSS cuts a label that cannot fit; the title is the full
-        # word, the same one the SPA rail offers.
-        return (
-            f'<a href="{href}"{current} aria-label="{name}" '
-            f'title="{html.escape(label)}">'
-            f'<span class="rail-mark" aria-hidden="true">{mark}</span>'
-            f'<span class="rail-label">{label}</span>{extra}</a>'
-        )
-
-    current_label = {
-        "/": "Dashboard",
-        "/inbox": "Inbox",
-        "/assistant": "Assistant",
-        "/agents": "Agents",
-        "/memory": "Memory",
-        "/settings": "Settings",
-        "/marketplace": "Plugins",
-    }.get(active, PRODUCT_NAME)
+    current = next((item["label"] for item in _NAVIGATION
+                    if _is_current_path(item["href"], active)), PRODUCT_NAME)
     phone = (
         '<div class="phone-bar">'
         f'<b class="brand-name">{PRODUCT_NAME}</b>'
-        f'<span class="phone-current">{current_label}</span>'
+        f'<span class="phone-current">{current}</span>'
         '<button type="button" class="phone-menu" aria-expanded="false" '
-        'aria-controls="main-rail">Menu</button></div>'
+        'aria-controls="main-rail-fallback">Menu</button></div>'
     )
     return (
-        f'<nav class="rail" id="main-rail" aria-label="Main">{phone}'
+        f'<nav class="rail" data-server-shell-fallback id="main-rail-fallback" aria-label="Main">{phone}'
         f'<div class="brand"><b class="brand-name">{PRODUCT_NAME}</b></div>'
-        f'{entry("/", "Dashboard")}'
-        # The count rides inside the link: one row on the rail, and
-        # the accessible name carries the waiting number.
-        f'{entry("/inbox", "Inbox", badge)}'
-        f'{entry("/assistant", "Assistant")}'
-        # Agents beside Assistant: both are host surfaces over the one
-        # endpoint, one per question, one per task.
-        f'{entry("/agents", "Agents")}'
-        # Activity, Capabilities and Peers moved under Settings: the rail
-        # carries the surfaces a person uses every day, not every URL the
-        # server can render. Their routes still answer for deep links.
-        f'{entry("/memory", "Memory")}'
-        f'{entry("/mail", "Mail")}'
-        # The marketplace is the Plugins page (spec 022); the address is
-        # unchanged so every saved link still opens it.
-        f'{entry("/marketplace", "Plugins")}'
-        f'{entry("/settings", "Settings")}'
-        f'{toggle}'
+        f'{_rail_entries(active, inbox_count)}{toggle}'
         f'<div class="user"><span class="avatar" aria-hidden="true" title="{PRODUCT_NAME}">{PRODUCT_INITIALS}</span>'
         f'<div><b class="user-name">{PRODUCT_NAME}</b><small>local only</small></div></div>'
         "</nav>"
@@ -1853,14 +1841,18 @@ def page_shell(
     so the reader lands at the result without a jump in the markup.
     """
     esc_title = html.escape(title)
+    esc_active = html.escape(active, quote=True)
     return f"""{document_head(f"{title}, {PRODUCT_NAME}")}
 <div class="app">{_rail(active, inbox_count)}
+<link rel="stylesheet" href="/static/spa/assets/server-shell.css">
+<div id="server-shell-root" class="server-shell-mount" data-active="{esc_active}" data-inbox-waiting="{inbox_count}"></div>
 <main id="main"><p class="page-status" id="page-note" role="status" hidden></p><div class="{'doc doc-wide' if wide else 'doc'}">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">{PRODUCT_NAME}</a><span class="crumb-sep" aria-hidden="true">/</span><span aria-current="page">{esc_title}</span></nav>
 {content_html}
 {page_footer(version)}
 </div>
 </main>
+<script type="module" src="/static/spa/assets/server-shell.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>
@@ -1973,6 +1965,8 @@ def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, dat
     return f"""{document_head(PRODUCT_NAME)}
 <div class="app">
 {_rail("/", inbox_count)}
+<link rel="stylesheet" href="/static/spa/assets/server-shell.css">
+<div id="server-shell-root" class="server-shell-mount" data-active="/" data-inbox-waiting="{inbox_count}"></div>
 <main id="main">
 <p class="page-status" id="page-note" role="status" hidden></p>
 {status_line(notice, notice_kind)}
@@ -1990,6 +1984,7 @@ def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, dat
 {page_footer(version, note="Cards show only what their connected sources report.")}
 </main>
 </div>
+<script type="module" src="/static/spa/assets/server-shell.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

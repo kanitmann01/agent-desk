@@ -93,11 +93,16 @@ def _rels(pairs: list[tuple[str, str, str]]) -> bytes:
     )
 
 
-def _run(text: str, size_pt: int, ink: str, font: str = "Arial") -> str:
-    """One text run at `size_pt` in `font`, coloured `ink`."""
+def _run(text: str, size_pt: int, ink: str, font: str = "Arial",
+         spc: int = 0) -> str:
+    """One text run at `size_pt` in `font`, coloured `ink`.
+
+    `spc` is letter spacing in hundredths of a point: a label's tracking.
+    """
     safe = escape(text)
+    spacing = f' spc="{spc}"' if spc else ""
     return (
-        f'<a:r><a:rPr lang="en-US" sz="{size_pt * 100}" dirty="0">'
+        f'<a:r><a:rPr lang="en-US" sz="{size_pt * 100}"{spacing} dirty="0">'
         f'<a:solidFill><a:srgbClr val="{ink}"/></a:solidFill>'
         f'<a:latin typeface="{font}"/></a:rPr>'
         f"<a:t>{safe}</a:t></a:r>"
@@ -105,8 +110,13 @@ def _run(text: str, size_pt: int, ink: str, font: str = "Arial") -> str:
 
 
 def _shape(shape_id: int, name: str, x: int, y: int, cx: int, cy: int,
-           paragraphs: str, placeholder: str = "") -> str:
-    """One shape. `placeholder` is the inner ph element, or empty for art."""
+           paragraphs: str, placeholder: str = "",
+           body_attrs: str = "") -> str:
+    """One shape. `placeholder` is the inner ph element, or empty for art.
+
+    `body_attrs` carries body properties the text needs, such as a
+    vertical reading direction for an axis label.
+    """
     nv = "<p:nvPr/>" if not placeholder else f"<p:nvPr>{placeholder}</p:nvPr>"
     return (
         "<p:sp><p:nvSpPr>"
@@ -115,22 +125,45 @@ def _shape(shape_id: int, name: str, x: int, y: int, cx: int, cy: int,
         f"{nv}</p:nvSpPr><p:spPr>"
         f'<a:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>'
         '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
-        "</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/>"
+        "</p:spPr><p:txBody>"
+        f"<a:bodyPr{body_attrs}/><a:lstStyle/>"
         f"{paragraphs}</p:txBody></p:sp>"
     )
 
 
-def _mark(colour: str) -> str:
-    """A bar on the layout. The writer leaves this shape alone."""
+def _fill_shape(shape_id: int, name: str, x: int, y: int, cx: int, cy: int,
+                colour: str) -> str:
+    """A filled rectangle with no text: a thin rule, a cross, a marker."""
     return (
         "<p:sp><p:nvSpPr>"
-        '<p:cNvPr id="90" name="Mark"/>'
+        f'<p:cNvPr id="{shape_id}" name="{escape(name)}"/>'
         "<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>"
-        f'<a:xfrm><a:off x="0" y="0"/><a:ext cx="{SLIDE_CX}" cy="{emu(0.12)}"/></a:xfrm>'
+        f'<a:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>'
         '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
         f'<a:solidFill><a:srgbClr val="{colour}"/></a:solidFill>'
         "</p:spPr></p:sp>"
     )
+
+
+def _label_shape(shape_id: int, name: str, text: str, box: tuple, size_pt: int,
+                 ink: str, font: str, *, spc: int = 0, vert: bool = False,
+                 algn: str = "") -> str:
+    """A label: a small tracked text box on the layout, never a placeholder.
+
+    `vert` reads the text bottom to top (an axis name on the left edge);
+    `algn` is a paragraph alignment such as "r" for a right-hand axis name.
+    """
+    x, y, w, h = box
+    body_attrs = ' vert="vert270"' if vert else ""
+    p_pr = f'<a:pPr algn="{algn}"/>' if algn else ""
+    paragraph = f"<a:p>{p_pr}{_run(text, size_pt, ink, font, spc)}</a:p>"
+    return _shape(shape_id, name, emu(x), emu(y), emu(w), emu(h), paragraph,
+                  body_attrs=body_attrs)
+
+
+def _mark(colour: str) -> str:
+    """A bar on the layout. The writer leaves this shape alone."""
+    return _fill_shape(90, "Mark", 0, 0, SLIDE_CX, emu(0.12), colour)
 
 
 def _paragraph(inner: str) -> str:
@@ -248,6 +281,51 @@ def build_shell_from_table(table: tuple, template: dict, *, variant: str = "dark
         if row.get("sample"):
             sample = _title_shape(SAMPLE_TEXT, ink, box, title["pt"],
                                   f'<p:ph type="{title["ph"]}"/>', face)
+        shape_id = 5
+        kicker = row.get("kicker")
+        if kicker:
+            label = kicker.get("text") or template.get("kicker_text") or ""
+            shapes += _label_shape(shape_id, "Kicker", label,
+                                   (kicker["x"], kicker["y"], kicker["w"], kicker["h"]),
+                                   kicker["pt"], palette.get("muted", ink), heading,
+                                   spc=kicker.get("spc", 150))
+            shape_id += 1
+        subtitle = row.get("subtitle")
+        if subtitle:
+            # subTitle: the schema's spelling; one wrong letter and
+            # PowerPoint refuses the whole package as corrupt. The
+            # subtitle has its own id and name, as the writer's subtitle
+            # box does; _title_shape would reuse the title's id 2.
+            sx, sy, sw, sh = (subtitle["x"], subtitle["y"],
+                              subtitle["w"], subtitle["h"])
+            shapes += _shape(
+                4, "Subtitle", emu(sx), emu(sy), emu(sw), emu(sh),
+                _paragraph(_run(subtitle.get("text", ""), subtitle["pt"], ink, body_face)),
+                placeholder='<p:ph type="subTitle"/>',
+            )
+        rule = row.get("rule")
+        if rule:
+            shapes += _fill_shape(shape_id, "Rule", emu(rule["x"]), emu(rule["y"]),
+                                  emu(rule["w"]), emu(rule["h"]), palette.get("muted", ink))
+            shape_id += 1
+        for axis in row.get("axes") or []:
+            shapes += _label_shape(shape_id, f"Axis {axis['text']}", axis["text"],
+                                   (axis["x"], axis["y"], axis["w"], axis["h"]),
+                                   axis["pt"], palette.get("muted", ink), heading,
+                                   spc=axis.get("spc", 150), vert=axis.get("vert", False),
+                                   algn=axis.get("align", axis.get("algn", "")))
+            shape_id += 1
+        field = row.get("field")
+        if field:
+            half = 0.007
+            fx, fy, fw, fh = field["x"], field["y"], field["w"], field["h"]
+            shapes += _fill_shape(shape_id, "Matrix cross vertical",
+                                  emu(fx + fw / 2 - half), emu(fy), emu(half * 2), emu(fh),
+                                  palette.get("muted", ink))
+            shape_id += 1
+            shapes += _fill_shape(shape_id, "Matrix cross horizontal",
+                                  emu(fx), emu(fy + fh / 2 - half), emu(fw), emu(half * 2),
+                                  palette.get("muted", ink))
         body = row.get("body")
         if body and body_placeholder:
             shapes += _body_shape(ink, (body["x"], body["y"], body["w"], body["h"]),
@@ -949,6 +1027,222 @@ def build_minimal_shell(*, variant: str = "dark") -> bytes:
     """
     return build_shell_from_table(MINIMAL_LAYOUT_TABLE, MINIMAL_TEMPLATE,
                                   variant=variant)
+
+
+def build_working_shell(*, variant: str = "dark") -> bytes:
+    """The Working session shell: all fourteen layouts from its table.
+
+    Dense and structured, for taking a team through an analysis: a
+    kicker label above every content title, thin rules instead of boxes,
+    Franklin Gothic Medium headings over Arial text, and the matrix
+    field drawn with its two named axes on the layout itself.
+    """
+    return build_shell_from_table(WORKING_LAYOUT_TABLE, WORKING_TEMPLATE,
+                                  variant=variant)
+
+
+# The Working session palette. Five colour roles: background, text,
+# accent, muted, and two tints of the accent. Dark and light are two
+# sets of values for the same roles, warm where the Executive review is
+# cool. Text and muted clear 4.5:1 against their background in both
+# variants, and the header ink clears 4.5:1 on the accent fill (checked
+# by tests, not remembered).
+WORKING_PALETTE = {
+    "dark": {
+        "background": "16130E",
+        "text": "F2EEE4",
+        "accent": "C9A96A",
+        "muted": "A89F8B",
+        "accent_tint": "E3CD9E",
+        "accent_deep": "8F6F35",
+    },
+    "light": {
+        "background": "F5F1E6",
+        "text": "231D12",
+        "accent": "7A5E26",
+        "muted": "6E6553",
+        "accent_tint": "E2D3AC",
+        "accent_deep": "5C4718",
+    },
+}
+
+# The Working session type scale, inside the spec's limits: titles 28 pt
+# and up, prose 16 pt and up, labels (the kicker, axis names, captions,
+# table cells, footers) 12 pt and up, nothing below 12 pt. Dense, so the
+# table draws at the smaller floor the spec allows.
+WORKING_TYPE_SCALE = {
+    "display": 36,       # the cover's title
+    "section": 32,       # a section divider's title
+    "heading": 28,       # a content layout's title
+    "body": 16,          # prose and list items
+    "label": 14,         # matrix item labels
+    "kicker": 12,        # the label above the title
+    "table_header": 12,  # a table's header row
+    "table_cell": 12,    # a table's data cells
+    "footer": 12,        # the master footer
+}
+
+WORKING_FONTS = {
+    "heading": "Franklin Gothic Medium",
+    "body": "Arial",
+    "quotes": "Georgia",  # reserved: this template has no quote layout
+}
+
+# The Working session theme slots, mapped from the palette roles the way
+# the Executive review maps them.
+_WORKING_SLOTS = {
+    variant: {
+        "dk1": colours["text"],
+        "lt1": colours["background"],
+        "dk2": colours["muted"],
+        "lt2": colours["accent_tint"],
+        "accent1": colours["accent"],
+        "accent2": colours["accent_tint"],
+        "accent3": colours["accent_deep"],
+        "accent4": colours["accent"],
+        "accent5": colours["accent_deep"],
+        "accent6": colours["accent_tint"],
+        "hlink": colours["accent"],
+        "folHlink": colours["accent_deep"],
+    }
+    for variant, colours in WORKING_PALETTE.items()
+}
+
+# The shared header block of a content layout: the kicker label above the
+# title, the title, and the thin rule that closes the header band. The
+# rule keeps a clear gap under the title box, so it separates the header
+# from the body and never reads as a title underline.
+_WORKING_KICKER = {"x": 0.7, "y": 0.5, "w": 6.0, "h": 0.28, "pt": 12}
+_WORKING_HEADING = {"x": 0.7, "y": 0.85, "w": 11.93, "h": 0.95, "pt": 28,
+                    "ph": "title"}
+_WORKING_RULE = {"x": 0.7, "y": 1.98, "w": 11.93, "h": 0.014}
+_WORKING_BODY = {"x": 0.7, "y": 2.15, "w": 11.93, "h": 4.3, "pt": 16}
+_WORKING_FIELD = {"x": 1.35, "y": 2.35, "w": 9.9, "h": 3.85}
+
+
+def _working_content(layout: str, *, body: dict | None = None,
+                     axes: list | None = None, field: dict | None = None) -> dict:
+    """One content layout row: kicker, title, rule, and whatever it carries."""
+    row = {"layout": layout, "kicker": _WORKING_KICKER, "title": _WORKING_HEADING,
+           "rule": _WORKING_RULE}
+    if body is not None:
+        row["body"] = body
+    if axes is not None:
+        row["axes"] = axes
+    if field is not None:
+        row["field"] = field
+    return row
+
+
+# One row per role, in role order: the twelve shared roles plus `steps`
+# and `pillars`. The matrix's field and axes live on the layout: IMPACT
+# reads up the left edge, EFFORT sits right-aligned under the field, and
+# the cross divides the quadrants the writer's items are placed into.
+WORKING_LAYOUT_TABLE = (
+    {"layout": LAYOUT_TITLE,
+     "title": {"x": 0.7, "y": 2.5, "w": 11.93, "h": 1.3, "pt": 36, "ph": "ctrTitle"},
+     "subtitle": {"x": 0.7, "y": 3.95, "w": 9.5, "h": 0.6, "pt": 18},
+     "sample": True},
+    _working_content("Agenda", body=_WORKING_BODY),
+    {"layout": "Section",
+     "kicker": {"x": 0.7, "y": 2.5, "w": 6.0, "h": 0.28, "pt": 12},
+     "title": {"x": 0.7, "y": 2.9, "w": 11.93, "h": 1.1, "pt": 32, "ph": "title"}},
+    _working_content("Bullets", body=_WORKING_BODY),
+    _working_content("Columns"),
+    _working_content("Comparison"),
+    _working_content("Table"),
+    _working_content("Metrics"),
+    _working_content("Bars"),
+    _working_content("Timeline"),
+    _working_content("Matrix",
+                     axes=[{"text": "IMPACT", "x": 0.72, "y": 4.1, "w": 0.35, "h": 0.35,
+                            "pt": 12, "vert": True},
+                           {"text": "EFFORT", "x": 8.0, "y": 6.28, "w": 4.63, "h": 0.28,
+                            "pt": 12, "algn": "r"}],
+                     field=_WORKING_FIELD),
+    _working_content("Steps"),
+    _working_content("Pillars"),
+    {"layout": LAYOUT_CLOSING,
+     "title": {"x": 0.7, "y": 2.8, "w": 11.93, "h": 1.1, "pt": 32, "ph": "ctrTitle",
+               "text": CLOSING_TEXT}},
+)
+
+WORKING_TEMPLATE = {
+    "name": "Working session",
+    "palette": WORKING_PALETTE,
+    "colours": _WORKING_SLOTS,
+    "fonts": (WORKING_FONTS["heading"], WORKING_FONTS["body"]),
+    "mark": None,
+    # Inside the half-inch margin nothing may cross: the footer sits above
+    # the 7.0 inch line, as the Executive review's does.
+    "footer_box": (0.7, 6.6, 6, 0.3),
+    # The running label above every content title. It is part of the
+    # layout, styled as a label, never a second title.
+    "kicker_text": "WORKING SESSION",
+}
+
+
+def working_recipe(variant: str = "dark") -> dict:
+    """The Working session's role rules, in the shared writer's slot shape."""
+    if variant not in WORKING_PALETTE:
+        raise ValueError(f"unknown variant {variant}")
+    palette = WORKING_PALETTE[variant]
+    scale = WORKING_TYPE_SCALE
+    region = [0.7, 2.15, 11.93, 4.3]
+    grid = {"region": region, "headerFill": palette["accent"],
+            "headerInk": palette["background"], "cellInk": palette["text"],
+            "headerPt": scale["table_header"], "cellPt": scale["table_cell"]}
+    return {
+        "id": "working-tracer",
+        "name": "Working session",
+        "sections": [],
+        "slides": [
+            {"role": "title", "layout": "Title Slide",
+             "slots": {"title": {"maxChars": 60},
+                       "subtitle": {"region": [0.7, 3.95, 9.5, 0.6],
+                                    "ink": palette["muted"], "pt": 18}}},
+            {"role": "agenda", "layout": "Agenda",
+             "slots": {"body": {"region": region, "minPt": scale["body"]}}},
+            {"role": "section", "layout": "Section"},
+            {"role": "bullets", "layout": "Bullets",
+             "slots": {"body": {"region": region, "minPt": scale["body"]}}},
+            {"role": "columns", "layout": "Columns",
+             "slots": {"columns": {"region": region, "headingInk": palette["text"],
+                                   "pointInk": palette["text"], "headingPt": 16,
+                                   "pointPt": 16, "rules": True,
+                                   "ruleFill": palette["muted"]}}},
+            {"role": "comparison", "layout": "Comparison",
+             "slots": {"table": dict(grid)}},
+            {"role": "table", "layout": "Table", "slots": {"table": dict(grid)}},
+            {"role": "metrics", "layout": "Metrics",
+             "slots": {"metrics": {"region": region, "valueInk": palette["text"],
+                                   "labelInk": palette["text"], "changeInk": palette["muted"],
+                                   "valuePt": 28, "labelPt": 16, "changePt": 12}}},
+            {"role": "bars", "layout": "Bars",
+             "slots": {"bars": {"region": region, "barFill": palette["accent"],
+                                "axisFill": palette["muted"], "valueInk": palette["muted"],
+                                "labelInk": palette["text"], "valuePt": 12, "labelPt": 12}}},
+            {"role": "timeline", "layout": "Timeline",
+             "slots": {"timeline": {"region": [0.7, 2.15, 11.93, 2.7],
+                                    "lineFill": palette["muted"], "tickFill": palette["accent"],
+                                    "dateInk": palette["muted"], "textInk": palette["text"],
+                                    "datePt": 12, "textPt": 16}}},
+            {"role": "matrix", "layout": "Matrix",
+             "slots": {"matrix": {"region": [1.35, 2.35, 9.9, 3.85],
+                                  "axisFill": palette["muted"], "axisInk": palette["muted"],
+                                  "itemInk": palette["text"], "dotFill": palette["accent"],
+                                  "axisPt": 12, "itemPt": 14, "axes_on_layout": True}}},
+            {"role": "steps", "layout": "Steps",
+             "slots": {"steps": {"region": region, "lineFill": palette["muted"],
+                                 "markerFill": palette["accent"], "numberInk": palette["muted"],
+                                 "textInk": palette["text"], "numberPt": 12, "textPt": 16}}},
+            {"role": "pillars", "layout": "Pillars",
+             "slots": {"pillars": {"region": region, "headingInk": palette["text"],
+                                   "lineInk": palette["text"], "headingPt": 16, "linePt": 16,
+                                   "rules": True, "ruleFill": palette["muted"]}}},
+            {"role": "closing", "layout": "Closing", "fixed": True},
+        ],
+    }
 
 
 def _theme(name: str, fonts: tuple, slots: dict) -> bytes:

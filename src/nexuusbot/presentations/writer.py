@@ -46,26 +46,94 @@ _ILLEGAL_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 def outline_for(brief: str, recipe: dict) -> dict:
     """A fixed deck for one brief and recipe, with no model call.
 
-    Two content slides per section, which sits in the recipe's 2-4 range.
-    Notes name that no source was supplied, so a later fill can replace them.
+    The starter keeps its two prose slides per section. A role-rich recipe
+    gets one neutral sample per role so every layout can be inspected before
+    the caller writes content. Notes name that no source was supplied.
     """
     title = " ".join(brief.split())[:60] or "Untitled"
-    slides = [{"role": "title", "title": title}]
-    for section in recipe.get("sections") or []:
-        heading = str(section.get("title") or "Section")
-        slides.append({"role": "section", "title": heading[:40]})
-        for bullet in (
-            [title[:110] or heading, "Prepared from the desk."],
-            ["What this section covers.", "One idea on the slide."],
-        ):
-            slides.append({
-                "role": "content",
-                "title": heading[:60],
-                "bullets": bullet,
-                "notes": "Sources: none supplied for this preview.",
-            })
-    slides.append({"role": "closing"})
+    rules = [row for row in recipe.get("slides") or [] if isinstance(row, dict)]
+    roles = {row.get("role") for row in rules}
+    if recipe.get("sections") and roles <= {"title", "section", "content", "closing"}:
+        slides = [{"role": "title", "title": title}]
+        for section in recipe.get("sections") or []:
+            heading = str(section.get("title") or "Section")
+            slides.append({"role": "section", "title": heading[:40]})
+            for bullet in (
+                [title[:110] or heading, "Prepared from the desk."],
+                ["What this section covers.", "One idea on the slide."],
+            ):
+                slides.append({
+                    "role": "content", "title": heading[:60], "bullets": bullet,
+                    "notes": "Sources: none supplied for this preview.",
+                })
+        slides.append({"role": "closing"})
+        return {"title": title, "slides": slides}
+    slides = [_sample_slide(row.get("role"), title, index)
+              for index, row in enumerate(rules, start=1)]
     return {"title": title, "slides": slides}
+
+
+def _sample_slide(role: str, title: str, index: int) -> dict:
+    """One neutral body in the role's accepted shape."""
+    heading = f"Sample {index}: the point of this slide"
+    slide = {"role": role, "title": heading[:60]}
+    if role == "title":
+        slide.update(title=title, subtitle="A neutral sample deck")
+    elif role == "section":
+        slide["title"] = f"Sample section {index}"
+    elif role in ("content", "bullets"):
+        slide["bullets"] = ["The sample states one point.", "The next step stays clear."]
+    elif role == "agenda":
+        slide["bullets"] = ["Context", "Evidence", "Decision"]
+    elif role == "columns":
+        slide["columns"] = [
+            {"heading": "What works", "bullets": ["Keep the useful part", "Name the owner"]},
+            {"heading": "What changes", "bullets": ["Make the trade-off clear", "Agree the next step"]},
+        ]
+    elif role == "comparison":
+        slide["comparison"] = {
+            "criteria": ["Cost", "Speed", "Risk"],
+            "options": [{"name": "Option A", "values": ["Higher", "Slower", "Lower"]},
+                        {"name": "Option B", "values": ["Lower", "Faster", "Higher"]}],
+        }
+        slide["takeaway"] = "The sample compares the trade-offs."
+    elif role == "table":
+        slide["table"] = {"header": ["Measure", "Reading"],
+                          "rows": [["Context", "Clear"], ["Evidence", "Ready"], ["Decision", "Open"]]}
+        slide["takeaway"] = "The sample keeps the detail together."
+    elif role == "metrics":
+        slide["metrics"] = [{"label": "Context", "value": "data needed"},
+                            {"label": "Decision", "value": "data needed"}]
+    elif role == "bignum":
+        slide["bignum"] = {"value": "data needed", "label": "Sample measure",
+                           "sentence": "The sample shows where one figure would sit."}
+    elif role == "bars":
+        slide["bars"] = {"label": "Sample measure",
+                         "values": [{"label": "Earlier", "value": 1},
+                                    {"label": "Current", "value": 1},
+                                    {"label": "Next", "value": 1}]}
+    elif role == "timeline":
+        slide["timeline"] = [{"date": "Next", "text": "Agree the decision"},
+                             {"date": "Then", "text": "Assign the owners"},
+                             {"date": "Finally", "text": "Review the result"}]
+    elif role == "matrix":
+        slide["matrix"] = {"axes": {"x": "Effort", "y": "Reach"},
+                           "items": [{"label": "Quick win", "x": 0.25, "y": 0.75},
+                                     {"label": "Main bet", "x": 0.75, "y": 0.75},
+                                     {"label": "Later", "x": 0.25, "y": 0.25}]}
+    elif role == "pillars":
+        slide["pillars"] = [{"heading": name, "bullets": ["Keep the promise", "Name the owner"]}
+                            for name in ("Focus", "Evidence", "Follow-through")]
+    elif role == "steps":
+        slide["steps"] = ["Agree the decision", "Assign the owners", "Review the result"]
+    elif role == "quote":
+        slide["quote"] = {"quote": "A clear decision is easier to act on.",
+                          "attribution": "Sample attribution"}
+    elif role == "closing":
+        slide["asks"] = ["Agree the decision", "Name the owners"]
+    if role not in ("title", "section", "closing"):
+        slide["notes"] = "Sources: none supplied for this preview."
+    return slide
 
 
 def write_deck(shell: bytes, recipe: dict, outline: dict) -> bytes:
@@ -110,6 +178,8 @@ def write_deck(shell: bytes, recipe: dict, outline: dict) -> bytes:
             shapes += _matrix_body(row, rule)
         elif role == "pillars":
             shapes += _pillars_body(row, rule)
+        elif role == "steps":
+            shapes += _steps_body(row, rule)
         elif role == "quote":
             shapes += _quote_body(row, rule)
         elif role == "section":
@@ -593,6 +663,11 @@ def _columns_body(row: dict, rule: dict) -> str:
                            + "</a:p>")
         shapes.append(_text_box(4 + index, f"Column {index + 1}", (x0, y, slot, h),
                                 paragraphs))
+    if slots.get("rules"):
+        for index in range(1, count):
+            rule_x = x + (slot + gap) * index - gap / 2 - 0.008
+            shapes.append(_rect(20 + index, f"Column rule {index}",
+                                (rule_x, y, 0.016, min(h, 3.4)), slots.get("ruleFill")))
     return "".join(shapes)
 
 
@@ -669,6 +744,9 @@ def _bars_body(row: dict, rule: dict) -> str:
     usable = (baseline - y) - value_h - 0.08
     numbers = []
     for item in values:
+        if str(item.get("value") or "").strip() == "[data needed]":
+            numbers.append(0.0)
+            continue
         try:
             numbers.append(float(item.get("value")))
         except (TypeError, ValueError):
@@ -736,7 +814,7 @@ def _matrix_body(row: dict, rule: dict) -> str:
     item_pt = int(slots.get("itemPt") or 14)
     middle_x = x + w / 2
     middle_y = y + h / 2
-    shapes = [
+    shapes = [] if slots.get("axes_on_layout") else [
         _rect(3, "Axis y", (middle_x - 0.008, y, 0.016, h), slots.get("axisFill")),
         _rect(4, "Axis x", (x, middle_y - 0.008, w, 0.016), slots.get("axisFill")),
         _text_box(5, "Axis x name", (x + w - 2.4, middle_y + 0.14, 2.4, 0.36),
@@ -752,8 +830,10 @@ def _matrix_body(row: dict, rule: dict) -> str:
             raise ValueError("a matrix position must be two numbers")
         px = x + across * w
         py = y + (1 - up) * h
+        dx = min(max(px - 0.07, x), x + w - 0.14)
+        dy = min(max(py - 0.07, y), y + h - 0.14)
         shapes.append(_rect(10 + index, f"Dot {index + 1}",
-                            (px - 0.07, py - 0.07, 0.14, 0.14), slots.get("dotFill")))
+                            (dx, dy, 0.14, 0.14), slots.get("dotFill")))
         label_x = min(max(px - 1.0, 0.55), 10.8)
         shapes.append(_text_box(30 + index, f"Item {index + 1}",
                                 (label_x, py + 0.12, 2.0, 0.34),
@@ -777,14 +857,48 @@ def _pillars_body(row: dict, rule: dict) -> str:
     shapes = []
     for index, pillar in enumerate(body):
         x0 = x + (slot + gap) * index
-        shapes.append(_rect(4 + index * 2, f"Pillar band {index + 1}",
-                            (x0, y, slot, 0.12), slots.get("bandFill")))
         paragraphs = _line(str(pillar.get("heading") or ""), heading_pt,
                            slots.get("headingInk"), bold=True)
         for text in pillar.get("bullets") or []:
             paragraphs += _line(str(text), line_pt, slots.get("lineInk"))
-        shapes.append(_text_box(5 + index * 2, f"Pillar {index + 1}",
-                                (x0, y + 0.28, slot, h - 0.34), paragraphs))
+        if slots.get("rules"):
+            shapes.append(_text_box(4 + index * 2, f"Pillar {index + 1}",
+                                    (x0, y, slot, h), paragraphs))
+        else:
+            shapes.append(_rect(4 + index * 2, f"Pillar band {index + 1}",
+                                (x0, y, slot, 0.12), slots.get("bandFill")))
+            shapes.append(_text_box(5 + index * 2, f"Pillar {index + 1}",
+                                    (x0, y + 0.28, slot, h - 0.34), paragraphs))
+    if slots.get("rules"):
+        for index in range(1, count):
+            rule_x = x + (slot + gap) * index - gap / 2 - 0.008
+            shapes.append(_rect(20 + index, f"Pillar rule {index}",
+                                (rule_x, y, 0.016, min(h, 3.4)), slots.get("ruleFill")))
+    return "".join(shapes)
+
+
+def _steps_body(row: dict, rule: dict) -> str:
+    """A chain of steps that reads left to right, its order visible."""
+    steps = row.get("steps")
+    if not isinstance(steps, list) or not steps:
+        raise ValueError("a steps slide must carry a steps body")
+    slots = _slots(rule, "steps")
+    x, y, w, _h = slots.get("region") or [0.7, 2.15, 11.93, 4.3]
+    number_pt = int(slots.get("numberPt") or 12)
+    text_pt = int(slots.get("textPt") or 16)
+    slot = w / len(steps)
+    line_y = y + 1.0
+    shapes = [_rect(3, "Steps line", (x, line_y, w, 0.016), slots.get("lineFill"))]
+    for index, step in enumerate(steps):
+        centre = x + slot * (index + 0.5)
+        shapes.append(_rect(4 + index, f"Step {index + 1} marker",
+                            (centre - 0.1, line_y - 0.093, 0.2, 0.2), slots.get("markerFill")))
+        shapes.append(_text_box(40 + index, f"Step {index + 1} number",
+                                (x + slot * index, line_y - 0.52, slot, 0.3),
+                                _line(str(index + 1), number_pt, slots.get("numberInk"), align="ctr")))
+        shapes.append(_text_box(60 + index, f"Step {index + 1} text",
+                                (x + slot * index, line_y + 0.28, slot, 1.1),
+                                _line(str(step), text_pt, slots.get("textInk"), align="ctr")))
     return "".join(shapes)
 
 

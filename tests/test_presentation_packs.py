@@ -7,6 +7,8 @@ list cannot be chosen, and a denylisted fingerprint fails the scan.
 import hashlib
 import io
 import json
+import re
+import struct
 import sys
 import zipfile
 from pathlib import Path
@@ -21,15 +23,29 @@ from nexuusbot.llm import NO_ENDPOINT_CAUSE
 from nexuusbot.presentations import leak
 from nexuusbot.presentations.leak import load_hashes, scan
 from nexuusbot.presentations.ooxml import (
-    SAMPLE_TEXT, build_shell, pack_zip, read_parts,
+    SAMPLE_TEXT, build_executive_shell, build_minimal_shell, build_shell,
+    build_working_shell, executive_recipe, minimal_recipe, pack_zip, read_parts,
+    working_recipe,
 )
 from nexuusbot.presentations.packs import load_packs
+from nexuusbot.presentations.tools import inspect_file, run_tool
 from nexuusbot.registry.install import install_from_registry, tree_digest
 from nexuusbot.registry.index import load_index
 from nexuusbot.validator.core import validate_plugin
 
 PACK = ROOT / "registry" / "plugins" / "presentation-starter"
+TEMPLATES = ROOT / "registry" / "plugins" / "presentation-templates"
+EVIDENCE = ROOT / "docs" / "evidence" / "2026-11-28-presentation-templates"
 REGISTRY = ROOT / "registry"
+TEMPLATE_ORDER = ["starter", "executive", "working", "minimal"]
+TEMPLATE_SOURCES = {
+    "executive": (EVIDENCE / "031-3-executive" / "thumbs",
+                  build_executive_shell, executive_recipe),
+    "working": (EVIDENCE / "working-session" / "thumbs",
+                build_working_shell, working_recipe),
+    "minimal": (EVIDENCE / "031-5-minimal" / "thumbs",
+                build_minimal_shell, minimal_recipe),
+}
 
 
 def _scripted_llm():
@@ -94,6 +110,78 @@ def test_the_shipped_starter_validates_and_pins_its_digest():
     assert excel.signature == release.signature
 
 
+def test_the_shipped_template_pack_is_declarative_and_validates():
+    manifest = json.loads((TEMPLATES / "manifest.json").read_text(encoding="utf-8"))
+    starter = json.loads((PACK / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["class"] == "declarative"
+    assert manifest["license"] == "Apache-2.0"
+    assert manifest["permissions"] == {
+        "filesystem": {"read": [], "write": []},
+        "network": {"allow": []},
+        "llm": {"allow": False},
+        "shell": "none",
+    }
+    assert [tool["name"] for tool in manifest["contributes"]["tools"]] == [
+        tool["name"] for tool in starter["contributes"]["tools"]
+    ]
+    assert [item["id"] for item in manifest["contributes"]["presentationTemplates"]] == [
+        "executive", "working", "minimal",
+    ]
+    verdict = validate_plugin(TEMPLATES)
+    assert verdict.ok, verdict.failures
+
+
+def test_the_shipped_template_assets_match_the_builder_and_committed_renders(tmp_path):
+    for template_id, (thumb_dir, builder, recipe_for) in TEMPLATE_SOURCES.items():
+        pack = next(item for item in load_packs(REGISTRY, tmp_path)
+                    if item.id == template_id)
+        for variant in ("dark", "light"):
+            shell = pack.shell_path(variant)
+            assert shell is not None
+            assert read_parts(shell.read_bytes()) == read_parts(builder(variant=variant))
+            recipe = json.loads((pack.root / f"recipes/{template_id}-{variant}.json").read_text(
+                encoding="utf-8"))
+            expected = recipe_for(variant)
+            expected["id"] = f"{template_id}-{variant}"
+            assert recipe == expected
+            thumb = pack.thumb_path(variant)
+            assert thumb is not None
+            source_name = f"working-{variant}.png" if template_id == "working" else f"{variant}.png"
+            assert thumb.read_bytes() == (thumb_dir / source_name).read_bytes()
+            width, height = struct.unpack(">II", thumb.read_bytes()[16:24])
+            assert (width, height) == (320, 180)
+
+
+def test_each_shipped_template_builds_in_both_variants(tmp_path):
+    packs = load_packs(REGISTRY, tmp_path)
+    extras = {
+        "executive": {"role": "metrics", "title": "The result",
+                      "metrics": [{"label": "Revenue", "value": "on plan", "unit": ""},
+                                  {"label": "Margin", "value": "healthy", "unit": ""}]},
+        "working": {"role": "steps", "title": "The path",
+                    "steps": ["Draft", "Review", "Ship"]},
+        "minimal": {"role": "quote", "title": "The principle",
+                    "quote": {"quote": "Make the next step clear.",
+                              "attribution": "The desk"}},
+    }
+    for template_id in ("executive", "working", "minimal"):
+        for variant in ("dark", "light"):
+            result = run_tool(
+                "presentation_create",
+                {"outline": {"title": "A shipped template",
+                             "slides": [{"role": "title", "title": "A shipped template"},
+                                        extras[template_id]]},
+                 "template": template_id, "recipe": f"{template_id}-{variant}",
+                 "variant": variant},
+                tmp_path, packs=packs,
+            )
+            seen = inspect_file(tmp_path / result["file"])
+            assert seen["ok"], (template_id, variant, seen["problems"])
+            assert extras[template_id]["title"] in [
+                text for slide in seen["slides"] for text in slide["texts"]
+            ]
+
+
 def test_installing_the_starter_uses_the_registry_pin(tmp_path):
     record = install_from_registry(
         REGISTRY, "presentation-starter", version="0.1.0", destination=tmp_path,
@@ -141,19 +229,23 @@ def test_the_parts_check_fails_a_tampered_part():
     assert not _same_parts(tampered, dark)
 
 
-def test_the_loader_lists_the_starter_and_lets_an_install_win(tmp_path):
+def test_the_loader_lists_the_three_templates_beside_the_starter(tmp_path):
     shipped = load_packs(REGISTRY, tmp_path)
-    assert [pack.id for pack in shipped] == ["starter"]
-    assert shipped[0].source == "shipped"
+    assert [pack.id for pack in shipped] == ["executive", "minimal", "starter", "working"]
+    assert {pack.id: pack.name for pack in shipped} == {
+        "starter": "Starter", "executive": "Executive review",
+        "working": "Working session", "minimal": "Minimal",
+    }
+    assert all(pack.source == "shipped" for pack in shipped)
     override = tmp_path / "local-starter"
     override.mkdir()
     manifest = json.loads((PACK / "manifest.json").read_text(encoding="utf-8"))
     manifest["contributes"]["presentationTemplates"][0]["name"] = "Desk local"
     (override / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     packs = load_packs(REGISTRY, tmp_path)
-    assert [pack.id for pack in packs] == ["starter"]
-    assert packs[0].name == "Desk local"
-    assert packs[0].source == "installed"
+    assert [pack.id for pack in packs] == ["executive", "minimal", "starter", "working"]
+    assert next(pack for pack in packs if pack.id == "starter").name == "Desk local"
+    assert next(pack for pack in packs if pack.id == "starter").source == "installed"
 
 
 def test_the_leak_check_fails_a_denylisted_token_and_passes_the_starter():
@@ -248,6 +340,32 @@ def test_the_picker_is_disabled_until_the_endpoint_is_configured():
             "GET", "/agents/templates/starter/../../etc/passwd", auth
         )
         assert status == 404
+    finally:
+        booted.close()
+
+
+def test_the_picker_lists_four_named_tiles_with_two_thumbs_each():
+    booted = server_harness.Booted()
+    try:
+        auth = booted.exchange()
+        _ready(booted)
+        status, _headers, body = booted.request("GET", "/agents", auth)
+        page = body.decode("utf-8")
+        assert status == 200
+        tiles = re.findall(r'<label class="template-tile">(.*?)</label>', page, re.S)
+        assert len(tiles) == 4
+        names = ["Starter", "Executive review", "Working session", "Minimal"]
+        for template_id, name, tile in zip(TEMPLATE_ORDER, names, tiles):
+            assert f'name="template" value="{template_id}"' in tile
+            assert f'aria-label="{name}"' in tile
+            assert tile.count("<img ") == 2
+            for variant in ("dark", "light"):
+                url = f"/agents/templates/{template_id}/{variant}.png"
+                assert url in tile
+                thumb_status, headers, png = booted.request("GET", url, auth)
+                assert thumb_status == 200
+                assert headers["Content-Type"].startswith("image/png")
+                assert png.startswith(b"\x89PNG")
     finally:
         booted.close()
 

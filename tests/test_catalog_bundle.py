@@ -117,7 +117,7 @@ def test_catalog_cli_writes_the_bundle(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
     document = json.loads(out.read_text(encoding="utf-8"))
     assert document["schemaVersion"] == 2
-    assert len(document["plugins"]) == 3
+    assert len(document["plugins"]) == 4
 
 
 def test_the_downloads_flag_lands_after_nuitka_not_between_m_and_nuitka():
@@ -137,7 +137,10 @@ def test_the_downloads_flag_lands_after_nuitka_not_between_m_and_nuitka():
 
 
 ARCHIVE = REPO / "archive" / "plugins"
-SHIPPED = {"competitor-watch", "excel-report", "presentation-starter"}
+SHIPPED = {
+    "competitor-watch", "excel-report", "presentation-starter",
+    "presentation-templates",
+}
 
 
 def test_the_archive_is_outside_every_shipped_surface():
@@ -147,7 +150,7 @@ def test_the_archive_is_outside_every_shipped_surface():
     and manifests but deliberately does not read their contents, so it proves
     the boundary instead. The archive sits outside the registry scan and
     outside the packaged source tree, and every shipped plugin list carries
-    the surviving card plugins plus the presentation starter, so no archived
+    the surviving card plugins plus both presentation packs, so no archived
     tree can be published or installed.
     """
     assert ARCHIVE.is_dir()
@@ -177,7 +180,7 @@ def test_the_packaged_build_never_reaches_the_archive():
 
     The build command names neither the archive folder nor anything under it;
     the only plugin list it can carry is the committed bundle, whose ids the
-    test above pins to the two survivors. Engine-level render support for
+    test above pins to the four shipped plugins. Engine-level render support for
     installed copies (card kinds, insight families) is not a shipped tree.
     """
     from scripts.build_bundle import _build_command

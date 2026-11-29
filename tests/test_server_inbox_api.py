@@ -356,12 +356,12 @@ def test_rail_carries_the_inbox_count(env, auth):
     assert 'href="/inbox"' in env.request("GET", "/", auth)[2].decode("utf-8")
     _add(env, auth)
     page = env.request("GET", "/", auth)[2].decode("utf-8")
-    assert '<span class="count">1</span>' in page
+    assert '<span class="sh-count">1</span>' in page
     # The pill rides inside the Inbox link: one rail row, and the
     # accessible name carries the waiting number. The label rides in a
-    # .rail-label span so the collapsed rail can drop the words and keep
+    # .sh-rail-label span so the collapsed rail can drop the words and keep
     # the count.
-    assert "<span class=\"rail-label\">Inbox</span><span class=\"count\">1</span></a>" in page
+    assert "<span class=\"sh-rail-label\">Inbox</span><span class=\"sh-count\">1</span></a>" in page
 
 
 def test_unknown_card_is_a_404(env, auth):

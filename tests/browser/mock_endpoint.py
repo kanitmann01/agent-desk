@@ -142,15 +142,31 @@ def _outline_reply(prompt: str) -> str:
 
 
 def _presentation_plan(prompt: str) -> str:
-    """Echo the Sections JSON the prompt already listed, with a real title."""
+    """Echo the sections, choosing a deterministic recipe role for each slide."""
     line = next((item for item in prompt.splitlines() if item.startswith("Sections: ")), "")
     try:
         sections = json.loads(line.split("Sections: ", 1)[1])
     except (ValueError, IndexError):
         sections = []
+    roles_line = next((item for item in prompt.splitlines() if item.startswith("Roles: ")), "[]")
+    try:
+        roles = json.loads(roles_line.split("Roles: ", 1)[1])
+    except (ValueError, IndexError):
+        roles = []
+    if not isinstance(roles, list) or not roles:
+        roles = ["content"]
+    planned = []
+    for index, section in enumerate(sections):
+        title = str(section.get("title") or "Section")
+        first, second = _slide_titles(title)
+        slides = []
+        for offset, slide_title in enumerate((first, second)):
+            role = str(roles[(index * 2 + offset) % len(roles)])
+            slides.append({"role": role, "title": slide_title})
+        planned.append({"id": section.get("id"), "title": title, "slides": slides})
     topic = next((item for item in prompt.splitlines() if item.startswith("Topic: ")), "Topic: Briefing")
     topic = topic.split("Topic: ", 1)[1].strip()
-    return json.dumps({"title": _deck_title(topic), "sections": sections})
+    return json.dumps({"title": _deck_title(topic), "sections": planned})
 
 
 def _deck_title(topic: str) -> str:
@@ -170,35 +186,107 @@ def _deck_title(topic: str) -> str:
     return " ".join(titled) or "Briefing"
 
 
+def _mock_figures(source_block: str) -> list[str]:
+    """Source figures without display commas or sentence punctuation."""
+    figures = []
+    for token in re.findall(r"\d[\d,.]*", source_block):
+        try:
+            number = float(token.replace(",", "").rstrip("."))
+        except ValueError:
+            continue
+        figures.append(str(int(number)) if number.is_integer() else str(number))
+    return figures
+
+
 def _presentation_fill(prompt: str) -> str:
-    """Two slides for the named section, with a figure only when a source has one."""
+    """One deterministic slide in the planned role's shape, with sourced figures only."""
     section = "This section"
+    role = "content"
+    title = "A conclusion"
     for line in prompt.splitlines():
         if line.startswith("Section: "):
             section = line.split("Section: ", 1)[1].strip() or section
-            break
-    numbers = re.findall(r"\d+", prompt.split("Sources:", 1)[-1])
-    figure = (
-        f"The source says {numbers[0]}, and that is the only figure this section uses."
-        if numbers else ""
-    )
-    first_title, second_title = _slide_titles(section)
-    first = [
-        figure or (
-            f"{section} starts from the brief, not from a figure the desk did not supply, "
-            "and a listener should be able to restate that in one breath."
-        ),
-        "The situation includes what did not change and what is still open, so the slide is not only the good news.",
-        "The constraint on the next step stays here, next to the decision it limits.",
+        elif line.startswith("Role: "):
+            role = line.split("Role: ", 1)[1].strip() or role
+        elif line.startswith("Slide: "):
+            title = line.split("Slide: ", 1)[1].strip() or title
+    source_block = prompt.split("Sources:", 1)[-1]
+    source_lines = [re.sub(r"^\d+\.\s*\([^)]*\)\s*", "", line)
+                    for line in source_block.splitlines()]
+    numbers = _mock_figures("\n".join(source_lines))
+    cited = [1] if re.search(r"^\d+\.\s*\(", source_block, re.MULTILINE) else []
+    value = numbers[0] if numbers else "data needed"
+    slide = {"role": role, "title": title, "citations": cited}
+    prose = [
+        f"{section} starts from the brief, not from a figure the desk did not supply, "
+        "and a listener should be able to restate that in one breath.",
+        f"One example makes {section.lower()} easier to retell, and it belongs to this section.",
+        "What the room should remember is the choice, the reason, and the constraint.",
     ]
-    second = [
-        f"One example makes {section.lower()} easier to retell, and it belongs to this section so later slides do not echo it.",
-        "What the room should remember without the notes is the choice, the reason, and the thing we are deliberately not doing.",
-    ]
-    return json.dumps({"slides": [
-        {"title": first_title, "bullets": first, "citations": [1] if numbers else []},
-        {"title": second_title, "bullets": second, "citations": []},
-    ]})
+    if role in ("content", "bullets"):
+        slide["bullets"] = prose[:3]
+    elif role == "title":
+        slide["subtitle"] = f"The decision behind {section.lower()}"
+    elif role == "agenda":
+        slide["bullets"] = [f"{section} in context", "What the evidence says", "What happens next"]
+    elif role == "columns":
+        slide["columns"] = [
+            {"heading": "What works", "bullets": ["Keep the useful part", "Make the trade-off clear"]},
+            {"heading": "What changes", "bullets": ["Name the next move", "Keep the scope small"]},
+        ]
+    elif role == "comparison":
+        slide["comparison"] = {
+            "criteria": ["Cost", "Speed", "Risk"],
+            "options": [
+                {"name": "Option A", "values": ["Higher", "Slower", "Lower"]},
+                {"name": "Option B", "values": ["Lower", "Faster", "Higher"]},
+            ],
+        }
+    elif role == "table":
+        slide["table"] = {
+            "header": ["Measure", "Reading"],
+            "rows": [["Revenue", value], ["Delivery", "On track"], ["Risk", "Managed"]],
+        }
+    elif role == "metrics":
+        slide["metrics"] = [
+            {"label": "Revenue", "value": value, "unit": "from the source"},
+            {"label": "Delivery", "value": value, "unit": "from the source"},
+        ]
+    elif role == "bignum":
+        slide["bignum"] = {"value": value, "label": "Revenue",
+                           "sentence": "The sourced figure explains why the decision matters."}
+    elif role == "bars":
+        values = [numbers[index % len(numbers)] for index in range(3)] if numbers else [0, 0, 0]
+        slide["bars"] = {"label": "Revenue by period",
+                         "values": [{"label": label, "value": number}
+                                    for label, number in zip(("Earlier", "Current", "Next"), values)]}
+    elif role == "timeline":
+        slide["timeline"] = [
+            {"date": "Next", "text": "Agree the decision"},
+            {"date": "Then", "text": "Assign the owners"},
+            {"date": "Finally", "text": "Review the result"},
+        ]
+    elif role == "matrix":
+        slide["matrix"] = {
+            "axes": {"x": "Effort", "y": "Reach"},
+            "items": [{"label": label, "x": x, "y": y}
+                      for label, x, y in (("Quick win", 0.25, 0.75),
+                                          ("Main bet", 0.75, 0.75),
+                                          ("Later", 0.25, 0.25))],
+        }
+    elif role == "pillars":
+        slide["pillars"] = [
+            {"heading": heading, "bullets": ["Keep the promise", "Name the owner"]}
+            for heading in ("Focus", "Evidence", "Follow-through")
+        ]
+    elif role == "steps":
+        slide["steps"] = ["Agree the decision", "Assign the owners", "Review the result"]
+    elif role == "quote":
+        slide["quote"] = {"quote": "A clear decision is easier to act on than a long list.",
+                          "attribution": "A manager, after the walk"}
+    elif role == "closing":
+        slide["asks"] = ["Agree the decision", "Name the owners"]
+    return json.dumps(slide)
 
 
 def _slide_titles(section: str) -> tuple[str, str]:

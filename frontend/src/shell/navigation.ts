@@ -4,6 +4,8 @@
 // the no-script fallback both read this list, so the rail cannot split
 // in two; the test suite holds the definition equal to today's entries.
 
+import navigation from '../../../src/nexuusbot/server/static/navigation.json' with { type: 'json' };
+
 export interface RailEntry {
   /** The address the entry opens. */
   href: string;
@@ -14,20 +16,7 @@ export interface RailEntry {
 }
 
 /** The rail's entries, in the order they render. */
-export const RAIL_ENTRIES: readonly RailEntry[] = [
-  { href: '/', label: 'Dashboard', mark: 'D' },
-  { href: '/inbox', label: 'Inbox', mark: 'I' },
-  { href: '/assistant', label: 'Assistant', mark: 'A' },
-  { href: '/agents', label: 'Agents', mark: 'A' },
-  { href: '/memory', label: 'Memory', mark: 'M' },
-  { href: '/mail', label: 'Mail', mark: 'M' },
-  // The marketplace is the Plugins page (spec 022): a person looks for
-  // their plugins, not a shop. The address is unchanged.
-  { href: '/marketplace', label: 'Plugins', mark: 'P' },
-  // Activity, Capabilities and Peers live under Settings now: the rail
-  // carries the daily surfaces, not every route.
-  { href: '/settings', label: 'Settings', mark: 'S' },
-];
+export const RAIL_ENTRIES = navigation as readonly RailEntry[];
 
 /**
  * The one current-page rule: the entry owns the path that is exactly its
@@ -36,6 +25,7 @@ export const RAIL_ENTRIES: readonly RailEntry[] = [
  * a lookalike prefix (/mailbox against /mail) does not.
  */
 export function isCurrentPath(address: string, pathname: string): boolean {
-  if (address === '/') return pathname === '/';
-  return pathname === address || pathname.startsWith(`${address}/`);
+  const path = pathname.split(/[?#]/, 1)[0];
+  if (address === '/') return path === '/';
+  return path === address || path.startsWith(`${address}/`);
 }

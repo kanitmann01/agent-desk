@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 2,
+  "id": "presentation-templates",
+  "name": "Presentation templates",
+  "version": "0.1.0",
+  "publisher": "agent-desk",
+  "class": "declarative",
+  "engines": {
+    "dashboardHost": ">=0.1.0 <2.0.0"
+  },
+  "license": "Apache-2.0",
+  "category": "communication",
+  "tags": [
+    "presentation",
+    "template"
+  ],
+  "icon": "generic",
+  "summary": "Three presentation templates for executive reviews, working sessions and minimal talks.",
+  "description": "Executive review, Working session and Minimal ship as three brand-free templates, each with dark and light shells and fourteen slide roles. The pack is declarative and exposes the same four host-owned deck tools as the presentation starter.",
+  "highlights": [
+    "Three templates, each in dark and light.",
+    "Fourteen roles for tables, figures and structured exhibits.",
+    "No logo, company colours, network, file writes or shell."
+  ],
+  "permissions": {
+    "filesystem": {
+      "read": [],
+      "write": []
+    },
+    "network": {
+      "allow": []
+    },
+    "llm": {
+      "allow": false
+    },
+    "shell": "none"
+  },
+  "activationEvents": [
+    "onCommand:presentation"
+  ],
+  "contributes": {
+    "presentationTemplates": [
+      {
+        "id": "executive",
+        "name": "Executive review",
+        "variants": {
+          "dark": "shells/executive-dark.pptx",
+          "light": "shells/executive-light.pptx"
+        },
+        "recipes": [
+          "recipes/executive-dark.json",
+          "recipes/executive-light.json"
+        ],
+        "thumbs": {
+          "dark": "thumbs/executive-dark.png",
+          "light": "thumbs/executive-light.png"
+        },
+        "guidance": "guidance/SKILL.md",
+        "fonts": {
+          "heading": "Segoe UI",
+          "body": "Segoe UI",
+          "figures": "Consolas"
+        },
+        "roles": [
+          "title",
+          "agenda",
+          "section",
+          "bullets",
+          "columns",
+          "comparison",
+          "table",
+          "metrics",
+          "bignum",
+          "bars",
+          "timeline",
+          "matrix",
+          "pillars",
+          "closing"
+        ]
+      },
+      {
+        "id": "working",
+        "name": "Working session",
+        "variants": {
+          "dark": "shells/working-dark.pptx",
+          "light": "shells/working-light.pptx"
+        },
+        "recipes": [
+          "recipes/working-dark.json",
+          "recipes/working-light.json"
+        ],
+        "thumbs": {
+          "dark": "thumbs/working-dark.png",
+          "light": "thumbs/working-light.png"
+        },
+        "guidance": "guidance/SKILL.md",
+        "fonts": {
+          "heading": "Franklin Gothic Medium",
+          "body": "Arial",
+          "quotes": "Georgia"
+        },
+        "roles": [
+          "title",
+          "agenda",
+          "section",
+          "bullets",
+          "columns",
+          "comparison",
+          "table",
+          "metrics",
+          "bars",
+          "timeline",
+          "matrix",
+          "steps",
+          "pillars",
+          "closing"
+        ]
+      },
+      {
+        "id": "minimal",
+        "name": "Minimal",
+        "variants": {
+          "dark": "shells/minimal-dark.pptx",
+          "light": "shells/minimal-light.pptx"
+        },
+        "recipes": [
+          "recipes/minimal-dark.json",
+          "recipes/minimal-light.json"
+        ],
+        "thumbs": {
+          "dark": "thumbs/minimal-dark.png",
+          "light": "thumbs/minimal-light.png"
+        },
+        "guidance": "guidance/SKILL.md",
+        "fonts": {
+          "display": "Segoe UI Light",
+          "text": "Segoe UI"
+        },
+        "roles": [
+          "title",
+          "agenda",
+          "section",
+          "bullets",
+          "columns",
+          "comparison",
+          "table",
+          "metrics",
+          "bignum",
+          "bars",
+          "timeline",
+          "matrix",
+          "quote",
+          "closing"
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "name": "presentation_outline",
+        "description": "Turn a one-line brief into a deck outline using this template's recipes."
+      },
+      {
+        "name": "presentation_create",
+        "description": "Write a valid .pptx from an outline, or from a brief, using this template."
+      },
+      {
+        "name": "presentation_inspect",
+        "description": "Read a deck back as slide text, notes, and package problems."
+      },
+      {
+        "name": "presentation_render",
+        "description": "Make a PDF and slide images when PowerPoint or LibreOffice is installed."
+      }
+    ]
+  },
+  "sample": "sample.json",
+  "minHost": ">=0.1.0"
+}

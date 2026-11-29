@@ -86,11 +86,26 @@ describe('the current-page rule', () => {
     // A lookalike prefix is not the entry: the address must own the path
     // up to a boundary, not merely share its first characters.
     expect(isCurrentPath('/mail', '/mailbox')).toBe(false);
+    expect(isCurrentPath('/mail', '/mailbox?folder=waiting')).toBe(false);
+    expect(isCurrentPath('/memory', '/memory/graph?entity=42#facts')).toBe(true);
+  });
+
+  it('marks a path carrying a query or hash as its entry (P3 from #431)', () => {
+    render(<Shell inboxWaiting={0} active="/marketplace/installed?filter=waiting#cards" />);
+    expect(screen.getByRole('link', { name: 'Plugins' })).toHaveAttribute('aria-current', 'page');
+    expect(document.querySelector('.sh-phone-current')).toHaveTextContent('Plugins');
+    expect(isCurrentPath('/mail', '/mail?folder=waiting')).toBe(true);
   });
 
   it('names the phone bar section after the marked entry', () => {
     render(<Shell inboxWaiting={0} active="/marketplace/installed" />);
     expect(document.querySelector('.sh-phone-current')).toHaveTextContent('Plugins');
+  });
+
+  it.each(['', '/peers'])('marks no entry and keeps the product label for %s', (active) => {
+    render(<Shell inboxWaiting={0} active={active} />);
+    expect(document.querySelector('.sh-rail [aria-current="page"]')).toBeNull();
+    expect(document.querySelector('.sh-phone-current')).toHaveTextContent('Nexuus Bot');
   });
 });
 

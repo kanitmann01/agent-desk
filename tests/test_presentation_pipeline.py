@@ -5,6 +5,8 @@ still uses the 10 second cap.
 """
 
 import json
+import posixpath
+import re
 import sqlite3
 import sys
 import tempfile
@@ -27,23 +29,37 @@ from excel_fixtures import make_xlsx
 from nexuusbot.assistant import audit as audit_store
 from nexuusbot.excel.watcher import ExcelWatch
 from nexuusbot.llm import REQUEST_TIMEOUT_S, LlmUnavailable, chat_client
-from nexuusbot.presentations.packs import load_packs
+from nexuusbot.presentations.packs import TemplatePack, load_packs
 from nexuusbot.presentations.pipeline import (
     call_model,
     fill_prompt,
     gather,
     guard_numbers,
     outline_from_fill,
+    parse_plan,
+    plan_prompt,
     run_fill,
 )
-from nexuusbot.presentations.writer import read_parts, slide_texts
-from mock_endpoint import MockEndpointHandler
+from nexuusbot.presentations.tools import run_tool
+from nexuusbot.presentations.writer import package_problems, read_parts, slide_texts
+from mock_endpoint import MockEndpointHandler, reply_for
 
 RECIPES = {
     "briefing": ["context", "findings", "next"],
     "qbr": ["snapshot", "performance", "wins", "risks", "asks"],
     "competitor-brief": ["landscape", "profile", "gaps", "implications", "moves"],
 }
+
+
+@pytest.fixture(autouse=True)
+def _no_renderer_for_form_tests(monkeypatch):
+    original = server_harness.Booted.__init__
+
+    def booted(self, *args, **kwargs):
+        original(self, *args, **kwargs)
+        self.server.presentation_runner = lambda _argv, _timeout: SimpleNamespace(returncode=1)
+
+    monkeypatch.setattr(server_harness.Booted, "__init__", booted)
 
 
 def _mock_server():
@@ -53,7 +69,57 @@ def _mock_server():
     return server
 
 
+def _template_pack(root: Path, template: str, recipes: list[dict]) -> TemplatePack:
+    from nexuusbot.presentations.ooxml import (
+        build_executive_shell, build_minimal_shell, build_working_shell,
+        executive_recipe, minimal_recipe, working_recipe,
+    )
+
+    builders = {"executive": (build_executive_shell, executive_recipe),
+                "minimal": (build_minimal_shell, minimal_recipe),
+                "working": (build_working_shell, working_recipe)}
+    build, _recipe = builders[template]
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "shells").mkdir(exist_ok=True)
+    (root / "recipes").mkdir(exist_ok=True)
+    (root / "shells" / "dark.pptx").write_bytes(build(variant="dark"))
+    paths = []
+    for recipe in recipes:
+        path = f"recipes/{recipe['id']}.json"
+        (root / path).write_text(json.dumps(recipe), encoding="utf-8")
+        paths.append(path)
+    (root / "manifest.json").write_text(json.dumps({
+        "id": f"presentation-{template}", "version": "0.1.0",
+        "contributes": {
+            "presentationTemplates": [{
+                "id": template, "name": template.title(),
+                "variants": {"dark": "shells/dark.pptx"}, "recipes": paths,
+            }],
+            "tools": [{"name": "presentation_outline"}, {"name": "presentation_create"},
+                      {"name": "presentation_inspect"}],
+        },
+    }), encoding="utf-8")
+    return TemplatePack(
+        id=template, name=template.title(), version="0.1.0", digest="", root=root,
+        variants={"dark": "shells/dark.pptx"}, recipes=paths, thumbs={}, source="test",
+    )
+
+
+def _written_roles(blob: bytes, recipe: dict) -> list[str]:
+    parts = read_parts(blob)
+    by_layout = {row["layout"]: row["role"] for row in recipe["slides"]}
+    roles = []
+    for index in range(1, len(slide_texts(blob)) + 1):
+        rels = parts[f"ppt/slides/_rels/slide{index}.xml.rels"].decode("utf-8")
+        target = re.search(r'Type="[^"]*/slideLayout" Target="([^"]+)"', rels).group(1)
+        layout_part = posixpath.normpath(posixpath.join("ppt/slides", target))
+        layout = re.search(r'<p:cSld name="([^"]+)"', parts[layout_part].decode("utf-8")).group(1)
+        roles.append(by_layout[layout])
+    return roles
+
+
 def _run(booted, auth, recipe):
+    booted.server.presentation_runner = lambda _argv, _timeout: SimpleNamespace(returncode=1)
     return booted.post_json(
         "/agents/run",
         {"agent": "presentation", "brief": "the Q3 review",
@@ -61,6 +127,126 @@ def _run(booted, auth, recipe):
          "use_memory": "1"},
         auth,
     )
+
+
+def test_plan_and_fill_prompts_carry_the_role_caps_and_writing_rules():
+    recipe = {
+        "id": "briefing",
+        "sections": [{"id": "context", "title": "Context"}],
+        "slides": [{"role": "content", "repeat": "2-4 per section"}],
+    }
+    prompts = [
+        plan_prompt("the Q3 review", recipe),
+        fill_prompt({"title": "Context", "role": "bullets"}, [], "the Q3 review"),
+    ]
+    roles = (
+        "title", "agenda", "section", "bullets", "columns", "comparison",
+        "table", "metrics", "bignum", "bars", "timeline", "matrix", "pillars",
+        "steps", "quote", "closing",
+    )
+    for prompt in prompts:
+        for role in roles:
+            assert role in prompt
+        for cap in ("three to eight", "two to five", "two or three", "three to five",
+                    "three to six", "two to four", "three to eight", "three to six",
+                    "three or four"):
+            assert cap in prompt
+        assert "one idea per slide" in prompt
+        assert "title" in prompt and "conclusion" in prompt
+        assert "number" in prompt and "source" in prompt
+
+
+@pytest.mark.parametrize("template", ["executive", "working", "minimal"])
+@pytest.mark.parametrize("recipe_id", list(RECIPES))
+def test_the_model_free_outline_covers_every_role_in_the_recipe(tmp_path, template, recipe_id):
+    from nexuusbot.presentations.ooxml import executive_recipe, minimal_recipe, working_recipe
+
+    base = json.loads((ROOT / "registry/plugins/presentation-starter/recipes"
+                       / f"{recipe_id}.json").read_text(encoding="utf-8"))
+    factories = {"executive": executive_recipe, "working": working_recipe,
+                 "minimal": minimal_recipe}
+    recipe = factories[template]("dark")
+    repeat = next(row["repeat"] for row in base["slides"] if row["role"] == "content")
+    for row in recipe["slides"]:
+        if row["role"] == "bullets":
+            row["repeat"] = repeat
+    recipe.update(id=recipe_id, name=base["name"], sections=base["sections"])
+    pack = _template_pack(tmp_path / template, template, [recipe])
+    result = run_tool("presentation_outline", {
+        "brief": "a neutral sample", "template": template, "recipe": recipe_id,
+    }, tmp_path, packs=[pack])
+    slides = result["outline"]["slides"]
+    expected = [row["role"] for row in recipe["slides"]]
+    assert [slide["role"] for slide in slides] == expected
+    for slide in slides:
+        if slide["role"] not in ("title", "section", "closing"):
+            assert slide["notes"].startswith("Sources:")
+    created = run_tool("presentation_create", {
+        "outline": result["outline"], "template": template, "recipe": recipe["id"],
+        "variant": "dark",
+    }, tmp_path, packs=[pack])
+    seen = run_tool("presentation_inspect", {"file": created["file"]}, tmp_path, packs=[pack])
+    assert seen["problems"] == []
+    assert len(seen["slides"]) == len(expected)
+
+
+def test_the_mock_returns_a_deterministic_role_shaped_fill_for_every_role():
+    recipe = {"id": "briefing", "sections": [{"id": "context", "title": "Context"}],
+              "slides": [{"role": "bullets", "repeat": "2-4 per section"}]}
+    plan = plan_prompt("the Q3 review", recipe)
+    assert reply_for(plan) == reply_for(plan)
+    roles = {
+        "title": "subtitle", "agenda": "bullets", "section": "title",
+        "bullets": "bullets", "columns": "columns", "comparison": "comparison",
+        "table": "table", "metrics": "metrics", "bignum": "bignum",
+        "bars": "bars", "timeline": "timeline", "matrix": "matrix",
+        "pillars": "pillars", "steps": "steps", "quote": "quote", "closing": "asks",
+        "content": "bullets",
+    }
+    for role, body in roles.items():
+        prompt = fill_prompt({"role": role, "title": "A conclusion", "section": "Context"},
+                             [{"id": 1, "kind": "memory", "label": "Memory", "at": "",
+                               "text": "Revenue was 1,234.5."}], "the Q3 review")
+        first = reply_for(prompt)
+        assert first == reply_for(prompt)
+        answer = json.loads(first)
+        assert answer["role"] == role
+        assert body in answer
+        if role == "bars":
+            for item in answer["bars"]["values"]:
+                float(item["value"])
+
+
+def test_parse_plan_keeps_each_chosen_role_and_enforces_the_section_limit():
+    recipe = {
+        "id": "briefing",
+        "sections": [{"id": "context", "title": "Context"}],
+        "slides": [
+            {"role": "title"}, {"role": "section"},
+            {"role": "bullets", "repeat": "2-4 per section"},
+            {"role": "closing"},
+        ],
+    }
+    reply = json.dumps({
+        "title": "The quarter needs a decision",
+        "sections": [{"id": "context", "title": "Where things stand", "slides": [
+            {"role": "metrics", "title": "The quarter is below plan"},
+            {"role": "bars", "title": "The gap is widening"},
+        ]}],
+    })
+    assert parse_plan(reply, recipe) is None  # metrics and bars are not in this recipe
+    recipe["slides"].extend([{"role": "metrics"}, {"role": "bars"}])
+    title, planned = parse_plan(reply, recipe)
+    assert title == "The quarter needs a decision"
+    assert planned[0]["slides"] == [
+        {"role": "metrics", "title": "The quarter is below plan", "section": "Where things stand"},
+        {"role": "bars", "title": "The gap is widening", "section": "Where things stand"},
+    ]
+    too_many = json.loads(reply)
+    too_many["sections"][0]["slides"] = [
+        {"role": "bullets", "title": f"Point {index}"} for index in range(5)
+    ]
+    assert parse_plan(json.dumps(too_many), recipe) is None
 
 
 def test_each_recipe_downloads_a_deck_filled_from_the_mock():
@@ -82,9 +268,77 @@ def test_each_recipe_downloads_a_deck_filled_from_the_mock():
                 texts = " ".join(
                     " ".join(row["texts"]) for row in slide_texts(blob)
                 )
-                assert "Q3 Review" in texts
+                assert "Q[data needed] Review" in texts
                 assert texts.count("starts from the brief") >= len(_ids)
                 assert texts.count("easier to retell") >= len(_ids)
+        finally:
+            booted.close()
+    finally:
+        mock.shutdown()
+
+
+def test_every_recipe_builds_through_the_form_path_on_each_new_template(tmp_path):
+    from nexuusbot.presentations.ooxml import executive_recipe, minimal_recipe, working_recipe
+
+    mock = _mock_server()
+    try:
+        port = mock.server_address[1]
+        booted = server_harness.Booted(
+            llm=chat_client(f"http://127.0.0.1:{port}/v1", "", "mock"),
+            excel=_tracker_watch(tmp_path),
+        )
+        booted.server.llm_endpoint = f"http://127.0.0.1:{port}/v1"
+        booted.server.presentation_runner = lambda _argv, _timeout: SimpleNamespace(returncode=1)
+        try:
+            auth = booted.exchange()
+            booted.post_json("/memory/add", {"text": "Revenue was 1234.5."}, auth)
+            factories = {"executive": executive_recipe, "working": working_recipe,
+                         "minimal": minimal_recipe}
+            for template, factory in factories.items():
+                recipes = {}
+                for recipe_id in RECIPES:
+                    base = json.loads((ROOT / "registry/plugins/presentation-starter/recipes"
+                                       / f"{recipe_id}.json").read_text(encoding="utf-8"))
+                    rich = factory("dark")
+                    repeat = next(row["repeat"] for row in base["slides"]
+                                  if row["role"] == "content")
+                    for row in rich["slides"]:
+                        if row["role"] == "bullets":
+                            row["repeat"] = repeat
+                    recipes[recipe_id] = {**rich, "id": recipe_id, "name": base["name"],
+                                          "sections": base["sections"]}
+                _template_pack(Path(booted._templates_root.name) / template,
+                               template, list(recipes.values()))
+                for recipe_id, recipe in recipes.items():
+                    brief = "the Q3 review"
+                    status, _h, body = booted.post_json("/agents/run", {
+                        "agent": "presentation", "brief": brief, "template": template,
+                        "variant": "dark", "recipe": recipe_id,
+                        "use_memory": "0", "use_workbook": "1", "use_watch": "0",
+                    }, auth)
+                    payload = json.loads(body)
+                    assert status == 200 and payload["status"] == "ok", payload
+                    blob = booted.request("GET", f"/agents/runs/{payload['id']}/download", auth)[2]
+                    assert package_problems(blob) == []
+                    _title, planned = parse_plan(reply_for(plan_prompt(brief, recipe)), recipe)
+                    expected = ["title"]
+                    for section in planned:
+                        expected.append("section")
+                        expected.extend(row["role"] for row in section["slides"])
+                    expected.append("closing")
+                    roles = _written_roles(blob, recipe)
+                    assert roles == expected
+                    rows = slide_texts(blob)
+                    assert len(rows) == len(expected)
+                    for role, row in zip(roles, rows):
+                        if role not in ("title", "section", "closing"):
+                            assert row["notes"].startswith("Sources:"), (template, recipe_id, role)
+                            assert "Workbook tracker" in row["notes"], (template, recipe_id, role)
+                    content_count = len(planned) * len(planned[0]["slides"])
+                    assert 2 * len(planned) <= content_count <= 4 * len(planned)
+                    print(json.dumps({"template": template, "recipe": recipe_id,
+                                      "slides": len(rows), "roles": roles,
+                                      "problems": package_problems(blob)}))
         finally:
             booted.close()
     finally:
@@ -253,6 +507,94 @@ def test_worksheet_brief_stays_on_the_ten_second_cap():
         booted.close()
 
 
+def _guarded_outline(role: str, fill: dict, title: str = "") -> dict:
+    recipe = {"sections": [{"id": "context"}], "slides": [
+        {"role": "title"}, {"role": "section"}, {"role": role}, {"role": "closing"},
+    ]}
+    planned = [{"id": "context", "title": "Context", "slides": [
+        {"role": role, "title": fill["title"], "section": "Context"},
+    ]}]
+    sources = [{"id": 1, "kind": "excel-report", "label": "Workbook tracker", "at": "",
+                "text": "Revenue was 1234.5."}]
+    return outline_from_fill("review", recipe, planned, [[fill]], sources, title=title)
+
+
+def _guarded_role_fill(role: str, fill: dict) -> dict:
+    return _guarded_outline(role, fill)["slides"][2]
+
+
+def test_the_number_guard_covers_slide_titles():
+    fill = {"role": "bullets", "title": "999 versus 1234.5",
+            "bullets": ["The comparison is complete."], "citations": [1]}
+    outline = _guarded_outline("bullets", fill, title="999 versus 1234.5")
+    assert outline["title"] == "[data needed] versus 1234.5"
+    assert outline["slides"][2]["title"] == "[data needed] versus 1234.5"
+
+
+def test_the_number_guard_covers_bullets():
+    slide = _guarded_role_fill("bullets", {
+        "role": "bullets", "title": "The sourced figure wins",
+        "bullets": ["The planted figure is 999.", "Revenue was 1234.5."], "citations": [1],
+    })
+    assert slide["bullets"] == ["The planted figure is [data needed].", "Revenue was 1234.5."]
+
+
+def test_the_number_guard_covers_table_cells():
+    slide = _guarded_role_fill("table", {
+        "role": "table", "title": "The table keeps only sourced figures",
+        "table": {"header": ["Measure", "Value"],
+                  "rows": [["Planted", "999"], ["Revenue", "1234.5"], ["Risk", "Managed"]]},
+        "citations": [1],
+    })
+    assert slide["table"]["rows"][0][1] == "[data needed]"
+    assert slide["table"]["rows"][1][1] == "1234.5"
+
+
+def test_the_number_guard_covers_key_figures():
+    slide = _guarded_role_fill("metrics", {
+        "role": "metrics", "title": "Only the workbook figure survives",
+        "metrics": [{"label": "Planted", "value": "999"},
+                    {"label": "Revenue", "value": "1234.5"}],
+        "citations": [1],
+    })
+    assert slide["metrics"][0]["value"] == "[data needed]"
+    assert slide["metrics"][1]["value"] == "1234.5"
+
+
+def test_a_bar_value_marked_data_needed_still_writes():
+    from nexuusbot.presentations.ooxml import build_executive_shell, executive_recipe
+    from nexuusbot.presentations.writer import write_deck
+
+    recipe = executive_recipe("dark")
+    outline = {"title": "The gap is visible", "slides": [
+        {"role": "title", "title": "The gap is visible"},
+        {"role": "bars", "title": "The missing figure stays visible",
+         "bars": {"label": "Revenue", "values": [
+             {"label": "Earlier", "value": 1},
+             {"label": "Current", "value": "[data needed]"},
+             {"label": "Next", "value": 1},
+         ]}},
+        {"role": "closing"},
+    ]}
+    blob = write_deck(build_executive_shell(), recipe, outline)
+    assert package_problems(blob) == []
+    assert "[data needed]" in " ".join(" ".join(row["texts"]) for row in slide_texts(blob))
+
+
+def test_the_number_guard_covers_bar_values():
+    slide = _guarded_role_fill("bars", {
+        "role": "bars", "title": "The bar exhibit keeps only sourced figures",
+        "bars": {"label": "Revenue", "values": [
+            {"label": "Planted", "value": 999},
+            {"label": "Revenue", "value": 1234.5},
+            {"label": "Repeat", "value": 1234.5},
+        ]},
+        "citations": [1],
+    })
+    assert slide["bars"]["values"][0]["value"] == "[data needed]"
+    assert slide["bars"]["values"][1]["value"] == "1234.5"
+
+
 def test_the_digit_guard_replaces_only_unsourced_numbers():
     sources = [{"id": 1, "text": "220 in Q3 2026", "kind": "memory", "label": "Memory", "at": ""}]
     assert guard_numbers("revenue is 220", sources, [1]) == "revenue is 220"
@@ -270,6 +612,58 @@ def test_the_digit_guard_replaces_only_unsourced_numbers():
     )
     assert outline["slides"][1]["title"] == "Up [data needed]"
     assert "220" in outline["slides"][2]["bullets"][0]
+
+
+def test_a_wrong_shaped_slide_is_retried_once_then_falls_back_to_bullets(tmp_path):
+    from nexuusbot.presentations.ooxml import build_executive_shell, executive_recipe
+    from nexuusbot.presentations.writer import package_problems
+
+    pack_dir = tmp_path / "executive"
+    (pack_dir / "shells").mkdir(parents=True)
+    (pack_dir / "recipes").mkdir()
+    (pack_dir / "shells" / "dark.pptx").write_bytes(build_executive_shell())
+    recipe = executive_recipe("dark")
+    (pack_dir / "recipes" / "form.json").write_text(json.dumps(recipe), encoding="utf-8")
+    pack = TemplatePack(
+        id="executive", name="Executive review", version="0.1.0", digest="",
+        root=pack_dir, variants={"dark": "shells/dark.pptx"},
+        recipes=["recipes/form.json"], thumbs={}, source="test",
+    )
+    planned = [{"id": "context", "title": "Context", "slides": [
+        {"role": "table", "title": "The quarter in one table", "section": "Context"},
+    ]}]
+    sources = [{"id": 1, "kind": "memory", "label": "Memory", "at": "",
+                "text": "Revenue was 1234.5."}]
+    answers = []
+
+    def wrong_twice(prompt, timeout=30):
+        answers.append(prompt)
+        return json.dumps({
+            "role": "table", "title": "The quarter in one table",
+            "bullets": ["The model returned 999 instead of a table."],
+            "metrics": [{"label": "Revenue", "value": 1234.5}],
+            "citations": [1],
+        })
+
+    delivered, cause = run_fill(
+        pack, "dark", recipe, planned, sources, "the Q3 review", "Q3 Review",
+        wrong_twice, 30, tmp_path / "decks",
+        runner=lambda _argv, _timeout: SimpleNamespace(returncode=1),
+    )
+    assert cause == ""
+    assert len(answers) == 2
+    assert all("Role: table" in prompt for prompt in answers)
+    assert any("The quarter in one table" in note and "wrong shape" in note
+               for note in delivered["fit"])
+    blob = (tmp_path / "decks" / delivered["folder"] / "deck.pptx").read_bytes()
+    assert package_problems(blob) == []
+    rows = slide_texts(blob)
+    texts = " ".join(" ".join(row["texts"]) for row in rows)
+    assert texts.count("The quarter in one table") == 1
+    assert "1234.5" in [text for row in rows for text in row["texts"]]
+    assert "The model returned [data needed] instead of a table." in texts
+    assert "999" not in texts
+    assert "Sources:" in " ".join(row["notes"] for row in rows)
 
 
 def test_run_fill_answers_with_the_delivered_deck_or_a_cause():

@@ -378,11 +378,12 @@ def test_every_bundled_dto_carries_a_capabilities_block(registry_desk):
     assert "excel-watch" in excel["capabilities"]["sources"]
     assert excel["capabilities"]["network"] == []
     assert excel["capabilities"]["permissions"] == []
-    starter = next(entry for entry in catalog["entries"]
-                   if entry["id"] == "presentation-starter")
-    assert starter["capabilities"]["network"] == []
-    assert starter["capabilities"]["permissions"] == []
-    for plugin_id in ("excel-report", "presentation-starter"):
+    for plugin_id in ("presentation-starter", "presentation-templates"):
+        template_pack = next(entry for entry in catalog["entries"]
+                             if entry["id"] == plugin_id)
+        assert template_pack["capabilities"]["network"] == []
+        assert template_pack["capabilities"]["permissions"] == []
+    for plugin_id in ("excel-report", "presentation-starter", "presentation-templates"):
         detail_payload = _marketplace(
             registry_desk, f"/api/marketplace/plugin/{plugin_id}")
         assert detail_payload["plugin"]["capabilities"]["network"] == []
@@ -458,7 +459,7 @@ def test_every_rail_label_carries_its_full_text_as_a_title(booted):
     entries = re.findall(r"<a\b([^>]*)>(.*?)</a>", rail, flags=re.S)
     assert entries
     for attrs, inner in entries:
-        label = re.search(r'<span class="rail-label">([^<]+)</span>', inner)
+        label = re.search(r'<span class="sh-rail-label">([^<]+)</span>', inner)
         assert label is not None, inner
         assert re.search(
             r'\btitle="' + re.escape(label.group(1)) + r'"', attrs), attrs

@@ -1,0 +1,24 @@
+{
+  "check": "Agents template picker keyboard order",
+  "viewport": [
+    1024,
+    800
+  ],
+  "browser": "159.0.8154.6",
+  "tab_from_topic": {
+    "value": "starter",
+    "name": "template"
+  },
+  "arrow_order": [
+    "starter",
+    "executive",
+    "working",
+    "minimal"
+  ],
+  "tab_after_group": {
+    "value": "dark",
+    "name": "variant"
+  },
+  "external_requests": [],
+  "result": "PASS"
+}

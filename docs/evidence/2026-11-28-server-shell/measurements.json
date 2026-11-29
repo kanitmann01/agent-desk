@@ -1,0 +1,90 @@
+[
+  {
+    "page": "/agents",
+    "before": {
+      "visibleRails": 0,
+      "railWidth": null,
+      "current": [],
+      "inbox": "0",
+      "mainX": 217,
+      "columns": "200px 1046px",
+      "scripted": true
+    },
+    "after": {
+      "visibleRails": 1,
+      "railWidth": 200,
+      "current": [
+        "/agents"
+      ],
+      "inbox": "5",
+      "mainX": 217,
+      "columns": "200px 1046px",
+      "scripted": true
+    }
+  },
+  {
+    "page": "/inbox",
+    "after": {
+      "visibleRails": 1,
+      "railWidth": 200,
+      "current": [
+        "/inbox"
+      ],
+      "inbox": "5",
+      "mainX": 217,
+      "columns": "200px 1046px",
+      "scripted": true
+    }
+  },
+  {
+    "page": "/settings",
+    "after": {
+      "visibleRails": 1,
+      "railWidth": 200,
+      "current": [
+        "/settings"
+      ],
+      "inbox": "5",
+      "mainX": 217,
+      "columns": "200px 1046px",
+      "scripted": true
+    }
+  },
+  {
+    "page": "/agents",
+    "collapsedBefore": {
+      "visibleRails": 0,
+      "railWidth": null,
+      "current": [],
+      "inbox": "0",
+      "mainX": 85,
+      "columns": "68px 1178px",
+      "scripted": true
+    },
+    "collapsedAfter": {
+      "visibleRails": 1,
+      "railWidth": 68,
+      "current": [
+        "/agents"
+      ],
+      "inbox": "5",
+      "mainX": 85,
+      "columns": "68px 1178px",
+      "scripted": true
+    }
+  },
+  {
+    "page": "/inbox",
+    "noScript": {
+      "visibleRails": 1,
+      "railWidth": 200,
+      "current": [
+        "/inbox"
+      ],
+      "inbox": "5",
+      "mainX": 217,
+      "columns": "200px 1046px",
+      "scripted": false
+    }
+  }
+]

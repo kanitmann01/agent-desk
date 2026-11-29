@@ -17,8 +17,8 @@ contracts in `docs/ops/compatibility.md`.
 | Area | Licence | What it covers |
 |---|---|---|
 | Agent Desk core | Proprietary, all rights reserved (`LICENSE`) | The application, runtime, dashboard UI, validator implementation, and documentation, except the SDK materials below |
-| Plugin SDK | Apache-2.0 (`LICENSE-SDK`) | The declarative plugin manifest schema (schemaVersion 2) and any file explicitly marked Apache-2.0 or placed under `sdk/` |
-| In-box plugins | MIT, per plugin manifest | `registry/plugins/*` content. These predate the core relicence and are out of scope for it |
+| Plugin SDK | Apache-2.0 (`LICENSE-SDK`) | The declarative plugin manifest schema (schemaVersion 2), `docs/design/plugin-authoring-v2.md`, and any file explicitly marked Apache-2.0 or placed under `sdk/` |
+| In-box plugins | Per plugin manifest | `registry/plugins/*` content. The two presentation packs are Apache-2.0; the other in-box plugins keep their existing MIT manifests |
 | Third-party components | Their own licences | Recorded in `THIRD-PARTY-NOTICES.md` and the SBOM; texts ship in `dist/agent-desk/licenses/` |
 
 The SDK boundary is a specification and documentation grant, not a separate
@@ -34,8 +34,8 @@ is a separate boundary, not a licence of the core.
 
 The plugin manifest schema accepts only MIT, Apache-2.0, BSD-2-Clause,
 BSD-3-Clause, and ISC for plugins. That allowlist is enforced by the core
-validator and is unchanged by this work. In-box plugins keep their existing
-MIT notices.
+validator and is unchanged by this work. In-box plugins keep their manifest
+licences; both presentation packs are Apache-2.0.
 
 ## Adapted source
 

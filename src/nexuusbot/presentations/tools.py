@@ -44,7 +44,7 @@ MAX_NOTES = 4000
 # starter's recipes keep working.
 ROLES = {
     "title", "agenda", "section", "bullets", "columns", "comparison", "table",
-    "metrics", "bignum", "bars", "timeline", "matrix", "pillars", "quote",
+    "metrics", "bignum", "bars", "timeline", "matrix", "steps", "pillars", "quote",
     "closing", "content",
 }
 # A table slide carries three to six data rows of two to five cells; the
@@ -126,10 +126,20 @@ _TOOLS = {
 
 
 def tool_catalog(packs: list[TemplatePack] | None = None) -> list[dict]:
-    """The tools the installed template packs declare, in a stable order."""
+    """The declared tools, keeping the starter as the shipped default.
+
+    Installed packs keep their alphabetical precedence. Other shipped
+    templates follow the starter, so adding one does not change who answers
+    a default tool call.
+    """
     rows = []
     seen: set[str] = set()
-    for pack in packs if packs is not None else load_packs():
+    available = packs if packs is not None else load_packs()
+    ordered = sorted(
+        available,
+        key=lambda pack: (pack.source == "shipped" and pack.id != "starter", pack.id),
+    )
+    for pack in ordered:
         manifest = _manifest(pack)
         contributes = manifest.get("contributes")
         if not isinstance(contributes, dict):
@@ -220,7 +230,7 @@ def build_deck(outline: dict, pack: TemplatePack, recipe_id: str, variant: str,
     shell = pack.shell_path(variant)
     if shell is None:
         raise ToolError(400, f"Variant {variant!r} is not in template {pack.id!r}.")
-    cleaned = _clean_outline(outline, outline.get("title") or "Untitled")
+    cleaned = clean_outline(outline, outline.get("title") or "Untitled")
     _refuse_roles_without_rules(cleaned, pack, recipe_id, recipe)
     fitted, notes = fit_outline(cleaned, recipe, _shorten, 0, sources=[], min_pt=14)
     try:
@@ -340,7 +350,7 @@ def _create(payload: dict, packs: list[TemplatePack], root: Path, runner) -> dic
         if not isinstance(raw_outline, dict):
             raise ToolError(400, "outline must be an object.")
         title = _text(payload, "brief", limit=500) or str(raw_outline.get("title") or "Untitled")
-        outline = _clean_outline(raw_outline, title)
+        outline = clean_outline(raw_outline, title)
     else:
         brief = _text(payload, "brief", required=True, limit=500)
         outline = outline_for(brief, pack.recipe(recipe_id) or {})
@@ -398,7 +408,7 @@ def _variant(payload: dict, pack: TemplatePack) -> str:
     return variant
 
 
-def _clean_outline(raw: dict, title: str) -> dict:
+def clean_outline(raw: dict, title: str) -> dict:
     """Validate and shorten a caller's outline before the fit step."""
     slides = raw.get("slides")
     if not isinstance(slides, list) or not slides:
@@ -507,7 +517,7 @@ def _clean_table_body(index: int, row: dict, slide: dict) -> dict:
 
 # The roles whose bodies the dispatcher below cleans, caps included.
 _BODY_ROLES = ("title", "agenda", "bullets", "columns", "comparison", "metrics",
-               "bignum", "bars", "timeline", "matrix", "pillars", "quote",
+               "bignum", "bars", "timeline", "matrix", "steps", "pillars", "quote",
                "closing")
 
 
@@ -696,6 +706,13 @@ def _clean_role_body(index: int, row: dict, slide: dict) -> dict:
                      "y": _short(str(axes["y"]), MAX_BULLET)},
             "items": cleaned,
         }
+        return slide
+    if role == "steps":
+        steps = row.get("steps")
+        if not isinstance(steps, list):
+            raise ToolError(422, f"Slide {index}: role steps needs three to six steps.")
+        _cap_error(index, role, len(steps), 3, 6, "steps")
+        slide["steps"] = [_short(str(step), MAX_BULLET) for step in steps]
         return slide
     if role == "pillars":
         pillars = row.get("pillars")
