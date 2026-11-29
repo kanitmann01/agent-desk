@@ -327,7 +327,7 @@ def main() -> int:
     shutil.copytree(original_spa / "assets", server_spa / "assets")
     for name in ("memory-loop.js", "memory-graph.js"):
         (server_spa / "assets" / name).unlink()
-    desk = readiness.Desk(data_dir, keychain, readiness._free_udp_port())
+    desk = readiness.Desk(data_dir, keychain)
     desk.login()
     artifacts: list[str] = []
     assertions: list[str] = []

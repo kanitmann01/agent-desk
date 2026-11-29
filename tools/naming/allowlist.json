@@ -400,15 +400,6 @@
     },
     {
       "category": "environment-and-tooling",
-      "identifier": "agentdesk-peer-",
-      "context_paths": ["src/*", "tools/*", "scripts/*", "docs/ops/compatibility.md"],
-      "context": "Temporary directory prefix of peer work.",
-      "purpose": "Runtime and tooling temp names are retained contracts.",
-      "owner": "Spec 032 out-of-scope items 1 and 2",
-      "review_trigger": "A founder-approved migration spec."
-    },
-    {
-      "category": "environment-and-tooling",
       "identifier": "agentdesk-probe-",
       "context_paths": ["src/*", "tools/*", "scripts/*", "docs/ops/compatibility.md"],
       "context": "Temporary directory prefix of probe runs.",
@@ -509,8 +500,8 @@
     {
       "category": "wire-and-recorded-identity",
       "identifier": "agent-desk",
-      "context_paths": ["src/nexuusbot/server/health.py", "src/nexuusbot/peers/*", "tests/*", "docs/ops/compatibility.md"],
-      "context": "The health and peer identity value (APP_NAME) in the health endpoint and peer discovery.",
+      "context_paths": ["src/nexuusbot/server/health.py", "tests/*", "docs/ops/compatibility.md"],
+      "context": "The health identity value (APP_NAME) in the health endpoint.",
       "purpose": "Old and new desks recognise each other.",
       "owner": "Spec 032 story 41, out-of-scope item 5",
       "review_trigger": "A founder-approved migration spec."
@@ -520,7 +511,7 @@
       "identifier": "AgentDesk/",
       "context_paths": ["src/*", "tools/*", "scripts/*", "docs/ops/compatibility.md"],
       "context": "The server User-Agent prefix AgentDesk/<version>.",
-      "purpose": "Stored records keep their meaning; peers recognise the server.",
+      "purpose": "Stored records keep their meaning; other desks recognise the server.",
       "owner": "Spec 032 story 41, out-of-scope item 5",
       "review_trigger": "A founder-approved migration spec."
     },
@@ -539,24 +530,6 @@
       "context_paths": ["src/*", "tools/*", "docs/ops/compatibility.md"],
       "context": "The probe client User-Agent suffix.",
       "purpose": "Stored records keep their meaning.",
-      "owner": "Spec 032 story 41, out-of-scope item 5",
-      "review_trigger": "A founder-approved migration spec."
-    },
-    {
-      "category": "wire-and-recorded-identity",
-      "identifier": "agentdesk-peer-channel:",
-      "context_paths": ["src/*", "tests/*", "docs/ops/compatibility.md"],
-      "context": "The peer channel derivation prefix.",
-      "purpose": "Peer derivation stays compatible.",
-      "owner": "Spec 032 story 41, out-of-scope item 5",
-      "review_trigger": "A founder-approved migration spec."
-    },
-    {
-      "category": "wire-and-recorded-identity",
-      "identifier": "agentdesk-peer-token:",
-      "context_paths": ["src/*", "tests/*", "docs/ops/compatibility.md"],
-      "context": "The peer token derivation prefix.",
-      "purpose": "Peer derivation stays compatible.",
       "owner": "Spec 032 story 41, out-of-scope item 5",
       "review_trigger": "A founder-approved migration spec."
     },

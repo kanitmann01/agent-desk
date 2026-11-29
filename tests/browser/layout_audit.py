@@ -41,7 +41,6 @@ import os
 import posixpath
 import re
 import shutil
-import socket
 import sqlite3
 import subprocess
 import sys
@@ -1826,7 +1825,6 @@ def build_views() -> list[dict]:
         {"path": "/memory/encrypt", "kind": "server", "state": "memory-encrypt"},
         {"path": "/mail", "kind": "server", "state": "mail"},
         {"path": "/capabilities", "kind": "server", "state": "capabilities"},
-        {"path": "/peers", "kind": "server", "state": "peers"},
         {"path": "/settings", "kind": "server", "state": "settings"},
     ])
     for section in ("ai", "tools", "memory", "preferences", "advanced"):
@@ -2011,13 +2009,6 @@ def _planned_combos(args, conditions: list[str]) -> list[dict]:
     return planned
 
 
-def _free_udp_port() -> int:
-    """A loopback UDP port that is free right now (probed, not reserved)."""
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
-
-
 def _load_mock_module():
     """The loopback mock endpoint module, by path (tools is not a package)."""
     spec = importlib.util.spec_from_file_location(
@@ -2140,8 +2131,8 @@ def _inert_gate_runners() -> dict:
 def _boot_desk(condition: str, tmp_root: Path) -> dict:
     """Boot the real app over a fresh data folder and a file-backed keychain.
 
-    Mirrors tests/browser/demo_readiness.Desk: ephemeral port, announce on a free
-    UDP port, one daemon request thread, no real keychain and no real data
+    Mirrors tests/browser/demo_readiness.Desk: ephemeral port, one daemon
+    request thread, no real keychain and no real data
     folder. Background writers are deliberately not started: the agent
     loop, the excel, calendar and mail timers, plugin widget polls and the
     minute refresh tick can change page content while a run measures it.
@@ -2159,7 +2150,7 @@ def _boot_desk(condition: str, tmp_root: Path) -> dict:
     thread = None
     try:
         server = server_app.create_server(
-            port=0, announce_port=_free_udp_port(),
+            port=0,
             keychain=KeychainSecrets(backend=FileKeychain(keychain)),
             gate_runners=_inert_gate_runners())
         if getattr(server, "settings", None) is not None:

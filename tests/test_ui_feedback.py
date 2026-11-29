@@ -32,7 +32,7 @@ from nexuusbot.excel.watcher import ExcelWatch
 from nexuusbot.calendar.watcher import Adapters as CalendarAdapters
 from nexuusbot.calendar.watcher import CalendarBridge
 from nexuusbot.inbox.core import STATUS_DISMISSED, STATUS_WAITING
-from nexuusbot.server import pages, peers_view, wizard_view
+from nexuusbot.server import pages, wizard_view
 
 # Every page this ticket owns, with the rail label the shell carries.
 PAGES = [
@@ -42,7 +42,6 @@ PAGES = [
     "/memory",
     "/mail",
     "/capabilities",
-    "/peers",
     "/settings",
     "/settings/activity",
     "/walkthrough/calendar",
@@ -302,35 +301,6 @@ def test_every_declared_wait_on_memory_inbox_and_settings_names_a_result_region(
         assert _attr(opening, "method", "post"), opening
 
 
-def test_the_peer_forms_wait_on_the_peers_result(booted):
-    page = _get(booted, "/peers")
-    pair = _form(page, "/peers/pair")
-    assert _attr(pair, "data-wait", "#peers-result")
-    assert _attr(page, "id", "peers-result")
-    # The install, update and refresh forms only render with a paired
-    # desk; the view is the same surface, rendered with that state.
-    catalog = {
-        "ok": True,
-        "desk": {"name": "This desk", "peer_id": "peer-a"},
-        "pairingCode": None,
-        "discovered": [],
-        "paired": [{
-            "peer_id": "peer-b", "name": "Other desk",
-            "base_url": "127.0.0.1:9999", "state": {"ok": True},
-            "plugins": [
-                {"id": "a-widget", "version": "2", "installed_here": True,
-                 "installed_version": "1", "update_available": True},
-                {"id": "b-widget", "version": "1", "installed_here": False},
-            ],
-        }],
-    }
-    rendered = peers_view.render_peers_page(catalog, "0.0.1")
-    for action in ("/peers/refresh", "/peers/install", "/peers/update"):
-        form = _form(rendered, action)
-        assert _attr(form, "data-wait", "#peers-result"), action
-    assert _attr(rendered, "id", "peers-result")
-
-
 def test_the_wizard_model_steps_wait_on_its_progress(booted):
     page = _get(booted, "/wizard")
     describe = next(
@@ -453,32 +423,6 @@ def test_an_invalid_timeout_keeps_the_typed_value_and_names_the_cause(booted):
     page = _get(booted, headers["Location"])
     assert 'value=\'999\'' in page or 'value="999"' in page
     assert "from 5 to 300" in page
-
-
-def test_a_peer_pairing_refusal_keeps_the_typed_address_and_code(booted):
-    status, headers, body = _post_form(
-        booted, "/peers/pair",
-        {"address": "not-an-address", "code": "ABCD2345"})
-    # The refusal re-renders the page itself: the typed words stay in the
-    # form and the pairing code appears in the body only, never in a
-    # redirect URL that history and query logs would keep.
-    assert status == 200, status
-    page = body.decode("utf-8")
-    assert 'value="not-an-address"' in page
-    assert 'value="ABCD2345"' in page
-    assert "not a host:port address" in page
-    assert "ABCD2345" not in headers.get("Location", "")
-
-
-def test_a_generated_pairing_code_shows_in_the_body_not_the_url(booted):
-    status, headers, body = _post_form(booted, "/peers/code", {})
-    assert status == 200, status
-    page = body.decode("utf-8")
-    code = booted.server.peer_store.active_pairing_code()["code"]
-    # The fresh code is on the page where the reader is looking, and no
-    # redirect carries it in its query.
-    assert code in page
-    assert code not in headers.get("Location", "")
 
 
 def test_the_escalated_wizard_page_keeps_the_answers():

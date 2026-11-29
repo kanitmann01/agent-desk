@@ -370,7 +370,7 @@ def test_the_stamp_scrolls_inside_its_card_instead_of_leaving_it():
 
 TABLE_PAGES = (
     "/", "/inbox", "/assistant", "/agents", "/memory", "/mail",
-    "/capabilities", "/peers", "/settings", "/settings/activity",
+    "/capabilities", "/settings", "/settings/activity",
     "/walkthrough/calendar", "/what-this-touches", "/wizard",
 )
 

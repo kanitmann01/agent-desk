@@ -209,7 +209,7 @@ def test_every_rail_link_keeps_its_accessible_name(booted):
     rail = page.split('<nav class="rail"')[1].split("</nav>")[0]
     anchors = re.findall(r'<a href="([^"]+)"', rail)
     # Dashboard, inbox, assistant, memory, mail, marketplace, settings:
-    # the daily surfaces. Activity, capabilities and peers live under
+    # the daily surfaces. Activity and capabilities live under
     # Settings and no longer carry a rail entry.
     assert len(anchors) >= 7, anchors
     # Collapse hides the visible labels, so each anchor must name
@@ -290,16 +290,15 @@ def test_the_footer_lives_in_the_page_column(booted):
     assert '<footer class="page-foot">' in doc, "the footer sits outside the content column"
 
 
-# -- Plugin and peer entry cards ------------------------------------------
+# -- Plugin entry cards ----------------------------------------------------
 # The plugins page rendered its entries as bare text: `article.card` had
 # no rule in the served stylesheet at all (transparent background, no
-# shadow), and the same dead class carried the peers page's paired-desk
-# entries. The registry origin line sat as loud mono over the list.
+# shadow). The registry origin line sat as loud mono over the list.
 
 def test_entry_cards_get_real_chrome(booted):
     css = _stylesheet(booted)
     rule = re.search(r"\.doc \.card\{[^}]*\}", css)
-    assert rule, "no .doc .card rule: the plugin and peer entries render bare"
+    assert rule, "no .doc .card rule: the plugin entries render bare"
     assert "background:var(--surface)" in rule.group(0), rule.group(0)
     assert "box-shadow:var(--shadow-card)" in rule.group(0), rule.group(0)
     assert "border-radius:var(--r-card)" in rule.group(0), rule.group(0)

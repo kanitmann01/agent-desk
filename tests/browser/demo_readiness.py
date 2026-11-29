@@ -36,10 +36,10 @@ Fresh desk (nothing configured yet)
        post itself returned says why
   R09  Memory: an explanation block of 200+ characters, in plain words
   R10  learning is switched on for a fresh folder
-  R11  the rail: every link answers 200, at most eight, none to Peers,
+  R11  the rail: every link answers 200, at most eight, none to
        Activity or Capabilities
   R12  IT-only surfaces: the computer check is linked only from Advanced,
-       and no page links to Peers or the marketplace's Publishers, Studio,
+       and no page links to the marketplace's Publishers, Studio,
        Admin or Trust center
 
 Adding the AI (the form a browser posts)
@@ -86,7 +86,6 @@ import json
 import os
 import re
 import shutil
-import socket
 import sqlite3
 import sys
 import tempfile
@@ -120,10 +119,10 @@ RAIL_PAGES = (
     "/walkthrough/calendar", "/what-this-touches",
 )
 IT_ONLY_HREFS = (
-    "/peers", "/marketplace/admin", "/marketplace/trust",
+    "/marketplace/admin", "/marketplace/trust",
     "/marketplace/publishers", "/marketplace/studio",
 )
-RAIL_BANNED_HREFS = ("/peers", "/activity", "/capabilities")
+RAIL_BANNED_HREFS = ("/activity", "/capabilities")
 # R24 and R25 belong to the sibling slices (spec 023, tickets 023-1 and
 # 023-2); a new check is a new number, so the walk's numbers jump there
 # on purpose.
@@ -198,7 +197,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 class Desk:
     """One real server over one data folder, plus a browser-shaped client."""
 
-    def __init__(self, data_dir: Path, keychain_file: Path, announce_port: int):
+    def __init__(self, data_dir: Path, keychain_file: Path):
         """Boot the real app on an ephemeral port over this data folder.
 
         AGENTDESK_DATA is set process-wide for the boot (the server resolves
@@ -211,7 +210,7 @@ class Desk:
 
         os.environ["AGENTDESK_DATA"] = str(data_dir)
         self.server = server_app.create_server(
-            port=0, announce_port=announce_port,
+            port=0,
             keychain=KeychainSecrets(backend=FileKeychain(keychain_file)),
             gate_runners=_inert_gate_runners())
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -777,13 +776,6 @@ def _real_sources(desk: Desk, folder: Path, data_dir: Path, report: Report) -> N
     report.run(23, "all three steps complete", calendar_step)
 
 
-def _free_udp_port() -> int:
-    """A loopback UDP port that is free right now (probed, not reserved)."""
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
-
-
 # How long a pass may take after Run now. The engine turn's own ceiling
 # is DEFAULT_TURN_TIMEOUT_S, and the pass runs its other steps around
 # it, so the wait is that ceiling plus a margin: a real side-car turn
@@ -1321,7 +1313,7 @@ def walk() -> Report:
         data_dir = folder / "data"
         data_dir.mkdir()
         keychain = folder / "ready-keychain.json"
-        desk = Desk(data_dir, keychain, _free_udp_port())
+        desk = Desk(data_dir, keychain)
         try:
             desk.login()
             _fresh_desk(desk, report)
@@ -1329,7 +1321,7 @@ def walk() -> Report:
             first_boot = _collect_first_boot_activity(desk)
         finally:
             desk.close()
-        desk = Desk(data_dir, keychain, _free_udp_port())
+        desk = Desk(data_dir, keychain)
         try:
             desk.login()
             _survives_restart(desk, report)

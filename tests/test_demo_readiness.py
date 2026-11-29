@@ -100,7 +100,7 @@ def test_desk_boot_passes_every_inert_gate_runner(
     _install_fake_host(monkeypatch, factory)
     monkeypatch.setenv("AGENTDESK_DATA", str(tmp_path / "before"))
     with pytest.raises(_BootStopped):
-        readiness.Desk(tmp_path / "data", tmp_path / "keychain.json", 0)
+        readiness.Desk(tmp_path / "data", tmp_path / "keychain.json")
     assert len(factory.create_calls) == 1
     runners = factory.create_calls[0].get("gate_runners")
     assert runners is not None
@@ -307,8 +307,7 @@ def test_the_sample_tracker_boot_opens_a_dashboard_card(readiness, tmp_path, mon
     data = tmp_path / "data"
     data.mkdir()
     monkeypatch.setenv("AGENTDESK_DATA", str(data))
-    desk = readiness.Desk(data, tmp_path / "keychain.json",
-                          readiness._free_udp_port())
+    desk = readiness.Desk(data, tmp_path / "keychain.json")
     try:
         desk.login()
         status, _headers, _body = desk.post_json(
