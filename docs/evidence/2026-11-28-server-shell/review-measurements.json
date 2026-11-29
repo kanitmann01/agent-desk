@@ -1,0 +1,40 @@
+[
+  {
+    "page": "/",
+    "visibleRails": 1,
+    "railWidth": 200,
+    "current": [
+      "/"
+    ],
+    "inbox": "5",
+    "phone": "Dashboard",
+    "mainX": 217
+  },
+  {
+    "page": "/walkthrough/calendar",
+    "visibleRails": 1,
+    "railWidth": 200,
+    "current": [],
+    "inbox": "5",
+    "phone": "Nexuus Bot",
+    "mainX": 217
+  },
+  {
+    "page": "/what-this-touches",
+    "visibleRails": 1,
+    "railWidth": 200,
+    "current": [],
+    "inbox": "5",
+    "phone": "Nexuus Bot",
+    "mainX": 217
+  },
+  {
+    "page": "/peers",
+    "visibleRails": 1,
+    "railWidth": 200,
+    "current": [],
+    "inbox": "5",
+    "phone": "Nexuus Bot",
+    "mainX": 217
+  }
+]

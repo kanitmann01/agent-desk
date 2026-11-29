@@ -269,7 +269,7 @@ def test_the_collapse_control_leaves_the_narrow_strip_alone(booted):
     wide = _media_block(css, "(min-width:981px)")
     assert wide, "no wide-rail guard block"
     assert ".app.rail-collapsed" in wide, "the collapsed rules are not scoped to the wide rail"
-    assert ".rail-collapsed .rail .rail-label{display:none}" in wide
+    assert ".rail-collapsed .rail .sh-rail-label{display:none}" in wide
 
 
 # -- Contrast and the footer column ---------------------------------------

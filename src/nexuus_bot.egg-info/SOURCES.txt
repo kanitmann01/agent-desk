@@ -353,6 +353,7 @@ tests/test_plugins_runtime.py
 tests/test_presentation_cli.py
 tests/test_presentation_executive.py
 tests/test_presentation_fit.py
+tests/test_presentation_minimal.py
 tests/test_presentation_packs.py
 tests/test_presentation_pipeline.py
 tests/test_presentation_render.py
@@ -433,6 +434,7 @@ tests/test_server_research_api.py
 tests/test_server_settings_api.py
 tests/test_server_settings_sections.py
 tests/test_server_shell.py
+tests/test_server_shell_island.py
 tests/test_server_skills_recall.py
 tests/test_server_spa.py
 tests/test_server_startup_polls.py
