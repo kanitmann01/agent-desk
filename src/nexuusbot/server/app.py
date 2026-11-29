@@ -3953,20 +3953,35 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         return wanted
 
     def _agent_fact_ranks_plain(self, brief: str) -> list:
-        """Memory facts for a presentation, as {id, text} rows. A store
-        that cannot be read just now contributes nothing: the run keeps
-        going, like every agents recall."""
+        """Memory facts for a presentation, as {id, text} rows. Only
+        facts the brief's own words reach stay eligible: a fact whose
+        recall score comes only from time priors (no keyword overlap
+        with the brief) drops before the cap of five, so an unrelated
+        bank contributes nothing and the receipt names what stayed. The
+        recall query is the brief alone. A store that cannot be read
+        just now contributes nothing: the run keeps going, like every
+        agents recall."""
         memory = self.server.memory  # type: ignore[attr-defined]
         if memory is None:
             return []
         self._configure_memory_embeddings()
+        from nexuusbot.memory.hybrid import meaningful_tokens, tokenize
+
+        brief_tokens = set(meaningful_tokens(brief))
         try:
-            ranked = memory.recall(f"Presentation {brief}")
+            ranked = memory.recall(brief)
         except Exception:  # noqa: BLE001 - recall must never take the run down
             LOG.warning("the memory store could not be read just now;"
                         " the run proceeds without recalled facts")
             return []
-        return [{"id": fact.id, "text": fact.text} for _score, fact in ranked[:5]]
+        kept: list = []
+        for _score, fact in ranked:
+            if not brief_tokens & set(tokenize(fact.text)):
+                continue
+            kept.append({"id": fact.id, "text": fact.text})
+            if len(kept) >= 5:
+                break
+        return kept
 
     def _excel_status(self) -> dict | None:
         """The watched workbook's status, or None when there is no watch."""
