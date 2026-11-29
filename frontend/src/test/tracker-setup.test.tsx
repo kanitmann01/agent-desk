@@ -89,7 +89,7 @@ describe('tracker setup sheet', () => {
     expect(await screen.findByRole('columnheader', { name: 'Booked' })).toBeInTheDocument();
     expect(await screen.findByText(/Suggested on this machine/)).toBeInTheDocument();
     expect(screen.getByText(/Booked looks like the amount/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    await user.click(screen.getByRole('button', { name: /Booked by Region, summed/ }));
     const name = screen.getByLabelText('Instance name');
     await user.clear(name);
     await user.type(name, 'Q4 bookings');
@@ -149,7 +149,7 @@ describe('tracker setup sheet', () => {
     await user.click(screen.getByRole('button', { name: 'Set up' }));
     await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
     expect(await screen.findByRole('columnheader', { name: 'Booked' })).toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: 'Accept' }));
+    await user.click(await screen.findByRole('button', { name: /Booked by Region, summed/ }));
     const name = screen.getByLabelText('Instance name');
     await user.clear(name);
     await user.type(name, 'Q4 bookings');
@@ -361,10 +361,14 @@ describe('tracker setup sheet', () => {
     await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
     expect(await screen.findByRole('columnheader', { name: 'Booked' })).toBeInTheDocument();
 
-    // The sheet degrades visibly: the error slot fills, busy clears, and
-    // the sheet stays operable instead of wedging on a disabled screen.
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The dashboard could not reach its own server; nothing was suggested.');
+    // The sheet degrades visibly: the error slot names the failure, the
+    // failure card beneath it offers the retry, busy clears, and the
+    // sheet stays operable instead of wedging on a disabled screen.
+    expect(await screen.findByText(
+      'The dashboard could not reach its own server; nothing was suggested.',
+    )).toBeInTheDocument();
+    expect(screen.getByText('The suggestion did not run. Pick the columns yourself, or try it again.'))
+      .toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Close dialog' })).toBeEnabled();
   });
 
@@ -438,7 +442,250 @@ describe('tracker setup sheet', () => {
     await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
     expect(await screen.findByRole('status')).toHaveTextContent('Choosing the columns');
     release(undefined);
-    expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Booked by Region, summed/ })).toBeInTheDocument();
     expect(screen.queryByText('Choosing the columns')).not.toBeInTheDocument();
+  });
+
+  it('renders the choosing line above the grid while the suggestion runs', async () => {
+    const user = userEvent.setup();
+    let release: (value: unknown) => void = () => {};
+    const pending = new Promise((resolve) => { release = resolve; });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/widgets/settings')) return jsonResponse({});
+      if (target.endsWith('/pick')) return jsonResponse({ preview: openPreview });
+      if (target.endsWith('/suggest')) {
+        await pending;
+        return jsonResponse({ available: true, proposals: [] });
+      }
+      return jsonResponse({}, 404);
+    }));
+    render(<TrackerCard card={setupCard} onRefetch={async () => {}} onExpired={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
+
+    // The working line leads the choose step: it is mounted before the
+    // grid in document order, so a manager scanning headers sees it.
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('Choosing the columns');
+    const grid = screen.getByRole('columnheader', { name: 'Booked' });
+    expect(status.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    release(undefined);
+    await waitFor(() => expect(screen.queryByText('Choosing the columns')).not.toBeInTheDocument());
+  });
+
+  it('an open answer without a preview fails honestly, and the retry still works', async () => {
+    const user = userEvent.setup();
+    let broken = true;
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/widgets/settings')) return jsonResponse({});
+      if (target.endsWith('/pick')) {
+        // A 200 whose body is not the preview envelope: an older server
+        // behind a newer bundle, or a proxy rewrite.
+        if (broken) return jsonResponse({ note: 'not the preview envelope' });
+        return jsonResponse({ preview: openPreview });
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<TrackerCard card={setupCard} onRefetch={async () => {}} onExpired={() => {}} />);
+
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
+
+    // The malformed answer is an honest failure, not a wedge: the sentence
+    // shows, the sheet stays mounted on the Open step, and the retry lives.
+    expect(await screen.findByText(
+      'The file opened, but its preview did not arrive intact. Try opening it again.',
+    )).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    const retry = screen.getByRole('button', { name: 'Open a workbook' });
+    expect(retry).toBeEnabled();
+
+    broken = false;
+    await user.click(retry);
+    expect(await screen.findByRole('columnheader', { name: 'Booked' })).toBeInTheDocument();
+  });
+
+  it('a refused confirm can go back to the columns with the selection intact', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/widgets/settings')) return jsonResponse({});
+      if (target.endsWith('/pick')) return jsonResponse({ preview: openPreview });
+      if (target.endsWith('/suggest')) return jsonResponse({ available: true, proposals: [] });
+      if (target.endsWith('/confirm')) {
+        return jsonResponse({
+          error: 'config:not-granted',
+          message: 'That selection names rows the file does not have. Open the file again.',
+        }, 400);
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<TrackerCard card={setupCard} onRefetch={async () => {}} onExpired={() => {}} />);
+
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
+    expect(await screen.findByRole('columnheader', { name: 'Booked' })).toBeInTheDocument();
+
+    // A deliberate choice: one row only, Booked as the value, Region as the label.
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    await user.click(screen.getByLabelText('Track row 1'));
+    await user.click(screen.getByRole('button', { name: 'Booked' }));
+    await user.click(screen.getByRole('radio', { name: 'Row label' }));
+    await user.click(screen.getByRole('button', { name: 'Region' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('That selection names rows the file does not have.');
+
+    // The refusal is not a dead end: back keeps the preview, the columns
+    // and the rows exactly as they were.
+    await user.click(screen.getByRole('button', { name: 'Back to the columns' }));
+    expect(await screen.findByRole('columnheader', { name: 'Booked' })).toBeInTheDocument();
+    expect(screen.getByText('VALUE').parentElement).toHaveTextContent('Booked');
+    expect(screen.getByText('LABEL').parentElement).toHaveTextContent('Region');
+    expect(screen.getByLabelText('Track row 1')).toBeChecked();
+    expect(screen.getByLabelText('Track row 2')).not.toBeChecked();
+
+    // And the walk still moves forward from the restored choice.
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByLabelText('Instance name')).toBeInTheDocument();
+  });
+
+  it('two proposed readings render as buttons with reasons, and picking one adopts and advances', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/widgets/settings')) return jsonResponse({});
+      if (target.endsWith('/pick')) return jsonResponse({ preview: openPreview });
+      if (target.endsWith('/suggest')) {
+        return jsonResponse({
+          disclosure: 'This sends the column names and up to 5 rows to your AI. The file path stays on this machine.',
+          proposals: [
+            {
+              labelColumn: 'Region', valueColumn: 'Booked', aggregate: 'sum',
+              reason: 'Booked looks like the amount; Region groups rows.', source: 'model',
+            },
+            {
+              labelColumn: 'Region', valueColumn: 'Booked', aggregate: 'max',
+              reason: 'The largest single booking is the number a manager asks about.', source: 'model',
+            },
+          ],
+        });
+      }
+      if (target.endsWith('/confirm')) return jsonResponse({ step: 'done' });
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const onDone = vi.fn(async () => {});
+    render(<TrackerCard card={setupCard} onRefetch={onDone} onExpired={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
+    expect(await screen.findByRole('columnheader', { name: 'Booked' })).toBeInTheDocument();
+
+    // Each reading is one button labelled with its pairing, its reason as
+    // the sub-line, and the disclosure sentence above them.
+    expect(await screen.findByRole('button', { name: /Booked by Region, summed/ }))
+      .toHaveTextContent('Booked looks like the amount');
+    expect(screen.getByRole('button', { name: /Booked by Region, the highest/ }))
+      .toHaveTextContent('The largest single booking');
+    expect(screen.getByText(/This sends the column names and up to 5 rows/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Booked by Region, the highest/ }));
+    expect(screen.getByLabelText('Instance name')).toBeInTheDocument();
+    // The reading's pairing names the summary; the rows are still the
+    // user's to pick, and the naming step says every row for now.
+    expect(screen.getByText(/Booked by Region · every row/)).toBeInTheDocument();
+    const name = screen.getByLabelText('Instance name');
+    await user.clear(name);
+    await user.type(name, 'Q4 bookings');
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+  });
+
+  it('declining the proposals stays on the choose step with the grid and Continue', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/widgets/settings')) return jsonResponse({});
+      if (target.endsWith('/pick')) return jsonResponse({ preview: openPreview });
+      if (target.endsWith('/suggest')) {
+        return jsonResponse({
+          available: true,
+          proposals: [
+            { labelColumn: 'Region', valueColumn: 'Booked', aggregate: 'sum', reason: 'Booked looks like the amount.', source: 'model' },
+            { labelColumn: 'Region', valueColumn: 'Booked', aggregate: 'latest', reason: 'The most recent reading of Booked.', source: 'model' },
+          ],
+        });
+      }
+      if (target.endsWith('/confirm')) return jsonResponse({ step: 'done' });
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const onDone = vi.fn(async () => {});
+    render(<TrackerCard card={setupCard} onRefetch={onDone} onExpired={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
+    expect(await screen.findByRole('columnheader', { name: 'Booked' })).toBeInTheDocument();
+
+    // Decline puts the proposals away without jumping.
+    await user.click(await screen.findByRole('button', { name: "I'll choose the columns" }));
+    expect(screen.queryByRole('button', { name: /Booked by Region, summed/ })).not.toBeInTheDocument();
+
+    // The user assigns the columns themselves on the very same grid, and
+    // the choose step's own Continue moves the walk when they are ready.
+    await user.click(screen.getByRole('button', { name: 'Booked' }));
+    await user.click(screen.getByRole('radio', { name: 'Row label' }));
+    await user.click(screen.getByRole('button', { name: 'Region' }));
+    expect(screen.getByRole('columnheader', { name: 'Booked' })).toBeInTheDocument();
+    expect(screen.getByText('VALUE').parentElement).toHaveTextContent('Booked');
+    expect(screen.getByText('LABEL').parentElement).toHaveTextContent('Region');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByLabelText('Instance name')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Instance name'), 'Q4 bookings');
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+  });
+
+  it('a failed suggestion shows its failure and the retry recovers', async () => {
+    const user = userEvent.setup();
+    let broken = true;
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/widgets/settings')) return jsonResponse({});
+      if (target.endsWith('/pick')) return jsonResponse({ preview: openPreview });
+      if (target.endsWith('/suggest')) {
+        if (broken) {
+          return jsonResponse({ error: 'config:suggest-failed', message: 'The endpoint failed: the model never answered.' }, 500);
+        }
+        return jsonResponse({
+          available: true,
+          proposals: [
+            { labelColumn: 'Region', valueColumn: 'Booked', aggregate: 'sum', reason: 'Booked looks like the amount.', source: 'model' },
+          ],
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<TrackerCard card={setupCard} onRefetch={async () => {}} onExpired={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
+    expect(await screen.findByRole('columnheader', { name: 'Booked' })).toBeInTheDocument();
+
+    // A 500 on the suggestion is not swallowed: its sentence lands in the
+    // error slot and the failure card offers the way forward.
+    expect(await screen.findByText('The endpoint failed: the model never answered.')).toBeInTheDocument();
+    expect(screen.getByText('The suggestion did not run. Pick the columns yourself, or try it again.')).toBeInTheDocument();
+
+    broken = false;
+    await user.click(screen.getByRole('button', { name: 'Try the suggestion again' }));
+    expect(await screen.findByRole('button', { name: /Booked by Region, summed/ })).toBeInTheDocument();
+    expect(screen.queryByText('The suggestion did not run. Pick the columns yourself, or try it again.'))
+      .not.toBeInTheDocument();
   });
 });

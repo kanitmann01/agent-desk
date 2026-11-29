@@ -231,8 +231,17 @@ export default function InstanceWalk({
     setBusy(false);
     setAction(null);
     if (answer.ok) {
-      setPreview(answer.preview);
-      setPicked(answer.preview.rows.map((_row, index) => index));
+      // A 200 that is not the preview envelope (an older server behind a
+      // newer bundle, a proxy or auth rewrite) must not crash the walk
+      // reading rows that are not there: it fails honestly, and the Open
+      // step, with its retry, stays up.
+      const grid = answer.preview;
+      if (!grid || !Array.isArray(grid.headers) || !Array.isArray(grid.rows)) {
+        setError('The file opened, but its preview did not arrive intact. Try opening it again.');
+        return;
+      }
+      setPreview(grid);
+      setPicked(grid.rows.map((_row, index) => index));
       setValueColumn('');
       setLabelColumn('');
       // The chosen path and file were consumed by this open; a later
@@ -519,6 +528,18 @@ export default function InstanceWalk({
             ) : null,
             save: () => void runConfirm(),
           })}
+          {/* A refused confirm (stale rows, bad tracking) is not a dead
+            * end: the whole selection lives in the walk, so back returns
+            * to the choose step with the preview, columns and picks
+            * intact (spec 014: every failure has a way forward). */}
+          <Button
+            tone="secondary"
+            className="setup-back"
+            onClick={() => setPhase('choose')}
+            disabled={busy}
+          >
+            Back to the columns
+          </Button>
         </section>
       ) : null}
     </ModalSheet>
