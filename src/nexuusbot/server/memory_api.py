@@ -234,6 +234,15 @@ class MemoryApiMixin:
             return None
         return memory
 
+    def _memory_edit_counts(self) -> dict[str, int]:
+        """How many times each fact has been edited, read from the
+        activity rows (ticket H2, #440). The row's count and the log are
+        one record, so they can never disagree."""
+        activity = getattr(self.server, "activity_log", None)
+        if activity is None:
+            return {}
+        return activity.tally(("memory.edit",))
+
     def _send_memory_page(
         self,
         recall: list | None = None,
@@ -278,6 +287,7 @@ class MemoryApiMixin:
                 notice_kind=notice_kind,
                 add_error=add_error,
                 add_value=add_value,
+                edit_counts=self._memory_edit_counts(),
             )
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
@@ -482,6 +492,7 @@ class MemoryApiMixin:
         except UnknownFact as exc:
             self._send_json(404, {"error": str(exc)})
             return
+        self._log_activity("memory.edit", f"fact {fact_id}")
         self._after_memory_change()
         # Ticket #92: an edit that landed on another fact's text merged
         # into it; a form post renders the page with the plain notice,
@@ -513,6 +524,7 @@ class MemoryApiMixin:
             self._send_json(404, {"error": str(exc)})
             return
         memory_loop.apply_removal(memory, plan, keep_source_ids=self._pending_source_ids())
+        self._log_activity("memory.delete", f"fact {fact_id}")
         self._audit("memory.remove", target=f"fact {fact_id}", detail="1 fact")
         self._schedule_observation_pass()
         self._after_memory_change()
