@@ -152,18 +152,44 @@ def step_workbook(page, desk, data_dir: Path):
         target = real / "pipeline.xlsx"
         import shutil
         shutil.copy(sample, target)
-        status, _headers, _body = desk.post_json(
-            "/sources/excel-watch", {"path": str(target)})
-        assert status == 200, f"registering the workbook answered {status}"
         page.goto(desk.base + "/", wait_until="domcontentloaded")
-        page.wait_for_selector(".app", timeout=30000)
+        page.wait_for_selector("#get-started", timeout=30000)
+        connect_name = re.compile(r"^(Open|Connect a workbook|Open a workbook)$", re.I)
+        buttons = page.get_by_role("button", name=connect_name).count()
+        strip_buttons = page.locator("#get-started").get_by_role("button", name=connect_name).count()
+        assertions.append(f"workbook connect buttons: {buttons}, in strip: {strip_buttons}")
+        assert buttons == 1, f"expected one workbook connect button, found {buttons}"
+        assert strip_buttons == 1, "the workbook connect button is not in the setup strip"
+        # A headless browser cannot choose a native file. Refuse the picker
+        # once so the strip's own typed-path fallback is the path under test.
+        page.route(
+            "**/sources/excel-watch/pick",
+            lambda route: route.fulfill(
+                status=200, content_type="application/json", body=json.dumps({"path": None})),
+        )
+        strip = page.locator("#get-started")
+        strip.get_by_role("button", name="Open", exact=True).click()
+        path_input = strip.get_by_label("Workbook path")
+        path_input.fill(str(target))
+        with page.expect_response(
+            lambda response: response.url.endswith("/sources/excel-watch")
+            and response.request.method == "POST",
+        ) as registered:
+            strip.get_by_role("button", name="Connect", exact=True).click()
+        assert registered.value.status == 200, f"registering the workbook answered {registered.value.status}"
+        assert registered.value.json()["path"] == str(target)
+        page.wait_for_function(
+            "() => Array.from(document.querySelectorAll('#get-started .gs-step'))"
+            ".some(row => row.textContent.includes('Open your sales workbook')"
+            " && row.classList.contains('is-done'))",
+            timeout=60000,
+        )
+        page.unroute("**/sources/excel-watch/pick")
         body = _text(page)
-        assertions.append(f"workbook words: {[w for w in ('Watching', 'First snapshot', 'Rows in the workbook') if w in body]}")
-        assert "Pipeline" in body or "Sales" in body or "Workbook" in body
-        assert any(word in body for word in ("Watching", "First snapshot", "Rows in the workbook"))
-        buttons = page.get_by_role(
-            "button", name=re.compile(r"Connect a workbook|Open a workbook", re.I)).count()
-        assertions.append(f"workbook connect buttons: {buttons}")
+        assertions.append("the setup strip connected the workbook and the pipeline took its first snapshot")
+        assert "First snapshot taken" in body
+        assert "pipeline.xlsx" in body
+        assert page.get_by_role("button", name=connect_name).count() == 0
     _step(page, "04-connect-workbook", run)
 
 
@@ -199,10 +225,7 @@ def step_delta(page, desk, data_dir: Path):
         book.save(target)
         page.goto(desk.base + "/", wait_until="domcontentloaded")
         page.wait_for_selector(".app", timeout=30000)
-        status, _headers, _body = desk.post_json("/sources/excel-watch/retest", {})
-        assert status == 200, f"re-test answered {status}"
-        page.reload(wait_until="domcontentloaded")
-        page.wait_for_selector(".app", timeout=30000)
+        page.get_by_role("button", name="Retest", exact=True).click()
         page.wait_for_function(
             "() => { const t = document.body.innerText;"
             " return t.includes('Rows changed') || t.includes('Walk renewal')"
@@ -210,7 +233,7 @@ def step_delta(page, desk, data_dir: Path):
             timeout=90000)
         body = _text(page)
         assertions.append("seeded a one-day-old baseline for the 24-hour diff")
-        assertions.append("the dashboard shows the appended row after the retest")
+        assertions.append("the Brief Retest control shows the appended row")
         assert ("Rows changed" in body or "Walk renewal" in body
                 or "new rows" in body or "1 new" in body)
     _step(page, "05-delta", run)
@@ -253,8 +276,12 @@ def step_research(page, desk):
 def step_dismiss(page, desk, data_dir: Path, keychain: Path):
     """8. Dismiss a card, restart, and see the trace and the learned state."""
     def run(assertions: list[str]) -> None:
+        page.goto(desk.base + "/settings/activity", wait_until="domcontentloaded")
+        page.wait_for_selector(".app", timeout=30000)
+        _shot(page, "08-dismiss-and-learn", "activity-before")
         page.goto(desk.base + "/inbox", wait_until="domcontentloaded")
         page.wait_for_selector("button[data-dismiss]", timeout=30000)
+        _shot(page, "08-dismiss-and-learn", "inbox-before")
         button = page.locator("button[data-dismiss]").first
         card_id = button.get_attribute("data-dismiss")
         assert card_id
@@ -262,6 +289,7 @@ def step_dismiss(page, desk, data_dir: Path, keychain: Path):
         page.wait_for_function(
             "id => !document.querySelector(`button[data-dismiss='${id}']`)",
             arg=card_id, timeout=30000)
+        _shot(page, "08-dismiss-and-learn", "inbox-after")
         assertions.append(f"dismissed card {card_id}")
         desk.close()
         restarted = readiness.Desk(data_dir, keychain, readiness._free_udp_port())
@@ -272,13 +300,16 @@ def step_dismiss(page, desk, data_dir: Path, keychain: Path):
             page.goto(restarted.base + "/inbox", wait_until="domcontentloaded")
             page.wait_for_selector("article.widget", timeout=30000)
             assert page.locator(f"button[data-dismiss='{card_id}']").count() == 0
+            _shot(page, "08-dismiss-and-learn", "inbox-after-restart")
             page.goto(restarted.base + "/settings/activity", wait_until="domcontentloaded")
             page.wait_for_selector(".app", timeout=30000)
+            _shot(page, "08-dismiss-and-learn", "activity-after")
             activity = _text(page).lower()
             assertions.append(f"activity mentions dismiss: {'dismiss' in activity}")
             assert "dismiss" in activity
             page.goto(restarted.base + "/", wait_until="domcontentloaded")
             page.wait_for_selector(".app", timeout=30000)
+            _shot(page, "08-dismiss-and-learn", "learned-line")
             body = _text(page).lower()
             assertions.append(f"dashboard mentions learned: {'learned' in body}")
             assert "learned" in body
