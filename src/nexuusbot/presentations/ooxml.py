@@ -293,10 +293,16 @@ def build_shell_from_table(table: tuple, template: dict, *, variant: str = "dark
         subtitle = row.get("subtitle")
         if subtitle:
             # subTitle: the schema's spelling; one wrong letter and
-            # PowerPoint refuses the whole package as corrupt.
-            shapes += _title_shape(subtitle.get("text", ""), ink,
-                                   (subtitle["x"], subtitle["y"], subtitle["w"], subtitle["h"]),
-                                   subtitle["pt"], '<p:ph type="subTitle"/>', body_face)
+            # PowerPoint refuses the whole package as corrupt. The
+            # subtitle has its own id and name, as the writer's subtitle
+            # box does; _title_shape would reuse the title's id 2.
+            sx, sy, sw, sh = (subtitle["x"], subtitle["y"],
+                              subtitle["w"], subtitle["h"])
+            shapes += _shape(
+                4, "Subtitle", emu(sx), emu(sy), emu(sw), emu(sh),
+                _paragraph(_run(subtitle.get("text", ""), subtitle["pt"], ink, body_face)),
+                placeholder='<p:ph type="subTitle"/>',
+            )
         rule = row.get("rule")
         if rule:
             shapes += _fill_shape(shape_id, "Rule", emu(rule["x"]), emu(rule["y"]),

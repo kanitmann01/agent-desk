@@ -14,6 +14,7 @@ import json
 import re
 import struct
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,7 +66,7 @@ WORKING_PART_SHA256 = {
         "ppt/slideLayouts/_rels/slideLayout7.xml.rels": "661facc4260c5e3dced3f8f470814019803454684902d6fc7a1f33b90c28be3d",
         "ppt/slideLayouts/_rels/slideLayout8.xml.rels": "661facc4260c5e3dced3f8f470814019803454684902d6fc7a1f33b90c28be3d",
         "ppt/slideLayouts/_rels/slideLayout9.xml.rels": "661facc4260c5e3dced3f8f470814019803454684902d6fc7a1f33b90c28be3d",
-        "ppt/slideLayouts/slideLayout1.xml": "2e6f08f4bc274670e83c6985d5a22f2300421ed52ad4095e7db474f1621132b5",
+        "ppt/slideLayouts/slideLayout1.xml": "d39ef8fced253553dbc4e44a7fda2a3deb92be52be09e45dfed7d4b175fa7591",
         "ppt/slideLayouts/slideLayout10.xml": "369db84cbf4ddd980442fa61aeeb8d94ff20d5a2a2ca2386e3b5ab4ad71dd26d",
         "ppt/slideLayouts/slideLayout11.xml": "27176cf97441c48d4ef5531a2ce7fc954500da83e2cc7ec1287b95d0f528d2ce",
         "ppt/slideLayouts/slideLayout12.xml": "006c194d5f63d17cde4302478a1dc38fd6243a67bc4cf55e56ad5fbb205e8d24",
@@ -106,7 +107,7 @@ WORKING_PART_SHA256 = {
         "ppt/slideLayouts/_rels/slideLayout7.xml.rels": "661facc4260c5e3dced3f8f470814019803454684902d6fc7a1f33b90c28be3d",
         "ppt/slideLayouts/_rels/slideLayout8.xml.rels": "661facc4260c5e3dced3f8f470814019803454684902d6fc7a1f33b90c28be3d",
         "ppt/slideLayouts/_rels/slideLayout9.xml.rels": "661facc4260c5e3dced3f8f470814019803454684902d6fc7a1f33b90c28be3d",
-        "ppt/slideLayouts/slideLayout1.xml": "03e007529da671d84bf277fe7f6e5b1294d3bb9c1835d81f10acafc581934aca",
+        "ppt/slideLayouts/slideLayout1.xml": "b4d38eaebc3f4149bc03fd7b0191beff147b531c296c5600ce9b95e23942db64",
         "ppt/slideLayouts/slideLayout10.xml": "d050f259b99737f07f3565d8ca0ef6a8a70e39f12c9341af7d59ecf625f3194e",
         "ppt/slideLayouts/slideLayout11.xml": "6f3fa0d09ca518b68f8aa8ff8708b7ef61b2e7619f21f98510355a93633a3ec8",
         "ppt/slideLayouts/slideLayout12.xml": "595d78569401103c4739201e5317b18473130bd2e7adbd67a4326661cc5699b6",
@@ -224,6 +225,8 @@ def test_no_working_type_is_below_its_floor():
         agenda = parts["ppt/slideLayouts/slideLayout2.xml"].decode("utf-8")
         assert 'sz="2800"' in agenda  # heading
         assert 'sz="1600"' in agenda  # the body placeholder's prose floor
+        bullets = parts["ppt/slideLayouts/slideLayout4.xml"].decode("utf-8")
+        assert 'sz="1600"' in bullets  # bullets inherit the same prose floor
 
 
 def test_the_cover_subtitle_uses_the_schema_spelling():
@@ -238,7 +241,24 @@ def test_the_cover_subtitle_uses_the_schema_spelling():
         parts = read_parts(build_working_shell(variant=variant))
         cover = parts["ppt/slideLayouts/slideLayout1.xml"].decode("utf-8")
         assert '<p:ph type="subTitle"/>' in cover, variant
+        assert '<p:cNvPr id="4" name="Subtitle"/>' in cover, variant
         assert 'type="subtitle"' not in cover, variant
+
+
+def test_every_working_part_has_unique_shape_ids():
+    """Every cNvPr id is unique inside its XML part.
+
+    The cover used to give both its title and subtitle id 2, which the
+    package checks and LibreOffice tolerated but the OOXML shape tree
+    does not. This assertion fails on that cover and protects every
+    layout, master and slide part in both variants.
+    """
+    for variant in ("dark", "light"):
+        for name, data in read_parts(build_working_shell(variant=variant)).items():
+            if not name.endswith(".xml"):
+                continue
+            ids = re.findall(rb'<p:cNvPr\b[^>]*\bid="(\d+)"', data)
+            assert len(ids) == len(set(ids)), (variant, name, ids)
 
 
 def test_the_working_shell_uses_palette_colours_only():
@@ -301,6 +321,13 @@ def test_the_kicker_is_a_label_above_every_content_title():
             if layout in CONTENT_LAYOUTS:
                 assert len(kickers) == 1, (variant, layout)
                 block = re.search(r"<p:sp><p:nvSpPr><p:cNvPr id=\"\d+\" name=\"Kicker\"/>.*?</p:sp>", xml, re.DOTALL).group(0)
+                kicker = next(row["kicker"] for row in WORKING_LAYOUT_TABLE
+                              if row["layout"] == layout)
+                offset = re.search(r'<a:off x="(\d+)" y="(\d+)"/>', block)
+                assert offset, (variant, layout)
+                assert (int(offset.group(1)) / 914400, int(offset.group(2)) / 914400) == (
+                    kicker["x"], kicker["y"]), (variant, layout)
+                assert f'sz="{kicker["pt"] * 100}"' in block, (variant, layout)
                 assert "<p:ph" not in block, layout  # art, not a placeholder
                 assert WORKING_TEMPLATE["kicker_text"] in block, layout
                 assert f'<a:srgbClr val="{WORKING_PALETTE[variant]["muted"]}"/>' in block, layout
@@ -324,7 +351,10 @@ def test_the_matrix_layout_names_both_axes():
         xml = parts[f"ppt/slideLayouts/slideLayout{index}.xml"].decode("utf-8")
         assert '<a:bodyPr vert="vert270"/>' in xml  # IMPACT reads bottom to top
         for axis in axes:
-            block = re.search(rf'<p:cNvPr id="\d+" name="Axis [^"]*"/>.*?</p:sp>', xml, re.DOTALL).group(0)
+            block = re.search(
+                rf'<p:cNvPr id="\d+" name="Axis {re.escape(axis["text"])}"/>.*?</p:sp>',
+                xml, re.DOTALL).group(0)
+            assert f'<a:t>{axis["text"]}</a:t>' in block, (variant, axis["text"])
             assert f'<a:srgbClr val="{WORKING_PALETTE[variant]["muted"]}"/>' in block
         crosses = re.findall(r'name="Matrix cross [a-z]+"', xml)
         assert len(crosses) == 2, variant
@@ -383,7 +413,8 @@ def _working_outline() -> dict:
             {"role": "section", "title": "The findings"},
             {"role": "bullets", "title": "What the data says",
              "bullets": ["Volume is up a fifth", "Churn holds under two percent",
-                         "Support waits shorten", "Costs track the plan"]},
+                         "Support waits shorten", "Costs track the plan",
+                         "Hiring lands on plan"]},
             {"role": "columns", "title": "Three streams side by side",
              "columns": [
                  {"heading": "Demand", "bullets": ["Volume up", "Mix shifts", "Seasonality flat", "Pipeline fills"]},
@@ -519,6 +550,9 @@ def test_a_working_deck_round_trips_through_the_tools(tmp_path):
     # every item of every capped role is in the deck
     joined = "\n".join("\n".join(row["texts"]) for row in texts)
     for item in outline["slides"][1]["bullets"]:  # agenda at its cap of 8
+        assert item in joined
+    assert len(outline["slides"][3]["bullets"]) == 5  # bullets at its cap
+    for item in outline["slides"][3]["bullets"]:
         assert item in joined
     for cell in outline["slides"][6]["table"]["rows"][5]:  # the table's last row
         assert cell in joined
@@ -663,8 +697,24 @@ def test_a_written_working_pillars_slide_separates_its_columns_with_rules():
     assert "Feed the pipeline" in xml and "Share the on-call" in xml
 
 
-def test_a_written_working_slide_never_drops_below_a_type_floor():
-    """Exhibit runs write explicit sizes; every size in the deck is at a floor."""
+def _emitted_run_size(xml: str, text: str) -> int:
+    """The explicit point size on the run that emits this exact text."""
+    ns = {"a": "http://schemas.openxmlformats.org/drawingml/2006/main"}
+    for run in ET.fromstring(xml).findall(".//a:r", ns):
+        node = run.find("a:t", ns)
+        props = run.find("a:rPr", ns)
+        if node is not None and node.text == text and props is not None:
+            return int(props.attrib["sz"])
+    raise AssertionError(text)
+
+
+def test_written_working_exhibit_prose_stays_at_16_pt():
+    """Column points, pillar lines and step text each emit 16 pt runs.
+
+    Agenda and bullets inherit 16 pt from their layout body placeholders
+    (asserted on those layouts above); these exhibit drawers write their
+    sizes explicitly, so each point, line and step is checked directly.
+    """
     recipe = _working_recipe("dark")
     outline = _working_outline()
     blob = write_deck(build_working_shell(variant="dark"), recipe, outline)
@@ -674,9 +724,17 @@ def test_a_written_working_slide_never_drops_below_a_type_floor():
         sizes.extend(int(size) for size in re.findall(rb'\bsz="(\d+)"', data))
     assert sizes, "the specimen writes explicit sizes"
     assert min(sizes) >= 1200  # nothing below the 12 pt floor
-    # prose paragraphs carry 16 pt: the columns points and pillar lines
-    slide = parts["ppt/slides/slide5.xml"].decode("utf-8")
-    assert 'sz="1600"' in slide
+    columns = parts["ppt/slides/slide5.xml"].decode("utf-8")
+    for column in outline["slides"][4]["columns"]:
+        for point in column["bullets"]:
+            assert _emitted_run_size(columns, point) == 1600, point
+    steps = parts["ppt/slides/slide12.xml"].decode("utf-8")
+    for step in outline["slides"][11]["steps"]:
+        assert _emitted_run_size(steps, step) == 1600, step
+    pillars = parts["ppt/slides/slide13.xml"].decode("utf-8")
+    for pillar in outline["slides"][12]["pillars"]:
+        for line in pillar["bullets"]:
+            assert _emitted_run_size(pillars, line) == 1600, line
 
 
 def test_the_working_thumbnails_are_pinned_320_by_180_renders():

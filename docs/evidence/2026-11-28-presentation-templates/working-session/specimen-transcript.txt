@@ -1,7 +1,7 @@
 {
   "variant": "dark",
   "deck": "D:\\20-projects\\Personal Agents\\.worktrees\\031-4-working\\docs\\evidence\\2026-11-28-presentation-templates\\working-session\\specimen\\dark\\deck.pptx",
-  "bytes": 38136,
+  "bytes": 38159,
   "inspect_ok": true,
   "problems": [],
   "slide_count": 14,
@@ -29,7 +29,8 @@
       "Volume is up a fifth",
       "Churn holds under two percent",
       "Support waits shorten",
-      "Costs track the plan"
+      "Costs track the plan",
+      "Hiring lands on plan"
     ],
     [
       "Three streams side by side",
@@ -250,7 +251,7 @@
 {
   "variant": "light",
   "deck": "D:\\20-projects\\Personal Agents\\.worktrees\\031-4-working\\docs\\evidence\\2026-11-28-presentation-templates\\working-session\\specimen\\light\\deck.pptx",
-  "bytes": 38110,
+  "bytes": 38132,
   "inspect_ok": true,
   "problems": [],
   "slide_count": 14,
@@ -278,7 +279,8 @@
       "Volume is up a fifth",
       "Churn holds under two percent",
       "Support waits shorten",
-      "Costs track the plan"
+      "Costs track the plan",
+      "Hiring lands on plan"
     ],
     [
       "Three streams side by side",

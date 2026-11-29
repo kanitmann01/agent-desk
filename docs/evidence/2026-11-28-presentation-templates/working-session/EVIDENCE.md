@@ -116,19 +116,20 @@ Checks per image: the outer half-inch ring holds background only
 instrument measures the slide's own 2000-pixel frame and says so); the
 kicker is present, muted, and its glyphs sit under the title's floor
 (label, not a second title); the title's glyphs reach its point's floor;
-the thin rule is where the header band ends; and per role, every item
-visible and in place: 8 agenda lines, 3 column headings with rules
-between, the comparison's and table's accent header band with readable
-header text and five/six text rows below it (counted so drawn grid lines
-are not mistaken for rows), 4 figures with labels and muted changes, 8
-bars on a muted baseline with captions and categories, the timeline's
-line, 6 markers, 6 dates and 6 milestones, the matrix's two arms and 6
-placed items (counted as connected blobs, since two specimen items
-share an x range) with IMPACT and EFFORT named, the steps' line, 6
-markers, 6 muted numbers in ascending left-to-right order and 6 texts,
-4 pillar headings with 3 thin rules between, and the closing at 32 pt
-with the slide quiet below. Contrast is exact palette arithmetic (the
-lines at the top of the verdicts file).
+the thin rule is where the header band ends; and per role, every expected
+item region carries text: 8 agenda lines and 5 bullet lines; all 3 column
+headings and all 12 point lines (4 per column); every comparison header
+cell (4) and data cell (20); every table header cell (5) and data cell
+(30); 4 figures with labels and muted changes; 8 bars on a muted baseline
+with captions and categories; the timeline's line, 6 markers, 6 dates and
+6 milestones; the matrix's two arms and 6 placed items (counted as
+connected blobs, since two specimen items share an x range) with IMPACT
+and EFFORT named; the steps' line, 6 markers, 6 muted numbers in ascending
+left-to-right order and 6 texts; all 4 pillar headings and all 12 lines
+(3 per pillar) with 3 thin rules between; and the closing at 32 pt with
+the slide quiet below. These are pixel-presence and count checks in each
+expected item region, not OCR of the wording. Contrast is exact palette
+arithmetic (the lines at the top of the verdicts file).
 
 Honest note, as in the parent pack: the reviewing agent in this session
 has no image input, so no literal eyeball pass happened. The verdicts
@@ -214,4 +215,34 @@ is the sanctioned way to move the pin.
 
 Recorded in the PR body: `python tools/docstring_gate.py` (exit 0),
 `python tools/naming_guard.py` (pass), `python tools/brand_leak.py`
-(pass), and `python tools/ci_local.py` (7/7 gates passed, CI PASS).
+(pass), and `python tools/ci_local.py` (7/7 with `TZ=PST8PDT` pinned;
+default-TZ status is tracked by #432).
+
+## 10. Independent review round (PR #433)
+
+- **P2-1, shell validity.** The new per-part unique-ID assertion failed
+  on the current cover with
+  `AssertionError: ('dark', 'ppt/slideLayouts/slideLayout1.xml', [b'1', b'2', b'2'])`.
+  The subtitle now has `id="4"` and `name="Subtitle"`, matching the
+  writer's subtitle naming convention, and `WORKING_PART_SHA256` was
+  regenerated. The schema-spelling test also asserts that exact id and
+  name.
+- **P2-2, evidence claims.** The old four-bullet specimen failed the
+  tightened instrument on all four Bullets images with
+  `five bullet lines visible: FAIL`. The fixture now carries the fifth
+  bullet, and the specimen was rendered again through both renderers.
+  The verdict summary subtracts the two contrast lines, so it reports
+  56. For the roles the review named, the instrument now checks each
+  expected item region rather than any ink: four point lines in each of
+  three columns, three lines in each of four pillars, and every header
+  and data cell in the comparison and table. The evidence scopes these
+  as pixel-presence and count checks, not OCR of the wording.
+- **P2-3, assertions that could not fail.** The kicker test now asserts
+  the kicker's own emitted `sz` and `a:off`. The matrix test finds each
+  axis by its exact name and asserts that name in the emitted XML. The
+  prose test parses each run and asserts 16 pt on every column point,
+  pillar line and step text; agenda and bullets are covered by their
+  layout placeholders' 16 pt declaration.
+- **P3.** The vision pass remains open and recorded. The gate qualifier
+  in section 9 is explicit: 7/7 with `TZ=PST8PDT` pinned, with the
+  default-TZ calendar fixture status tracked by #432.

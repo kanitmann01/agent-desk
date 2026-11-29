@@ -138,6 +138,24 @@ def has_ink(ink, y0, y1):
     return any(ink[y][x] for y in range(y0, y1, 2) for x in range(0, width, 2))
 
 
+def regional_has_ink(match_rows, y0, y1, x0, x1):
+    """Whether a box inside a pixel map carries any ink."""
+    return any(match_rows[y][x] for y in range(y0, y1, 2)
+               for x in range(x0, x1, 2))
+
+
+def regional_y_clusters(match_rows, y0, y1, x0, x1, gap=8):
+    """Text-line groups inside one column or cell of an exhibit."""
+    cropped = [row[x0:x1] for row in match_rows[y0:y1]]
+    return y_clusters(cropped, 0, len(cropped), gap=gap)
+
+
+def regional_colour_hits(rows, colour, y0, y1, x0, x1, tolerance=12):
+    """Pixels near one colour inside a box: header-text holes, for example."""
+    return sum(1 for y in range(y0, y1, 2) for x in range(x0, x1, 2)
+               if _near(rows[y][x], colour, tolerance))
+
+
 def x_clusters(match_rows, y0, y1, gap=25):
     """Horizontal clusters of matching pixels in a band, left to right.
 
@@ -326,30 +344,54 @@ def verdict(role, rows, palette):
     elif role == "Section":
         checks["divider keeps the lower slide quiet"] = not has_ink(ink, inch(4.2), bottom)
     elif role == "Bullets":
-        checks["four bullet lines visible"] = (
-            len(y_clusters(ink, top, bottom)) >= 4)
+        checks["five bullet lines visible"] = (
+            len(y_clusters(ink, top, bottom)) >= 5)
     elif role == "Columns":
-        checks["three column headings"] = (
-            len(x_clusters(ink, top, inch(2.75))) >= 3)
+        count, gap = 3, 0.4
+        slot = (11.93 - gap * (count - 1)) / count
+        column_boxes = [
+            (inch(0.7 + (slot + gap) * index),
+             inch(0.7 + (slot + gap) * index + slot))
+            for index in range(count)
+        ]
+        checks["all three column headings visible"] = all(
+            regional_has_ink(ink, top, inch(2.75), x0, x1)
+            for x0, x1 in column_boxes)
         checks["thin rules between columns"] = (
             len(thin_muted_rules(muted_rows, inch(3.0), inch(5.5))) >= 2)
-        checks["column points visible"] = has_ink(ink, inch(2.8), bottom)
+        checks["all twelve column point lines visible"] = all(
+            len(regional_y_clusters(ink, inch(2.6), inch(5.5), x0, x1)) >= 4
+            for x0, x1 in column_boxes)
     elif role in ("Comparison", "Table"):
         band = accent_band_rows(accent_rows, top, bottom)
         checks["header row drawn as an accent band"] = bool(band)
-        holes = False
         if band:
-            for y in range(band[0] + 4, band[-1] - 3):
-                if sum(1 for x in range(0, len(rows[0]), 5) if _near(rows[y][x], _hex_rgb(palette["background"]))) > 5:
-                    holes = True
-                    break
-        checks["header text readable inside the band"] = holes
-        if band:
-            rows = text_row_bands(ink, band[-1] + 3, bottom)
-            cells = count_groups(rows)
-            wanted = 5 if role == "Comparison" else 6
-            checks[f"{'five criteria' if wanted == 5 else 'six rows'} visible below the header"] = (
-                cells >= wanted)
+            wanted_rows = 5 if role == "Comparison" else 6
+            wanted_cols = 4 if role == "Comparison" else 5
+            header_top, header_bottom = band[0], band[-1] + 1
+            header_h = header_bottom - header_top
+            data_top = header_bottom + 3
+            data_h = (bottom - data_top) / wanted_rows
+            grid_left, grid_right = inch(0.7), inch(12.63)
+            cell_w = (grid_right - grid_left) / wanted_cols
+            header_cells = [
+                (grid_left + index * cell_w, grid_left + (index + 1) * cell_w)
+                for index in range(wanted_cols)
+            ]
+            background = _hex_rgb(palette["background"])
+            checks[f"all {wanted_cols} header cells carry text"] = all(
+                regional_colour_hits(rows, background, header_top + 3,
+                                     header_bottom - 3, int(x0) + 3, int(x1) - 3) > 5
+                for x0, x1 in header_cells)
+            data_cells = []
+            for row_index in range(wanted_rows):
+                y0 = int(data_top + row_index * data_h) + 3
+                y1 = int(data_top + (row_index + 1) * data_h) - 3
+                for x0, x1 in header_cells:
+                    data_cells.append((y0, y1, int(x0) + 3, int(x1) - 3))
+            checks[f"all {wanted_rows * wanted_cols} data cells carry text"] = all(
+                regional_has_ink(ink, y0, y1, x0, x1)
+                for y0, y1, x0, x1 in data_cells)
             checks["nothing between title and grid"] = not has_ink(
                 ink, inch(2.0), band[0] - 3)
     elif role == "Metrics":
@@ -404,11 +446,21 @@ def verdict(role, rows, palette):
         checks["six step texts below"] = (
             len(x_clusters(ink, inch(3.4), inch(4.6))) >= 6)
     elif role == "Pillars":
-        checks["four pillar headings"] = (
-            len(x_clusters(ink, top, inch(2.75))) >= 4)
+        count, gap = 4, 0.4
+        slot = (11.93 - gap * (count - 1)) / count
+        pillar_boxes = [
+            (inch(0.7 + (slot + gap) * index),
+             inch(0.7 + (slot + gap) * index + slot))
+            for index in range(count)
+        ]
+        checks["all four pillar headings visible"] = all(
+            regional_has_ink(ink, top, inch(2.75), x0, x1)
+            for x0, x1 in pillar_boxes)
         checks["thin rules between pillars"] = (
             len(thin_muted_rules(muted_rows, inch(3.0), inch(5.5))) >= 3)
-        checks["pillar lines visible"] = has_ink(ink, inch(2.8), bottom)
+        checks["all twelve pillar lines visible"] = all(
+            len(regional_y_clusters(ink, inch(2.6), inch(5.5), x0, x1)) >= 3
+            for x0, x1 in pillar_boxes)
     elif role == "Closing":
         checks["closing glyphs reach 32 pt"] = (
             glyph_height(ink, inch(2.8), inch(3.9)) >= 32 * DPI / 72 * 0.62)
@@ -478,7 +530,7 @@ def main():
     report = "\n".join(lines) + "\n"
     (HERE / "image-verdicts.txt").write_text(report, encoding="utf-8")
     print(report)
-    print(f"{len(lines) - 4} image verdicts written to image-verdicts.txt")
+    print(f"{len(lines) - 2} image verdicts written to image-verdicts.txt")
     return 1 if failed else 0
 
 
