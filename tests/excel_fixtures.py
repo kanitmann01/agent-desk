@@ -62,8 +62,32 @@ def _column_letters(index: int) -> str:
     return letters
 
 
-def make_xlsx(rows: list[list]) -> bytes:
-    """Build a minimal but genuine .xlsx from rows of str/float/None."""
+def _styles_xml(numfmt_ids: list[int]) -> str:
+    """A minimal styles part whose cellXfs entries carry the given formats."""
+    xfs = "".join(
+        f'<xf numFmtId="{numfmt}" applyNumberFormat="1"/>' for numfmt in numfmt_ids
+    )
+    return (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        '<fonts count="1"><font/></fonts>'
+        '<fills count="1"><fill/></fills>'
+        '<borders count="1"><border/></borders>'
+        '<cellStyleXfs count="1"><xf numFmtId="0"/></cellStyleXfs>'
+        f'<cellXfs count="{len(numfmt_ids)}">{xfs}</cellXfs>'
+        "</styleSheet>"
+    )
+
+
+def make_xlsx(rows: list[list], formats: dict[str, int] | None = None) -> bytes:
+    """Build a minimal but genuine .xlsx from rows of str/float/None.
+
+    `formats` maps a cell reference ("D2") to the numFmtId Excel stores for
+    it: 9 is 0%, 10 is 0.00%, 14 is a date.
+    """
+    formats = formats or {}
+    style_ids = [0] + sorted({numfmt for numfmt in formats.values() if numfmt})
+    style_index = {numfmt: index for index, numfmt in enumerate(style_ids)}
     shared: list[str] = []
     shared_index: dict[str, int] = {}
     for row in rows:
@@ -77,14 +101,16 @@ def make_xlsx(rows: list[list]) -> bytes:
         cells = []
         for c, value in enumerate(row):
             ref = f"{_column_letters(c)}{r}"
+            style = style_index.get(formats.get(ref, 0), 0)
+            style_attr = f' s="{style}"' if style else ""
             if isinstance(value, bool):
-                cells.append(f'<c r="{ref}" t="b"><v>{1 if value else 0}</v></c>')
+                cells.append(f'<c r="{ref}"{style_attr} t="b"><v>{1 if value else 0}</v></c>')
             elif isinstance(value, (int, float)):
-                cells.append(f'<c r="{ref}"><v>{value!r}</v></c>')
+                cells.append(f'<c r="{ref}"{style_attr}><v>{value!r}</v></c>')
             elif isinstance(value, str):
                 if value == "":
                     continue  # empty cell: simply absent, like Excel writes
-                cells.append(f'<c r="{ref}" t="s"><v>{shared_index[value]}</v></c>')
+                cells.append(f'<c r="{ref}"{style_attr} t="s"><v>{shared_index[value]}</v></c>')
         body_rows.append(f'<row r="{r}">{"".join(cells)}</row>')
 
     sheet = (
@@ -107,6 +133,14 @@ def make_xlsx(rows: list[list]) -> bytes:
         "xl/sharedStrings.xml": shared_xml,
         "xl/worksheets/sheet1.xml": sheet,
     }
+    if formats:
+        entries["[Content_Types].xml"] = _CONTENT_TYPES.replace(
+            "</Types>",
+            '<Override PartName="/xl/styles.xml" '
+            'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+            "</Types>",
+        )
+        entries["xl/styles.xml"] = _styles_xml(style_ids)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
         for name, content in entries.items():
