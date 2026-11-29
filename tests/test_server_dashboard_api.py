@@ -121,7 +121,7 @@ def test_first_run_payload_has_every_section_in_the_honest_states(booted, auth):
     # (035-16) are additive keys beside the original sections.
     assert sorted(payload) == [
         "agentLoop", "commitments", "decks", "deskCheck", "deskNetwork",
-        "digest", "flags", "inbox", "layout", "ledger", "plugins",
+        "digest", "flags", "inbox", "layout", "learned", "ledger", "plugins",
         "recommendations", "research", "sales", "sample", "setup",
         "skills", "sources", "update", "version",
     ]

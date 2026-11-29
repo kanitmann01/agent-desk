@@ -1,0 +1,18 @@
+TARGETED PENDING RUN (the six face misses seen at 20261129-044402)
+
+Command: layout_audit.py --pending-audit --conditions full --widths 1280
+  --themes unkey --no-stress --fail-on none --routes dashboard,memory
+  --out D:/20-projects/Personal Agents/.scratch/030-8-walk/target-misses
+OUT D:\20-projects\Personal Agents\.scratch\030-8-walk\target-misses\20261129-050340
+METRIC findings=19 groups=13 pages=6 skipped=0 box-changed=1 dead=0 face-missing=0
+
+Rows that had been idle before the two fixes:
+  dashboard | Retest | meets | lit reading | Nexuus Bot: Re-testing the workbook
+  memory | Ask me first | meets | lit working | Nexuus Bot: Saving when facts are reviewed…
+  memory-encrypt | Ask me first | meets | lit working | Nexuus Bot: Saving when facts are reviewed…
+
+The Retest gap was real: the hero retest carried no face claim (the cards' phase
+lines do). Its useBusy now holds reading at request rank and names its failure.
+The Ask rows were a measurement window: the islands' button reports at pass rank
+from 100 ms and the region line claims the face at 1 s. The pending walk now gives
+a busy control that has not lit the face until about 1.6 s.

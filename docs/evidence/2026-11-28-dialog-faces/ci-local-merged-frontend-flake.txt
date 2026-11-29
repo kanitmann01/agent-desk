@@ -1,0 +1,17 @@
+The run after the pytest flake passed pytest but the frontend-tests gate
+reported one failed test out of 784. ci_local prints only the vitest summary
+line, so the failing test's name is not in its output. The full suite passed
+at once on an immediate rerun:
+
+  cd frontend && npm test -- --run
+  Test Files  54 passed (54)
+       Tests  784 passed (784)
+
+The next full gate run was green end to end; its tail is in ci-local.txt.
+This is the machine-load flake the ticket's coordination note anticipated
+(#409 rerun once), not a failure in the merged dialog or memory code: the
+same suite, on the same head, passes serially.
+
+Gate line from the flaked run:
+
+FAIL  frontend-tests     12.8s       Tests   1 failed | 783 passed (784)

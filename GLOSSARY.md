@@ -70,6 +70,50 @@ catalog or built by describing it in plain English.
 **Skill**:
 A saved ask that re-runs in one click.
 
+### The shell (spec 030)
+
+**Shell**:
+The one component that draws the navigation on every page: the brand row
+with the face, the eight rail entries, the collapse control, the count of
+waiting Inbox items, the theme control, the user block and the phone bar.
+The app mounts it directly; a server-rendered page mounts it as an island.
+_Avoid_: navigation component, sidebar component, header
+
+**Rail**:
+The desk's vertical navigation column, 200px wide, collapsible to single
+marks. It holds the shell's eight entries in one definition and the face
+at the top of the brand row.
+_Avoid_: sidebar, nav bar, menu (for the whole rail)
+
+**Island**:
+One small React root a server-rendered document mounts on its own, sharing
+the page's one face store with every other island on that page. The shell
+is an island on server pages; the Memory page's widgets are islands too.
+_Avoid_: widget (for an island), micro-frontend
+
+**Wait**:
+Any action that reports itself while it runs: a busy control, a phase
+line, a placeholder, a declared form wait. Every wait lights the face.
+_Avoid_: loading state, spinner (for the whole wait)
+
+**Phase line**:
+The one plain sentence inside a wait that names what is happening now, in
+the reader's words. After ten seconds it says the wait is taking longer
+than usual. Its label is also the face's label.
+_Avoid_: status text, progress label
+
+**Mood**:
+One of the face's eight expressions: idle, listening, thinking, reading,
+working, waiting, blocked, done. Each is one still pose under reduced
+motion.
+_Avoid_: state (for the face), expression (as the term)
+
+**Nexuus Bot (the agent)**:
+The desk's one agent, drawn as the face in the shell. It carries the same
+name as the product, and the face's tooltip starts with it. New copy never
+calls it "the assistant", "the bot" or "Hermes".
+_Avoid_: assistant (for the agent), bot, Hermes
+
 ### Memory
 
 **Fact**:

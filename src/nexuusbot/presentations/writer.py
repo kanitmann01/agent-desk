@@ -2,9 +2,16 @@
 
 Sample slides are removed with their notes, thumbnail, and any media
 nothing else uses. New slides reference the layout placeholders by
-index and type, and do not set their own colour, typeface, or
-background, so a dark layout stays dark and its art and footer stay
-put. A title-only layout gets a text box in the recipe's region.
+index and type, and carry the layout's explicit text ink while leaving
+typeface and background to the layout, so a dark layout stays dark and
+its art and footer stay put. A title-only layout gets a text box in the
+recipe's region.
+
+A bars slide carries a native chart part whose caches hold the outline's
+categories and numbers, so the slide is a chart a person can edit, not a
+drawing of one. `write_deck(..., charts=False)` is the writer's fallback
+for a package or renderer that cannot carry a chart: it draws the 031
+rectangles instead, from the same outline values.
 """
 
 from __future__ import annotations
@@ -37,6 +44,16 @@ _THEME_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationship
 _SLIDE_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.slide+xml"
 _NOTES_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"
 _NOTES_MASTER_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml"
+_CHART_TYPE = "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
+_CHART_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart"
+_C_NS = "http://schemas.openxmlformats.org/drawingml/2006/chart"
+_A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
+_C = {"c": _C_NS}
+_A = {"a": _A_NS}
+
+# The number guard's visible marker. A guarded point's category carries
+# it in the chart's data exactly as a table cell or a shape run shows it.
+_DATA_NEEDED = "[data needed]"
 
 _LEFTOVER = (SAMPLE_TEXT, "Divider Slide Option")
 # XML 1.0 forbids these. A model or a brief can still emit them.
@@ -46,35 +63,112 @@ _ILLEGAL_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 def outline_for(brief: str, recipe: dict) -> dict:
     """A fixed deck for one brief and recipe, with no model call.
 
-    Two content slides per section, which sits in the recipe's 2-4 range.
-    Notes name that no source was supplied, so a later fill can replace them.
+    The starter keeps its two prose slides per section. A role-rich recipe
+    gets one neutral sample per role so every layout can be inspected before
+    the caller writes content. Notes name that no source was supplied.
     """
     title = " ".join(brief.split())[:60] or "Untitled"
-    slides = [{"role": "title", "title": title}]
-    for section in recipe.get("sections") or []:
-        heading = str(section.get("title") or "Section")
-        slides.append({"role": "section", "title": heading[:40]})
-        for bullet in (
-            [title[:110] or heading, "Prepared from the desk."],
-            ["What this section covers.", "One idea on the slide."],
-        ):
-            slides.append({
-                "role": "content",
-                "title": heading[:60],
-                "bullets": bullet,
-                "notes": "Sources: none supplied for this preview.",
-            })
-    slides.append({"role": "closing"})
+    rules = [row for row in recipe.get("slides") or [] if isinstance(row, dict)]
+    roles = {row.get("role") for row in rules}
+    if recipe.get("sections") and roles <= {"title", "section", "content", "closing"}:
+        slides = [{"role": "title", "title": title}]
+        for section in recipe.get("sections") or []:
+            heading = str(section.get("title") or "Section")
+            slides.append({"role": "section", "title": heading[:40]})
+            for bullet in (
+                [title[:110] or heading, "Prepared from the desk."],
+                ["What this section covers.", "One idea on the slide."],
+            ):
+                slides.append({
+                    "role": "content", "title": heading[:60], "bullets": bullet,
+                    "notes": "Sources: none supplied for this preview.",
+                })
+        slides.append({"role": "closing"})
+        return {"title": title, "slides": slides}
+    slides = [_sample_slide(row.get("role"), title, index)
+              for index, row in enumerate(rules, start=1)]
     return {"title": title, "slides": slides}
 
 
-def write_deck(shell: bytes, recipe: dict, outline: dict) -> bytes:
-    """A new package: the shell's layouts, plus one slide per outline row."""
+def _sample_slide(role: str, title: str, index: int) -> dict:
+    """One neutral body in the role's accepted shape."""
+    heading = f"Sample {index}: the point of this slide"
+    slide = {"role": role, "title": heading[:60]}
+    if role == "title":
+        slide.update(title=title, subtitle="A neutral sample deck")
+    elif role == "section":
+        slide["title"] = f"Sample section {index}"
+    elif role in ("content", "bullets"):
+        slide["bullets"] = ["The sample states one point.", "The next step stays clear."]
+    elif role == "agenda":
+        slide["bullets"] = ["Context", "Evidence", "Decision"]
+    elif role == "columns":
+        slide["columns"] = [
+            {"heading": "What works", "bullets": ["Keep the useful part", "Name the owner"]},
+            {"heading": "What changes", "bullets": ["Make the trade-off clear", "Agree the next step"]},
+        ]
+    elif role == "comparison":
+        slide["comparison"] = {
+            "criteria": ["Cost", "Speed", "Risk"],
+            "options": [{"name": "Option A", "values": ["Higher", "Slower", "Lower"]},
+                        {"name": "Option B", "values": ["Lower", "Faster", "Higher"]}],
+        }
+        slide["takeaway"] = "The sample compares the trade-offs."
+    elif role == "table":
+        slide["table"] = {"header": ["Measure", "Reading"],
+                          "rows": [["Context", "Clear"], ["Evidence", "Ready"], ["Decision", "Open"]]}
+        slide["takeaway"] = "The sample keeps the detail together."
+    elif role == "metrics":
+        slide["metrics"] = [{"label": "Context", "value": "data needed"},
+                            {"label": "Decision", "value": "data needed"}]
+    elif role == "bignum":
+        slide["bignum"] = {"value": "data needed", "label": "Sample measure",
+                           "sentence": "The sample shows where one figure would sit."}
+    elif role == "bars":
+        slide["bars"] = {"label": "Sample measure",
+                         "values": [{"label": "Earlier", "value": 1},
+                                    {"label": "Current", "value": 1},
+                                    {"label": "Next", "value": 1}]}
+    elif role == "timeline":
+        slide["timeline"] = [{"date": "Next", "text": "Agree the decision"},
+                             {"date": "Then", "text": "Assign the owners"},
+                             {"date": "Finally", "text": "Review the result"}]
+    elif role == "matrix":
+        slide["matrix"] = {"axes": {"x": "Effort", "y": "Reach"},
+                           "items": [{"label": "Quick win", "x": 0.25, "y": 0.75},
+                                     {"label": "Main bet", "x": 0.75, "y": 0.75},
+                                     {"label": "Later", "x": 0.25, "y": 0.25}]}
+    elif role == "pillars":
+        slide["pillars"] = [{"heading": name, "bullets": ["Keep the promise", "Name the owner"]}
+                            for name in ("Focus", "Evidence", "Follow-through")]
+    elif role == "steps":
+        slide["steps"] = ["Agree the decision", "Assign the owners", "Review the result"]
+    elif role == "quote":
+        slide["quote"] = {"quote": "A clear decision is easier to act on.",
+                          "attribution": "Sample attribution"}
+    elif role == "closing":
+        slide["asks"] = ["Agree the decision", "Name the owners"]
+    if role not in ("title", "section", "closing"):
+        slide["notes"] = "Sources: none supplied for this preview."
+    return slide
+
+
+def write_deck(shell: bytes, recipe: dict, outline: dict, charts: bool = True) -> bytes:
+    """A new package: the shell's layouts, plus one slide per outline row.
+
+    `charts` is the writer's chart capability. When true (the default) a
+    bars slide carries a native c:chart part whose cache holds the
+    outline's categories and values; when false the bars role draws the
+    shape exhibit spec 031 shipped. The two paths read back the same
+    values, so a package or renderer that cannot carry a chart loses no
+    content.
+    """
     parts = read_parts(shell)
     _drop_sample_slides(parts)
     spec = {row["role"]: row for row in recipe.get("slides") or [] if isinstance(row, dict)}
     slide_ids = []
     section_number = 0
+    chart_count = 0
     for index, row in enumerate(outline.get("slides") or [], start=1):
         role = str(row.get("role") or "content")
         if role not in spec:
@@ -87,6 +181,8 @@ def write_deck(shell: bytes, recipe: dict, outline: dict) -> bytes:
         title = _title_for(row, rule, layout_part)
         bullets = [str(item) for item in (row.get("bullets") or []) if str(item).strip()]
         shapes = _title_shape_for(title, role, layout_part, parts)
+        notes = str(row.get("notes") or "")
+        chart_rid = ""
         if role in ("content", "agenda", "bullets"):
             if _layout_has_body(layout_part, parts):
                 shapes += _body_from_layout(bullets, layout_part, parts)
@@ -102,6 +198,14 @@ def write_deck(shell: bytes, recipe: dict, outline: dict) -> bytes:
             shapes += _metrics_body(row, rule)
         elif role == "bignum":
             shapes += _bignum_body(row, rule)
+        elif role == "bars" and charts:
+            chart_count += 1
+            chart_name = f"ppt/charts/chart{chart_count}.xml"
+            parts[chart_name] = _chart_part(row, rule)
+            _override(parts, f"/{chart_name}", _CHART_TYPE)
+            chart_rid = "rId2"  # rId1 is the layout, added first below.
+            shapes += _chart_frame(
+                3, _slots(rule, "bars").get("region") or [0.9, 1.8, 11.5, 4.5], chart_rid)
         elif role == "bars":
             shapes += _bars_body(row, rule)
         elif role == "timeline":
@@ -110,6 +214,8 @@ def write_deck(shell: bytes, recipe: dict, outline: dict) -> bytes:
             shapes += _matrix_body(row, rule)
         elif role == "pillars":
             shapes += _pillars_body(row, rule)
+        elif role == "steps":
+            shapes += _steps_body(row, rule)
         elif role == "quote":
             shapes += _quote_body(row, rule)
         elif role == "section":
@@ -119,10 +225,11 @@ def write_deck(shell: bytes, recipe: dict, outline: dict) -> bytes:
             shapes += _subtitle_box(row, rule)
         elif role == "closing":
             shapes += _asks_box(row, rule)
-        notes = str(row.get("notes") or "")
         slide_name = f"ppt/slides/slide{index}.xml"
         parts[slide_name] = _slide_plain(shapes)
         rels = [("rId1", _LAYOUT_REL, "../" + layout_part.split("ppt/", 1)[1])]
+        if chart_rid:
+            rels.append((chart_rid, _CHART_REL, f"../charts/chart{chart_count}.xml"))
         if notes:
             _ensure_notes_master(parts)
             notes_name = f"ppt/notesSlides/notesSlide{index}.xml"
@@ -131,7 +238,8 @@ def write_deck(shell: bytes, recipe: dict, outline: dict) -> bytes:
                 ("rId1", _NOTES_MASTER_REL, "../notesMasters/notesMaster1.xml"),
                 ("rId2", _SLIDE_REL, f"../slides/slide{index}.xml"),
             ])
-            rels.append(("rId2", _NOTES_REL, f"../notesSlides/notesSlide{index}.xml"))
+            rels.append((f"rId{len(rels) + 1}", _NOTES_REL,
+                         f"../notesSlides/notesSlide{index}.xml"))
             _override(parts, f"/{notes_name}", _NOTES_TYPE)
         parts[f"ppt/slides/_rels/slide{index}.xml.rels"] = _rels(rels)
         _override(parts, f"/{slide_name}", _SLIDE_TYPE)
@@ -204,13 +312,26 @@ def package_problems(blob: bytes) -> list[str]:
 
 
 def slide_texts(blob: bytes) -> list[dict]:
-    """Each slide's visible text and its notes, in slide order."""
+    """Each slide's visible text and its notes, in slide order.
+
+    A native chart's categories and values are visible text too, so they
+    follow the slide's own runs in the exhibit's reading order: each
+    point's number (when it has one), then its label. A guarded point's
+    label already carries "data needed", so the marker is not repeated.
+    """
     parts = read_parts(blob)
     order = _slide_order(parts)
     rows = []
     for name in order:
         xml = parts[name].decode("utf-8", "replace")
         texts = re.findall(r"<a:t[^>]*>([^<]*)</a:t>", xml)
+        for chart in _chart_rows(parts, name):
+            for series in chart["series"]:
+                for index, value in enumerate(series["values"]):
+                    if isinstance(value, (int, float)):
+                        texts.append(_number_text(value))
+                    if index < len(chart["categories"]):
+                        texts.append(chart["categories"][index])
         notes = ""
         rels_name = name.replace("ppt/slides/", "ppt/slides/_rels/") + ".rels"
         rels = parts.get(rels_name, b"").decode("utf-8", "replace")
@@ -220,6 +341,112 @@ def slide_texts(blob: bytes) -> list[dict]:
             notes = " ".join(re.findall(r"<a:t[^>]*>([^<]*)</a:t>", notes_xml))
         rows.append({"texts": texts, "notes": notes})
     return rows
+
+
+def chart_data(blob: bytes) -> list[dict]:
+    """Every native chart in the deck, read from its part's own cache.
+
+    Each row names the slide (1-based), the chart part, its categories
+    and one entry per series. The chart carries its numbers, so the
+    read-back needs no embedded workbook. A point with no numeric value
+    returns the writer's "data needed" marker, and its category carries
+    the same marker: the numeric cache holds no false zero, and the gap
+    still reads as missing under the axis.
+    """
+    parts = read_parts(blob)
+    charts = []
+    for number, slide_name in enumerate(_slide_order(parts), start=1):
+        part = _chart_part_for(parts, slide_name)
+        rows = _chart_rows(parts, slide_name)
+        if part and rows:
+            charts.append({"slide": number, "part": part, **rows[0]})
+    return charts
+
+
+def _chart_rows(parts: dict, slide_name: str) -> list[dict]:
+    """The slide's chart as one row: its categories and one entry per series."""
+    part = _chart_part_for(parts, slide_name)
+    if not part:
+        return []
+    try:
+        root = ET.fromstring(parts[part])
+    except ET.ParseError:
+        return []
+    categories: list[str] = []
+    series = []
+    for node in root.iter(f"{{{_C_NS}}}ser"):
+        item = _chart_series(node)
+        if item is None:
+            continue
+        categories = categories or item["categories"]
+        series.append({"name": item["name"], "values": item["values"]})
+    return [{"categories": categories, "series": series}] if series else []
+
+
+def _chart_series(node) -> dict | None:
+    """A series' name, categories and values from its caches."""
+    name = ""
+    tx = node.find("c:tx", _C)
+    if tx is not None:
+        cache = tx.find("c:strRef/c:strCache", _C)
+        points = _chart_points(cache) if cache is not None else []
+        name = points[0][1] if points else tx.findtext("c:v", "", _C)
+    cat_cache = node.find("c:cat/c:strRef/c:strCache", _C)
+    if cat_cache is None:
+        cat_cache = node.find("c:cat/c:strLit", _C)
+    categories = [text for _index, text in sorted(_chart_points(cat_cache))]
+    val_cache = node.find("c:val/c:numRef/c:numCache", _C)
+    if val_cache is None:
+        val_cache = node.find("c:val/c:numLit", _C)
+    numbers: dict[int, float] = {}
+    for index, text in _chart_points(val_cache):
+        try:
+            numbers[index] = float(text)
+        except ValueError:
+            continue
+    labels = {}
+    for label in node.findall("c:dLbls/c:dLbl", _C):
+        index = label.find("c:idx", _C)
+        if index is not None:
+            labels[int(index.get("val"))] = "".join(
+                text.text or "" for text in label.findall(".//a:t", _A))
+    count = max([len(categories), max(numbers) + 1 if numbers else 0,
+                 max(labels) + 1 if labels else 0])
+    values = [numbers[index] if index in numbers
+              else labels.get(index) or _DATA_NEEDED
+              for index in range(count)]
+    if not categories and not values:
+        return None
+    return {"name": name, "categories": categories, "values": values}
+
+
+def _chart_points(container) -> list[tuple[int, str]]:
+    """A cache's (index, text) points, in index order."""
+    if container is None:
+        return []
+    points = []
+    for point in container.findall("c:pt", _C):
+        index = point.get("idx")
+        if index is not None:
+            points.append((int(index), point.findtext("c:v", "", _C)))
+    return sorted(points)
+
+
+def _chart_part_for(parts: dict, slide_name: str) -> str:
+    """The chart part a slide's relationships point at, or an empty string."""
+    rels_name = slide_name.replace("ppt/slides/", "ppt/slides/_rels/") + ".rels"
+    rels = parts.get(rels_name, b"").decode("utf-8", "replace")
+    for attrs in re.findall(r"<Relationship\b([^>]*)/?>", rels):
+        if _CHART_REL not in attrs:
+            continue
+        found = re.search(r'Target="([^"]+)"', attrs)
+        if not found:
+            continue
+        target = found.group(1)
+        part = target.lstrip("/") if target.startswith("/") else _join("ppt/slides", target)
+        if part in parts:
+            return part
+    return ""
 
 
 def _drop_sample_slides(parts: dict) -> None:
@@ -391,7 +618,8 @@ def _title_shape_for(title: str, role: str, layout_part: str, parts: dict) -> st
     ph = found["ph"] if found else f'<p:ph type="{wanted}"/>'
     xfrm = found["xfrm"] if found else ""
     pt = _resolved_pt(parts, layout_part, ph) if found else None
-    return _ph_shape(2, "Title", xfrm, _paragraph(_plain_run(title, pt)), ph)
+    fill = found["fill"] if found else None
+    return _ph_shape(2, "Title", xfrm, _paragraph(_plain_run(title, pt, fill)), ph)
 
 
 def _body_from_layout(bullets: list[str], layout_part: str, parts: dict) -> str:
@@ -404,7 +632,8 @@ def _body_from_layout(bullets: list[str], layout_part: str, parts: dict) -> str:
     ph = found["ph"] if found else '<p:ph type="body" idx="1"/>'
     xfrm = found["xfrm"] if found else ""
     pt = _resolved_pt(parts, layout_part, ph) if found else None
-    return _ph_shape(3, "Body", xfrm, _bullet_paragraphs(bullets, pt), ph)
+    fill = found["fill"] if found else None
+    return _ph_shape(3, "Body", xfrm, _bullet_paragraphs(bullets, pt, fill), ph)
 
 
 def _body_box(bullets: list[str], region: list) -> str:
@@ -593,6 +822,11 @@ def _columns_body(row: dict, rule: dict) -> str:
                            + "</a:p>")
         shapes.append(_text_box(4 + index, f"Column {index + 1}", (x0, y, slot, h),
                                 paragraphs))
+    if slots.get("rules"):
+        for index in range(1, count):
+            rule_x = x + (slot + gap) * index - gap / 2 - 0.008
+            shapes.append(_rect(20 + index, f"Column rule {index}",
+                                (rule_x, y, 0.016, min(h, 3.4)), slots.get("ruleFill")))
     return "".join(shapes)
 
 
@@ -653,11 +887,12 @@ def _bignum_body(row: dict, rule: dict) -> str:
 
 
 def _bars_body(row: dict, rule: dict) -> str:
-    """A bar exhibit: one rectangle per value on a baseline, numbers over, labels under."""
-    body = row.get("bars")
-    if not isinstance(body, dict) or not body.get("values"):
-        raise ValueError("a bars slide must carry a bars body")
-    values = body["values"]
+    """The 031 shape exhibit: one rectangle per value on a baseline.
+
+    This is the chartless fallback `write_deck(..., charts=False)` draws.
+    Numbers sit over the bars and labels under the baseline.
+    """
+    labels, numbers = _bar_points(row)
     slots = _slots(rule, "bars")
     x, y, w, h = slots.get("region") or [0.9, 1.8, 11.5, 4.5]
     value_pt = int(slots.get("valuePt") or 12)
@@ -667,31 +902,147 @@ def _bars_body(row: dict, rule: dict) -> str:
     value_h = 0.28
     baseline = y + h - label_h - 0.08
     usable = (baseline - y) - value_h - 0.08
-    numbers = []
-    for item in values:
-        try:
-            numbers.append(float(item.get("value")))
-        except (TypeError, ValueError):
-            raise ValueError("a bar value must be a number")
-    biggest = max(numbers) or 1.0
-    slot = w / len(values)
+    biggest = max(number or 0.0 for number in numbers) or 1.0
+    slot = w / len(labels)
     bar_w = min(1.1, slot * 0.55)
     shapes = [_rect(3, "Baseline", (x, baseline, w, 0.016), slots.get("axisFill"))]
-    for index, item in enumerate(values):
-        height = max(numbers[index] / biggest * usable, 0.05)
+    for index, label in enumerate(labels):
+        number = numbers[index]
+        height = max((number or 0.0) / biggest * usable, 0.05)
         bx = x + slot * index + (slot - bar_w) / 2
         shapes.append(_rect(4 + index, f"Bar {index + 1}",
                             (bx, baseline - height, bar_w, height), slots.get("barFill")))
         shapes.append(_text_box(40 + index, f"Bar value {index + 1}",
                                 (x + slot * index, baseline - height - value_h - 0.04,
                                  slot, value_h),
-                                _line(_number_text(item.get("value")), value_pt,
-                                      slots.get("valueInk"), font=font, align="ctr")))
+                                _line(_DATA_NEEDED if number is None else _number_text(number),
+                                      value_pt, slots.get("valueInk"), font=font, align="ctr")))
         shapes.append(_text_box(60 + index, f"Bar label {index + 1}",
                                 (x + slot * index, baseline + 0.1, slot, label_h),
-                                _line(str(item.get("label") or ""), label_pt,
-                                      slots.get("labelInk"), align="ctr")))
+                                _line(label, label_pt, slots.get("labelInk"), align="ctr")))
     return "".join(shapes)
+
+
+def _bar_points(row: dict) -> tuple[list[str], list[float | None]]:
+    """The bars body as labels and numbers; a guarded value is None."""
+    body = row.get("bars")
+    if not isinstance(body, dict) or not body.get("values"):
+        raise ValueError("a bars slide must carry a bars body")
+    labels = []
+    numbers: list[float | None] = []
+    for item in body["values"]:
+        labels.append(str(item.get("label") or ""))
+        if str(item.get("value") or "").strip() == _DATA_NEEDED:
+            numbers.append(None)
+            continue
+        try:
+            numbers.append(float(item.get("value")))
+        except (TypeError, ValueError):
+            raise ValueError("a bar value must be a number")
+    return labels, numbers
+
+
+def _chart_part(row: dict, rule: dict) -> bytes:
+    """One native bar chart: categories, one series, its cached numbers.
+
+    The cache is the chart's data: no embedded workbook is written, so
+    the part is small and every reader draws from the same numbers. A
+    guarded value has no numeric point (the bar is a gap, never a false
+    zero) and its category carries the "data needed" marker, which both
+    PowerPoint and LibreOffice render under the axis; a custom data
+    label on a blank point is ignored by both, so the category is where
+    the marker stays visible and editable.
+    """
+    labels, numbers = _bar_points(row)
+    body = row["bars"]
+    slots = _slots(rule, "bars")
+    bar = slots.get("barFill") or "5C6B73"
+    axis = slots.get("axisFill") or "5C6B73"
+    value_ink = slots.get("valueInk") or "1C1C1F"
+    label_ink = slots.get("labelInk") or "1C1C1F"
+    font = slots.get("font")
+    value_pt = int(slots.get("valuePt") or 12)
+    label_pt = int(slots.get("labelPt") or 12)
+    categories = [label if number is not None else f"{label} {_DATA_NEEDED}".strip()
+                  for label, number in zip(labels, numbers)]
+    cat_points = "".join(
+        f'<c:pt idx="{index}"><c:v>{_xml_text(label)}</c:v></c:pt>'
+        for index, label in enumerate(categories))
+    val_points = "".join(
+        f'<c:pt idx="{index}"><c:v>{_number_text(number)}</c:v></c:pt>'
+        for index, number in enumerate(numbers) if number is not None)
+    return _xml(
+        f'<c:chartSpace xmlns:c="{_C_NS}" xmlns:a="{_A_NS}">'
+        '<c:date1904 val="0"/><c:lang val="en-US"/><c:roundedCorners val="0"/>'
+        '<c:chart><c:autoTitleDeleted val="1"/><c:plotArea><c:layout/>'
+        '<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>'
+        '<c:varyColors val="0"/><c:ser><c:idx val="0"/><c:order val="0"/>'
+        '<c:tx><c:strRef><c:f>Sheet1!$B$1</c:f><c:strCache>'
+        f'<c:ptCount val="1"/><c:pt idx="0"><c:v>{_xml_text(str(body["label"]))}</c:v></c:pt>'
+        "</c:strCache></c:strRef></c:tx>"
+        f'<c:spPr><a:solidFill><a:srgbClr val="{bar}"/></a:solidFill>'
+        "<a:ln><a:noFill/></a:ln></c:spPr>"
+        '<c:invertIfNegative val="0"/><c:dLbls>'
+        '<c:numFmt formatCode="General" sourceLinked="0"/>'
+        + _chart_tx_pr(value_pt, value_ink, font)
+        + '<c:dLblPos val="outEnd"/><c:showLegendKey val="0"/>'
+        '<c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/>'
+        '<c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>'
+        "<c:cat><c:strRef><c:f>Sheet1!$A$2:$A$" + str(len(labels) + 1) + "</c:f>"
+        f'<c:strCache><c:ptCount val="{len(labels)}"/>{cat_points}</c:strCache>'
+        "</c:strRef></c:cat>"
+        "<c:val><c:numRef><c:f>Sheet1!$B$2:$B$" + str(len(labels) + 1) + "</c:f>"
+        '<c:numCache><c:formatCode>General</c:formatCode>'
+        f'<c:ptCount val="{len(labels)}"/>{val_points}</c:numCache>'
+        "</c:numRef></c:val></c:ser>"
+        '<c:gapWidth val="82"/>'
+        '<c:axId val="111111111"/><c:axId val="222222222"/></c:barChart>'
+        "<c:catAx><c:axId val=\"111111111\"/><c:scaling>"
+        '<c:orientation val="minMax"/></c:scaling><c:delete val="0"/>'
+        '<c:axPos val="b"/><c:numFmt formatCode="General" sourceLinked="1"/>'
+        '<c:majorTickMark val="none"/><c:minorTickMark val="none"/>'
+        '<c:tickLblPos val="nextTo"/>'
+        f'<c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="{axis}"/>'
+        "</a:solidFill></a:ln></c:spPr>"
+        + _chart_tx_pr(label_pt, label_ink, font)
+        + '<c:crossAx val="222222222"/><c:crosses val="autoZero"/>'
+        '<c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/>'
+        '<c:noMultiLvlLbl val="0"/></c:catAx>'
+        '<c:valAx><c:axId val="222222222"/><c:scaling>'
+        '<c:orientation val="minMax"/></c:scaling><c:delete val="1"/>'
+        '<c:axPos val="l"/><c:majorTickMark val="none"/>'
+        '<c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/>'
+        '<c:crossAx val="111111111"/><c:crosses val="autoZero"/></c:valAx>'
+        '</c:plotArea><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/>'
+        "</c:chart></c:chartSpace>"
+    )
+
+
+def _chart_tx_pr(pt: int, ink: str, font: str | None) -> str:
+    """Chart text properties: the recipe's point size, ink and face."""
+    face = f'<a:latin typeface="{escape(font)}"/>' if font else ""
+    return (
+        "<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr>"
+        f'<a:defRPr sz="{pt * 100}"><a:solidFill><a:srgbClr val="{ink}"/></a:solidFill>'
+        f'{face}</a:defRPr></a:pPr><a:endParaRPr lang="en-US"/></a:p></c:txPr>'
+    )
+
+
+def _chart_frame(shape_id: int, box: tuple, rid: str) -> str:
+    """The slide's graphicFrame: a native chart at the exhibit's region."""
+    x, y, w, h = box
+    return (
+        "<p:graphicFrame><p:nvGraphicFramePr>"
+        f'<p:cNvPr id="{shape_id}" name="Chart"/>'
+        '<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr>'
+        "<p:nvPr/></p:nvGraphicFramePr>"
+        f'<p:xfrm><a:off x="{emu(x)}" y="{emu(y)}"/>'
+        f'<a:ext cx="{emu(w)}" cy="{emu(h)}"/></p:xfrm>'
+        '<a:graphic><a:graphicData '
+        'uri="http://schemas.openxmlformats.org/drawingml/2006/chart">'
+        f'<c:chart xmlns:c="{_C_NS}" r:id="{rid}"/>'
+        "</a:graphicData></a:graphic></p:graphicFrame>"
+    )
 
 
 def _timeline_body(row: dict, rule: dict) -> str:
@@ -736,7 +1087,7 @@ def _matrix_body(row: dict, rule: dict) -> str:
     item_pt = int(slots.get("itemPt") or 14)
     middle_x = x + w / 2
     middle_y = y + h / 2
-    shapes = [
+    shapes = [] if slots.get("axes_on_layout") else [
         _rect(3, "Axis y", (middle_x - 0.008, y, 0.016, h), slots.get("axisFill")),
         _rect(4, "Axis x", (x, middle_y - 0.008, w, 0.016), slots.get("axisFill")),
         _text_box(5, "Axis x name", (x + w - 2.4, middle_y + 0.14, 2.4, 0.36),
@@ -752,8 +1103,10 @@ def _matrix_body(row: dict, rule: dict) -> str:
             raise ValueError("a matrix position must be two numbers")
         px = x + across * w
         py = y + (1 - up) * h
+        dx = min(max(px - 0.07, x), x + w - 0.14)
+        dy = min(max(py - 0.07, y), y + h - 0.14)
         shapes.append(_rect(10 + index, f"Dot {index + 1}",
-                            (px - 0.07, py - 0.07, 0.14, 0.14), slots.get("dotFill")))
+                            (dx, dy, 0.14, 0.14), slots.get("dotFill")))
         label_x = min(max(px - 1.0, 0.55), 10.8)
         shapes.append(_text_box(30 + index, f"Item {index + 1}",
                                 (label_x, py + 0.12, 2.0, 0.34),
@@ -777,14 +1130,48 @@ def _pillars_body(row: dict, rule: dict) -> str:
     shapes = []
     for index, pillar in enumerate(body):
         x0 = x + (slot + gap) * index
-        shapes.append(_rect(4 + index * 2, f"Pillar band {index + 1}",
-                            (x0, y, slot, 0.12), slots.get("bandFill")))
         paragraphs = _line(str(pillar.get("heading") or ""), heading_pt,
                            slots.get("headingInk"), bold=True)
         for text in pillar.get("bullets") or []:
             paragraphs += _line(str(text), line_pt, slots.get("lineInk"))
-        shapes.append(_text_box(5 + index * 2, f"Pillar {index + 1}",
-                                (x0, y + 0.28, slot, h - 0.34), paragraphs))
+        if slots.get("rules"):
+            shapes.append(_text_box(4 + index * 2, f"Pillar {index + 1}",
+                                    (x0, y, slot, h), paragraphs))
+        else:
+            shapes.append(_rect(4 + index * 2, f"Pillar band {index + 1}",
+                                (x0, y, slot, 0.12), slots.get("bandFill")))
+            shapes.append(_text_box(5 + index * 2, f"Pillar {index + 1}",
+                                    (x0, y + 0.28, slot, h - 0.34), paragraphs))
+    if slots.get("rules"):
+        for index in range(1, count):
+            rule_x = x + (slot + gap) * index - gap / 2 - 0.008
+            shapes.append(_rect(20 + index, f"Pillar rule {index}",
+                                (rule_x, y, 0.016, min(h, 3.4)), slots.get("ruleFill")))
+    return "".join(shapes)
+
+
+def _steps_body(row: dict, rule: dict) -> str:
+    """A chain of steps that reads left to right, its order visible."""
+    steps = row.get("steps")
+    if not isinstance(steps, list) or not steps:
+        raise ValueError("a steps slide must carry a steps body")
+    slots = _slots(rule, "steps")
+    x, y, w, _h = slots.get("region") or [0.7, 2.15, 11.93, 4.3]
+    number_pt = int(slots.get("numberPt") or 12)
+    text_pt = int(slots.get("textPt") or 16)
+    slot = w / len(steps)
+    line_y = y + 1.0
+    shapes = [_rect(3, "Steps line", (x, line_y, w, 0.016), slots.get("lineFill"))]
+    for index, step in enumerate(steps):
+        centre = x + slot * (index + 0.5)
+        shapes.append(_rect(4 + index, f"Step {index + 1} marker",
+                            (centre - 0.1, line_y - 0.093, 0.2, 0.2), slots.get("markerFill")))
+        shapes.append(_text_box(40 + index, f"Step {index + 1} number",
+                                (x + slot * index, line_y - 0.52, slot, 0.3),
+                                _line(str(index + 1), number_pt, slots.get("numberInk"), align="ctr")))
+        shapes.append(_text_box(60 + index, f"Step {index + 1} text",
+                                (x + slot * index, line_y + 0.28, slot, 1.1),
+                                _line(str(step), text_pt, slots.get("textInk"), align="ctr")))
     return "".join(shapes)
 
 
@@ -846,24 +1233,25 @@ def _comparison_frame(row: dict, rule: dict) -> str:
     return _table_frame({"table": grid}, rule)
 
 
-def _bullet_paragraphs(bullets: list[str], pt: int | None = None) -> str:
-    """One bulleted paragraph per line, with no typeface of its own.
+def _bullet_paragraphs(bullets: list[str], pt: int | None = None,
+                       fill: str | None = None) -> str:
+    """One bulleted paragraph per line, using the layout's explicit ink.
 
     `pt` is the inherited size. It is written only when that size is under 14.
     """
     if not bullets:
-        return _paragraph(_plain_run("", pt))
+        return _paragraph(_plain_run("", pt, fill))
     rows = []
     for bullet in bullets:
         rows.append(
             '<a:p><a:pPr marL="342900" indent="-285750"><a:buChar char="•"/></a:pPr>'
-            + _plain_run(bullet, pt) + "</a:p>"
+            + _plain_run(bullet, pt, fill) + "</a:p>"
         )
     return "".join(rows)
 
 
-def _plain_run(text: str, pt: int | None = None) -> str:
-    """A run with no colour and no typeface.
+def _plain_run(text: str, pt: int | None = None, fill: str | None = None) -> str:
+    """A run with the layout's explicit ink when it supplies one.
 
     The size stays off when the inherited size is at least 14 pt, so a
     master that says 44 or 32 keeps that size. A smaller size, or no
@@ -872,10 +1260,9 @@ def _plain_run(text: str, pt: int | None = None) -> str:
     size = ""
     if pt is None or int(pt) < 14:
         size = ' sz="1400"'
-    return (
-        f'<a:r><a:rPr lang="en-US"{size} dirty="0"/>'
-        f"<a:t>{_xml_text(text)}</a:t></a:r>"
-    )
+    props = (f'<a:rPr lang="en-US"{size} dirty="0">{fill}</a:rPr>'
+             if fill else f'<a:rPr lang="en-US"{size} dirty="0"/>')
+    return f"<a:r>{props}<a:t>{_xml_text(text)}</a:t></a:r>"
 
 
 def _xml_text(value: str) -> str:
@@ -941,7 +1328,7 @@ def _body_placeholder(layout_xml: bytes) -> dict | None:
 
 
 def _shapes(layout_xml: bytes) -> list[dict]:
-    """Each placeholder shape: its ph element, transform, and point size."""
+    """Each placeholder shape: its ph element, transform, size and explicit ink."""
     text = layout_xml.decode("utf-8", "replace")
     found = []
     for match in re.finditer(r"<p:sp>.*?</p:sp>", text):
@@ -950,10 +1337,13 @@ def _shapes(layout_xml: bytes) -> list[dict]:
         if not ph:
             continue
         xfrm = re.search(r"<a:xfrm>.*?</a:xfrm>", block)
+        text_body = block.partition("<p:txBody>")[2]
+        fill = re.search(r"<a:solidFill>.*?</a:solidFill>", text_body)
         found.append({
             "ph": ph.group(0),
             "xfrm": xfrm.group(0) if xfrm else "",
             "pt": _declared_pt(block),
+            "fill": fill.group(0) if fill else "",
         })
     return found
 

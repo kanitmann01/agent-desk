@@ -1,6 +1,6 @@
 """GET /api/plugins/<id>/instances: the list the manage view renders.
 
-Ticket T5 (specs/006): the marketplace manage surface needs a plugin's
+Ticket T5 (spec 006): the marketplace manage surface needs a plugin's
 instances over HTTP. The endpoint answers a config-backed plugin with its
 instance documents, resolves an alias plugin to the one named instance
 of its target, answers an empty list for a plain plugin, and refuses an

@@ -22,7 +22,14 @@ from nexuusbot.calendar.watcher import STATE_EMPTY
 from nexuusbot.layout import resolved_layout
 from nexuusbot.plugins.cards import card_to_api
 from nexuusbot.server import demo_data
-from nexuusbot.server.core import SOURCE_IDS, SRC_RESEARCH, STATUS_CONNECTED, SourceStatus
+from nexuusbot.server.core import (
+    SOURCE_IDS,
+    SRC_CALENDAR,
+    SRC_EXCEL,
+    SRC_RESEARCH,
+    STATUS_CONNECTED,
+    SourceStatus,
+)
 
 # The three steps between a fresh desk and the morning loop, in the order
 # a person takes them: id, title, reason, the page a link opens, and the
@@ -125,6 +132,7 @@ class DashboardState:
     sources: tuple[SourceStatus, ...]
     sources_connected: int
     inbox_waiting: int
+    learned_count: int
     skills: tuple[dict, ...]
     plugin_cards: tuple[dict, ...]
     layout_entries: tuple[dict, ...]
@@ -175,6 +183,7 @@ class DashboardState:
                 "lastAnsweredTs": self.research.last_answered_ts,
             },
             "inbox": {"waiting": self.inbox_waiting},
+            "learned": {"interactions": self.learned_count},
             "deskCheck": dict(self.desk_check),
             "decks": [dict(row) for row in self.decks],
             "agentLoop": dict(self.agent_loop),
@@ -225,6 +234,54 @@ def recommendation_payload(card) -> dict:
         "sample": bool(recommendation.get("sample")),
         "cites": [int(fact_id) for fact_id in (recommendation.get("cites") or ())],
     }
+
+
+# How often the person must have refreshed one source this week before its
+# card's why line says so: three is the smallest count the sentence reads
+# as a pattern rather than a single errand.
+REFRESH_NOTE_THRESHOLD = 3
+REFRESH_WINDOW_SECONDS = 7 * 24 * 60 * 60
+
+
+def refresh_note(activity, subject: str, now_ts: float) -> str:
+    """The sentence a source card's why line adds after repeated refreshes.
+
+    The count is exact and limited to the last seven days, so a card says
+    what the person did this week rather than what they once did. A missing
+    or unreadable log reads as no note: an explanation never breaks the
+    dashboard.
+    """
+    if activity is None:
+        return ""
+    try:
+        count = activity.count_since(
+            "plugin.refresh", subject, now_ts - REFRESH_WINDOW_SECONDS, now_ts)
+    except Exception:  # noqa: BLE001 - a note never breaks the dashboard
+        return ""
+    if count < REFRESH_NOTE_THRESHOLD:
+        return ""
+    return f"You refreshed this {count} times this week."
+
+
+def with_refresh_note(status, activity, subject: str, now_ts: float):
+    """The same source status with the refresh count on its why line.
+
+    Only a status that already carries a cause gains the sentence: a source
+    that cannot be read has a why line to explain, while a fresh card has
+    nothing to justify. The status is copied, never mutated, because the
+    watch's own dict may be read again.
+    """
+    if not isinstance(status, dict) or not str(status.get("cause") or "").strip():
+        return status
+    note = refresh_note(activity, subject, now_ts)
+    if not note:
+        return status
+    enriched = dict(status)
+    cause = str(status["cause"]).rstrip()
+    if not cause.endswith("."):
+        cause += "."
+    enriched["cause"] = f"{cause} {note}"
+    return enriched
 
 
 # A plugin with no widget has no card to show. Its install still lists on
@@ -317,12 +374,17 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
         return settings is None or bool(settings.get(key))
 
     instant = now if now is not None else dt.datetime.now()
+    now_ts = instant.timestamp()
+    activity = getattr(server, "activity_log", None)
     excel_enabled = allowed("excel_enabled")
     calendar_enabled = allowed("calendar_enabled")
     research_enabled = allowed("endpoint_enabled")
 
     excel = server.excel
     sales_status = excel.status() if excel is not None else None
+    # The source card's why line names the person's own refreshes when a
+    # source has failed often enough to be worth explaining.
+    sales_status = with_refresh_note(sales_status, activity, SRC_EXCEL, now_ts)
     if not excel_enabled:
         sales = SourceState("disabled", sales_status)
     elif sales_status is not None and sales_status.get("configured"):
@@ -336,7 +398,10 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
     elif calendar is None:
         commitments = SourceState("unavailable", None)
     else:
-        commitments = SourceState("live", calendar.status())
+        commitments = SourceState(
+            "live",
+            with_refresh_note(calendar.status(), activity, SRC_CALENDAR, now_ts),
+        )
 
     audit_conn = server.audit_conn
     last_answered_ts = (
@@ -361,6 +426,7 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
     layout_entries = resolved_layout(server.layout, enabled_plugin_ids(server))
     custom_titles = {entry["key"]: entry["title"] for entry in layout_entries if entry["title"]}
     inbox_waiting = len(server.inbox.waiting()) if server.inbox is not None else 0
+    learned_count = activity.count() if activity is not None else 0
 
     # The desk check is one more read of the same collaborators. A crashing
     # check is a fatal finding, not a dashboard error, so the whole run is
@@ -386,10 +452,12 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
             "nextRunTs": full.get("nextRunTs"),
             "enabled": bool(full.get("enabled", False)),
             "running": bool(full.get("running", False)),
+            "currentStep": full.get("currentStep"),
+            "lastOk": full.get("lastOk"),
         }
     except Exception:  # noqa: BLE001 - the loop never breaks the dashboard
         agent_loop = {"lastRunTs": None, "nextRunTs": None, "enabled": False,
-                      "running": False}
+                      "running": False, "currentStep": None, "lastOk": None}
 
     # The pass digest's freshness (ticket 035-16): when the digest step
     # last wrote its daily summary, so a tile can prefer it over the
@@ -462,6 +530,7 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
         sources=tuple(sources),
         sources_connected=sum(1 for source in sources if source.status == STATUS_CONNECTED),
         inbox_waiting=inbox_waiting,
+        learned_count=learned_count,
         skills=tuple(skills),
         plugin_cards=tuple(plugin_cards),
         layout_entries=tuple(layout_entries),

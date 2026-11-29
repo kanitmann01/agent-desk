@@ -230,7 +230,7 @@ def test_catalog_filters_compose(booted):
     assert body["total"] == 3
     sources = {entry["source"]: entry["count"] for entry in body["sources"]}
     assert sources["org"] == 3
-    assert sources.get("bundled", 0) == 3
+    assert sources.get("bundled", 0) == 4
     assert body["policy"]["mode"] == "curated"
 
     _status, body = get_json(booted, "/api/marketplace/catalog?source=org&q=focus")
@@ -266,7 +266,7 @@ def test_catalog_filters_compose(booted):
 def test_missing_registry_falls_back_to_the_committed_bundle(booted):
     status, body = get_json(booted, "/api/marketplace/catalog")
     assert status == 200
-    assert body["total"] == 3
+    assert body["total"] == 4
     assert all(entry["source"] == "bundled" for entry in body["entries"])
     assert body["entries"]
 
@@ -800,6 +800,37 @@ def test_lifecycle_toggles_retest_uninstall_and_audit(booted, admin):
     actions = [event["action"] for event in body["events"]]
     assert "install" in actions
     assert "uninstall" in actions
+
+
+def test_installed_list_hides_an_uninstalled_tombstone(booted):
+    """Uninstall keeps the runtime record as a tombstone on purpose, but the
+    Installed surface must stop listing the row; the catalog keeps listing the
+    plugin exactly once, unchanged."""
+    root = workspace(booted) / "fixtures"
+    folder = make_plugin(root, "gone")
+    write_org_catalog(booted, [catalog_entry(folder, "gone")])
+    status, _body = post_json(
+        booted, "/api/marketplace/install", {"id": "gone"})
+    assert status == 200
+    assert "gone" in installed_plugins(booted)
+
+    status, body = get_json(booted, "/api/marketplace/catalog")
+    assert status == 200
+    assert [entry["id"] for entry in body["entries"]].count("gone") == 1
+
+    status, body = post_json(
+        booted, "/api/marketplace/uninstall", {"id": "gone"})
+    assert status == 200
+    assert body["state"] == "uninstalled"
+
+    # The runtime still carries the tombstone; only the installed list hides it.
+    assert booted.server.plugins.record("gone")["state"] == "uninstalled"
+    assert "gone" in [record["id"] for record in booted.server.plugins.list_records()]
+    assert "gone" not in installed_plugins(booted)
+
+    status, body = get_json(booted, "/api/marketplace/catalog")
+    assert status == 200
+    assert [entry["id"] for entry in body["entries"]].count("gone") == 1
 
 
 def test_publish_queues_a_pending_publication(booted):

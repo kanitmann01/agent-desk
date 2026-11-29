@@ -65,24 +65,21 @@ tolerated only there, never globally.
 | environment-and-tooling | `agentdesk-registry-` | `Temporary directory prefix of registry work in the server and CI.` | Spec 032 out-of-scope items 1 and 2 | A founder-approved migration spec. |
 | environment-and-tooling | `agentdesk-marketplace` | `Temporary name prefix of marketplace work.` | Spec 032 out-of-scope items 1 and 2 | A founder-approved migration spec. |
 | environment-and-tooling | `agentdesk-update-` | `Temporary directory prefix of update staging work.` | Spec 032 out-of-scope items 1 and 2 | A founder-approved migration spec. |
-| environment-and-tooling | `agentdesk-peer-` | `Temporary directory prefix of peer work.` | Spec 032 out-of-scope items 1 and 2 | A founder-approved migration spec. |
 | environment-and-tooling | `agentdesk-probe-` | `Temporary directory prefix of probe runs.` | Spec 032 out-of-scope items 1 and 2 | A founder-approved migration spec. |
 | environment-and-tooling | `agentdesk-shadow` | `The Excel shadow store name.` | Spec 032 out-of-scope items 1 and 2 | A founder-approved migration spec. |
 | environment-and-tooling | `agentdesk-face-` | `Temporary directory prefix of face walkthrough runs.` | Spec 032 out-of-scope items 1 and 2 | A founder-approved migration spec. |
-| environment-and-tooling | `agentdesk_mock_endpoint` | `The module name the walk tools load tools/mock_endpoint.py under.` | Spec 032 tooling contract | A founder-approved migration spec. |
+| environment-and-tooling | `agentdesk_mock_endpoint` | `The module name the walk tools load tests/browser/mock_endpoint.py under.` | Spec 032 tooling contract | A founder-approved migration spec. |
 | environment-and-tooling | `agent-desk-core` | `The provenance comment in settings.py naming the development sandbox where spec 028 was authored.` | Spec 032 ticket 01a classification | The next edit of that comment. |
-| browser-and-secrets | `agentdesk.railCollapsed` | `Browser storage key for the rail collapsed state, in the SPA source, the committed bundle, the server-rendered fallback script and the walkthrough tools.` | Spec 032 story 38, out-of-scope item 3 | A founder-approved migration spec. |
+| browser-and-secrets | `agentdesk.railCollapsed` | `Browser storage key for the rail collapsed state, in the SPA source, the theme boot script, the committed bundle, the server-rendered fallback script and the walkthrough tools.` | Spec 032 story 38, out-of-scope item 3 | A founder-approved migration spec. |
 | browser-and-secrets | `agentdesk.setupDismissed` | `Browser storage key for the get-started dismissal state.` | Spec 032 story 38, out-of-scope item 3 | A founder-approved migration spec. |
 | browser-and-secrets | `agentdesk.marketplace.catalog.v1` | `Browser storage key for the marketplace catalog cache.` | Spec 032 story 38, out-of-scope item 3 | A founder-approved migration spec. |
 | browser-and-secrets | `agentdesk.theme` | `Browser storage key for the theme choice.` | Spec 032 story 38, out-of-scope item 3 | A founder-approved migration spec. |
 | browser-and-secrets | `agentdesk_session` | `The session cookie name in the server auth code and its tests.` | Spec 032 story 39, out-of-scope item 4 | A founder-approved migration spec. |
 | browser-and-secrets | `agent-desk` | `The OS keychain service name in the keys store.` | Spec 032 story 40, out-of-scope item 4 | A founder-approved migration spec. |
-| wire-and-recorded-identity | `agent-desk` | `The health and peer identity value (APP_NAME) in the health endpoint and peer discovery.` | Spec 032 story 41, out-of-scope item 5 | A founder-approved migration spec. |
+| wire-and-recorded-identity | `agent-desk` | `The health identity value (APP_NAME) in the health endpoint.` | Spec 032 story 41, out-of-scope item 5 | A founder-approved migration spec. |
 | wire-and-recorded-identity | `AgentDesk/` | `The server User-Agent prefix AgentDesk/<version>.` | Spec 032 story 41, out-of-scope item 5 | A founder-approved migration spec. |
 | wire-and-recorded-identity | `agentdesk/0.1` | `The probe User-Agent.` | Spec 032 story 41, out-of-scope item 5 | A founder-approved migration spec. |
 | wire-and-recorded-identity | `agentdesk-probe` | `The probe client User-Agent suffix.` | Spec 032 story 41, out-of-scope item 5 | A founder-approved migration spec. |
-| wire-and-recorded-identity | `agentdesk-peer-channel:` | `The peer channel derivation prefix.` | Spec 032 story 41, out-of-scope item 5 | A founder-approved migration spec. |
-| wire-and-recorded-identity | `agentdesk-peer-token:` | `The peer token derivation prefix.` | Spec 032 story 41, out-of-scope item 5 | A founder-approved migration spec. |
 | wire-and-recorded-identity | `agent-desk` | `The audit actor value recorded in audit stores.` | Spec 032 story 41, out-of-scope item 5 | A founder-approved migration spec. |
 | wire-and-recorded-identity | `agent-desk.local` | `The Outlook Message-ID domain in the feeder writer, the WPN collector and the Outlook export script.` | Spec 032 story 41, out-of-scope item 5 | A founder-approved migration spec. |
 | wire-and-recorded-identity | `agent-desk` | `The plugin publisher identity: manifests, catalog records, publisher route values, installed publisher records, walkthrough fixtures and the authoring example.` | Spec 032 story 43, out-of-scope item 6 | A founder-approved migration spec. |

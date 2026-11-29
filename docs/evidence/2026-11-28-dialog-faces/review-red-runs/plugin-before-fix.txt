@@ -1,0 +1,19 @@
+Review round red run, before the P1 fix (unmodified DescribePlugin fill wait)
+Command: cd frontend && npm test -- --run src/test/describe-plugin.test.tsx
+
+Both new P1 tests were red. The fill was held past the 100 ms gate so its
+wait held a claim, which is the condition the old non-quiet release needed
+to schedule its own done pulse.
+
+FAIL  src/test/describe-plugin.test.tsx > describing a plugin (spec 024) > gives the dialog face done when the choices are filled
+  expect(element).toHaveAttribute("title", "Nexuus Bot: The choices are filled in")
+  Expected the element to have attribute:
+    title="Nexuus Bot: The choices are filled in"
+  Received:
+    title="Nexuus Bot: Filling your choices in"
+
+FAIL  src/test/describe-plugin.test.tsx > describing a plugin (spec 024) > reopens after a filled dialog with no stale done pulse over the new typing
+  Expected: "listening"
+  Received: "done"
+
+Tests: 2 failed | 13 passed (15)

@@ -11,46 +11,24 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import CommandBar from '../components/CommandBar';
 import Dashboard from '../dashboard/Dashboard';
-import Rail from '../dashboard/Rail';
+import Shell from '../shell/Shell';
 import { dateLineFor, greetingFor } from '../fmt';
 import { AGENT_INITIALS, AGENT_NAME } from '../face/name';
 import type { DashboardData, SetupData } from '../types';
 
-// The collapsed-rail contract reads the sources the way the tokens suite
-// does: the SPA sheet, the server sheet (out of pages.py's STYLES block)
-// and the two renderer sources that carry the entry marks.
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '..', '..', '..');
+const navigation = JSON.parse(readFileSync(
+  resolve(repoRoot, 'src', 'nexuusbot', 'server', 'static', 'navigation.json'),
+  'utf8',
+)) as Array<{ href: string; mark: string }>;
 const spaSheet = readFileSync(resolve(here, '..', 'index.css'), 'utf8');
-const railSource = readFileSync(resolve(here, '..', 'dashboard', 'Rail.tsx'), 'utf8');
+const shellSheet = readFileSync(resolve(here, '..', 'shell', 'shell.css'), 'utf8');
 const serverPages = readFileSync(
   resolve(repoRoot, 'src', 'nexuusbot', 'server', 'pages.py'),
   'utf8',
 );
 const serverSheet = /STYLES = """(.*?)"""/s.exec(serverPages)?.[1] ?? '';
-
-const RAIL_ENTRIES = [
-  '/',
-  '/inbox',
-  '/assistant',
-  '/agents',
-  '/memory',
-  '/mail',
-  '/marketplace',
-  '/settings',
-];
-
-/** The href-mark pairs of a renderer's RAIL_MARKS table, quote-style agnostic. */
-function markEntries(source: string, tableHeader: string): Array<[string, string]> {
-  const start = source.indexOf(tableHeader);
-  if (start === -1) return [];
-  const open = source.indexOf('{', start);
-  const close = source.indexOf('}', open);
-  if (open === -1 || close === -1) return [];
-  return Array.from(
-    source.slice(open + 1, close).matchAll(/["']([^"']+)["']\s*:\s*["']([^"']+)["']/g),
-  ).map((match) => [match[1], match[2]] as [string, string]);
-}
 
 const DATA: DashboardData = {
   version: '0.0.0-test',
@@ -101,9 +79,9 @@ function pinClock() {
 
 describe('the rail', () => {
   it('renders the brand as plain text and the eight daily entries', () => {
-    render(<Rail inboxWaiting={2} />);
+    render(<Shell inboxWaiting={2} />);
     // The brand carries no gradient: a plain span in the ink.
-    const brand = document.querySelector<HTMLElement>('.brand-name');
+    const brand = document.querySelector<HTMLElement>('.sh-brand-name');
     expect(brand).toHaveTextContent(AGENT_NAME);
     expect(brand?.style.backgroundImage).toBe('');
     const nav = screen.getByRole('navigation', { name: 'Main' });
@@ -118,33 +96,33 @@ describe('the rail', () => {
       'href',
       '/marketplace',
     );
-    // Activity, Capabilities and Peers moved under Settings: the rail
+    // Activity and Capabilities moved under Settings: the rail
     // carries the surfaces a person uses every day, not every URL.
-    for (const retired of ['Activity', 'Capabilities', 'Peers']) {
+    for (const retired of ['Activity', 'Capabilities']) {
       expect(screen.queryByText(retired)).toBeNull();
     }
     expect(screen.getByText('2')).toBeInTheDocument();
   });
 
   it('shows no inbox count when nothing waits', () => {
-    render(<Rail inboxWaiting={0} />);
-    expect(document.querySelector('.rail .count')).toBeNull();
+    render(<Shell inboxWaiting={0} />);
+    expect(document.querySelector('.sh-rail .sh-count')).toBeNull();
   });
 
   it('keeps every entry label in its own span and names the avatar', () => {
-    render(<Rail inboxWaiting={2} />);
-    expect(document.querySelectorAll('.rail-label')).toHaveLength(8);
+    render(<Shell inboxWaiting={2} />);
+    expect(document.querySelectorAll('.sh-rail-label')).toHaveLength(8);
     // The avatar is a 30px square: its initials can be elided, so the
     // same name the user line carries is the reachable title, and the
     // initials are the approved ones.
-    expect(document.querySelector('.rail .user .avatar'))
+    expect(document.querySelector('.sh-rail .sh-user .sh-avatar'))
       .toHaveAttribute('title', AGENT_NAME);
-    expect(document.querySelector('.rail .user .avatar'))
+    expect(document.querySelector('.sh-rail .sh-user .sh-avatar'))
       .toHaveTextContent(AGENT_INITIALS);
   });
 
   it('keeps Memory and Mail on the rail', () => {
-    render(<Rail inboxWaiting={0} />);
+    render(<Shell inboxWaiting={0} />);
     const nav = screen.getByRole('navigation', { name: 'Main' });
     for (const [name, href] of [
       ['Memory', '/memory'],
@@ -157,24 +135,23 @@ describe('the rail', () => {
   });
 
   it('carries Agents beside Assistant as a server page', () => {
-    render(<Rail inboxWaiting={0} />);
+    render(<Shell inboxWaiting={0} />);
     const nav = screen.getByRole('navigation', { name: 'Main' });
     const link = screen.getByRole('link', { name: 'Agents' });
     expect(link).toHaveAttribute('href', '/agents');
     expect(nav).toContainElement(link);
-    // The entry sits directly after its neighbour Assistant, keeps the
-    // two-letter mark the collapsed rail shows (Assistant's is "As", so
-    // no two entries share one), and like Assistant is a server page:
+    // The entry sits directly after its neighbour Assistant, keeps its
+    // distinct two-letter mark, and like Assistant is a server page:
     // the SPA never marks it current.
     const assistant = screen.getByRole('link', { name: 'Assistant' });
     expect(link.previousElementSibling).toBe(assistant);
-    expect(link.querySelector('.rail-mark')).toHaveTextContent('Ag');
-    expect(assistant.querySelector('.rail-mark')).toHaveTextContent('As');
+    expect(link.querySelector('.sh-rail-mark')).toHaveTextContent('Ag');
+    expect(assistant.querySelector('.sh-rail-mark')).toHaveTextContent('As');
     expect(link).not.toHaveAttribute('aria-current');
   });
 
   it('carries a collapse control that announces its state', () => {
-    render(<Rail inboxWaiting={0} />);
+    render(<Shell inboxWaiting={0} />);
     // The rail starts expanded, and the button expands the nav, so the
     // initial state is expanded.
     const toggle = screen.getByRole('button', { name: 'Collapse navigation' });
@@ -185,7 +162,7 @@ describe('the rail', () => {
     const user = userEvent.setup();
     render(
       <div className="app">
-        <Rail inboxWaiting={4} />
+        <Shell inboxWaiting={4} />
       </div>,
     );
     const toggle = screen.getByRole('button', { name: 'Collapse navigation' });
@@ -201,7 +178,7 @@ describe('the rail', () => {
     expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
     // The inbox count stays visible while the labels hide: it is the
     // one signal worth keeping on a collapsed rail.
-    expect(document.querySelector('.rail .count')).not.toBeNull();
+    expect(document.querySelector('.sh-rail .sh-count')).not.toBeNull();
     expect(localStorage.getItem('agentdesk.railCollapsed')).toBe('1');
 
     await user.click(toggle);
@@ -214,7 +191,7 @@ describe('the rail', () => {
     localStorage.setItem('agentdesk.railCollapsed', '1');
     render(
       <div className="app">
-        <Rail inboxWaiting={0} />
+        <Shell inboxWaiting={0} />
       </div>,
     );
     expect(document.querySelector('.app')).toHaveClass('rail-collapsed');
@@ -223,72 +200,44 @@ describe('the rail', () => {
   });
 });
 
-// Ticket 035-15: the collapsed rail reads at a glance. Every entry shows
-// its own mark (words, not icons: two letters, no two alike), the theme
-// footer collapses without overflowing, and the two renderers and two
-// style sheets stay pinned together.
+// Ticket 035-15: the shared shell keeps distinct collapsed marks and a
+// theme footer that fits the narrow column, on SPA and server surfaces.
 describe('the collapsed rail reads at a glance', () => {
-  it('gives every SPA entry its own two-letter mark: no two marks match', () => {
-    render(<Rail inboxWaiting={2} />);
-    const marks = Array.from(document.querySelectorAll('.rail .rail-mark')).map(
+  it('gives every entry its own two-letter mark in the shared navigation', () => {
+    render(<Shell inboxWaiting={2} />);
+    const marks = Array.from(document.querySelectorAll('.sh-rail .sh-rail-mark')).map(
       (mark) => mark.textContent,
     );
-    expect(marks).toHaveLength(RAIL_ENTRIES.length);
-    expect(new Set(marks).size, `duplicate marks: ${marks.join(' ')}`).toBe(
-      RAIL_ENTRIES.length,
-    );
-    // Words, not icons: each mark is a capital pair of the entry's own
-    // word, so the narrow rail still reads as language.
-    for (const mark of marks) {
-      expect(mark).toMatch(/^[A-Z][a-z]$/);
-    }
+    expect(marks).toHaveLength(navigation.length);
+    expect(marks).toEqual(navigation.map((entry) => entry.mark));
+    expect(new Set(marks).size, `duplicate marks: ${marks.join(' ')}`).toBe(marks.length);
+    for (const mark of marks) expect(mark).toMatch(/^[A-Z][a-z]$/);
   });
 
-  it('gives the server rail the same eight distinct marks', () => {
-    const entries = markEntries(serverPages, 'RAIL_MARKS = {');
-    expect(entries, 'the server rail carries no RAIL_MARKS table').not.toHaveLength(0);
-    expect(entries).toHaveLength(RAIL_ENTRIES.length);
-    const marks = entries.map(([, mark]) => mark);
-    expect(new Set(marks).size, `duplicate marks: ${marks.join(' ')}`).toBe(
-      RAIL_ENTRIES.length,
-    );
-    for (const mark of marks) {
-      expect(mark).toMatch(/^[A-Z][a-z]$/);
-    }
+  it('pins the shared navigation order used by the server fallback', () => {
+    expect(navigation.map((entry) => entry.href)).toEqual([
+      '/', '/inbox', '/assistant', '/agents', '/memory', '/mail', '/marketplace', '/settings',
+    ]);
+    expect(serverPages).toContain('with_name("static") / "navigation.json"');
+    expect(serverPages).toContain('for item in _NAVIGATION:');
   });
 
-  it('keeps the two renderers on one mark per entry, in one order', () => {
-    expect(Object.fromEntries(markEntries(railSource, 'RAIL_MARKS: Record<string, string> = {')))
-      .toEqual(Object.fromEntries(markEntries(serverPages, 'RAIL_MARKS = {')));
-    expect(markEntries(railSource, 'RAIL_MARKS: Record<string, string> = {').map(([href]) => href))
-      .toEqual(RAIL_ENTRIES);
-    expect(markEntries(serverPages, 'RAIL_MARKS = {').map(([href]) => href))
-      .toEqual(RAIL_ENTRIES);
-  });
-
-  it('collapses the theme footer in both sheets: the label hides and the swatches stack, centered', () => {
-    // The wide footer is a label beside a swatch row on a space-between
-    // row: in the 68px column that overflows. Collapsed, the label hides
-    // and the swatches stack down the middle of the rail. The same three
-    // declarations must exist in both sheets (rule R7: the wrap contract
-    // holds on the same selectors in both, including rules one sheet
-    // only carries markup for today).
+  it('collapses the theme footer in the SPA and server sheets', () => {
     const footerRules = [
-      '.rail-collapsed .rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}',
-      '.rail-collapsed .rail-theme-label{display:none}',
-      '.rail-collapsed .rail .theme-strip{flex-direction:column;align-items:center;gap:8px}',
+      '.rail-collapsed .sh-rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}',
+      '.rail-collapsed .sh-rail-theme-label{display:none}',
+      '.rail-collapsed .sh-rail .theme-strip{flex-direction:column;align-items:center;gap:8px}',
     ];
     for (const [name, sheet] of [
       ['the SPA sheet', spaSheet],
+      ['the shell sheet', shellSheet],
       ['the server sheet', serverSheet],
     ] as Array<[string, string]>) {
-      for (const rule of footerRules) {
-        expect(sheet, `${name} misses ${rule}`).toContain(rule);
-      }
+      for (const rule of footerRules) expect(sheet, `${name} misses ${rule}`).toContain(rule);
     }
   });
 
-  it('keeps the collapsed column at 68px in both sheets: the two-letter marks fit without widening', () => {
+  it('keeps the collapsed column at 68px in both sheets', () => {
     for (const [name, sheet] of [
       ['the SPA sheet', spaSheet],
       ['the server sheet', serverSheet],

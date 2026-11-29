@@ -2,21 +2,28 @@
 
 Scope, on purpose: one worksheet (the first by declared tab order, or
 whichever sheet a caller names), cell values only (numbers and text,
-including formula cached values), no styles, no merged-cell semantics.
-That is everything the delta contract needs: rows in, rows out, values
-hashed downstream. Date-styled cells surface as their serial numbers,
-which is harmless for change detection. A workbook we cannot open raises
-WorkbookUnreadable so the widget can say why in plain language.
+including formula cached values), no merged-cell semantics. Percent and
+date number formats are the one style read: a percent cell surfaces as
+"45%" and a date serial as its ISO date, so the deck shows what the
+spreadsheet shows. Rows still go in and out as values for the delta
+contract to hash. A workbook we cannot open raises WorkbookUnreadable so
+the widget can say why in plain language.
 """
 
 import io
 import re
 import zipfile
 import xml.etree.ElementTree as ET
+from datetime import date, timedelta
 
 from nexuusbot.excel.core import WorkbookUnreadable
 
 _COLUMN = re.compile(r"([A-Z]+)")
+_DATE_EPOCH = date(1899, 12, 30)
+_DATE_FORMATS = frozenset(range(14, 23)) | {45, 46, 47}
+_DATE_TOKENS = re.compile(r"[ymdhs]", re.IGNORECASE)
+_PERCENT_DECIMALS = re.compile(r"0(?:\.(0+))?%")
+_QUOTED = re.compile(r'"[^"]*"|\[[^\]]*\]|\\.')
 
 
 def _local(tag: str) -> str:
@@ -51,6 +58,68 @@ def _read_shared_strings(zf: zipfile.ZipFile) -> list[str]:
             strings.append("".join(t.text or "" for t in elem.iter() if _local(t.tag) == "t"))
             elem.clear()
     return strings
+
+
+def _read_cell_formats(zf: zipfile.ZipFile) -> tuple[list[int], dict[int, str]]:
+    """Each cellXfs entry's numFmtId, plus the custom format codes.
+
+    A workbook with no styles part, or one this parser cannot read, keeps
+    the values-only read: formats are an optional extra, never a reason to
+    refuse a file.
+    """
+    try:
+        root = ET.fromstring(zf.read("xl/styles.xml"))
+    except (KeyError, ET.ParseError):
+        return [], {}
+    codes: dict[int, str] = {}
+    formats: list[int] = []
+    for child in root:
+        name = _local(child.tag)
+        if name == "numFmts":
+            for fmt in child:
+                try:
+                    codes[int(fmt.get("numFmtId") or "0")] = fmt.get("formatCode") or ""
+                except ValueError:
+                    continue
+        elif name == "cellXfs":
+            for xf in child:
+                try:
+                    formats.append(int(xf.get("numFmtId") or "0"))
+                except ValueError:
+                    formats.append(0)
+    return formats, codes
+
+
+def _percent_digits(code: str, fmt_id: int) -> int:
+    """How many decimals a percent format shows: 0% none, 0.00% two."""
+    if fmt_id == 9:
+        return 0
+    if fmt_id == 10:
+        return 2
+    match = _PERCENT_DECIMALS.search(_QUOTED.sub("", code))
+    return len(match.group(1) or "") if match else 0
+
+
+def _formatted_number(value: float, formats: list[int], codes: dict[int, str],
+                      style: str | None) -> float | str:
+    """A styled number the way its format shows it.
+
+    Percent and date formats are the two the reader keeps: 0.45 with a
+    percent format is "45%", and a date serial is its calendar date.
+    Every other cell keeps the plain number the delta hashes.
+    """
+    try:
+        index = int(style or "0")
+    except ValueError:
+        return value
+    fmt_id = formats[index] if 0 <= index < len(formats) else 0
+    code = codes.get(fmt_id, "")
+    if fmt_id in (9, 10) or "%" in code:
+        return f"{value * 100:.{_percent_digits(code, fmt_id)}f}%"
+    if fmt_id in _DATE_FORMATS or _DATE_TOKENS.search(_QUOTED.sub("", code)):
+        if value >= 0:
+            return (_DATE_EPOCH + timedelta(days=int(value))).isoformat()
+    return value
 
 
 _R_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
@@ -200,6 +269,7 @@ def parse_workbook_bytes(data: bytes, sheet: str | None = None) -> list[list]:
     try:
         with zf:
             shared = _read_shared_strings(zf)
+            formats, codes = _read_cell_formats(zf)
             names = sorted(
                 n for n in zf.namelist() if n.startswith("xl/worksheets/") and n.endswith(".xml")
             )
@@ -228,7 +298,8 @@ def parse_workbook_bytes(data: bytes, sheet: str | None = None) -> list[list]:
             if tag == "t" and cell_inline:
                 inline_text.append(elem.text or "")
             elif tag == "c":
-                value = "".join(inline_text) if cell_inline else _cell_value(elem, shared)
+                value = ("".join(inline_text) if cell_inline
+                         else _cell_value(elem, shared, formats, codes))
                 if cell_index >= len(row):
                     row.extend([""] * (cell_index + 1 - len(row)))
                 row[cell_index] = value
@@ -245,7 +316,7 @@ def parse_workbook_bytes(data: bytes, sheet: str | None = None) -> list[list]:
     return rows
 
 
-def _cell_value(elem, shared: list[str]):
+def _cell_value(elem, shared: list[str], formats: list[int], codes: dict[int, str]):
     """One cell's value: shared string, boolean, number, or raw text."""
     kind = elem.get("t", "n")
     if kind == "inlineStr":
@@ -258,7 +329,7 @@ def _cell_value(elem, shared: list[str]):
     if kind == "b":
         return "TRUE" if v.text.strip() == "1" else "FALSE"
     try:
-        return float(v.text)
+        return _formatted_number(float(v.text), formats, codes, elem.get("s"))
     except ValueError:
         return v.text  # cached formula text, error tokens
 

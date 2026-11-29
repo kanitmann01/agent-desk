@@ -150,35 +150,57 @@ class InboxStore:
         return card
 
     @_serialized
-    def dismiss(self, card_id: str) -> Card:
+    def dismiss(self, card_id: str, *, waiting_only: bool = False) -> Card | None:
         """Mark a card dismissed and stamp the start of its recovery window.
 
-        The status write is unconditional, so an accepted card becomes dismissed and
-        keeps its acceptance stamp. An unknown id raises UnknownCard before anything
-        is written.
+        The default write is unconditional, so an accepted card becomes dismissed and
+        keeps its acceptance stamp. With `waiting_only`, the conditional update returns
+        None when another request already decided the card. An unknown id raises
+        UnknownCard before anything is written.
         """
-        card = self.get(card_id)
+        self.get(card_id)
         with self.conn:
-            self.conn.execute(
-                "UPDATE cards SET status = ?, dismissed_ts = ? WHERE id = ?",
-                (STATUS_DISMISSED, self.clock(), card_id),
-            )
+            if waiting_only:
+                changed = self.conn.execute(
+                    "UPDATE cards SET status = ?, dismissed_ts = ?"
+                    " WHERE id = ? AND status = ?",
+                    (STATUS_DISMISSED, self.clock(), card_id, STATUS_WAITING),
+                ).rowcount
+            else:
+                self.conn.execute(
+                    "UPDATE cards SET status = ?, dismissed_ts = ? WHERE id = ?",
+                    (STATUS_DISMISSED, self.clock(), card_id),
+                )
+                changed = 1
+        if waiting_only and not changed:
+            return None
         return self.get(card_id)
 
     @_serialized
-    def accept(self, card_id: str) -> Card:
+    def accept(self, card_id: str, *, waiting_only: bool = False) -> Card | None:
         """Mark a card accepted and stamp when it was accepted.
 
-        The status write is unconditional, so a dismissed card becomes accepted and
-        keeps its dismissal stamp. An unknown id raises UnknownCard before anything
-        is written.
+        The default write is unconditional, so a dismissed card becomes accepted and
+        keeps its dismissal stamp. With `waiting_only`, the conditional update returns
+        None when another request already decided the card. An unknown id raises
+        UnknownCard before anything is written.
         """
-        card = self.get(card_id)
+        self.get(card_id)
         with self.conn:
-            self.conn.execute(
-                "UPDATE cards SET status = ?, accepted_ts = ? WHERE id = ?",
-                (STATUS_ACCEPTED, self.clock(), card_id),
-            )
+            if waiting_only:
+                changed = self.conn.execute(
+                    "UPDATE cards SET status = ?, accepted_ts = ?"
+                    " WHERE id = ? AND status = ?",
+                    (STATUS_ACCEPTED, self.clock(), card_id, STATUS_WAITING),
+                ).rowcount
+            else:
+                self.conn.execute(
+                    "UPDATE cards SET status = ?, accepted_ts = ? WHERE id = ?",
+                    (STATUS_ACCEPTED, self.clock(), card_id),
+                )
+                changed = 1
+        if waiting_only and not changed:
+            return None
         return self.get(card_id)
 
     @_serialized
@@ -216,16 +238,28 @@ class InboxStore:
         return self.get(card_id)
 
     @_serialized
-    def snooze(self, card_id: str, until_ts: float) -> Card:
+    def snooze(self, card_id: str, until_ts: float,
+               *, waiting_only: bool = False) -> Card | None:
         """Hide a waiting card until `until_ts` passes. Not a status: the
         card stays waiting, merely out of sight; evaluation returns it
-        when due (the donor's tick)."""
+        when due (the donor's tick). With `waiting_only`, a decided card is
+        left untouched and None says no change happened."""
         self.get(card_id)
         with self.conn:
-            self.conn.execute(
-                "UPDATE cards SET snoozed_until = ? WHERE id = ?",
-                (until_ts, card_id),
-            )
+            if waiting_only:
+                changed = self.conn.execute(
+                    "UPDATE cards SET snoozed_until = ?"
+                    " WHERE id = ? AND status = ?",
+                    (until_ts, card_id, STATUS_WAITING),
+                ).rowcount
+            else:
+                self.conn.execute(
+                    "UPDATE cards SET snoozed_until = ? WHERE id = ?",
+                    (until_ts, card_id),
+                )
+                changed = 1
+        if waiting_only and not changed:
+            return None
         return self.get(card_id)
 
     @_serialized

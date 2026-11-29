@@ -73,7 +73,10 @@ The marketplace combines the bundled, organization, and peer catalogs. The insta
 |---|---|
 | `excel-report` | Working Workbook tracker with configurable metrics and charts. |
 | `competitor-watch` | Cataloged. It cannot run because the production plugin runner has no HTTP transport. |
-| `presentation-starter` | Provides presentation templates and tools. It does not add a dashboard card. |
+| `presentation-starter` | The original four-layout starter and the deck tools. It does not add a dashboard card. |
+| `presentation-templates` | Executive review, Working session and Minimal, each in dark and light with fourteen slide roles for tables, figures and structured exhibits. It does not add a dashboard card. |
+
+The three shipped templates keep the starter's quiet footer and page number and add exhibits drawn from shapes: columns, a comparison grid, a table with a takeaway, a strip of key figures, one big number, a bar exhibit, a timeline, a 2x2 matrix, a chain of steps, pillars and a quote. They carry no logo and no company name.
 
 Updates show new permission scopes before they apply. Rollback restores the previous release. Uninstall keeps plugin data. Purge requires the typed `delete-data:<id>` confirmation.
 
@@ -107,7 +110,7 @@ Run the backend test suite from the repository root:
 
 ```bash
 python -m pytest tests -q --no-header
-python tools/demo_readiness.py
+python tests/browser/demo_readiness.py
 python tools/ci_local.py
 ```
 
@@ -126,13 +129,15 @@ The Outlook alert feeder lives in `src/nexuusbot/feeder/`: one platform-agnostic
 
 The layout audit plans the `fresh`, `data`, `plugins`, `full`, `long-values`, `busy`, and `legacy-dashboard` conditions. The `busy` condition uses synthetic capability cache fixtures and injected UNKNOWN gate runners. It never retests machine capabilities, reaches an external probe endpoint, installs a package, lists processes, or writes a OneDrive probe.
 
+The pending pass (`--pending-audit`) presses every visible control on every planned page, server-rendered pages included, and records two verdicts per control. The wait verdict is `meets` (it showed its own busy state), `instant` (the page changed at once, with or without a background request), `quiet` (a read of the control's own finished inside the window with no visible change, so its end is not news), `native-dialog`, `native-validation`, `silent` (a request with no visible feedback and no busy state), `disabled-only`, `dead` (nothing happened) or `skipped`. The face verdict is `lit` (one of the wait moods working, thinking, reading or done appeared), `idle` (the face was there but no wait mood appeared; background waiting, listening or blocked is recorded but not counted) or `absent` (no face slot in the document), with the mood the face showed. The `METRIC` line prints `face-missing=<n>`, the number of busy controls with no lit face, `quiet=<n>`, the completed reads that are not dead, and `--fail-on` treats a missing face as a finding. The instrument's selftest prints `SELFTEST PASS 16 detector expectations, 4 box expectations, 10 pending expectations, 3 face expectations`.
+
 The layout audit holds every non-GET request by default. Repeat `--continue-request-path PATH` to continue only non-GET requests whose URL path exactly matches a named path and whose origin is the isolated desk's own origin. GET behavior is unchanged, and every other non-GET remains held. Values under `/capabilities/`, including capability retest paths, are refused after percent-decoding with exit 2 before any run folder, child, mock, or desk starts.
 
 The slow run is this option's only current use. It lets the `full` condition's Research request reach the loopback mock delayed by four seconds. The `fresh` and `plugins` conditions do not start or pin that mock, so this command does not claim a delayed model answer for them:
 
 ```bash
 uv run --no-project --with playwright --with keyring --with cryptography \
-  python tools/layout_audit.py --pending-audit \
+  python tests/browser/layout_audit.py --pending-audit \
   --conditions fresh,plugins,full --widths 1280 --themes unkey \
   --no-stress --fail-on none --jobs 3 \
   --continue-request-path /research --mock-delay-ms 4000 --out <dir>
@@ -141,7 +146,7 @@ uv run --no-project --with playwright --with keyring --with cryptography \
 The face walkthrough photographs the agent's face in every mood and on every surface. It boots the same isolated desk as the layout audit and starts the dev-only review sheet from `frontend/`:
 
 ```bash
-uv run --no-project --with playwright --with keyring --with cryptography python tools/face_walkthrough.py
+uv run --no-project --with playwright --with keyring --with cryptography python tests/browser/face_walkthrough.py
 ```
 
 `--sheet-only` photographs the review sheet alone and boots no desk. Exit codes: 0 when every planned photograph was taken and every check passed (surfaces with no face are listed, not failed), 1 when a check failed or a planned photograph is missing, and 2 when the desk, the browser or the dev server did not start.
@@ -156,8 +161,7 @@ uv run --no-project --with playwright --with keyring --with cryptography python 
 | [Marketplace operator guide](docs/ops/marketplace-operator.md) | Installs, publishing, policy import, audit export, and kill switch. |
 | [Distribution guide](docs/ops/distribution.md) | Nuitka build, AppLocker template, and update channel. |
 | [Licensing](docs/licensing.md) | Core, plugin SDK, and third-party license boundaries. |
-| [Demo script](DEMO.md) | One manager's morning with Nexuus Bot. |
-| [Evidence](docs/evidence/) | Dated screenshots, gate transcripts, and walkthrough records. |
+| [MVP walk](MVP.md) | One manager's morning with Nexuus Bot. |
 
 The running app also exposes `/what-this-touches`, `/audit/export.csv`, and `/marketplace/trust` for local IT review.
 

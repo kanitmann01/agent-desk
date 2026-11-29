@@ -1,0 +1,65 @@
+FF.F                                                                     [100%]
+================================== FAILURES ===================================
+_________ test_pending_invalid_control_wins_over_a_background_request _________
+
+    def test_pending_invalid_control_wins_over_a_background_request():
+        """The browser's refusal is the verdict even when a background save runs."""
+        control = {"text": "Save", "tag": "button"}
+        invalid = {"tag": "input", "id": "manual-x", "name": "value",
+                   "label": "Set the value"}
+        verdict, evidence = audit._pending_verdict(
+            control, {}, [{"method": "POST", "url": "/api/dashboard/view"}],
+            [], False, False, [], False, invalid)
+>       assert verdict == "native-validation"
+E       AssertionError: assert 'silent' == 'native-validation'
+E         
+E         - native-validation
+E         + silent
+
+tests\test_layout_audit.py:471: AssertionError
+______ test_pending_completed_read_is_instant_and_a_live_read_is_silent _______
+
+    def test_pending_completed_read_is_instant_and_a_live_read_is_silent():
+        """A read that finished is instant; one still running with no feedback is silent."""
+        control = {"text": "Search", "tag": "button"}
+        state = {"control": {}, "indicators": [], "labelChanged": False,
+                 "ariaBusy": False}
+        finished = dict(state, completedRequests=[
+            {"method": "GET", "url": "/api/marketplace/catalog?q=watch"}])
+        verdict, evidence = audit._pending_verdict(
+            control, finished, [], [], False, False, [])
+>       assert verdict == "instant"
+E       AssertionError: assert 'dead' == 'instant'
+E         
+E         - instant
+E         + dead
+
+tests\test_layout_audit.py:484: AssertionError
+_________ test_native_validation_names_the_field_and_never_checks_it __________
+
+    def test_native_validation_names_the_field_and_never_checks_it():
+        """An invalid event with no request is the browser's own refusal."""
+        control = {"text": "Save", "tag": "button"}
+        invalid = {"tag": "input", "id": "title", "name": "title",
+                   "label": "Planted required field"}
+        verdict, evidence = audit._pending_verdict(
+            control, {}, [], [], False, False, [], False, invalid)
+        assert verdict == "native-validation"
+        assert evidence["reason"] == (
+            "the browser's own message on Planted required field")
+        assert evidence["invalidControl"] == invalid
+        assert "addEventListener('invalid'" in audit.PENDING_INVALID_JS
+        verdict, _ = audit._pending_verdict(
+            control, {}, [{"method": "POST"}], [], False, False, [], False, invalid)
+>       assert verdict == "native-validation"
+E       AssertionError: assert 'silent' == 'native-validation'
+E         
+E         - native-validation
+E         + silent
+
+tests\test_layout_audit.py:671: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_layout_audit.py::test_pending_invalid_control_wins_over_a_background_request
+FAILED tests/test_layout_audit.py::test_pending_completed_read_is_instant_and_a_live_read_is_silent
+FAILED tests/test_layout_audit.py::test_native_validation_names_the_field_and_never_checks_it
+3 failed, 1 passed, 75 deselected in 0.28s

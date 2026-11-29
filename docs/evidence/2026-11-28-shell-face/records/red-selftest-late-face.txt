@@ -1,0 +1,2 @@
+SELFTEST FAIL
+  Wait with a lit face face verdict: expected lit, found {'verdict': 'idle', 'mood': 'idle', 'slot': 'rail', 'title': 'Nexuus Bot', 'moods': [], 'baseline': 'idle'}

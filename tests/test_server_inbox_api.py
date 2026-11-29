@@ -9,6 +9,7 @@ import json
 import sqlite3
 import sys
 import threading
+import urllib.parse
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -199,6 +200,98 @@ def test_cards_list_accept_dismiss_and_dismissal_is_immediate(env, auth):
     assert json.loads(body)["status"] == "accepted"
 
 
+def test_dismissal_writes_one_activity_and_teaches_the_next_dashboard(env, auth):
+    before = json.loads(env.request("GET", "/api/dashboard", auth)[2])
+    card = _add(env, auth, body="private margin note")
+    status, _h, _b = env.post_json(
+        f"/inbox/cards/{card['id']}/dismiss", {}, auth)
+    assert status == 200
+    entries = env.server.activity_log.entries()
+    assert [(entry["kind"], entry["text"]) for entry in entries] == [
+        ("inbox.dismissed", "Turn the channel report into one click?"),
+    ]
+    assert "private margin note" not in json.dumps(entries)
+    after = json.loads(env.request("GET", "/api/dashboard", auth)[2])
+    assert after["learned"]["interactions"] == before["learned"]["interactions"] + 1
+
+
+def test_snoozing_a_card_records_its_title_not_its_private_body(env, auth):
+    card = _add(env, auth, body="private margin note")
+    status, _h, _b = env.post_json(
+        f"/inbox/cards/{card['id']}/snooze", {"choice": "1h"}, auth)
+    assert status == 200
+    entries = env.server.activity_log.entries()
+    assert [(entry["kind"], entry["text"]) for entry in entries] == [
+        ("inbox.snoozed", "Turn the channel report into one click?"),
+    ]
+    assert "private margin note" not in json.dumps(entries)
+
+
+def test_snoozing_a_decided_card_is_a_noop(env, auth):
+    card = _add(env, auth)
+    status, _h, _b = env.post_json(
+        f"/inbox/cards/{card['id']}/dismiss", {}, auth)
+    assert status == 200
+    entries = env.server.activity_log.entries()
+    before = json.loads(env.request("GET", "/api/dashboard", auth)[2])
+
+    status, _h, body = env.post_json(
+        f"/inbox/cards/{card['id']}/snooze", {"choice": "1h"}, auth)
+    assert status == 409
+    assert json.loads(body)["card"]["status"] == "dismissed"
+    assert env.server.activity_log.entries() == entries
+    after = json.loads(env.request("GET", "/api/dashboard", auth)[2])
+    assert after["learned"]["interactions"] == before["learned"]["interactions"]
+
+
+@pytest.mark.parametrize("decision", ["accept", "dismiss"])
+def test_a_second_decision_writes_no_second_activity(env, auth, decision):
+    card = _add(env, auth)
+    route = f"/inbox/cards/{card['id']}/{decision}"
+    assert env.post_json(route, {}, auth)[0] == 200
+    entries = env.server.activity_log.entries()
+    assert len(entries) == 1
+
+    assert env.post_json(route, {}, auth)[0] == 409
+    assert env.server.activity_log.entries() == entries
+    rows = env.server.audit_conn.execute(
+        "SELECT action FROM audit WHERE target = ?", (card["id"],)).fetchall()
+    assert len(rows) == 1
+
+
+@pytest.mark.parametrize("decision", ["accept", "dismiss"])
+def test_concurrent_decisions_log_only_the_real_transition(
+        env, auth, monkeypatch, decision):
+    card = _add(env, auth)
+    inbox = env.server.inbox
+    real_decide = getattr(inbox, decision)
+    barrier = threading.Barrier(2)
+
+    def synchronized_decide(card_id, **kwargs):
+        barrier.wait(timeout=5)
+        return real_decide(card_id, **kwargs)
+
+    monkeypatch.setattr(inbox, decision, synchronized_decide)
+    statuses = []
+
+    def decide() -> None:
+        statuses.append(env.post_json(
+            f"/inbox/cards/{card['id']}/{decision}", {}, auth)[0])
+
+    threads = [threading.Thread(target=decide), threading.Thread(target=decide)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10)
+        assert not thread.is_alive()
+
+    assert sorted(statuses) == [200, 409]
+    assert len(env.server.activity_log.entries()) == 1
+    rows = env.server.audit_conn.execute(
+        "SELECT action FROM audit WHERE target = ?", (card["id"],)).fetchall()
+    assert len(rows) == 1
+
+
 def test_every_card_type_carries_its_origin_line(env, auth):
     for kind in ("suggestion", "skill_proposal", "update_consent", "brief"):
         payload = _add(env, auth, kind=kind, origin=f"origin for {kind}")
@@ -264,14 +357,31 @@ def test_rail_carries_the_inbox_count(env, auth):
     assert 'href="/inbox"' in env.request("GET", "/", auth)[2].decode("utf-8")
     _add(env, auth)
     page = env.request("GET", "/", auth)[2].decode("utf-8")
-    assert '<span class="count">1</span>' in page
+    assert '<span class="sh-count">1</span>' in page
     # The pill rides inside the Inbox link: one rail row, and the
     # accessible name carries the waiting number. The label rides in a
-    # .rail-label span so the collapsed rail can drop the words and keep
+    # .sh-rail-label span so the collapsed rail can drop the words and keep
     # the count.
-    assert "<span class=\"rail-label\">Inbox</span><span class=\"count\">1</span></a>" in page
+    assert "<span class=\"sh-rail-label\">Inbox</span><span class=\"sh-count\">1</span></a>" in page
 
 
-def test_unknown_card_is_a_404(env, auth):
-    status, _h, _b = env.post_json("/inbox/cards/nope/dismiss", {}, auth)
+def _post_form(env, auth, path):
+    data = urllib.parse.urlencode({}).encode("utf-8")
+    headers = {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Content-Length": str(len(data)),
+    }
+    headers.update(auth)
+    return env.request("POST", path, headers=headers, body=data)
+
+
+def test_an_unknown_card_redirects_the_form_and_keeps_the_json_404(env, auth):
+    path = "/inbox/cards/nope/dismiss"
+    status, headers, _b = _post_form(env, auth, path)
+    assert status == 303
+    location = headers.get("Location", "")
+    assert location.startswith("/inbox?notice_kind=alert&notice=")
+    assert "no card nope" in urllib.parse.unquote(location)
+    status, _h, body = env.post_json(path, {}, auth)
     assert status == 404
+    assert json.loads(body)["error"] == "no card nope"

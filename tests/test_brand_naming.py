@@ -143,15 +143,17 @@ def test_an_unapproved_compact_identifier_fails_the_guard():
 
 
 def test_an_old_display_form_on_a_temporary_surface_stays_tolerated():
-    """Rail.tsx carries the old wordmark today and only its ticket clears it."""
+    """The app's navigation source carries no old wordmark; only a contract
+    entry would tolerate one (030-2 moved the rail from Rail.tsx into the
+    shell, and ticket 03 had already cleared the SPA family)."""
     contract = g.load_contract()
-    rail = Path("frontend/src/dashboard/Rail.tsx")
+    rail = Path("frontend/src/shell/Shell.tsx")
     for number, line in g.file_lines(rail, None):
         for span in g.occurrences(line):
             assert g.allowlist_hit(rail, line, span,
                                    contract.allowlist) or g.temporary_hits(
                 rail, line, span, contract.temporary), (
-                f"Rail.tsx:{number} is no longer tolerated by any entry; "
+                f"Shell.tsx:{number} is no longer tolerated by any entry; "
                 "ticket 03 should have renamed it"
             )
 
@@ -278,7 +280,7 @@ def test_the_retained_path_forms_stay_allowed():
     assert g.path_miss("tests/test_agent_desk_cmd.py", contract) is None
     assert g.path_miss("scripts/agent_desk_entry.py", contract) is None
     assert g.path_miss("src/agentdesk/__init__.py", contract) is None
-    assert g.path_miss("docs/evidence/x/agent-desk-notes.md", contract) is None
+    assert g.path_miss("archive/x/agent-desk-notes.md", contract) is None
 
 
 # --- the em dash keeps its existing live-tree scope ---
@@ -370,9 +372,7 @@ def test_the_count_report_satisfies_the_r2_method_on_this_tree():
     )
     assert retained_paths == [
         "docs/design/inspirations/Agent-Desk-Design-Inspirations.pdf",
-        "docs/evidence/2026-11-21-017-08/401-gate-agent-desk.png",
         "scripts/agent_desk_entry.py",
-        "specs/001-agent-desk-v1.md",
         "src/agentdesk/__init__.py",
         "tests/test_agent_desk_cmd.py",
         "tests/test_agent_desk_command.py",

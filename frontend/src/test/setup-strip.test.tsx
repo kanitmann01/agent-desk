@@ -112,6 +112,9 @@ describe('the Get started strip (R24)', () => {
     expect(within(strip).getByRole('link', { name: 'Add' })).toHaveAttribute('href', '/settings#ai');
     expect(within(strip).getByRole('button', { name: 'Open' })).toBeInTheDocument();
     expect(within(strip).getByRole('link', { name: 'Connect' })).toHaveAttribute('href', '/walkthrough/calendar');
+    expect(screen.getAllByRole('button', { name: 'Open' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Connect a workbook' })).toBeNull();
+    expect(screen.queryByLabelText('Workbook path')).toBeNull();
     // The strip holds no primary: the question bar keeps the one solid action.
     expect(strip.querySelector('.btn-primary')).toBeNull();
   });
@@ -248,11 +251,11 @@ describe('the Get started strip (R24)', () => {
     expect(screen.queryByRole('button', { name: /sample data/ })).toBeNull();
   });
 
-  it('leaves the header to Customize: the plugin wizard moved to the Plugins page', () => {
+  it('leaves the plugin wizard on the Plugins page, not in the header', () => {
     render(<Dashboard data={desk(setupData([false, false, false]))} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
     expect(screen.queryByRole('button', { name: 'Add plugin' })).toBeNull();
     expect(document.querySelector('form[action="/wizard/start"]')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Customize' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
   });
 });
 

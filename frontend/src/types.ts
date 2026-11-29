@@ -255,18 +255,10 @@ export interface PluginCard {
 }
 
 // One card in the dashboard's layout as the payload lists it: visible
-// cards only, in render order, a custom title riding along when the
-// user renamed the card (null means the card's default display name).
+// cards only, in render order, a custom title riding along when one was
+// saved (null means the card's default display name).
 export interface LayoutCard {
   key: string; // "sales" | "commitments" | "research" | "skills" | plugin id
-  title: string | null;
-}
-
-// The full layout GET /api/layout returns and POST /api/layout takes:
-// every card, hidden ones included, in the desired order.
-export interface LayoutCardState {
-  key: string;
-  hidden: boolean;
   title: string | null;
 }
 
@@ -317,10 +309,12 @@ export interface AgentLoopSummary {
   lastRunTs: number | null;
   nextRunTs: number | null;
   enabled: boolean;
-  /** True while a pass holds the run slot right now (035-16): the face's
-   *  background-pass activity reads this flag. Absent on servers older
-   *  than the key. */
+  /** True while a pass holds the run slot (spec 029's background truth). */
   running?: boolean;
+  /** The step running now, null between steps and while idle. */
+  currentStep?: string | null;
+  /** Whether the last completed step went well; null before the first. */
+  lastOk?: boolean | null;
 }
 
 // One action-ledger row as GET /api/ledger serves it (035-16): what the
@@ -437,6 +431,7 @@ export interface DashboardData {
     lastAnsweredTs: number | null;
   };
   inbox: { waiting: number };
+  learned?: { interactions: number };
   deskCheck?: DeskCheckSummary;
   /** The recent presentation runs that wrote a file. Absent only on a
    *  server older than this payload key. */

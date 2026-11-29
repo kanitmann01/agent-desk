@@ -603,13 +603,18 @@ class _API:
     def get_installed(self) -> None:
         """Every installed plugin, sorted by id, with the policy banner.
 
-        Without a plugin runtime the route answers 503 rather than an empty list,
-        because an empty list would claim nothing is installed."""
+        The runtime lists uninstalled records as tombstones on purpose (uninstall
+        keeps data), so the Installed surface filters them out here. Without a
+        plugin runtime the route answers 503 rather than an empty list, because
+        an empty list would claim nothing is installed."""
         if self.plugins is None:
             raise MarketplaceError(503, "marketplace:unavailable",
                                    "no plugin runtime is configured")
         policy, _verification = load_effective_policy(self.workspace)
-        records = sorted(self.plugins.list_records(), key=lambda item: item.get("id", ""))
+        records = sorted(
+            (record for record in self.plugins.list_records()
+             if record.get("state") != "uninstalled"),
+            key=lambda item: item.get("id", ""))
         self.send(200, {
             "deskNetwork": self._desk_network(),
             "plugins": [self._installed_summary(record) for record in records],

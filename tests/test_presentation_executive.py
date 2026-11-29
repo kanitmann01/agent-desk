@@ -33,7 +33,8 @@ from nexuusbot.presentations.thumbs import thumbnail_from_render
 from nexuusbot.presentations.writer import package_problems, slide_texts, write_deck
 
 PACK = ROOT / "registry" / "plugins" / "presentation-starter"
-EVIDENCE = ROOT / "docs" / "evidence" / "2026-11-28-presentation-templates" / "031-3-executive"
+EVIDENCE = (ROOT / "docs" / "evidence"
+            / "2026-11-28-presentation-templates" / "031-3-executive")
 
 # The fourteen layouts, one per slide role, in shell order.
 EXECUTIVE_LAYOUT_NAMES = [
@@ -49,7 +50,7 @@ STARTER_SHA256 = {
 }
 
 # The Executive review shells, pinned part by part. Regenerate with:
-#   python -c "..." (see docs/evidence/2026-11-28-presentation-templates)
+#   python -c "..."
 EXECUTIVE_PART_SHA256 = {
     "dark": {
         "[Content_Types].xml": "a3579aa2164b343691b8fbe5775a604cd6d2e3aadcf3b474544333cbd93cb49c",
@@ -575,13 +576,13 @@ def test_every_role_laid_out_to_its_cap_reads_back_in_order():
 
 
 def test_a_written_deck_uses_palette_colours_only():
-    """Every explicit colour on the fourteen written slides is a palette value."""
+    """Every explicit colour on the fourteen written slides and charts is a palette value."""
     blob = write_deck(build_executive_shell(variant="dark"),
                       executive_recipe("dark"), _cap_outline())
     parts = read_parts(blob)
     used = set()
     for name, data in parts.items():
-        if "/slides/" in name:
+        if "/slides/" in name or "/charts/" in name:
             used.update(value.decode("ascii").upper()
                         for value in re.findall(rb'<a:srgbClr val="([0-9A-Fa-f]{6})"/>', data))
     assert used <= set(EXECUTIVE_PALETTE["dark"].values())

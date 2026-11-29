@@ -88,6 +88,23 @@ def test_build_input_cuts_text_and_lists_the_learned_lines():
                                    "text": "Owns the Kestrel Foods account."}]
 
 
+def test_build_input_excludes_non_ask_activity():
+    activity = [
+        {"id": 1, "kind": "research", "text": "ask about the margin"},
+        {"id": 2, "kind": "inbox.dismissed",
+         "text": "Harborlight Freight renewal for Kestrel Foods"},
+        {"id": 3, "kind": "assistant", "text": "draft the follow-up"},
+        {"id": 4, "kind": "skill.ran", "text": "not an ask"},
+    ]
+    payload = profile_review.build_input(activity, {"entries": []})
+    assert payload["activity"] == [
+        {"id": 1, "kind": "research", "text": "ask about the margin"},
+        {"id": 3, "kind": "assistant", "text": "draft the follow-up"},
+    ]
+    assert "Harborlight Freight" not in json.dumps(payload)
+    assert "not an ask" not in json.dumps(payload)
+
+
 def test_due_every_ten():
     assert profile_review.due(10, 0) is True
     assert profile_review.due(9, 0) is False

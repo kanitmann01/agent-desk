@@ -1,0 +1,82 @@
+TDD red runs, recorded before the corresponding implementation.
+
+1. Prompt and plan contract
+
+Command:
+python -m pytest -q tests/test_presentation_pipeline.py::test_plan_and_fill_prompts_carry_the_role_caps_and_writing_rules tests/test_presentation_pipeline.py::test_parse_plan_keeps_each_chosen_role_and_enforces_the_section_limit
+
+Observed:
+- plan prompt had no role catalogue; the first missing role was agenda.
+- parse_plan discarded the model's slides and accepted roles the recipe did not carry.
+
+2. Wrong-shape retry and fallback
+
+Command:
+python -m pytest -q tests/test_presentation_pipeline.py::test_a_wrong_shaped_slide_is_retried_once_then_falls_back_to_bullets
+
+Observed:
+The deck degraded with "The deck could not be written." The test requires two calls, a bullets fallback, guarded model text, source notes, empty package checks, and a fit note naming the slide.
+
+3. Mock role shapes
+
+Command:
+python -m pytest -q tests/test_presentation_pipeline.py::test_the_mock_returns_a_deterministic_role_shaped_fill_for_every_role
+
+Observed:
+KeyError: role. The legacy mock returned a slides array of bullet objects and ignored the planned role.
+
+4. Number guard: titles
+
+Command:
+python -m pytest -q tests/test_presentation_pipeline.py::test_the_number_guard_covers_slide_titles
+
+Observed:
+AssertionError: '999 versus 1234.5' == '[data needed] versus 1234.5'. The content title was guarded, but the cover title was not.
+
+5. Number guard: bullets
+
+Command:
+python -m pytest -q tests/test_presentation_pipeline.py -k 'number_guard_covers'
+
+Observed:
+The bullets assertion expected the sentence period to survive, but the old digit pattern consumed it. Table cells, key figures, and bar values also kept the planted 999. The title case passed in that run; its separate cover-title red run is recorded above.
+
+6. Guarded bar package
+
+Command:
+python -m pytest -q tests/test_presentation_pipeline.py::test_a_bar_value_marked_data_needed_still_writes
+
+Observed:
+ValueError: a bar value must be a number. The guard had correctly produced [data needed], but the writer rejected the marker.
+
+7. Model-free outline coverage
+
+Command:
+python -m pytest -q tests/test_presentation_pipeline.py::test_the_model_free_outline_covers_every_role_in_the_recipe
+
+Observed for Executive and Minimal:
+The outline contained only title and closing because their recipes have no sections. The test requires one valid sample slide per declared role.
+
+8. Form-path matrix
+
+Command:
+python -m pytest -q -s tests/test_presentation_pipeline.py::test_every_recipe_builds_through_the_form_path_on_each_new_template
+
+Observed:
+The first Executive briefing build passed. The Executive qbr build degraded. Tracing deliver_deck showed _bars_body rejecting [data needed]. The guarded-bar package fix above made all six current runs pass.
+
+9. Mock figure normalization
+
+Command:
+python -m pytest -q tests/test_presentation_pipeline.py::test_the_mock_returns_a_deterministic_role_shaped_fill_for_every_role
+
+Observed with a sourced 1,234.5 figure:
+ValueError: could not convert string to float: '1,234.5.'. The mock now returns float-compatible figures without display commas or sentence punctuation.
+
+10. Review P2: wrong-shape fallback text
+
+Command:
+python -m pytest -q tests/test_presentation_pipeline.py::test_a_wrong_shaped_slide_is_retried_once_then_falls_back_to_bullets
+
+Observed after adding the review assertions, before the fix:
+AssertionError: assert 2 == 1. The fallback repeated the planned title as a bullet, and its numeric metrics body was absent. The fallback now excludes the title and stringifies scalar numbers; the same test passes and the sourced 1234.5 survives as bullet text.

@@ -10,6 +10,8 @@ export interface ModalSheetProps {
   onClose: () => void;
   busy?: boolean;
   error?: string;
+  /** A dialog face to sit beside the heading (only the agent-working dialogs pass one). */
+  face?: ReactNode;
   children: ReactNode;
 }
 
@@ -20,7 +22,9 @@ export interface ModalSheetProps {
  * element on close; `busy` marks the dialog as working and `error` renders
  * as its alert line.
  */
-export default function ModalSheet({ open, title, onClose, busy = false, error = '', children }: ModalSheetProps) {
+export default function ModalSheet({
+  open, title, onClose, busy = false, error = '', face, children,
+}: ModalSheetProps) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -87,7 +91,10 @@ export default function ModalSheet({ open, title, onClose, busy = false, error =
     >
       <div ref={sheetRef} className="setup-sheet" role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={busy || undefined} tabIndex={-1}>
         <header className="setup-head">
-          <h2 id={titleId}>{title}</h2>
+          <div className="setup-head-title">
+            {face}
+            <h2 id={titleId}>{title}</h2>
+          </div>
           <button ref={closeRef} type="button" className="btn btn-secondary" onClick={onClose} aria-label="Close dialog">Close</button>
         </header>
         {children}

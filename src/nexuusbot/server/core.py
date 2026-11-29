@@ -28,6 +28,9 @@ LOOPBACK_HOSTS = ("127.0.0.1", "localhost")
 SRC_EXCEL = "excel-watch"
 SRC_CALENDAR = "calendar-bridge"
 SRC_RESEARCH = "research-endpoint"
+# The Outlook alert feed refreshes the mail source without being one of the
+# three dashboard health rows, so it is named but not counted there.
+SRC_MAIL = "mail-feeder"
 SOURCE_IDS = (SRC_EXCEL, SRC_CALENDAR, SRC_RESEARCH)
 
 # Health statuses, computed live at request time (see app.live_sources):

@@ -1,0 +1,5 @@
+
+> nexuusbot-dashboard-spa@0.1.0 check
+> tsc --noEmit && echo tsc --noEmit clean
+
+tsc --noEmit clean

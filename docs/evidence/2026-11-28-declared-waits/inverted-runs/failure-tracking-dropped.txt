@@ -1,0 +1,46 @@
+=== INVERTED: failure-tracking-dropped ===
+file: frontend/src/shell/Shell.tsx
+command: cd frontend && npx vitest run src/test/server-shell-signals.test.tsx
+exit: 1
+
+
+ RUN  v3.2.7 D:/20-projects/Personal Agents/.worktrees/030-4-declared-waits/frontend
+
+ ❯ src/test/server-shell-signals.test.tsx (6 tests | 1 failed) 69ms
+   ✓ the server shell maps page signals > shows working with the declared label and looks at the placeholder centre 30ms
+   ✓ the server shell maps page signals > shows done for 1.6 seconds on a successful landing outcome, then idle 9ms
+   × the server shell maps page signals > holds blocked with the failure words until the outcome line leaves the document 9ms
+     → expect(element).toHaveAttribute("data-mood", "blocked") // element.getAttribute("data-mood") === "blocked"
+
+Expected the element to have attribute:
+  data-mood="blocked"
+Received:
+  data-mood="idle"
+   ✓ the server shell maps page signals > turns a stuck wait into blocked with the watchdog note words until the note goes 8ms
+   ✓ the server shell maps page signals > listens to a focused input in main and ends on blur 7ms
+   ✓ the server shell maps page signals > listens to a focused textarea in main and ends on blur 6ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  00:20:10
+   Duration  1.18s (transform 86ms, setup 108ms, collect 192ms, tests 69ms, environment 515ms, prepare 104ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/test/server-shell-signals.test.tsx > the server shell maps page signals > holds blocked with the failure words until the outcome line leaves the document
+Error: expect(element).toHaveAttribute("data-mood", "blocked") // element.getAttribute("data-mood") === "blocked"
+
+Expected the element to have attribute:
+  data-mood="blocked"
+Received:
+  data-mood="idle"
+ ❯ src/test/server-shell-signals.test.tsx:68:18
+     66|       '<p class="page-status" role="alert" data-outcome="failure">The …
+     67|     );
+     68|     expect(face).toHaveAttribute('data-mood', 'blocked');
+       |                  ^
+     69|     expect(face).toHaveAttribute('title', `${AGENT_NAME}: The run was …
+     70|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯

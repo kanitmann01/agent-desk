@@ -55,12 +55,34 @@
       "releases": [
         {
           "version": "0.1.0",
-          "sha256": "df3222c8f79d50218409b1cb50ba4cd63e62b7a765b071e92aa38b6dbf1c7651",
+          "sha256": "40593f14865ebb9d8f088e379bb83c4b3614f2c0541cb808d0d7a9d4147b89d6",
           "source": "local",
           "yanked": false
         }
       ],
       "name": "Presentation starter",
+      "category": "communication",
+      "tags": [
+        "presentation",
+        "template"
+      ],
+      "dependencies": {}
+    },
+    {
+      "id": "presentation-templates",
+      "publisher": "agent-desk",
+      "latest": "0.1.0",
+      "risk": "low",
+      "class": "declarative",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "sha256": "b7c82a468d847ad29ffa36e123013fd4c0e5e52fd80d98167279f0c798b02b02",
+          "source": "local",
+          "yanked": false
+        }
+      ],
+      "name": "Presentation templates",
       "category": "communication",
       "tags": [
         "presentation",

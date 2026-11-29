@@ -44,7 +44,7 @@ if str(REPO / "src") not in sys.path:
 LIBREOFFICE_DIR = Path("C:/Program Files/LibreOffice/program")
 PDFTOPPM_DIR = Path("C:/Users/mannk/.zcode/preinstalled-tools/production/bin")
 LOCK = Path("D:/20-projects/Personal Agents/.scratch/render.lock")
-WORKTREE = "031-3-executive"
+WORKTREE = "031-8-proof"
 
 from nexuusbot.presentations.ooxml import build_executive_shell, executive_recipe
 from nexuusbot.presentations.packs import TemplatePack
@@ -208,8 +208,9 @@ def main() -> int:
     """Create, inspect and render the specimen for both variants, serially."""
     _acquire_lock()
     try:
-        subprocess.run(["taskkill", "/F", "/IM", "POWERPNT.EXE"],
-                       capture_output=True, check=False)
+        for image in ("POWERPNT.EXE", "soffice.bin", "soffice.exe"):
+            subprocess.run(["taskkill", "/F", "/IM", image],
+                           capture_output=True, check=False)
         os.environ["PATH"] = str(LIBREOFFICE_DIR) + os.pathsep + str(PDFTOPPM_DIR) \
             + os.pathsep + os.environ["PATH"]
         desk = Path(tempfile.mkdtemp(prefix="agentdesk-templates-"))

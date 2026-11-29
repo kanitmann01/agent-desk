@@ -1,0 +1,46 @@
+=== INVERTED: stuck-mapping-dropped ===
+file: frontend/src/shell/Shell.tsx
+command: cd frontend && npx vitest run src/test/server-shell-signals.test.tsx
+exit: 1
+
+
+ RUN  v3.2.7 D:/20-projects/Personal Agents/.worktrees/030-4-declared-waits/frontend
+
+ ❯ src/test/server-shell-signals.test.tsx (6 tests | 1 failed) 79ms
+   ✓ the server shell maps page signals > shows working with the declared label and looks at the placeholder centre 33ms
+   ✓ the server shell maps page signals > shows done for 1.6 seconds on a successful landing outcome, then idle 10ms
+   ✓ the server shell maps page signals > holds blocked with the failure words until the outcome line leaves the document 8ms
+   × the server shell maps page signals > turns a stuck wait into blocked with the watchdog note words until the note goes 11ms
+     → expect(element).toHaveAttribute("data-mood", "blocked") // element.getAttribute("data-mood") === "blocked"
+
+Expected the element to have attribute:
+  data-mood="blocked"
+Received:
+  data-mood="working"
+   ✓ the server shell maps page signals > listens to a focused input in main and ends on blur 7ms
+   ✓ the server shell maps page signals > listens to a focused textarea in main and ends on blur 9ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  00:20:12
+   Duration  1.11s (transform 83ms, setup 109ms, collect 177ms, tests 79ms, environment 474ms, prepare 91ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/test/server-shell-signals.test.tsx > the server shell maps page signals > turns a stuck wait into blocked with the watchdog note words until the note goes
+Error: expect(element).toHaveAttribute("data-mood", "blocked") // element.getAttribute("data-mood") === "blocked"
+
+Expected the element to have attribute:
+  data-mood="blocked"
+Received:
+  data-mood="working"
+ ❯ src/test/server-shell-signals.test.tsx:90:18
+     88|     signal('nexuusbot:wait-end', { label: words });
+     89|
+     90|     expect(face).toHaveAttribute('data-mood', 'blocked');
+       |                  ^
+     91|     expect(face).toHaveAttribute('title', `${AGENT_NAME}: ${words}`);
+     92|     await act(async () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯

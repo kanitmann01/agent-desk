@@ -11,7 +11,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MarketplaceApp from '../marketplace/MarketplaceApp';
-import { card, catalog, detail, detailResponse, installed, installedResponse } from './marketplace-fixtures';
+import { card, catalog, detail, detailResponse, installed, installedResponse, withShellCount } from './marketplace-fixtures';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const marketplaceCss = readFileSync(resolve(here, '..', 'marketplace', 'marketplace.css'), 'utf8');
@@ -652,11 +652,11 @@ describe('the marketplace says every wait (spec 027)', () => {
     window.history.replaceState({}, '', '/marketplace/trust');
     const retry = deferred<Response>();
     let calls = 0;
-    vi.stubGlobal('fetch', vi.fn(async () => {
+    vi.stubGlobal('fetch', withShellCount(vi.fn(async () => {
       calls += 1;
       if (calls === 1) return jsonResponse({ error: 'boom' }, 500);
       return retry.promise;
-    }));
+    })));
     const user = userEvent.setup();
     render(<MarketplaceApp />);
 
@@ -674,11 +674,11 @@ describe('the marketplace says every wait (spec 027)', () => {
     window.history.replaceState({}, '', '/marketplace/publishers');
     const retry = deferred<Response>();
     let calls = 0;
-    vi.stubGlobal('fetch', vi.fn(async () => {
+    vi.stubGlobal('fetch', withShellCount(vi.fn(async () => {
       calls += 1;
       if (calls === 1) return jsonResponse({ error: 'boom' }, 500);
       return retry.promise;
-    }));
+    })));
     const user = userEvent.setup();
     render(<MarketplaceApp />);
 

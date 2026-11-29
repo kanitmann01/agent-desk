@@ -141,6 +141,8 @@ export default function Brief({
   skillBusyId = null, onRunSkill = () => {},
 }: BriefProps) {
   const [movesOpen, setMovesOpen] = useState(false);
+  const [retestBusy, setRetestBusy] = useState(false);
+  const [retestNote, setRetestNote] = useState('');
   const [now] = useState(() => new Date());
   // The workbook connect walk lives here because the strip's workbook step
   // and the sales tiles' Connect and Change controls share it: one walk for
@@ -156,6 +158,14 @@ export default function Brief({
   // The mapping sheet (035-6): the configured Pipeline head's Change data
   // control opens it, over the watch's bounded grid preview.
   const [mappingOpen, setMappingOpen] = useState(false);
+  // The hero retest owns the face itself: there is no phase line beside
+  // this control, so its reading claim must not be quiet (unlike the
+  // cards' gates, whose phase lines carry the face).
+  const retestShown = useBusy(retestBusy, 100, {
+    mood: 'reading',
+    label: 'Re-testing the workbook',
+    failed: retestNote,
+  });
 
   const sample = Boolean(data.sample);
   const sales = data.sales;
@@ -172,11 +182,11 @@ export default function Brief({
   const changedCount = movers.filter((mover) => mover.kind === 'changed').length;
   const addedCount = movers.filter((mover) => mover.kind === 'added').length;
   const removedCount = movers.filter((mover) => mover.kind === 'removed').length;
-  // The layout is the truth the Customize panel saves: a plugin card the
-  // layout does not list is hidden, and the layout's order is the order
-  // the plugin cells render in. The server resolves every installed
-  // plugin into the layout, so a card is missing from this list only
-  // because the user hid it.
+  // The stored layout is the truth: a plugin card the layout does not
+  // list is hidden, and the layout's order is the order the plugin cells
+  // render in. The server resolves every installed plugin into the
+  // layout, so a card is missing from this list only because it was
+  // hidden earlier.
   const layoutOrder = new Map(data.layout.cards.map((card, index) => [card.key, index]));
   // The payload lists visible cards only; a builtin absent from it is one
   // the reader hid, so its cells do not render.
@@ -307,6 +317,25 @@ export default function Brief({
         ) : null}
       </>
     );
+  }
+
+  /** Re-read the connected workbook and refresh the pipeline once. */
+  async function retestWorkbook() {
+    setRetestBusy(true);
+    setRetestNote('');
+    try {
+      const res = await postJson('/sources/excel-watch/retest');
+      if (res.status === 401) { onExpired(); return; }
+      if (!res.ok) {
+        setRetestNote('The re-test did not run; try again in a moment.');
+        return;
+      }
+      await onRefetch();
+    } catch {
+      setRetestNote('The dashboard could not reach its own server; the re-test did not run. Try again.');
+    } finally {
+      setRetestBusy(false);
+    }
   }
 
   // ---- decisions ------------------------------------------------------
@@ -563,7 +592,7 @@ export default function Brief({
     });
   }
   // The saved asks ride in the lower row as a builtin cell, ordered with
-  // the plugin cells by the layout the Customize panel saved.
+  // the plugin cells by the stored layout.
   const lowerCards: Array<{ key: string; kind: string; order: number; node: ReactNode }> = [];
   if (skillsShown) {
     lowerCards.push({
@@ -667,7 +696,7 @@ export default function Brief({
                       ))}
                     </dl>
                   ) : (
-                    <p className="brief-quiet">First snapshot. The 24-hour change starts at the next read.</p>
+                    <p className="brief-quiet">First snapshot taken. The 24-hour change starts at the next read.</p>
                   )}
                 </div>
                 {delta && stages.length > 0 ? <StageChart stages={stages} /> : (
@@ -676,6 +705,16 @@ export default function Brief({
                     <WireChart bars={5} label="No change yet; the chart fills after the next read" />
                   </div>
                 )}
+                <Button
+                  tone="secondary"
+                  className="btn-start"
+                  onClick={() => void retestWorkbook()}
+                  disabled={retestBusy}
+                  pending={retestShown}
+                  pendingLabel="Retesting..." quiet
+                >
+                  Retest
+                </Button>
               </div>
               {workbookWalk('pipeline')}
             </>
@@ -696,6 +735,7 @@ export default function Brief({
               {workbookWalk('pipeline')}
             </>
           )}
+          {retestNote ? <p className="alert" role="status">{retestNote}</p> : null}
         </article>
         <article className="cell cell-moves" aria-labelledby="cell-moves">
           <CellHead
@@ -796,6 +836,9 @@ export default function Brief({
             ) : (
               <p className="empty">{decisionsEmpty}</p>
             )}
+            <p className="cell-foot">
+              Learned from {data.learned?.interactions ?? 0} interactions.
+            </p>
           </section>
         ) : null}
         <article className={digestItems.length > 0 ? 'cell cell-digest' : 'cell cell-digest is-empty'} aria-labelledby="cell-digest">

@@ -1,24 +1,17 @@
-// The dashboard review's own regressions: the 100 ms gate on a layout save,
-// the exact stage value behind its compact label, a failure that is not an
-// empty answer, the ten-second line on the two slow-disk saves, and the
-// Page watch offer on a desk that cannot read the web.
+// The dashboard review's own regressions: the exact stage value behind its
+// compact label, a failure that is not an empty answer, the ten-second line
+// on a slow-disk save, and the Page watch offer on a desk that cannot read
+// the web.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Dashboard from '../dashboard/Dashboard';
 import Brief from '../dashboard/Brief';
 import PluginCardView from '../dashboard/PluginCardView';
 import { StageChart } from '../dashboard/cells';
-import type { DashboardData, LayoutCardState, PluginCard } from '../types';
+import type { DashboardData, PluginCard } from '../types';
 
 const NOOP = () => {};
 const NOOP_REFETCH = async () => {};
-
-const LAYOUT: LayoutCardState[] = [
-  { key: 'sales', hidden: false, title: null },
-  { key: 'commitments', hidden: false, title: null },
-  { key: 'research', hidden: false, title: null },
-  { key: 'skills', hidden: false, title: null },
-];
 
 const DATA: DashboardData = {
   version: '0.0.0-test',
@@ -76,47 +69,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('the layout save shows its wait only after 100 ms', () => {
-  it('is inert at 30 ms and shows the pending verb at 100 ms', async () => {
-    vi.useFakeTimers();
-    const postGate = deferred<Response>();
-    vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
-      if (String(url) === '/api/layout' && init?.method === 'POST') return postGate.promise;
-      if (String(url) === '/api/layout') return jsonResponse({ cards: LAYOUT });
-      return jsonResponse({});
-    }));
-    render(<Dashboard data={DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Hide Research' }));
-
-    // The guard is immediate; the pending verb is not.
-    const inert = screen.getByRole('button', { name: 'Hide Research' });
-    expect(inert).toBeDisabled();
-    expect(inert).not.toHaveAttribute('aria-busy');
-    expect(screen.queryByText('Hiding Research...')).toBeNull();
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(30);
-    });
-    expect(screen.getByRole('button', { name: 'Hide Research' })).toBeDisabled();
-    expect(screen.queryByText('Hiding Research...')).toBeNull();
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(70);
-    });
-    const busy = screen.getByRole('button', { name: 'Hiding Research...' });
-    expect(busy).toHaveAttribute('aria-busy', 'true');
-    expect(busy).toBeDisabled();
-    expect(screen.getByText('Hiding Research...')).toBeInTheDocument();
-
-    await act(async () => {
-      postGate.resolve(jsonResponse({ cards: LAYOUT.map((c) => (c.key === 'research' ? { ...c, hidden: true } : c)) }));
-    });
-  });
-});
-
 describe('a stage label carries its exact value', () => {
   it('titles the compact label with the stage and the full signed value', () => {
     render(<StageChart stages={[{ stage: 'Prospect', net: 1234567, deals: 3 }]} />);
@@ -145,32 +97,7 @@ describe('a refused research answer', () => {
   });
 });
 
-describe('the ten-second line on the slow-disk saves', () => {
-  it('says a customize save is taking longer after ten seconds', async () => {
-    vi.useFakeTimers();
-    const postGate = deferred<Response>();
-    vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
-      if (String(url) === '/api/layout' && init?.method === 'POST') return postGate.promise;
-      if (String(url) === '/api/layout') return jsonResponse({ cards: LAYOUT });
-      return jsonResponse({});
-    }));
-    render(<Dashboard data={DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Hide Research' }));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(10000);
-    });
-    const status = screen.getByText(/Hiding Research/).closest('[role="status"]') as HTMLElement;
-    expect(status).toHaveTextContent('taking longer than usual');
-    expect(status).toHaveTextContent('You may leave this page');
-    await act(async () => {
-      postGate.resolve(jsonResponse({ cards: LAYOUT.map((c) => (c.key === 'research' ? { ...c, hidden: true } : c)) }));
-    });
-  });
-
+describe('the ten-second line on a slow-disk save', () => {
   it('says a manual value save is taking longer after ten seconds', async () => {
     vi.useFakeTimers();
     const gate = deferred<Response>();
@@ -277,12 +204,8 @@ describe('a plugin card the server dropped', () => {
     plugins: { cards: [LIVE] },
   };
 
-  it('leaves no gap in the grid and no Customize entry', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) => (
-      String(url) === '/api/layout'
-        ? jsonResponse({ cards: LAYOUT.map((card) => ({ ...card, hidden: false })) })
-        : jsonResponse({})
-    )));
+  it('leaves no gap in the grid for a dropped plugin key', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({})));
     render(<Dashboard data={data} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
 
     // One plugin tile remains, so it takes the full row; a dropped key
@@ -290,11 +213,10 @@ describe('a plugin card the server dropped', () => {
     const pluginCells = document.querySelectorAll('.brief > .cell-plugin');
     expect(pluginCells).toHaveLength(1);
     expect(pluginCells[0]).toHaveClass('span-12');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
-    await screen.findByRole('button', { name: 'Done customizing' });
-    expect(document.querySelectorAll('.cust-cell')).toHaveLength(4);
-    expect(document.querySelector('[data-grip-key="gone-plugin"]')).toBeNull();
+    // One composition: no second dashboard to open.
+    expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
+    expect(document.querySelector('.bento')).toBeNull();
+    expect(document.querySelector('.cust-cell')).toBeNull();
     expect(screen.queryByText(/gone-plugin/)).toBeNull();
   });
 });

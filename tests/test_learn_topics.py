@@ -110,6 +110,23 @@ def test_topic_learned_from_entity_cluster_only(tmp_path, monkeypatch):
     assert ledger.latch_value("topic:kestrel foods") is not None
 
 
+def test_focus_topics_stay_ask_only_before_the_window_limit(tmp_path, monkeypatch):
+    desk = _desk(tmp_path, monkeypatch)
+    _seed_entity(desk.memory)
+    for _ in range(5):
+        desk.activity_log.record("research", ASK)
+    for number in range(500):
+        kind = "skill.run" if number % 2 == 0 else "insight.press"
+        desk.activity_log.record(kind, ASK)
+
+    outcome, _ledger, _audit = _run(desk, _ledger_bundle())
+
+    assert outcome == {"topics": 1}
+    [topic] = desk.learned_profile.document()["focusTopics"]
+    assert topic["topic"] == "Kestrel Foods"
+    assert topic["learnedFrom"] == {"asks": 5}
+
+
 def test_asks_without_a_named_entity_learn_nothing(tmp_path, monkeypatch):
     desk = _desk(tmp_path, monkeypatch)
     _seed_entity(desk.memory)

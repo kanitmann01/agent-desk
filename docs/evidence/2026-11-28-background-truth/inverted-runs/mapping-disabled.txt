@@ -1,0 +1,213 @@
+=== INVERTED: mapping-disabled ===
+file: frontend/src/shell/Shell.tsx
+command: cd frontend && npx vitest run src/test/shell-background.test.tsx
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mD:/20-projects/Personal Agents/.worktrees/030-6-background/frontend[39m
+
+ [31m❯[39m src/test/shell-background.test.tsx [2m([22m[2m12 tests[22m[2m | [22m[31m8 failed[39m[2m)[22m[33m 842[2mms[22m[39m
+[31m   [31m×[31m the shell reads the background truth[2m > [22mshows working at the pass rank while a pass runs[39m[32m 49[2mms[22m[39m
+[31m     → [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"working"[32m[31m[2m) // element.getAttribute("data-mood") === "working"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="working"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+[31m   [31m×[31m the shell reads the background truth[2m > [22mlets a wait the user started outrank the pass, and the pass returns when it ends[39m[32m 9[2mms[22m[39m
+[31m     → [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"title"[32m[31m[2m, [22m[32m[32m"Nexuus Bot: Working on deskcheck"[32m[31m[2m) // element.getAttribute("title") === "Nexuus Bot: Working on deskcheck"[22m
+
+Expected the element to have attribute:
+[32m  title="Nexuus Bot: Working on deskcheck"[31m
+Received:
+[31m  title="Nexuus Bot"[31m[39m
+[31m   [31m×[31m the shell reads the background truth[2m > [22mgives one done when the last run time moves forward and the last step ended well[39m[32m 20[2mms[22m[39m
+[31m     → [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"done"[32m[31m[2m) // element.getAttribute("data-mood") === "done"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="done"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+[31m   [31m×[31m the shell reads the background truth[2m > [22mshows waiting for items waiting in Inbox[39m[32m 9[2mms[22m[39m
+[31m     → [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"waiting"[32m[31m[2m) // element.getAttribute("data-mood") === "waiting"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="waiting"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+[31m   [31m×[31m the shell reads the background truth[2m > [22mshows blocked for a fatal desk check[39m[32m 8[2mms[22m[39m
+[31m     → [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"blocked"[32m[31m[2m) // element.getAttribute("data-mood") === "blocked"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="blocked"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+[31m   [31m×[31m the shell reads the background truth[2m > [22mshows blocked when the loop says its last step did not end well[39m[32m 8[2mms[22m[39m
+[31m     → [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"blocked"[32m[31m[2m) // element.getAttribute("data-mood") === "blocked"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="blocked"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+[31m   [31m×[31m the shell reads the background truth[2m > [22mshows blocked when the loop status cannot answer[39m[32m 7[2mms[22m[39m
+[31m     → [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"blocked"[32m[31m[2m) // element.getAttribute("data-mood") === "blocked"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="blocked"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+   [32m✓[39m the shell reads the background truth[2m > [22madds no mood and logs no error when the loop is off[32m 38[2mms[22m[39m
+   [32m✓[39m the shell reads the background truth[2m > [22madds no mood and logs no error when the loop is absent[32m 22[2mms[22m[39m
+   [32m✓[39m the shell polling cadence[2m > [22mreads every eight seconds with no pass and every two while one runs[32m 27[2mms[22m[39m
+   [32m✓[39m the shell polling cadence[2m > [22mmakes no request while the document is hidden[32m 8[2mms[22m[39m
+[31m   [31m×[31m the Dashboard host[2m > [22madds no request: it reads the payload it is passed[39m[33m 637[2mms[22m[39m
+[31m     → [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"working"[32m[31m[2m) // element.getAttribute("data-mood") === "working"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="working"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 8 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/test/shell-background.test.tsx[2m > [22mthe shell reads the background truth[2m > [22mshows working at the pass rank while a pass runs
+[31m[1mError[22m: [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"working"[32m[31m[2m) // element.getAttribute("data-mood") === "working"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="working"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+[36m [2m❯[22m src/test/shell-background.test.tsx:[2m107:18[22m[39m
+    [90m105| [39m    [35mconst[39m face [33m=[39m [35mawait[39m [34mmount[39m()[33m;[39m
+    [90m106| [39m
+    [90m107| [39m    [34mexpect[39m(face)[33m.[39m[34mtoHaveAttribute[39m([32m'data-mood'[39m[33m,[39m [32m'working'[39m)[33m;[39m
+    [90m   | [39m                 [31m^[39m
+    [90m108| [39m    expect(face).toHaveAttribute('title', `${AGENT_NAME}: Working on d…
+    [90m109| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/test/shell-background.test.tsx[2m > [22mthe shell reads the background truth[2m > [22mlets a wait the user started outrank the pass, and the pass returns when it ends
+[31m[1mError[22m: [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"title"[32m[31m[2m, [22m[32m[32m"Nexuus Bot: Working on deskcheck"[32m[31m[2m) // element.getAttribute("title") === "Nexuus Bot: Working on deskcheck"[22m
+
+Expected the element to have attribute:
+[32m  title="Nexuus Bot: Working on deskcheck"[31m
+Received:
+[31m  title="Nexuus Bot"[31m[39m
+[36m [2m❯[22m src/test/shell-background.test.tsx:[2m116:18[22m[39m
+    [90m114| [39m    }))[33m;[39m
+    [90m115| [39m    [35mconst[39m face [33m=[39m [35mawait[39m [34mmount[39m()[33m;[39m
+    [90m116| [39m    expect(face).toHaveAttribute('title', `${AGENT_NAME}: Working on d…
+    [90m   | [39m                 [31m^[39m
+    [90m117| [39m
+    [90m118| [39m    [34mact[39m(() [33m=>[39m {
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/test/shell-background.test.tsx[2m > [22mthe shell reads the background truth[2m > [22mgives one done when the last run time moves forward and the last step ended well
+[31m[1mError[22m: [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"done"[32m[31m[2m) // element.getAttribute("data-mood") === "done"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="done"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+[36m [2m❯[22m src/test/shell-background.test.tsx:[2m145:18[22m[39m
+    [90m143| [39m      [35mawait[39m vi[33m.[39m[34madvanceTimersByTimeAsync[39m([34m8000[39m)[33m;[39m
+    [90m144| [39m    })[33m;[39m
+    [90m145| [39m    [34mexpect[39m(face)[33m.[39m[34mtoHaveAttribute[39m([32m'data-mood'[39m[33m,[39m [32m'done'[39m)[33m;[39m
+    [90m   | [39m                 [31m^[39m
+    [90m146| [39m    [34mexpect[39m(face)[33m.[39m[34mtoHaveAttribute[39m([32m'title'[39m[33m,[39m [32m`[39m[36m${[39m[33mAGENT_NAME[39m[36m}[39m[32m: Done`[39m)[33m;[39m
+    [90m147| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/test/shell-background.test.tsx[2m > [22mthe shell reads the background truth[2m > [22mshows waiting for items waiting in Inbox
+[31m[1mError[22m: [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"waiting"[32m[31m[2m) // element.getAttribute("data-mood") === "waiting"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="waiting"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+[36m [2m❯[22m src/test/shell-background.test.tsx:[2m167:18[22m[39m
+    [90m165| [39m    [35mconst[39m face [33m=[39m [35mawait[39m [34mmount[39m()[33m;[39m
+    [90m166| [39m
+    [90m167| [39m    [34mexpect[39m(face)[33m.[39m[34mtoHaveAttribute[39m([32m'data-mood'[39m[33m,[39m [32m'waiting'[39m)[33m;[39m
+    [90m   | [39m                 [31m^[39m
+    [90m168| [39m    expect(face).toHaveAttribute('title', `${AGENT_NAME}: 2 waiting in…
+    [90m169| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/test/shell-background.test.tsx[2m > [22mthe shell reads the background truth[2m > [22mshows blocked for a fatal desk check
+[31m[1mError[22m: [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"blocked"[32m[31m[2m) // element.getAttribute("data-mood") === "blocked"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="blocked"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+[36m [2m❯[22m src/test/shell-background.test.tsx:[2m195:18[22m[39m
+    [90m193| [39m    [35mconst[39m face [33m=[39m [35mawait[39m [34mmount[39m()[33m;[39m
+    [90m194| [39m
+    [90m195| [39m    [34mexpect[39m(face)[33m.[39m[34mtoHaveAttribute[39m([32m'data-mood'[39m[33m,[39m [32m'blocked'[39m)[33m;[39m
+    [90m   | [39m                 [31m^[39m
+    [90m196| [39m    expect(face).toHaveAttribute('title', `${AGENT_NAME}: The keychain…
+    [90m197| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/test/shell-background.test.tsx[2m > [22mthe shell reads the background truth[2m > [22mshows blocked when the loop says its last step did not end well
+[31m[1mError[22m: [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"blocked"[32m[31m[2m) // element.getAttribute("data-mood") === "blocked"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="blocked"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+[36m [2m❯[22m src/test/shell-background.test.tsx:[2m203:18[22m[39m
+    [90m201| [39m    [35mconst[39m face [33m=[39m [35mawait[39m [34mmount[39m()[33m;[39m
+    [90m202| [39m
+    [90m203| [39m    [34mexpect[39m(face)[33m.[39m[34mtoHaveAttribute[39m([32m'data-mood'[39m[33m,[39m [32m'blocked'[39m)[33m;[39m
+    [90m   | [39m                 [31m^[39m
+    [90m204| [39m  })[33m;[39m
+    [90m205| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/test/shell-background.test.tsx[2m > [22mthe shell reads the background truth[2m > [22mshows blocked when the loop status cannot answer
+[31m[1mError[22m: [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"blocked"[32m[31m[2m) // element.getAttribute("data-mood") === "blocked"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="blocked"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+[36m [2m❯[22m src/test/shell-background.test.tsx:[2m210:18[22m[39m
+    [90m208| [39m    [35mconst[39m face [33m=[39m [35mawait[39m [34mmount[39m()[33m;[39m
+    [90m209| [39m
+    [90m210| [39m    [34mexpect[39m(face)[33m.[39m[34mtoHaveAttribute[39m([32m'data-mood'[39m[33m,[39m [32m'blocked'[39m)[33m;[39m
+    [90m   | [39m                 [31m^[39m
+    [90m211| [39m  })[33m;[39m
+    [90m212| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/test/shell-background.test.tsx[2m > [22mthe Dashboard host[2m > [22madds no request: it reads the payload it is passed
+[31m[1mError[22m: [2mexpect([22m[31melement[31m[2m).toHaveAttribute([22m[32m[32m"data-mood"[32m[31m[2m, [22m[32m[32m"working"[32m[31m[2m) // element.getAttribute("data-mood") === "working"[22m
+
+Expected the element to have attribute:
+[32m  data-mood="working"[31m
+Received:
+[31m  data-mood="idle"[31m[39m
+[36m [2m❯[22m src/test/shell-background.test.tsx:[2m347:18[22m[39m
+    [90m345| [39m    expect(screen.getByRole('link', { name: 'Inbox' })).toBeInTheDocum…
+    [90m346| [39m    const face = document.querySelector<HTMLElement>('.face-slot-rail …
+    [90m347| [39m    [34mexpect[39m(face)[33m.[39m[34mtoHaveAttribute[39m([32m'data-mood'[39m[33m,[39m [32m'working'[39m)[33m;[39m
+    [90m   | [39m                 [31m^[39m
+    [90m348| [39m    expect(face).toHaveAttribute('title', `${AGENT_NAME}: Working on d…
+    [90m349| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m8 failed[39m[22m[2m | [22m[1m[32m4 passed[39m[22m[90m (12)[39m
+[2m   Start at [22m 02:32:14
+[2m   Duration [22m 2.25s[2m (transform 473ms, setup 143ms, collect 244ms, tests 842ms, environment 659ms, prepare 157ms)[22m
+
+exit: 1

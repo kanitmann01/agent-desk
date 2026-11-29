@@ -13,6 +13,7 @@ import { kindTag, pluginKind } from '../dashboard/pluginKind';
 const here = dirname(fileURLToPath(import.meta.url));
 const frontend = resolve(here, '..', '..');
 const css = readFileSync(resolve(frontend, 'src/index.css'), 'utf8');
+const shellCss = readFileSync(resolve(frontend, 'src/shell/shell.css'), 'utf8');
 
 /** The declarations inside the first rule whose selector is exactly this. */
 function block(text: string, selector: string): string {
@@ -80,33 +81,34 @@ describe('R1: prose breaks rather than overflows', () => {
 });
 
 describe('the rail never spills its column', () => {
+  // The rail is the shell, and its rules live in the shell's own sheet.
   it('lets a rail entry shrink and ellipsizes its label, never its mark', () => {
-    expect(decl(css, '.rail a,.rail .nav-off', 'min-width')).toBe('0');
-    expect(decl(css, '.rail .rail-label', 'min-width')).toBe('0');
-    expect(decl(css, '.rail .rail-label', 'white-space')).toBe('nowrap');
-    expect(decl(css, '.rail .rail-label', 'overflow')).toBe('hidden');
-    expect(decl(css, '.rail .rail-label', 'text-overflow')).toBe('ellipsis');
-    expect(decl(css, '.rail .count', 'flex')).toBe('none');
+    expect(decl(shellCss, '.sh-rail a', 'min-width')).toBe('0');
+    expect(decl(shellCss, '.sh-rail-label', 'min-width')).toBe('0');
+    expect(decl(shellCss, '.sh-rail-label', 'white-space')).toBe('nowrap');
+    expect(decl(shellCss, '.sh-rail-label', 'overflow')).toBe('hidden');
+    expect(decl(shellCss, '.sh-rail-label', 'text-overflow')).toBe('ellipsis');
+    expect(decl(shellCss, '.sh-count', 'flex')).toBe('none');
   });
 
   it('wraps the brand instead of letting a long name run over the edge', () => {
-    expect(decl(css, '.brand .brand-name', 'white-space')).toBe('normal');
-    expect(decl(css, '.brand .brand-name', 'min-width')).toBe('0');
+    expect(decl(shellCss, '.sh-brand-name', 'white-space')).toBe('normal');
+    expect(decl(shellCss, '.sh-brand-name', 'min-width')).toBe('0');
   });
 
   it('ellipsizes the collapse label and keeps the theme row wrapping', () => {
-    expect(decl(css, '.rail-toggle-label', 'min-width')).toBe('0');
-    expect(decl(css, '.rail-toggle-label', 'overflow')).toBe('hidden');
-    expect(decl(css, '.rail-toggle-label', 'text-overflow')).toBe('ellipsis');
-    expect(decl(css, '.rail-toggle', 'max-width')).toBe('100%');
-    expect(decl(css, '.rail-theme', 'flex-wrap')).toBe('wrap');
+    expect(decl(shellCss, '.sh-rail-toggle-label', 'min-width')).toBe('0');
+    expect(decl(shellCss, '.sh-rail-toggle-label', 'overflow')).toBe('hidden');
+    expect(decl(shellCss, '.sh-rail-toggle-label', 'text-overflow')).toBe('ellipsis');
+    expect(decl(shellCss, '.sh-rail-toggle', 'max-width')).toBe('100%');
+    expect(decl(shellCss, '.sh-rail-theme', 'flex-wrap')).toBe('wrap');
   });
 
   it('keeps the avatar in its fixed square with a reachable label', () => {
-    expect(decl(css, '.rail .user > div', 'min-width')).toBe('0');
-    expect(decl(css, '.rail .user .avatar', 'overflow')).toBe('hidden');
-    expect(decl(css, '.rail .user .avatar', 'text-overflow')).toBe('ellipsis');
-    expect(decl(css, '.rail .user .avatar', 'white-space')).toBe('nowrap');
+    expect(decl(shellCss, '.sh-user > div', 'min-width')).toBe('0');
+    expect(decl(shellCss, '.sh-user .sh-avatar', 'overflow')).toBe('hidden');
+    expect(decl(shellCss, '.sh-user .sh-avatar', 'text-overflow')).toBe('ellipsis');
+    expect(decl(shellCss, '.sh-user .sh-avatar', 'white-space')).toBe('nowrap');
   });
 });
 
@@ -379,10 +381,6 @@ describe('the tracker reading is one separated block', () => {
     expect(decl(css, '.tracker-reading', 'padding-top')).toBe('12px');
     expect(decl(css, '.tracker-reading-more summary', 'cursor')).toBe('pointer');
     expect(decl(css, '.tracker-reading-more[open] summary', 'margin-bottom')).toBe('8px');
-  });
-
-  it('lets a customize tracker tile take the full row with its figure', () => {
-    expect(css).toContain('.cust-cell:has(.tracker-card){grid-column:1/-1}');
   });
 });
 

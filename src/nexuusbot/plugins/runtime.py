@@ -10,11 +10,13 @@ scopes. Uninstall keeps plugin data until a separately named purge.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import shutil
 import tempfile
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from glob import glob
@@ -30,6 +32,8 @@ from nexuusbot.plugins.execute import PluginWidgetRunner
 from nexuusbot.registry.install import tree_digest
 from nexuusbot.validator.core import validate_plugin
 from nexuusbot.validator.grammar import SAFE_NAME as _SAFE_NAME
+
+LOG = logging.getLogger(__name__)
 
 # The PRD's binding count (R3.7): "a visible 'pilot' badge for the first
 # 5 runs". The test pins this constant against that sentence.
@@ -171,19 +175,23 @@ class PluginRuntime:
 
     def __init__(self, plugins_dir: Path, data_dir: Path, workspace_dir: Path,
                  now: str | None = None,
-                 runner: PluginWidgetRunner | None = None) -> None:
+                 runner: PluginWidgetRunner | None = None,
+                 on_run: Callable[[str], None] | None = None) -> None:
         """Bind the runtime to its installed-plugin, data and workspace roots.
 
         Every timestamp written to the lockfile comes from now, which is frozen at
         construction when supplied and otherwise read from the local clock at second
         precision. An omitted runner is built over the same workspace directory, so
-        the two never disagree about where plugin files live.
+        the two never disagree about where plugin files live. on_run is told the
+        plugin id after a retest runs its data source, so the desk can record the
+        interaction without the runtime knowing where the record lives.
         """
         self.plugins_dir = Path(plugins_dir)
         self.data_dir = Path(data_dir)
         self.workspace_dir = Path(workspace_dir)
         self.now = now or datetime.now().isoformat(timespec="seconds")
         self.runner = runner if runner is not None else PluginWidgetRunner(workspace_dir)
+        self.on_run = on_run
         self._lockfile = self.plugins_dir / "lockfile.json"
         self._staging = self.plugins_dir / ".staging"
 
@@ -669,7 +677,8 @@ class PluginRuntime:
         The installed files are verified against their pin first. An attached runner
         re-tests in place; an enabled but unattached plugin retries the attachment,
         which is the recovery path for a source whose file appeared after install; a
-        disabled or uninstalled plugin only refreshes the honest file probe.
+        disabled or uninstalled plugin only refreshes the honest file probe. A
+        completed run tells the on_run observer, so the desk can count it.
         """
         state = self._read()
         entry = self._entry(state, plugin_id)
@@ -689,7 +698,21 @@ class PluginRuntime:
             # re-test only refreshes the honest probe line.
             entry["data_source"] = self.probe(plugin_id)
         self._write(state)
+        self._note_run(plugin_id)
         return dict(entry["data_source"])
+
+    def _note_run(self, plugin_id: str) -> None:
+        """Tell the observer that this plugin's data source just ran.
+
+        The record is an addition to the run and never a reason for one to
+        fail: a broken observer is logged and the retest result stands.
+        """
+        if self.on_run is None:
+            return
+        try:
+            self.on_run(plugin_id)
+        except Exception:  # noqa: BLE001 - a failed record never fails the run
+            LOG.warning("the run of plugin %s could not be recorded", plugin_id)
 
     def source_status(self, plugin_id: str) -> dict:
         """Return the plugin's stored data-source status, probing when none is stored.

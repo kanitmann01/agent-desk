@@ -42,7 +42,7 @@
       "family": "demo-and-glossary",
       "ticket": "05",
       "issue": 359,
-      "title": "The demo script and walkthrough tool, and the glossary",
+      "title": "The glossary",
       "temporary_file": "temporary/demo-and-glossary.json"
     },
     {
@@ -56,7 +56,7 @@
       "family": "operator-guides",
       "ticket": "06",
       "issue": 360,
-      "title": "Operator guides, dependent specs and the compatibility table",
+      "title": "Operator guides and the compatibility table",
       "temporary_file": "temporary/operator-guides.json"
     },
     {
@@ -93,7 +93,6 @@
     ],
     "files": [
       "README.md",
-      "DEMO.md",
       "DESIGN.md",
       "GLOSSARY.md",
       "pyproject.toml",
@@ -111,13 +110,10 @@
       "docs/known-limitations.md",
       "docs/presentation-packs.md",
       "docs/PRD.md",
-      "docs/docstrings.md",
-      "specs/030-one-shell-and-the-face-on-every-wait.md",
-      "specs/031-three-presentation-templates.md"
+      "docs/docstrings.md"
     ],
     "skip": [
       "frontend/src/test",
-      "tools/layout_fixtures",
       "tools/naming"
     ],
     "skip_note": "Test trees, audit fixtures and the contract data itself are outside the display-name scan; the data names the old forms by necessity, and test trees may carry negative fixtures and compatibility imports."

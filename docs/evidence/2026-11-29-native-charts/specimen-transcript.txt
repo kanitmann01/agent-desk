@@ -1,0 +1,40 @@
+{
+  "chart_problems": [],
+  "fallback_problems": [],
+  "chart_data": [
+    {
+      "slide": 1,
+      "part": "ppt/charts/chart1.xml",
+      "categories": [
+        "M1",
+        "M2",
+        "M3",
+        "M4",
+        "M5",
+        "M6",
+        "M7",
+        "M8 [data needed]"
+      ],
+      "series": [
+        {
+          "name": "Revenue by month",
+          "values": [
+            1.0,
+            2.0,
+            3.0,
+            4.0,
+            5.0,
+            6.0,
+            7.0,
+            "[data needed]"
+          ]
+        }
+      ]
+    }
+  ],
+  "fallback_chart_data": []
+}
+chart powerpoint: {"renderer": "powerpoint", "pdf": "powerpoint/deck.pdf", "images": ["powerpoint/slide-1.png"], "note": ""}
+chart libreoffice: {"renderer": "libreoffice", "note": "", "images": ["slide-1.png"]}
+fallback powerpoint: {"renderer": "powerpoint", "pdf": "powerpoint/deck.pdf", "images": ["powerpoint/slide-1.png"], "note": ""}
+fallback libreoffice: {"renderer": "libreoffice", "note": "", "images": ["slide-1.png"]}

@@ -76,6 +76,8 @@ interface WaitEntry {
   scope: FaceScope;
   mood: FaceMood;
   label?: string;
+  /** The row the working eyes step down (the plugin description fill). */
+  stepIndex?: number;
   /** 'request' for a user wait, 'pass' for a quiet wait of its own. */
   source: FaceActivitySource;
   /** Every claim stays quiet (the wait's end is not news) only if all are. */
@@ -166,6 +168,7 @@ function buildSnapshot(): ResolvedFaceState {
       label: wait.label,
       source: wait.source,
       scope: wait.scope,
+      stepIndex: wait.stepIndex,
       updatedAt: wait.updatedAt,
     });
   }
@@ -293,7 +296,13 @@ function waitKeyLabel(label?: string): string {
  */
 export function claimWait(
   claimId: string,
-  opts: { mood: FaceWaitMood; label?: string; quiet?: boolean; scope?: FaceScope },
+  opts: {
+    mood: FaceWaitMood;
+    label?: string;
+    quiet?: boolean;
+    scope?: FaceScope;
+    stepIndex?: number;
+  },
 ): void {
   const keyLabel = waitKeyLabel(opts.label);
   const key = keyLabel ? `${opts.scope ?? 'global'}|${keyLabel}` : `solo:${claimId}`;
@@ -313,6 +322,7 @@ export function claimWait(
       existing.source = 'request';
       existing.mood = opts.mood;
       existing.label = opts.label;
+      existing.stepIndex = opts.stepIndex;
       existing.updatedAt = ++seq;
     }
   } else {
@@ -324,6 +334,7 @@ export function claimWait(
       scope: opts.scope ?? 'global',
       mood: opts.mood,
       label: opts.label,
+      stepIndex: opts.stepIndex,
       source: opts.quiet ? 'pass' : 'request',
       quiet: Boolean(opts.quiet),
       ended: false,
@@ -390,6 +401,7 @@ export function listFaceActivities(): FaceActivityEntry[] {
       label: wait.label,
       source: wait.source,
       scope: wait.scope,
+      stepIndex: wait.stepIndex,
       updatedAt: wait.updatedAt,
     });
   }

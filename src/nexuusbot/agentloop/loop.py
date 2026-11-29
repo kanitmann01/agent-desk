@@ -180,6 +180,12 @@ class AgentLoop:
         self._running = False
         self._last_run_ts: float | None = None
         self._last_steps: list[dict] = []
+        # The step running now and whether the last completed step went
+        # well (None until one ends). Written under _state_lock around
+        # step.run, never holding it across the call, so a step may ask
+        # for the status without deadlocking.
+        self._current_step: str | None = None
+        self._last_ok: bool | None = None
 
     # -- collaborators ----------------------------------------------------
 
@@ -296,12 +302,17 @@ class AgentLoop:
                     continue
             except Exception as exc:  # noqa: BLE001 - a broken gate skips the step
                 LOG.exception("agent loop step %s could not be gated", step.name)
+                with self._state_lock:
+                    self._last_ok = False
                 results.append(self._failed_row(step.name, started=time.monotonic(),
                                                 exc=exc))
                 self._audit("agentloop.step-failed", target=step.name,
                             detail=f"{type(exc).__name__}: {exc}", status="error")
                 continue
             started = time.monotonic()
+            ok = False
+            with self._state_lock:
+                self._current_step = step.name
             try:
                 context = LoopContext(server=self.server, ledger=ledger,
                                       settings=settings, now=self._now_dt())
@@ -328,6 +339,10 @@ class AgentLoop:
                 results.append(self._failed_row(step.name, started, exc))
                 self._audit("agentloop.step-failed", target=step.name,
                             detail=f"{type(exc).__name__}: {exc}", status="error")
+            finally:
+                with self._state_lock:
+                    self._current_step = None
+                    self._last_ok = ok
         return results
 
     def _failed_row(self, name: str, started: float, exc: BaseException) -> dict:
@@ -494,6 +509,8 @@ class AgentLoop:
             last_ts = self._last_run_ts
             steps = list(self._last_steps)
             running = self._running
+            current_step = self._current_step
+            last_ok = self._last_ok
         if last_ts is None:
             last_ts = self._latch_epoch()
         next_ts = None
@@ -508,6 +525,8 @@ class AgentLoop:
             "lastRunTs": last_ts,
             "nextRunTs": next_ts,
             "running": running,
+            "currentStep": current_step,
+            "lastOk": last_ok,
             "lastSteps": steps,
         }
 

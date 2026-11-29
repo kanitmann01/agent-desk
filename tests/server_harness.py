@@ -9,6 +9,7 @@ booted fixture) so no listener outlives a test.
 import http.client
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import threading
@@ -40,7 +41,6 @@ from nexuusbot.mail.store import MailStore
 from nexuusbot.memory.profile import LearnedProfileStore
 from nexuusbot.memory.store import MemoryStore
 from nexuusbot.engine import Action, TurnResult
-from nexuusbot.peers.store import PeerStore
 from nexuusbot.plugins.runtime import PluginRuntime
 from nexuusbot.probe.core import UNKNOWN, GateResult
 from nexuusbot.repetition.activity import ActivityLog
@@ -110,10 +110,6 @@ def _inert_ledger():
     return Ledger(":memory:")
 
 
-def _inert_peer_store():
-    return PeerStore(sqlite3.connect(":memory:", check_same_thread=False), time.time)
-
-
 def _inert_keys_store():
     """The connections store joins the inert in-memory defaults: without
     this, a boot with no injection falls through to create_server's
@@ -122,9 +118,17 @@ def _inert_keys_store():
 
 
 def _inert_keychain():
-    """The keychain joins the inert defaults as the in-memory fake, so no
+    """The keychain joins the inert defaults: the in-memory fake, so no
     boot in the suite touches a real OS keychain (spec 018)."""
     return KeychainSecrets(MemoryKeychain())
+
+
+def _inert_presentation_runner(argv, timeout):
+    """No Office process in unit tests; render tests replace this runner."""
+    result = subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+    result.renderer = "none"
+    return result
+
 
 
 def _inert_capabilities_cache():
@@ -277,14 +281,6 @@ class Booted:
         # The ledger joins the inert defaults for the same reason: a boot
         # with no injection must never create the real ledger.sqlite3.
         kwargs.setdefault("ledger", _inert_ledger())
-
-        # The peer store joins the inert in-memory defaults: without
-        # this, a boot with no injection falls through to
-        # create_server's _default_peer_store(), which writes the real
-        # ~/.agent-desk/peers.sqlite3. Discovery is never started by a
-        # boot (only the peers page starts it), so no boot in the suite
-        # sends a UDP packet unless its test asks for the peers page.
-        kwargs.setdefault("peer_store", _inert_peer_store())
         # The connections store and the keychain join the inert defaults:
         # no boot in the suite creates the real keys.sqlite3 or touches a
         # real OS keychain; tests that care inject their own inspectable
@@ -319,12 +315,16 @@ class Booted:
         # Template packs the user installs live under AGENTDESK_TEMPLATES.
         # A boot that does not set it gets an empty temp dir, so the suite
         # never lists whatever happens to sit in the real home directory.
+        # A preset path that no longer exists is a leak from an earlier
+        # boot whose Windows cleanup failed; treating it as absent keeps a
+        # deleted temp folder from failing the next boot's template tests.
         self._decks_root = tempfile.TemporaryDirectory(prefix="agentdesk-decks-")
         self._prev_templates = os.environ.get("AGENTDESK_TEMPLATES")
-        if self._prev_templates is None:
+        if self._prev_templates is None or not Path(self._prev_templates).is_dir():
             self._templates_root = tempfile.TemporaryDirectory(prefix="agentdesk-templates-")
             os.environ["AGENTDESK_TEMPLATES"] = self._templates_root.name
         self.server = server_app.create_server(port=0, **kwargs)
+        self.server.presentation_runner = _inert_presentation_runner
         self.server.presentation_dir = Path(self._decks_root.name)
         # Memory captures run inline under test, so a request's capture
         # has landed by the time its response is read.
@@ -370,6 +370,13 @@ class Booted:
         self.server.shutdown()
         self.server.server_close()
         self.thread.join(timeout=5)
+        # The environment goes back before the temp folders are removed: a
+        # Windows cleanup that fails must not strand this boot's template
+        # path in the process env for the next test.
+        if getattr(self, "_prev_templates", None) is None:
+            os.environ.pop("AGENTDESK_TEMPLATES", None)
+        else:
+            os.environ["AGENTDESK_TEMPLATES"] = self._prev_templates
         root = getattr(self, "_plugins_root", None)
         if root is not None:
             root.cleanup()
@@ -385,7 +392,3 @@ class Booted:
         templates_root = getattr(self, "_templates_root", None)
         if templates_root is not None:
             templates_root.cleanup()
-        if getattr(self, "_prev_templates", None) is None:
-            os.environ.pop("AGENTDESK_TEMPLATES", None)
-        elif self._prev_templates is not None:
-            os.environ["AGENTDESK_TEMPLATES"] = self._prev_templates

@@ -1,0 +1,10 @@
+{
+  "variant": "dark",
+  "renderer": "none",
+  "pdf": "",
+  "images": [],
+  "note": "Previews are unavailable."
+}
+Traceback (most recent call last):
+  File "<stdin>", line 16, in <module>
+AssertionError: the dark LibreOffice leg produced no PDF

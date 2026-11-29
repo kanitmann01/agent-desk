@@ -110,12 +110,12 @@ def test_the_doc_pre_scrolls_a_long_line_instead_of_breaking_it():
 def test_a_rail_entry_name_keeps_one_line_and_ellipsizes_in_the_rail():
     # The SPA's final rule: the label gives way, not the mark, and the
     # link's own aria-label is the reachable full name.
-    label = rule(".rail .rail-label")
+    label = rule(".rail .sh-rail-label")
     assert "white-space:nowrap" in label
     assert "overflow:hidden" in label
     assert "text-overflow:ellipsis" in label
     assert "min-width:0" in label
-    count = rule(".rail .count")
+    count = rule(".rail .sh-count")
     assert "flex:none" in count
     assert "white-space:nowrap" in count
 
@@ -370,7 +370,7 @@ def test_the_stamp_scrolls_inside_its_card_instead_of_leaving_it():
 
 TABLE_PAGES = (
     "/", "/inbox", "/assistant", "/agents", "/memory", "/mail",
-    "/capabilities", "/peers", "/settings", "/settings/activity",
+    "/capabilities", "/settings", "/settings/activity",
     "/walkthrough/calendar", "/what-this-touches", "/wizard",
 )
 
@@ -468,17 +468,17 @@ def test_a_stale_source_is_stamped_stale_not_live():
 TWINS = (
     (".rail a,.rail .nav-off", "min-width:0"),
     (".brand b,.brand-name", "min-width:0"),
-    (".rail .count", "flex:none"),
+    (".rail .sh-count", "flex:none"),
     (".rail .user .avatar", "min-width:0"),
     (".rail .user .avatar", "max-width:100%"),
     (".rail .user .avatar", "white-space:nowrap"),
     (".rail .user .avatar", "overflow:hidden"),
     (".rail .user .avatar", "text-overflow:ellipsis"),
     (".rail .user .avatar", "text-align:center"),
-    (".rail .rail-label", "min-width:0"),
-    (".rail .rail-label", "white-space:nowrap"),
-    (".rail .rail-label", "overflow:hidden"),
-    (".rail .rail-label", "text-overflow:ellipsis"),
+    (".rail .sh-rail-label", "min-width:0"),
+    (".rail .sh-rail-label", "white-space:nowrap"),
+    (".rail .sh-rail-label", "overflow:hidden"),
+    (".rail .sh-rail-label", "text-overflow:ellipsis"),
     (".rail-toggle", "max-width:100%"),
     (".rail-toggle", "min-width:0"),
     (".rail-toggle-label", "min-width:0"),

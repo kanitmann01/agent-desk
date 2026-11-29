@@ -1,8 +1,12 @@
 """The consolidation run: activity in, at most one proposal out.
 
-A pattern that has reached about five similar asks proposes once; a
+A pattern that has reached about five similar interactions proposes once; a
 dismissed pattern stays quiet for its cooldown while a genuinely new
-pattern can still propose. The proposal carries the pattern, the count,
+pattern can still propose. Asks can activate a skill or plugin directly;
+completed skill runs, insight presses and memory edits or deletes stay
+proposals. Plugin runs and source refreshes are read out of the trail
+before clustering: the person already did that work, so repetition never
+proposes a skill for it. The proposal carries the pattern, the count,
 and an honest will/will-not body, and its metadata is everything Accept
 needs to activate the skill. With autonomy on and skills_auto_create
 set, the same pattern becomes an active agent-made skill on the spot
@@ -19,7 +23,12 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from nexuusbot.inbox.store import InboxStore
-from nexuusbot.repetition.activity import ActivityLog
+from nexuusbot.repetition.activity import (
+    ASK_KINDS,
+    INTERACTION_KINDS,
+    PLUGIN_KINDS,
+    ActivityLog,
+)
 from nexuusbot.repetition.cluster import cluster_requests, pattern_hash, similarity
 from nexuusbot.repetition.skills import SkillStore
 
@@ -84,14 +93,21 @@ class Consolidator:
     def consolidate(self, now: datetime | None = None) -> dict:
         """One pass: cluster, find a countable new pattern, propose once."""
         now = now or datetime.fromtimestamp(self.clock()).astimezone()
-        asks = [e for e in self.activity.entries(500) if e["kind"] in ("research", "assistant")]
-        if not asks:
+        # Plugin runs and refreshes are counted by the learned line, but
+        # they are the person doing the work: repetition never turns them
+        # into a skill proposal.
+        interactions = [
+            row for row in self.activity.entries(500, kinds=INTERACTION_KINDS)
+            if row["kind"] not in PLUGIN_KINDS
+        ]
+        if not interactions:
             return {"proposed": False}
-        texts = [e["text"] for e in asks]
+        texts = [e["text"] for e in interactions]
         for cluster in cluster_requests(texts):
             if len(cluster) < PROPOSAL_THRESHOLD:
                 continue
-            seed_text = texts[cluster[0]]
+            seed = interactions[cluster[0]]
+            seed_text = seed["text"]
             pattern = pattern_hash(seed_text)
             if self._on_cooldown(pattern, now):
                 continue
@@ -100,7 +116,34 @@ class Consolidator:
             count = len(cluster)
             sample = seed_text.strip()
             name = _skill_name(sample)
-            if (self.create_plugin_directly is not None
+            if seed["kind"] == "skill.run":
+                skill = next((item for item in self.skills.all_skills()
+                              if item["name"] == sample), None)
+                if skill is not None:
+                    sample = skill["prompt"].strip()
+                    name = skill["name"]
+                origin = (f"Pattern noticed, {count}th time: you ran "
+                          f"{seed_text.strip()[:80]} {count} times")
+                lead = (f"You ran this {count} times. The repeated skill was "
+                        f"{seed_text.strip()[:80]}. ")
+            elif seed["kind"] == "insight.press":
+                origin = (f"Pattern noticed, {count}th time: you pressed "
+                          f"{sample[:80]} {count} times")
+                lead = f"You pressed this {count} times. "
+            elif seed["kind"] == "memory.edit":
+                origin = (f"Pattern noticed, {count}th time: you edited "
+                          f"{sample[:80]} {count} times")
+                lead = f"You edited this {count} times. "
+            elif seed["kind"] == "memory.delete":
+                origin = (f"Pattern noticed, {count}th time: you deleted "
+                          f"{sample[:80]} {count} times")
+                lead = f"You deleted this {count} times. "
+            else:
+                origin = (f"Pattern noticed, {count}th time: you keep asking to "
+                          f"{sample[:80]}")
+                lead = ""
+            if (seed["kind"] in ASK_KINDS
+                    and self.create_plugin_directly is not None
                     and self.create_plugin_directly()
                     and self.plugin_maker is not None):
                 made = self._create_plugin(pattern, count, sample)
@@ -108,14 +151,16 @@ class Consolidator:
                     return made
                 # The desk could not build this ask into a plugin; the
                 # skill-and-card path it had stands unchanged.
-            if self.create_directly is not None and self.create_directly():
+            if (seed["kind"] in ASK_KINDS
+                    and self.create_directly is not None and self.create_directly()):
                 return self._create_skill(pattern, count, name, sample)
             card = self.inbox.add(
                 kind="skill_proposal",
-                origin=f"Pattern noticed, {count}th time: you keep asking to {sample[:80]}",
+                origin=origin,
                 title=f"Turn this into one click? ({count} times)",
                 body=(
-                    f"The skill would re-run this exact ask: {sample[:120]}. "
+                    lead
+                    + f"The skill would re-run this exact ask: {sample[:120]}. "
                     "It will use your connected widgets' context and the company "
                     "endpoint, and it will be logged like every other call. "
                     "It will not read anything the dashboard cannot already see, "
@@ -212,6 +257,9 @@ class Consolidator:
                 return True
         for skill in self.skills.active():
             if pattern_hash(skill["prompt"]) == pattern:
+                return True
+            if (pattern_hash(skill["name"]) == pattern
+                    and skill["description"].startswith("Turn this into one click?")):
                 return True
         if sample and self.plugin_maker is not None \
                 and self.plugin_maker.already_made(sample):

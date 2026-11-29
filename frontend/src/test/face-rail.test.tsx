@@ -9,7 +9,7 @@ import App from '../App';
 import CommandBar from '../components/CommandBar';
 import Dashboard from '../dashboard/Dashboard';
 import PluginCardView from '../dashboard/PluginCardView';
-import Rail from '../dashboard/Rail';
+import Shell from '../shell/Shell';
 import { useFaceState, type ResolvedFaceState } from '../face/FaceProvider';
 import { listFaceActivities, resetFaceStore } from '../face/store';
 import FaceSlot from '../face/FaceSlot';
@@ -18,7 +18,7 @@ import { AGENT_NAME } from '../face/name';
 import type { DashboardData, PluginCard } from '../types';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const indexCss = readFileSync(resolve(here, '..', 'index.css'), 'utf8');
+const shellCss = readFileSync(resolve(here, '..', 'shell', 'shell.css'), 'utf8');
 
 const NOOP = () => {};
 const NOOP_REFETCH = async () => {};
@@ -119,39 +119,39 @@ afterEach(() => {
 });
 
 describe('rail brand placement and collapsed layout', () => {
-  it(`places FaceSlot inside .brand before ${AGENT_NAME} and excludes .phone-bar`, () => {
-    render(<Rail inboxWaiting={0} />);
+  it(`places FaceSlot inside .sh-brand before ${AGENT_NAME} and excludes .sh-phone-bar`, () => {
+    render(<Shell inboxWaiting={0} />);
 
-    const brand = document.querySelector('.rail .brand') as HTMLElement;
+    const brand = document.querySelector('.sh-rail .sh-brand') as HTMLElement;
     expect(brand).not.toBeNull();
     const slot = brand.querySelector('[data-face-slot="rail"]') as HTMLElement;
-    const wordmark = brand.querySelector('.brand-name') as HTMLElement;
+    const wordmark = brand.querySelector('.sh-brand-name') as HTMLElement;
     expect(slot).not.toBeNull();
     expect(wordmark).toHaveTextContent(AGENT_NAME);
     expect(brand.firstElementChild).toBe(slot);
     expect(slot.compareDocumentPosition(wordmark) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
 
-    const phoneBar = document.querySelector('.rail .phone-bar') as HTMLElement;
+    const phoneBar = document.querySelector('.sh-rail .sh-phone-bar') as HTMLElement;
     expect(phoneBar).not.toBeNull();
     expect(phoneBar.querySelector('[data-face-slot]')).toBeNull();
     expect(phoneBar.querySelector('.face-box')).toBeNull();
   });
 
-  it('keeps the rail face visible when collapsed and adjusts .rail-collapsed .brand padding', async () => {
+  it('keeps the rail face visible when collapsed and adjusts .rail-collapsed .sh-brand padding', async () => {
     const user = userEvent.setup();
     render(
       <div className="app">
-        <Rail inboxWaiting={0} />
+        <Shell inboxWaiting={0} />
       </div>,
     );
 
     await user.click(screen.getByRole('button', { name: 'Collapse navigation' }));
     expect(document.querySelector('.app')).toHaveClass('rail-collapsed');
-    expect(document.querySelector('.brand [data-face-slot="rail"] .face-box')).toBeInTheDocument();
+    expect(document.querySelector('.sh-brand [data-face-slot="rail"] .face-box')).toBeInTheDocument();
 
     // Verify desktop collapsed rule centers the 32px face inside the 68px rail without clipping.
-    expect(indexCss).toContain('.rail-collapsed .brand{justify-content:center;padding:2px 0 18px;gap:0}');
-    expect(indexCss).toContain('.rail-collapsed .brand b,.rail-collapsed .brand-name{display:none}');
+    expect(shellCss).toContain('.rail-collapsed .sh-brand{justify-content:center;padding:2px 0 18px;gap:0}');
+    expect(shellCss).toContain('.rail-collapsed .sh-brand b,.rail-collapsed .sh-brand .sh-brand-name{display:none}');
   });
 
   it('mounts with no provider: the dashboard renders the rail face from the shared store', async () => {

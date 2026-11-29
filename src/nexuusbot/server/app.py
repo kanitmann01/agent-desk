@@ -105,13 +105,7 @@ from nexuusbot.keys.store import (
     UnknownConnection,
     mask_key,
 )
-from nexuusbot.layout import (
-    BUILTIN_KEYS as BUILTIN_LAYOUT_KEYS,
-    LayoutError,
-    LayoutStore,
-    parse_layout,
-    resolved_layout,
-)
+from nexuusbot.layout import LayoutStore
 from nexuusbot.feeder.platform import (
     current_platform,
     default_collectors,
@@ -200,17 +194,13 @@ from nexuusbot.registry.install import RegistryError
 from nexuusbot.registry.publish import publish_to_registry
 from nexuusbot.repetition import curator as skill_curator
 from nexuusbot.repetition import refine as skill_refine
-from nexuusbot.peers.discovery import (
-    PREFERRED_ANNOUNCE_PORT,
-    DiscoveryService,
-)
-from nexuusbot.peers.store import PeerStore
 from nexuusbot.registry.install import RegistryError
-from nexuusbot.repetition.activity import ActivityLog
+from nexuusbot.repetition.activity import ASK_KINDS, ActivityLog
 from nexuusbot.repetition.cluster import cluster_requests, pattern_hash
 from nexuusbot.repetition.service import Consolidator, PROPOSAL_THRESHOLD
 from nexuusbot.recommend.builder import RecommendationBuilder
 from nexuusbot.repetition.skills import SkillError, SkillStore
+from nexuusbot.repetition.wake import LearnerWake
 from nexuusbot.server.audit_view import render_audit_page
 from nexuusbot.server.agents_view import render_agents_page
 from nexuusbot.server import pages
@@ -261,6 +251,7 @@ from nexuusbot.server.core import (
     PREFERRED_PORT,
     SRC_CALENDAR,
     SRC_EXCEL,
+    SRC_MAIL,
     SRC_RESEARCH,
     STATUS_CONNECTED,
     STATUS_NOT_CONNECTED,
@@ -292,7 +283,6 @@ from nexuusbot.server.demo import Widget
 from nexuusbot.server import demo_data
 from nexuusbot.server.guard import GuardVerdict, check_request
 from nexuusbot.server.memory_api import MemoryApiMixin
-from nexuusbot.server.peers_api import PeersApiMixin
 from nexuusbot.server.health import health_payload
 from nexuusbot.server.sales import (
     render_sales_disabled,
@@ -956,26 +946,23 @@ class NexuusBotServer(ThreadingHTTPServer):
         agents_store: AgentRunStore | None = None,
         outbox_dir=None,
         registry_root=None,
-        peer_store: PeerStore | None = None,
         keys_store: KeysStore | None = None,
         keychain=None,
         connection_check=None,
         extractor=None,
         reflector=None,
-        announce_port: int | None = None,
         skills_snapshots_dir: Path | str | None = None,
         engine_runner=None,
     ) -> None:
         """Bind the ports the handler set shares, then start listening on address.
 
         An omitted argument usually disables a feature rather than selecting a real
-        fallback (no calendar bridge, no mail watcher, no layout store, no peer store),
+        fallback (no calendar bridge, no mail watcher, no layout store),
         which is why so many attributes are allowed to stay None. llm is the exception:
         None builds the environment client and raises llm_defaulted_to_env so callers
         that only want nicer copy can take their deterministic path instead.
-        Constructing the gate runners probes nothing, discovery stays unstarted until
-        the peers surface is opened, and an empty registry_root forces the honest
-        unavailable state.
+        Constructing the gate runners probes nothing, and an empty registry_root
+        forces the honest unavailable state.
         """
         self.sessions = sessions
         # The engine boundary's token (spec 023): minted once per boot,
@@ -1065,12 +1052,6 @@ class NexuusBotServer(ThreadingHTTPServer):
         # what the hermetic test boots pass so no suite read or install
         # ever reaches a real checkout by accident.
         self.registry_root = registry_root
-        # The peer-to-peer surface (issue #67). The store may be absent
-        # (its sqlite could not open): the peers page then says so, and
-        # every peer endpoint refuses with a named reason. Discovery is
-        # deliberately NOT started here: a default boot announces
-        # nothing until the first visit to the peers surface.
-        self.peer_store = peer_store
         # The named model connections (spec 018): the store may be absent
         # (its sqlite could not open), in which case the connections
         # routes and the settings section say so and refuse. The keychain
@@ -1086,14 +1067,11 @@ class NexuusBotServer(ThreadingHTTPServer):
         self.connection_check = (
             connection_check if connection_check is not None else health.check_models
         )
-        self.announce_port = announce_port
         # Where the curator's snapshots land; None resolves to
         # <data>/skills-snapshots at step time (tests inject their own).
         self.skills_snapshots_dir = (
             Path(skills_snapshots_dir) if skills_snapshots_dir is not None else None
         )
-        self.peer_discovery: DiscoveryService | None = None
-        self._peer_discovery_lock = threading.Lock()
         self.mail_store = mail_store
         # The latest sourced research answer (#64): written by the
         # research panel's own turns, read by plugin cards. None means
@@ -1224,39 +1202,18 @@ class NexuusBotServer(ThreadingHTTPServer):
         """
         return self.server_address[1]
 
-    def ensure_peer_discovery(self) -> DiscoveryService | None:
-        """Start discovery on first use, once, under a lock.
-
-        The quieter honest default (pinned by test): nothing is
-        announced until a human opens the peers surface, and from then
-        on the desk keeps announcing until shutdown.
-        """
-        if self.peer_store is None:
-            return None
-        if self.peer_discovery is None:
-            with self._peer_discovery_lock:
-                if self.peer_discovery is None:
-                    desk = self.peer_store.desk()
-                    service = DiscoveryService(
-                        peer_id=desk["peer_id"], name=desk["name"],
-                        http_port=self.port,
-                        announce_port=self.announce_port
-                        or PREFERRED_ANNOUNCE_PORT)
-                    service.start()
-                    self.peer_discovery = service
-        return self.peer_discovery
-
     def server_close(self) -> None:
-        """Stop announcing before the sockets close, so a test process
-        never leaves a UDP listener behind on Windows."""
+        """Stop the desk's own threads before the sockets close."""
+        wake = getattr(self, "learner_wake", None)
+        if wake is not None:
+            # The wake writes the learned profile, inbox, ledger and audit,
+            # so it stops before the loop's stores close behind it.
+            wake.stop()
         loop = getattr(self, "agent_loop", None)
         if loop is not None:
             # The loop's threads write to the ledger and the audit store, so
             # they stop before either store closes (spec 016 section 6.2).
             loop.stop(timeout=2)
-        discovery = getattr(self, "peer_discovery", None)
-        if discovery is not None:
-            discovery.stop()
         if self.ledger is not None:
             self.ledger.close()
         super().server_close()
@@ -1711,7 +1668,7 @@ class StoreMissing:
         return self.status, {"error": self.sentence}
 
 
-class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
+class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
     """GET for the shell, health and statics; POST for state changes."""
 
     protocol_version = "HTTP/1.1"
@@ -1842,21 +1799,15 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
     # -- GET -------------------------------------------------------------
 
     def _route_get(self) -> None:
-        """Dispatch one GET by the route table, after the peer exception, the auth
-        exception and the session gate.
+        """Dispatch one GET by the route table, after the auth exception
+        and the session gate.
 
-        /peer/ and /auth/ are settled first because neither can require what the gate
-        requires: a peer request carries a token rather than a cookie, and /auth/ exists
-        to create the session every other path needs. Past the gate, routes.GET_ROUTES is
-        authoritative in its order; an unknown /marketplace/ path still gets the shell
+        /auth/ is settled first because it exists to create the session every other
+        path needs. Past the gate, routes.GET_ROUTES is authoritative in its order;
+        an unknown /marketplace/ path still gets the shell
         but with a 404 status, so a typo stays honest to clients while the SPA renders.
         """
         path, _, _query = self.path.partition("?")
-        if path.startswith("/peer/"):
-            # The peer surface: the guard with its token rule, never a
-            # browser session (another desk cannot hold a cookie).
-            self._route_peer_get(path)
-            return
         if path.startswith("/auth/"):
             # The one route a session does not exist for yet: guard runs,
             # auth does not.
@@ -1876,27 +1827,20 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         """Dispatch one POST by the route table, after draining the body.
 
         The body is drained before dispatch even for paths that ignore it, because an
-        unread body on a keep-alive connection would be parsed as the next request; the
-        peer branch drains before its own guard for that same reason. Source endpoints
-        consult their settings toggle first and answer 409 with a reconnect path, a
+        unread body on a keep-alive connection would be parsed as the next request.
+        Source endpoints consult their settings toggle first and answer 409 with a
+        reconnect path, a
         collaborator that was never built answers 503, and the assistant turn separates
         the two clients: a form submit gets a 303 back to the page, a fetch gets the
         answer as JSON. Past those guards, routes.POST_ROUTES is authoritative in its
         order.
         """
         path, _, _query = self.path.partition("?")
-        if path.startswith("/peer/"):
-            # Peer POSTs exist for pairing only; the surface is
-            # otherwise read-only. The body is drained before anything
-            # answers, so a keep-alive connection survives.
-            self._raw_body = self._drain_body()
-            self._route_peer_post(path)
-            return
         if path == "/api/engine/tools":
             # The engine surface (spec 023): the guard with the boot
             # token, never a browser session (the engine holds a token,
             # not a cookie), and loopback only. The body is drained
-            # first, like the peer branch, so keep-alive survives.
+            # first, so keep-alive survives.
             self._raw_body = self._drain_body()
             self._route_engine_post()
             return
@@ -1981,16 +1925,6 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             target += "?notice=" + quote(notice)
         self._send_redirect_302(target)
 
-    def _send_peers_page_request(self) -> None:
-        """Serve the peers page, carrying its notice.
-
-        A refused pairing's typed address and code are kept by the post's
-        own re-render, never by the URL: a pairing code is a credential.
-        """
-        _, _sep, query = self.path.partition("?")
-        fields = parse_qs(query) if query else {}
-        self._send_peers_page(notice=fields.get("notice", [""])[0])
-
     def _send_skill_markdown_rest(self, rest: str) -> None:
         """Serve the generated markdown for the skill id in the path.
 
@@ -2051,10 +1985,6 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
     def _send_registry_listing(self) -> None:
         """Serve the registry listing visible to this request."""
         self._send_json(200, self._registry_listing_for_request())
-
-    def _send_peers_api(self) -> None:
-        """Serve the peer catalog as JSON."""
-        self._send_json(200, self._peers_catalog())
 
     def _send_dashboard_api(self) -> None:
         """Serve the dashboard payload as JSON.
@@ -2156,7 +2086,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         """The engine token from the one transport it accepts: a Bearer header.
 
         There is no query-string form by design (tokens must not land in
-        logs), the same rule the peer surface keeps.
+        logs).
         """
         header = self.headers.get("Authorization") or ""
         scheme, _, value = header.partition(" ")
@@ -2632,17 +2562,6 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         """Serve the stored insight preferences."""
         self._send_json(200, PreferenceStore(default_data_dir()).read())
 
-    def _send_layout_api(self) -> None:
-        """Serve the full layout, hidden cards included.
-
-        That is the recoverable truth behind the payload's visible-only listing.
-        """
-        self._send_json(200, {
-            "cards": resolved_layout(
-                self.server.layout,  # type: ignore[attr-defined]
-                enabled_plugin_ids(self.server)),
-        })
-
     def _plugin_setup_get_request(self) -> None:
         """Read the plugin setup view a path under /api/plugins/ names with instances."""
         path, _, _query = self.path.partition("?")
@@ -2714,6 +2633,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             detail=kind + ":" + str(answer.get("source") or "none")
             + (": staged " + staged if staged else ""),
         )
+        if str(answer.get("text") or "").strip():
+            self._log_activity("insight.press", press_label(kind))
         self._send_json(200, answer)
 
     def _excel_watch_pick(self) -> None:
@@ -2748,6 +2669,9 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         if excel is None:
             return
         excel.retest()
+        # The person did the work whether or not the workbook changed, so
+        # every completed re-test is recorded; an unchanged read still counts.
+        self._log_activity("plugin.refresh", SRC_EXCEL)
         if self._is_form_submit():
             self._send_notice_redirect("/", "Re-tested the workbook just now.")
             return
@@ -2832,6 +2756,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         if calendar is None:
             return
         calendar.retest()
+        self._log_activity("plugin.refresh", SRC_CALENDAR)
         self._maybe_briefs()
         if self._is_form_submit():
             self._send_notice_redirect("/", "Re-tested the calendar just now.")
@@ -3759,7 +3684,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         self._send_json(200, payload)
 
     def _presentation_packs(self) -> list:
-        """Shipped packs plus anything installed under the user templates dir."""
+        """Shipped packs, marketplace installs, then the user template dir."""
         return load_packs()
 
     def _presentation_endpoint(self) -> tuple[bool, str]:
@@ -4521,9 +4446,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         )
 
     def _log_activity(self, kind: str, text: str) -> None:
-        """App-mediated asks only: this is the repetition detector's diet."""
-        if self.server.activity_log is not None:  # type: ignore[attr-defined]
-            self.server.activity_log.record(kind, text)  # type: ignore[attr-defined]
+        """Record one app-mediated interaction and wake the local learners."""
+        record_activity(self.server, kind, text)  # type: ignore[attr-defined]
 
     def _preference_notice(self) -> str:
         """The store's own words after a save, or its confirmation.
@@ -4566,7 +4490,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         total count, because the page shows a sample and the true size side by side.
         """
         server = self.server  # type: ignore[attr-defined]
-        entries = server.activity_log.entries() if server.activity_log is not None else []
+        entries = (server.activity_log.entries(kinds=ASK_KINDS)
+                   if server.activity_log is not None else [])
         skills = server.skills.all_skills() if server.skills is not None else []
         histories = {s["id"]: server.skills.history(s["id"]) for s in skills}
         audit_entries = (
@@ -5348,34 +5273,6 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         else:
             demo_data.restore_sample_wiring(server, wiring)
 
-    def _layout_save(self) -> None:
-        """Save the full desired dashboard layout (issue #66).
-
-        The body is the complete card list in the desired order; the
-        array order is the card order, and unmentioned rows are dropped.
-        Keys outside the current card universe (builtins plus installed
-        plugins) are refused with the named layout errors, so a stale
-        plugin id cannot be stored forever and a typo cannot invent a
-        card.
-        """
-        server = self.server  # type: ignore[attr-defined]
-        if self._require_store(server.layout, "layout store") is None:
-            return
-        body = self._read_json_body() or {}
-        known = set(BUILTIN_LAYOUT_KEYS) | set(enabled_plugin_ids(server))
-        try:
-            cards = parse_layout(body.get("cards"), known)
-        except LayoutError as exc:
-            payload = {"error": exc.code, "message": str(exc)}
-            if exc.key is not None:
-                payload["key"] = exc.key
-            self._send_json(400, payload)
-            return
-        server.layout.replace(cards)
-        self._send_json(200, {
-            "cards": resolved_layout(server.layout, enabled_plugin_ids(server)),
-        })
-
     def _dashboard_view_report(self) -> None:
         """Record that the page showed one dashboard, spending pilot views.
 
@@ -5565,6 +5462,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         # The run counts as use (spec 016 section 6.6): the curator's
         # staleness clock reads it, and a used stale skill reactivates.
         server.skills.record_use(skill_id)
+        if answer.status == "ok":
+            self._log_activity("skill.run", skill["name"])
         if self._is_form_submit():
             # The answer region is filled by the script; without it the
             # run still happened, and the notice says so on the dashboard.
@@ -5774,6 +5673,19 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             "dismissed": len(inbox.dismissed()),
         })
 
+    def _inbox_card_missing(self, exc: UnknownCard) -> None:
+        """A card that is gone: JSON keeps its 404, a form post returns to the inbox.
+
+        The no-JS half of the inbox's form commitment: an unknown id on a form
+        post must not strand the manager on a bare JSON body, so the sentence
+        rides back to /inbox as an alert. A fetch client still gets the 404 and
+        the error body it reads.
+        """
+        if self._is_form_submit():
+            self._send_notice_redirect("/inbox", str(exc), "alert")
+            return
+        self._send_json(404, {"error": str(exc)})
+
     def _inbox_decide(self, card_id: str, decision: str) -> None:
         """Accept or dismiss one card, at most once.
 
@@ -5792,7 +5704,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         try:
             current = inbox.get(card_id)
         except UnknownCard as exc:
-            self._send_json(404, {"error": str(exc)})
+            self._inbox_card_missing(exc)
             return
         # Decide-once: only a waiting card can be decided. A second
         # accept used to be a harmless second stamp; mail made it
@@ -5814,9 +5726,22 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             if not self._write_mail_reply(current):
                 return
         try:
-            card = inbox.accept(card_id) if decision == "accept" else inbox.dismiss(card_id)
+            card = (inbox.accept(card_id, waiting_only=True)
+                    if decision == "accept"
+                    else inbox.dismiss(card_id, waiting_only=True))
         except UnknownCard as exc:
-            self._send_json(404, {"error": str(exc)})
+            self._inbox_card_missing(exc)
+            return
+        if card is None:
+            try:
+                current = inbox.get(card_id)
+            except UnknownCard as exc:
+                self._inbox_card_missing(exc)
+                return
+            self._respond_form_or_json("/inbox", {
+                "error": "that card was already decided",
+                "card": current.to_json(inbox.now_ts()),
+            }, 409)
             return
         if card.kind == "skill_proposal":
             self._on_skill_proposal_decided(card, decision)
@@ -5833,6 +5758,10 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         self._audit(
             "inbox.approved" if decision == "accept" else "inbox.denied",
             target=card.id, detail=card.title,
+        )
+        self._log_activity(
+            "inbox.accepted" if decision == "accept" else "inbox.dismissed",
+            card.title,
         )
         if self._is_form_submit():
             if decision == "accept":
@@ -5895,7 +5824,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         try:
             card = inbox.get(card_id)
         except UnknownCard as exc:
-            self._send_json(404, {"error": str(exc)})
+            self._inbox_card_missing(exc)
             return
         if card.status != STATUS_WAITING:
             self._respond_form_or_json("/inbox", {
@@ -5951,6 +5880,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             "insight.press", target=card.id,
             detail="reply-draft:" + source + (": staged " + card_id if staged else ""),
         )
+        self._log_activity("insight.press", press_label("reply-draft"))
         if self._is_form_submit():
             where = ("the reply is in the card's draft, ready to edit"
                      if staged else "the draft is on the card; the card's "
@@ -5999,12 +5929,21 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         until = snooze_until(datetime.fromtimestamp(inbox.now_ts()).astimezone(),
                              str(choice))
         try:
-            card = inbox.snooze(card_id, until)
+            card = inbox.snooze(card_id, until, waiting_only=True)
+            if card is None:
+                current = inbox.get(card_id)
         except UnknownCard as exc:
             self._send_json(404, {"error": str(exc)})
             return
+        if card is None:
+            self._respond_form_or_json("/inbox", {
+                "error": "that card was already decided",
+                "card": current.to_json(inbox.now_ts()),
+            }, 409)
+            return
         self._audit("inbox.snoozed", target=card.id,
                     detail="until " + datetime.fromtimestamp(until).strftime("%Y-%m-%d %H:%M"))
+        self._log_activity("inbox.snoozed", card.title)
         self._respond_form_or_json("/inbox", card.to_json(inbox.now_ts()))
 
     def _inbox_more_info(self, card_id: str) -> None:
@@ -6037,7 +5976,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             if self.server.audit_conn is not None else []  # type: ignore[attr-defined]
         )
         questions = (
-            self.server.activity_log.entries()  # type: ignore[attr-defined]
+            self.server.activity_log.entries(kinds=ASK_KINDS)  # type: ignore[attr-defined]
             if self.server.activity_log is not None else []  # type: ignore[attr-defined]
         )
         _, _sep, query = self.path.partition("?")
@@ -6349,6 +6288,7 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                                   "reconnect": "/settings"})
             return
         status = mail.retest()
+        self._log_activity("plugin.refresh", SRC_MAIL)
         if server.inbox is not None:
             self._evaluate_inbox(server.inbox)
         if self._is_form_submit():
@@ -6521,6 +6461,9 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             )
             return
         fetch = server.mail.fetch_now()
+        # The alert pass is a source refresh on its own: it ran, so it is
+        # recorded even when it brings back no new message.
+        self._log_activity("plugin.refresh", SRC_MAIL)
         self._respond_form_or_json(target, {"ran": True, "fetch": fetch})
 
     def _calendar_feeder_fetch_now(self) -> None:
@@ -7029,6 +6972,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             detail=kind + ":" + str(answer.get("source") or "none")
             + (": staged " + staged if staged else ""),
         )
+        if str(answer.get("text") or "").strip():
+            self._log_activity("insight.press", press_label(kind))
         if staged:
             # The card exists now, so the inbox badge and any notification
             # follow it, exactly as a hand-typed reply draft does.
@@ -7386,9 +7331,6 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             self._publish_plugin(plugins, plugin_id)
             return
         body = self._read_json_body() or {}
-        if action in ("share", "unshare"):
-            self._plugins_share(plugins, plugin_id, action == "share")
-            return
         actions = {
             "enable": lambda: plugins.enable(plugin_id),
             "disable": lambda: plugins.disable(plugin_id),
@@ -7411,35 +7353,6 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         self._audit(f"plugin.{action}", target=plugin_id,
                     detail=f"page action {action}")
         self._send_redirect("/plugins")
-
-    def _plugins_share(self, plugins: PluginRuntime, plugin_id: str,
-                       shared: bool) -> None:
-        """The Share toggle: mark an installed plugin as publishable to
-        paired desks (or stop sharing it). Nothing is served until a
-        peer actually asks, and only then the plugin's own files."""
-        store: PeerStore | None = self.server.peer_store  # type: ignore[attr-defined]
-        if store is None:
-            self._send_error_page(503, "Peers unavailable",
-                                  "The peer store is not available, so "
-                                  "sharing cannot be changed.")
-            return
-        try:
-            record = plugins.record(plugin_id)
-        except PluginError as exc:
-            self._send_notice_redirect("/plugins", str(exc))
-            return
-        if record.get("state") == "uninstalled" or not record.get("versions"):
-            self._send_notice_redirect(
-                "/plugins",
-                f"Only an installed plugin can be shared; "
-                f"{plugin_id} has no installed files.")
-            return
-        store.set_shared(plugin_id, shared)
-        self._audit("peer.share", target=plugin_id,
-                    detail="shared with paired desks" if shared
-                    else "sharing stopped")
-        verb = "shared with paired desks" if shared else "no longer shared"
-        self._send_notice_redirect("/plugins", f"{plugin_id} is now {verb}.")
 
     def _registry_install(self) -> None:
         """Install one pinned release from the registry checkout.
@@ -8307,6 +8220,67 @@ def _background_runner(job) -> None:
     """Run a memory capture off the request thread."""
     threading.Thread(target=job, name="memory-capture", daemon=True).start()
 
+
+# Ticket H4 (#442): one interaction asks the local learners to run soon;
+# this delay groups a burst into one pass. The hourly agent loop stays the
+# floor, so the wake adds promptness and is never a second schedule.
+LOCAL_WAKE_SECONDS = 2.0
+
+
+def record_activity(server, kind: str, text: str) -> None:
+    """Write one activity row and ask the debounced local learners to wake.
+
+    The one write seam every surface shares: the row is what the learning
+    readers see, and a successful write moves the wake's deadline. A
+    missing activity store keeps the old no-log behavior; a bare server
+    without a wake still records.
+    """
+    activity = getattr(server, "activity_log", None)
+    if activity is None:
+        return
+    activity.record(kind, text)
+    wake = getattr(server, "learner_wake", None)
+    if wake is not None:
+        wake.notify()
+
+
+def run_local_learners(server) -> dict:
+    """One woke pass over local learners only: no model call, ever.
+
+    The repetition consolidator turns a repeated pattern into one
+    proposal (or the desk-made skill or plugin its own switches allow,
+    all local) and the learn-topics step turns five similar asks naming
+    a memory entity into a focus topic. Neither resolves a model client,
+    which is what lets an interaction wake learning without spending
+    budget. Each half is isolated, so one failed learner never kills the
+    wake's thread, and the returned counts say what the pass did.
+    """
+    outcome: dict = {"proposed": False, "created": False,
+                     "createdPlugin": False, "topics": 0}
+    consolidator = getattr(server, "consolidator", None)
+    if consolidator is not None:
+        try:
+            result = consolidator.consolidate()
+            outcome["proposed"] = bool(result.get("proposed", False))
+            outcome["created"] = bool(result.get("created", False))
+            outcome["createdPlugin"] = bool(result.get("createdPlugin", False))
+        except Exception:  # noqa: BLE001 - a wake never dies of one learner
+            LOG.exception("the local consolidation pass failed")
+    settings = getattr(server, "settings", None)
+    if _learn_topics_enabled(settings):
+        try:
+            learned = learn_focus_topics(
+                server,
+                getattr(server, "ledger", None),
+                settings,
+                audit_conn=getattr(server, "audit_conn", None),
+            )
+            outcome["topics"] = int(learned.get("topics", 0))
+        except Exception:  # noqa: BLE001 - one failed learner skips the rest
+            LOG.exception("the local learn-topics pass failed")
+    return outcome
+
+
 def create_server(
     host: str = "127.0.0.1",
     port: int | None = None,
@@ -8338,15 +8312,14 @@ def create_server(
     agents_store: AgentRunStore | None = None,
     outbox_dir=None,
     registry_root=None,
-    peer_store: PeerStore | None = None,
     keys_store: KeysStore | None = None,
     keychain=None,
     connection_check=None,
     extractor=None,
     reflector=None,
-    announce_port: int | None = None,
     skills_snapshots_dir: Path | str | None = None,
     engine_runner=None,
+    learner_wake_delay: float = LOCAL_WAKE_SECONDS,
 ) -> NexuusBotServer:
     """Bind the app to the loopback and nothing else.
 
@@ -8358,6 +8331,8 @@ def create_server(
     default to real ones over the user data directory; tests pass their
     own. The mail watcher is constructed only when the (default-off)
     toggle is on: off means the watcher does not exist.
+    learner_wake_delay is the debounce window the server's local learner
+    wake starts with; tests shorten it, production keeps the 2 s default.
     """
     resolved = "127.0.0.1" if host == "localhost" else host
     if resolved != "127.0.0.1":
@@ -8442,9 +8417,9 @@ def create_server(
             mail=mail if bool(settings_store.get("mail_enabled")) else None,
             research=research_store,
         )
+    # A retest runs the plugin's data source, and its on_run observer is
+    # wired after construct, where the server's write seam exists.
 
-    if peer_store is None:
-        peer_store = _default_peer_store()
     # The named connections (spec 018): the store gets its own sqlite
     # file in the data dir; the keychain wrapper defaults to the real
     # keyring client (an injectable fake in tests, a machine with no
@@ -8490,13 +8465,11 @@ def create_server(
             agents_store=agents_store,
             outbox_dir=outbox_dir,
             registry_root=registry_root,
-            peer_store=peer_store,
             keys_store=keys_store,
             keychain=keychain,
             connection_check=connection_check,
             extractor=extractor,
             reflector=reflector,
-            announce_port=announce_port,
             skills_snapshots_dir=skills_snapshots_dir,
             engine_runner=engine_runner,
         )
@@ -8540,13 +8513,25 @@ def create_server(
     # start_background_polls, so it lives and dies with the server process
     # (spec 016 section 6.2). Its run claim lives in the data folder.
     server.agent_loop = AgentLoop(server, data_dir=default_data_dir())
+    # The debounced local learner wake (ticket H4, #442): one write, one
+    # promptness pass over the local learners; the hourly loop above stays
+    # the floor. The thread opens on the first write, so a quiet desk owns
+    # none.
+    server.learner_wake = LearnerWake(
+        lambda: run_local_learners(server), delay=learner_wake_delay)
+    # A retest runs the plugin's data source, so the runtime tells the
+    # activity log; this lands after construct so a run joins the one write
+    # seam and wakes the local learners like a route does.
+    if server.plugins is not None and hasattr(server.plugins, "on_run"):
+        server.plugins.on_run = lambda plugin_id: record_activity(
+            server, "plugin.run", plugin_id)
     return server
 
 
 # -- learned focus topics (spec 016 section 6.5, the learn-topics step) -----
 
-# The same ask window Consolidator.consolidate reads: the last 500 asks
-# through the app's own surfaces.
+# The same 500-row window Consolidator.consolidate reads, filtered to asks
+# through the app's own surfaces before the SQL limit.
 _LEARN_TOPICS_WINDOW = 500
 
 
@@ -8630,8 +8615,7 @@ def learn_focus_topics(server, ledger, settings, audit_conn=None) -> dict:
     memory = getattr(server, "memory", None)
     if store is None or activity is None or memory is None or ledger is None:
         return {"topics": 0}
-    asks = [e for e in activity.entries(_LEARN_TOPICS_WINDOW)
-            if e["kind"] in ("research", "assistant")]
+    asks = activity.entries(_LEARN_TOPICS_WINDOW, kinds=ASK_KINDS)
     names = _entity_names(memory)
     if not asks or not names:
         return {"topics": 0}
@@ -8767,9 +8751,9 @@ def _profile_review_client(server, settings, audit_conn=None):
 
 
 def review_profile(server, ledger, settings, audit_conn=None) -> dict:
-    """One profile-review pass: the last 24 activity rows and the
-    current learned lines go to the company endpoint once ten or more
-    new rows have arrived (spec 016 section 6.5).
+    """One profile-review pass: the last 24 asks and the current learned
+    lines go to the company endpoint once ten or more new asks have
+    arrived (spec 016 section 6.5).
 
     The endpoint's reply is the least trusted text on the desk, so it
     only ever reaches the store through profile_review.apply, which
@@ -8786,7 +8770,7 @@ def review_profile(server, ledger, settings, audit_conn=None) -> dict:
     activity = getattr(server, "activity_log", None)
     if store is None or activity is None or ledger is None:
         return {"applied": 0}
-    rows = activity.entries(profile_review.TAIL)
+    rows = activity.entries(profile_review.TAIL, kinds=ASK_KINDS)
     if not rows:
         return {"applied": 0}
     max_id = max(int(row["id"]) for row in rows)
@@ -9504,20 +9488,6 @@ def _default_settings_store() -> SettingsStore | None:
         return SettingsStore(conn, time.time)
     except (OSError, sqlite3.Error):
         LOG.exception("settings unavailable")
-        return None
-
-def _default_peer_store() -> PeerStore | None:
-    """The peer store over the persistent store (peers.sqlite3 beside
-    the other stores), or None when it cannot open. None means the
-    peers page says the surface is unavailable and every peer endpoint
-    refuses with a named reason; it never means silent no-auth."""
-    try:
-        data_dir = default_data_dir()
-        data_dir.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(data_dir / "peers.sqlite3", check_same_thread=False)
-        return PeerStore(conn, time.time)
-    except (OSError, sqlite3.Error):
-        LOG.exception("peer store unavailable")
         return None
 
 

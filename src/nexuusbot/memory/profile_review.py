@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from nexuusbot.memory.profile import OverBudget
+from nexuusbot.repetition.activity import ASK_KINDS
 from nexuusbot.safety.threat_patterns import first_threat_message
 
 # Hermes' memory.nudge_interval (10) and _digest_history(tail=24).
@@ -64,13 +65,14 @@ def due(activity_max_id: int, last_seen_id: int) -> bool:
 
 
 def build_input(activity: list[dict], doc: dict) -> dict:
-    """What the endpoint sees: the last TAIL rows (id, kind, text cut at
-    300 characters, mirroring Hermes' digest truncation) plus the
-    current learned entries as {id, text}. Nothing else crosses the
-    wire: not the fact store, not mail, not the stated preferences."""
+    """What the endpoint sees: the last TAIL asks (id, kind, text cut at
+    300 characters, mirroring Hermes' digest truncation) plus the current
+    learned entries as {id, text}. Nothing else crosses the wire: not the
+    fact store, not mail, not the stated preferences."""
+    asks = [row for row in (activity or []) if row.get("kind") in ASK_KINDS]
     rows = [{"id": row.get("id"), "kind": row.get("kind"),
              "text": str(row.get("text") or "")[:300]}
-            for row in (activity or [])[-TAIL:]]
+            for row in asks[-TAIL:]]
     learned = [{"id": entry.get("id"), "text": entry.get("text")}
                for entry in (doc or {}).get("entries", [])
                if isinstance(entry, dict)]

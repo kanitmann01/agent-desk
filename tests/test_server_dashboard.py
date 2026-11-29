@@ -114,10 +114,9 @@ def test_rail_links_the_daily_surfaces(page):
     scan.feed(page)
     # Dashboard, inbox, assistant, then the agents surface (spec 012),
     # then the four pages the consolidation shipped (activity, memory,
-    # mail, capabilities), then the plugins page, then the peers page
-    # (ticket #67), then settings: the shared rail carries every
-    # server-rendered surface, so Assistant, Agents, Marketplace and
-    # Settings are on every page too.
+    # mail, capabilities), then the plugins page, then settings: the
+    # shared rail carries every server-rendered surface, so Assistant,
+    # Agents, Marketplace and Settings are on every page too.
     assert scan.hrefs == [
         "/", "/inbox", "/assistant", "/agents", "/memory", "/mail",
         "/marketplace", "/settings",
@@ -181,7 +180,8 @@ def test_page_is_offline_by_construction(page):
     assert "https://" not in page
 
 
-def test_strict_csp_scripts_stay_self_and_pages_stay_inline_free(booted, page):
+@pytest.mark.parametrize("scripted", [False, True], ids=["no-script", "scripted"])
+def test_strict_csp_scripts_stay_self_and_pages_stay_inline_free(booted, page, scripted):
     headers = booted.exchange()
     _status, resp_headers, _body = booted.request("GET", "/", headers)
     csp = resp_headers["Content-Security-Policy"]
@@ -195,9 +195,16 @@ def test_strict_csp_scripts_stay_self_and_pages_stay_inline_free(booted, page):
     assert csp.count("unsafe-inline") == 1
     scan = _scan(page)
     assert scan.inline_styles == 0
-    # The theme boot runs first (before paint), then the app script; both
-    # from self, neither inline.
-    assert [s.get("src") for s in scan.scripts] == ["/static/theme-boot.js", "/static/app.js"]
+    # The theme boot runs first (before paint), then the shell module and
+    # app script; all from self, none inline.
+    if scripted:
+        page = page.replace('<html lang="en">', '<html lang="en" data-scripted>', 1)
+        scan = _scan(page)
+    assert [s.get("src") for s in scan.scripts] == [
+        "/static/theme-boot.js",
+        "/static/spa/assets/server-shell.js",
+        "/static/app.js",
+    ]
 
 
 def test_strict_csp_lets_bundled_fonts_load_from_self_only(booted):

@@ -1,0 +1,53 @@
+=== INVERTED: blur-mapping-dropped ===
+file: frontend/src/shell/Shell.tsx
+command: cd frontend && npx vitest run src/test/server-shell-signals.test.tsx
+exit: 1
+
+
+ RUN  v3.2.7 D:/20-projects/Personal Agents/.worktrees/030-4-declared-waits/frontend
+
+ ❯ src/test/server-shell-signals.test.tsx (6 tests | 2 failed) 71ms
+   ✓ the server shell maps page signals > shows working with the declared label and looks at the placeholder centre 30ms
+   ✓ the server shell maps page signals > shows done for 1.6 seconds on a successful landing outcome, then idle 9ms
+   ✓ the server shell maps page signals > holds blocked with the failure words until the outcome line leaves the document 8ms
+   ✓ the server shell maps page signals > turns a stuck wait into blocked with the watchdog note words until the note goes 9ms
+   × the server shell maps page signals > listens to a focused input in main and ends on blur 9ms
+     → expect(element).toHaveAttribute("data-mood", "idle") // element.getAttribute("data-mood") === "idle"
+
+Expected the element to have attribute:
+  data-mood="idle"
+Received:
+  data-mood="listening"
+   × the server shell maps page signals > listens to a focused textarea in main and ends on blur 6ms
+     → expect(element).toHaveAttribute("data-mood", "idle") // element.getAttribute("data-mood") === "idle"
+
+Expected the element to have attribute:
+  data-mood="idle"
+Received:
+  data-mood="listening"
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 4 passed (6)
+   Start at  00:20:17
+   Duration  1.16s (transform 85ms, setup 111ms, collect 186ms, tests 71ms, environment 521ms, prepare 100ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/test/server-shell-signals.test.tsx > the server shell maps page signals > listens to a focused input in main and ends on blur
+ FAIL  src/test/server-shell-signals.test.tsx > the server shell maps page signals > listens to a focused textarea in main and ends on blur
+Error: expect(element).toHaveAttribute("data-mood", "idle") // element.getAttribute("data-mood") === "idle"
+
+Expected the element to have attribute:
+  data-mood="idle"
+Received:
+  data-mood="listening"
+ ❯ src/test/server-shell-signals.test.tsx:122:18
+    120|
+    121|     fireEvent.focusOut(field);
+    122|     expect(face).toHaveAttribute('data-mood', 'idle');
+       |                  ^
+    123|     expect(getSnapshot().lookTarget).toBeNull();
+    124|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯

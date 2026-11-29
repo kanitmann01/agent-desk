@@ -10,6 +10,8 @@ prohibited outright.
 """
 
 import html
+import json
+from pathlib import Path
 from typing import Iterable
 
 from nexuusbot import PRODUCT_INITIALS, PRODUCT_NAME
@@ -117,22 +119,26 @@ a:hover{text-decoration:underline}
 svg{display:block;flex:none}
 .mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
 .app{display:grid;grid-template-columns:200px 1fr;min-height:calc(100vh - 32px);margin:16px;background:var(--bg);border:1px solid var(--hairline);border-radius:var(--r-card);box-shadow:none}
+.server-shell-mount{min-width:0}
+:root[data-scripted] [data-server-shell-fallback]{display:none}
+:root[data-scripted] .server-shell-mount{display:block}
+:root:not([data-scripted]) .server-shell-mount{display:none}
 .rail{border-right:1px solid var(--hairline);background:transparent;padding:20px 16px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100%;min-width:0}
 .brand{display:flex;align-items:center;gap:10px;padding:2px 8px 18px;min-width:0}
 .brand .mark{display:none}
 .brand b,.brand-name{font-family:var(--font-display);font-size:20px;font-weight:560;letter-spacing:-.02em;min-width:0}
-.rail-mark{display:none;font-family:var(--font-mono);font-weight:600}
+.sh-rail-mark{display:none;font-family:var(--font-mono);font-weight:600}
 .phone-bar{display:none}
 .rail a,.rail .nav-off{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-control);color:var(--ink-2);text-decoration:none;font-weight:600;transition:background var(--dur) ease,color var(--dur) ease;min-width:0}
 /* A rail entry's name is an identifier a person matches exactly, so it
    keeps one line and gives way inside the rail rather than breaking; the
    link's own aria-label is the reachable full name, and the waiting
    count stays beside it. */
-.rail .rail-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rail .sh-rail-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rail a:hover{background:var(--surface-2);color:var(--ink-1);text-decoration:none}
 .rail a[aria-current="page"]{background:var(--surface-2);color:var(--heading);box-shadow:inset 2px 0 0 var(--accent);border-radius:0 var(--r-control) var(--r-control) 0}
 .rail .nav-off{opacity:.45}
-.rail .count{margin-left:8px;flex:none;white-space:nowrap;font-family:var(--font-mono);font-size:14px;font-weight:500;background:transparent;color:var(--ink-1);border-radius:0;padding:0}
+.rail .sh-count{margin-left:8px;flex:none;white-space:nowrap;font-family:var(--font-mono);font-size:14px;font-weight:500;background:transparent;color:var(--ink-1);border-radius:0;padding:0}
 .origin-line{font-size:12px;font-weight:700;color:var(--primary);letter-spacing:.06em}
 .origin-why{color:var(--ink-2);font-size:13px;border-top:1px solid var(--hairline);padding-top:8px}
 .widget h3{font-size:16px;font-weight:800;letter-spacing:-.01em}
@@ -239,10 +245,6 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
    squeezed. */
 .setting-row > span{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
 .setting-row > .btn,.setting-row > form{flex:none;max-width:100%}
-/* The hint mark on settings rows (035-9): quiet ink and a hairline edge,
-   no new chrome. The sentence itself rides in the label's native title,
-   so the mark only says one is there; it moves with the label's wrap. */
-.setting-hint{margin-left:8px;color:var(--ink-4);border:1px solid var(--hairline);border-radius:var(--r-control);font-size:11px;font-weight:700;padding:1px 6px}
 .rail .user{margin-top:auto;display:flex;gap:10px;align-items:center;padding:10px 8px;border-top:1px solid var(--hairline);min-width:0}
 /* The avatar is a 30px mark: its initials stay on one line and clip
    inside the circle if they somehow outgrow it, so the mark never widens
@@ -265,25 +267,23 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
    could undo it is not there). */
 @media (min-width:981px){
 .app.rail-collapsed{grid-template-columns:68px 1fr}
+:root.rail-collapsed .app{grid-template-columns:68px 1fr}
 .rail-collapsed .rail{padding:20px 10px}
 .rail-collapsed .rail a{position:relative;justify-content:center;padding:8px 0;gap:0}
-.rail-collapsed .rail .rail-label{display:none}
-.rail-collapsed .rail .rail-mark{display:inline}
-.rail-collapsed .rail .count{position:absolute;top:4px;right:4px;margin-left:0;padding:0 5px;font-size:12px}
+.rail-collapsed .rail .sh-rail-label{display:none}
+.rail-collapsed .rail .sh-rail-mark{display:inline}
+.rail-collapsed .rail .sh-count{position:absolute;top:4px;right:4px;margin-left:0;padding:0 5px;font-size:12px}
 .rail-collapsed .rail .rail-toggle{justify-content:center;gap:0}
 .rail-collapsed .rail-toggle .rail-toggle-label{display:none}
 .rail-collapsed .brand b,.rail-collapsed .brand-name{display:none}
 .rail-collapsed .rail .user{justify-content:center;padding:10px 0}
 .rail-collapsed .rail .user > div{display:none}
-/* The theme footer folds too: the label hides and the three swatches
-   stack down the middle of the column instead of a label row beside a
-   swatch row overflowing the narrow rail. The same three declarations
-   ride in the SPA sheet (rule R7: the wrap contract holds on the same
-   selectors in both, including rules one sheet only carries markup for
-   today; the server rail renders no theme strip yet). */
 .rail-collapsed .rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}
 .rail-collapsed .rail-theme-label{display:none}
 .rail-collapsed .rail .theme-strip{flex-direction:column;align-items:center;gap:8px}
+.rail-collapsed .sh-rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}
+.rail-collapsed .sh-rail-theme-label{display:none}
+.rail-collapsed .sh-rail .theme-strip{flex-direction:column;align-items:center;gap:8px}
 }
 main{padding:28px 36px 60px;max-width:1200px;width:100%;min-width:0;margin:0 auto}
 .topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
@@ -575,6 +575,13 @@ THEME_BOOT_JS = """\
     // Storage unavailable: the default theme.
   }
   document.documentElement.setAttribute('data-theme', id);
+  document.documentElement.setAttribute('data-scripted', '');
+  try {
+    document.documentElement.classList.toggle('rail-collapsed',
+      window.localStorage.getItem('agentdesk.railCollapsed') === '1');
+  } catch (e) {
+    // Storage unavailable: the expanded rail.
+  }
 })();
 """
 
@@ -595,6 +602,7 @@ function post(url, body) {
 var BUSY_DELAY_MS = 100;
 var TAKING_LONGER_MS = 10000;
 var BUSY_WATCHDOG_MS = 180000;
+var STUCK_NOTE = 'This is taking too long. Check that the desk is still running, then try again.';
 
 // A notice is said once. Once the page has drawn the sentence, take it out
 // of the address bar, so a later fetch-driven reload does not say it again.
@@ -610,6 +618,11 @@ function clearNoticeFromAddress() {
   }
 }
 clearNoticeFromAddress();
+
+// A swapped page runs this same script again. Only its window-level
+// Settings listeners need removing; listeners on the old main region leave
+// with that region.
+if (window.__nexuusUnbindPage) window.__nexuusUnbindPage();
 
 function shouldReloadAfterPost(ok) {
   return ok === true;
@@ -706,11 +719,20 @@ function beginControl(btn) {
   }, BUSY_WATCHDOG_MS);
 }
 
+function announceWaitEnd(label) {
+  document.dispatchEvent(new CustomEvent('nexuusbot:wait-end', {detail: {label: label}}));
+}
+
+function showStuckNote() {
+  showNote(STUCK_NOTE);
+  announceWaitEnd(STUCK_NOTE);
+}
+
 function unlockStuckControl(btn) {
   if (!btn) return;
   setButtonBusy(btn, false);
   if (btn.form) removeWaitPlaceholder(btn.form.getAttribute('data-wait'));
-  showNote('This is taking too long. Check that the desk is still running, then try again.');
+  showStuckNote();
 }
 
 // One click guard for every click control: the synchronous flag above
@@ -723,7 +745,6 @@ function onControlClick(event) {
   event.preventDefault();
   event.stopPropagation();
 }
-document.addEventListener('click', onControlClick, true);
 
 function noteRegion() {
   return document.getElementById('page-note')
@@ -739,6 +760,7 @@ function showNote(text) {
   note.hidden = false;
   note.textContent = text;
   note.setAttribute('role', 'alert');
+  note.setAttribute('data-outcome', 'failure');
 }
 
 function clearNote() {
@@ -746,6 +768,7 @@ function clearNote() {
   if (!note) return;
   note.textContent = '';
   note.hidden = true;
+  note.removeAttribute('data-outcome');
 }
 
 function causeOf(res) {
@@ -781,7 +804,7 @@ function placeholderRows(shape) {
 
 function showWaitPlaceholder(form, selector) {
   var region = document.querySelector(selector);
-  if (!region || region.querySelector('[data-wait-ph]')) return;
+  if (!region || region.querySelector('[data-wait-ph]')) return null;
   var shape = form.getAttribute('data-wait-shape') || 'panel';
   var label = form.getAttribute('data-wait-label') || 'Working...';
   var box = document.createElement('div');
@@ -830,6 +853,7 @@ function showWaitPlaceholder(form, selector) {
       line.textContent = label + ' This is taking longer than usual; you may leave this page.';
     }
   }, TAKING_LONGER_MS);
+  return box;
 }
 
 function onSubmit(event) {
@@ -849,8 +873,15 @@ function onSubmit(event) {
   if (btn) stackButton(btn);
   var wait = form.getAttribute('data-wait');
   form._busyTimer = window.setTimeout(function () {
-    setButtonBusy(btn, true, controlLabel(btn));
-    if (wait) showWaitPlaceholder(form, wait);
+    var label = controlLabel(btn);
+    setButtonBusy(btn, true, label);
+    var placeholder = wait ? showWaitPlaceholder(form, wait) : null;
+    if (placeholder) {
+      var rect = placeholder.getBoundingClientRect();
+      document.dispatchEvent(new CustomEvent('nexuusbot:wait-start', {
+        detail: {label: label, point: {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2}}
+      }));
+    }
   }, BUSY_DELAY_MS);
   // A native post can lose its navigation (Escape stops the load) and
   // leave the form flagged busy forever. After a generous limit, while
@@ -879,7 +910,7 @@ function unlockStuckForm(form) {
       setButtonBusy(btn, false);
     });
   removeWaitPlaceholder(form.getAttribute('data-wait'));
-  showNote('This is taking too long. Check that the desk is still running, then try again.');
+  showStuckNote();
 }
 
 function removeWaitPlaceholder(selector) {
@@ -920,8 +951,14 @@ function restoreAfterBack() {
 }
 
 // S1: one delegated listener covers every form post on every server page.
-document.addEventListener('submit', onSubmit, true);
-window.addEventListener('pageshow', restoreAfterBack);
+// The rail keeps this document alive, so these document/window listeners
+// are installed once, not once per swapped page.
+if (!window.__nexuusAppEventsBound) {
+  window.__nexuusAppEventsBound = true;
+  document.addEventListener('click', onControlClick, true);
+  document.addEventListener('submit', onSubmit, true);
+  window.addEventListener('pageshow', restoreAfterBack);
+}
 
 // Reserve every submit button's busy label at load, so the box is the
 // same before the press and during the wait.
@@ -1294,6 +1331,11 @@ document.querySelectorAll('[data-setting]').forEach(function (btn) {
   // The browser jumps to the fragment once more when the page finishes
   // loading, so the same address is settled again then.
   window.addEventListener('load', sync);
+  window.__nexuusUnbindPage = function () {
+    window.removeEventListener('hashchange', sync);
+    window.removeEventListener('load', sync);
+    window.__nexuusUnbindPage = null;
+  };
   sync();
 })();
 
@@ -1470,6 +1512,120 @@ document.querySelectorAll('[data-check]').forEach(function (el) {
   });
 })();
 
+// The rail stays mounted while the server-rendered main region changes.
+// Dashboard, marketplace, and pages carrying scripts keep their full-document
+// boundary; every other rail link fetches HTML, adopts only main, then runs
+// this same page script again so the existing controls bind to the new region.
+(function () {
+  if (window.__nexuusRailBound) return;
+  window.__nexuusRailBound = true;
+  var requestId = 0;
+
+  function fullLoad(url) {
+    window.location.assign(url.href);
+  }
+
+  function focusPage(hash) {
+    var main = document.getElementById('main');
+    if (!main) return;
+    var target = null;
+    if (hash) {
+      try { target = document.getElementById(decodeURIComponent(hash.slice(1))); }
+      catch (e) { target = null; }
+    }
+    if (!target || !main.contains(target)) target = main.querySelector('h1');
+    if (!target) return;
+    if (target.tagName === 'H1') target.setAttribute('tabindex', '-1');
+    target.focus({preventScroll: true});
+    if (hash && target.scrollIntoView) target.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }
+
+  function markCurrent(nextRail) {
+    var rail = document.getElementById('main-rail');
+    if (!rail || !nextRail) return;
+    var next = nextRail.querySelector('a[aria-current="page"]');
+    var href = next && next.getAttribute('href');
+    Array.prototype.forEach.call(rail.querySelectorAll('a[aria-current]'), function (link) {
+      link.removeAttribute('aria-current');
+    });
+    Array.prototype.forEach.call(rail.querySelectorAll('a[href]'), function (link) {
+      if (href && link.getAttribute('href') === href) link.setAttribute('aria-current', 'page');
+    });
+    var phone = nextRail.querySelector('.phone-current');
+    var current = rail.querySelector('.phone-current');
+    if (phone && current) current.textContent = phone.textContent;
+  }
+
+  function bindPage(url) {
+    var previous = document.querySelector('script[data-rail-page]');
+    if (previous) previous.remove();
+    var script = document.createElement('script');
+    script.src = '/static/app.js';
+    script.setAttribute('data-rail-page', '1');
+    script.onload = function () { script.setAttribute('data-rail-bound', '1'); };
+    script.onerror = function () {
+      if (window.location.href === url.href) fullLoad(url);
+    };
+    document.body.appendChild(script);
+  }
+
+  function load(url, push) {
+    var id = ++requestId;
+    fetch(url.pathname + url.search, {
+      credentials: 'same-origin', headers: {'Accept': 'text/html'}
+    }).then(function (response) {
+      if (!response.ok) throw new Error('page unavailable');
+      return response.text();
+    }).then(function (html) {
+      if (id !== requestId) return;
+      var parsed = new DOMParser().parseFromString(html, 'text/html');
+      var nextMain = parsed.getElementById('main');
+      var nextRail = parsed.getElementById('main-rail')
+        || parsed.getElementById('main-rail-fallback');
+      if (!nextMain || !nextRail) throw new Error('not a desk page');
+      if (nextMain.querySelector('script')) {
+        fullLoad(url);
+        return;
+      }
+      if (push) window.history.pushState({nexuusRail: true}, '',
+        url.pathname + url.search + url.hash);
+      document.title = parsed.title;
+      markCurrent(nextRail);
+      document.getElementById('main').replaceWith(document.importNode(nextMain, true));
+      focusPage(url.hash);
+      bindPage(url);
+      var shellMenu = document.querySelector('.sh-phone-menu');
+      if (shellMenu && shellMenu.getAttribute('aria-expanded') === 'true') {
+        shellMenu.click();
+      }
+      var rail = document.querySelector('.rail');
+      var menu = document.querySelector('.phone-menu');
+      if (rail) rail.classList.remove('rail-open');
+      if (menu) menu.setAttribute('aria-expanded', 'false');
+    }).catch(function () {
+      if (id === requestId) fullLoad(url);
+    });
+  }
+
+  document.addEventListener('click', function (event) {
+    if (event.defaultPrevented || event.button !== 0
+        || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    var link = event.target.closest && event.target.closest('#main-rail a[href]');
+    if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+    var url = new URL(link.href, window.location.href);
+    if (url.origin !== window.location.origin) return;
+    if (url.pathname === '/' || url.pathname === '/marketplace'
+        || url.pathname.indexOf('/marketplace/') === 0) return;
+    if (url.href === window.location.href) return;
+    event.preventDefault();
+    load(url, true);
+  });
+  window.addEventListener('popstate', function () {
+    load(new URL(window.location.href), false);
+  });
+})();
+
 // The rail collapse: one control, persisted, applied as the script
 // loads. The class narrows the column and keeps the marks (icons, the
 // inbox count, the avatar); the label span text stays for the wide rail.
@@ -1479,9 +1635,11 @@ document.querySelectorAll('[data-check]').forEach(function (el) {
   var KEY = 'agentdesk.railCollapsed';
   var app = document.querySelector('.app');
   var btn = document.querySelector('.rail-toggle');
-  if (!app || !btn) return;
+  if (!app || !btn || app.__nexuusRailBound) return;
+  app.__nexuusRailBound = true;
   var apply = function (collapsed) {
     app.classList.toggle('rail-collapsed', collapsed);
+    document.documentElement.classList.toggle('rail-collapsed', collapsed);
     btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     btn.setAttribute('aria-label', collapsed ? 'Expand navigation' : 'Collapse navigation');
     btn.setAttribute('title', collapsed ? 'Expand navigation' : 'Collapse navigation');
@@ -1500,7 +1658,8 @@ document.querySelectorAll('[data-check]').forEach(function (el) {
 (function () {
   var rail = document.querySelector('.rail');
   var menu = document.querySelector('.phone-menu');
-  if (!rail || !menu) return;
+  if (!rail || !menu || rail.__nexuusPhoneBound) return;
+  rail.__nexuusPhoneBound = true;
   menu.addEventListener('click', function () {
     var open = rail.classList.toggle('rail-open');
     menu.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -1576,30 +1735,37 @@ def _widget_html(widget: Widget) -> str:
     )
 
 
-# The collapsed mark per rail entry: two letters of the entry's own
-# word, no two alike, so the narrow rail still reads as language instead
-# of eight first letters that collide (Assistant/Agents, Memory/Mail
-# used to share theirs). Words, not icons: no icon rides in the markup.
-# The SPA rail carries the same table (Rail.tsx RAIL_MARKS); the shell
-# tests pin the two renderers together.
-RAIL_MARKS = {
-    "/": "Da",
-    "/inbox": "In",
-    "/assistant": "As",
-    "/agents": "Ag",
-    "/memory": "Me",
-    "/mail": "Ma",
-    "/marketplace": "Pl",
-    "/settings": "Se",
-}
+_NAVIGATION = tuple(json.loads(
+    (Path(__file__).with_name("static") / "navigation.json").read_text(encoding="utf-8")
+))
+
+
+def _is_current_path(address: str, active: str) -> bool:
+    """One path rule for the shell and fallback, ignoring query and hash."""
+    path = active.split("?", 1)[0].split("#", 1)[0]
+    return path == address if address == "/" else path == address or path.startswith(f"{address}/")
+
+
+def _rail_entries(active: str, inbox_count: int) -> str:
+    """The static entry markup shared with the shell's RailEntries component."""
+    badge = f'<span class="sh-count">{inbox_count}</span>' if inbox_count else ""
+    links = []
+    for item in _NAVIGATION:
+        href, label, mark = item["href"], item["label"], item["mark"]
+        current = ' aria-current="page"' if _is_current_path(href, active) else ""
+        name = f"Inbox, {inbox_count} waiting" if href == "/inbox" and inbox_count else label
+        extra = badge if href == "/inbox" else ""
+        links.append(
+            f'<a href="{html.escape(href)}"{current} aria-label="{html.escape(name)}" '
+            f'title="{html.escape(label)}">'
+            f'<span class="sh-rail-mark" aria-hidden="true">{html.escape(mark)}</span>'
+            f'<span class="sh-rail-label">{html.escape(label)}</span>{extra}</a>'
+        )
+    return "".join(links)
 
 
 def _rail(active: str = "/", inbox_count: int = 0) -> str:
-    """The rail, shared by every page. The entry whose href is `active`
-    is the one marked as the page you are on. Each entry's label rides
-    in a .rail-label span so collapse can drop the words and keep the
-    marks; the collapse control sits under the entries."""
-    badge = f'<span class="count">{inbox_count}</span>' if inbox_count else ""
+    """The no-script rail, drawn from the same navigation definition as the shell."""
     toggle = (
         '<button type="button" class="rail-toggle" aria-expanded="true" '
         'aria-label="Collapse navigation" title="Collapse navigation">'
@@ -1608,71 +1774,19 @@ def _rail(active: str = "/", inbox_count: int = 0) -> str:
         '<path d="M14.5 6.5 8 12l6.5 5.5"/></svg>'
         '<span class="rail-toggle-label">Collapse</span></button>'
     )
-
-    def entry(href: str, label: str, extra: str = "") -> str:
-        """The markup for one rail link, including the name the collapsed rail still
-        announces.
-
-        The visible label hides when the rail narrows, so every link carries its own
-        aria-label (the Inbox link adding its waiting count) and a two-letter mark
-        from RAIL_MARKS for the collapsed state; aria-current marks the page being
-        viewed. The rail is words: no icon rides in the markup.
-        """
-        current = ' aria-current="page"' if href == active else ""
-        # The accessible name survives collapse: the visible label hides
-        # with the wide rail, so every link carries its own aria-label,
-        # and the Inbox link names its waiting count. The pair is the
-        # collapsed mark.
-        name = label
-        if href == "/inbox" and inbox_count:
-            name = f"{label}, {inbox_count} waiting"
-        mark = RAIL_MARKS.get(href, label[:2])
-        # The CSS cuts a label that cannot fit; the title is the full
-        # word, the same one the SPA rail offers.
-        return (
-            f'<a href="{href}"{current} aria-label="{name}" '
-            f'title="{html.escape(label)}">'
-            f'<span class="rail-mark" aria-hidden="true">{mark}</span>'
-            f'<span class="rail-label">{label}</span>{extra}</a>'
-        )
-
-    current_label = {
-        "/": "Dashboard",
-        "/inbox": "Inbox",
-        "/assistant": "Assistant",
-        "/agents": "Agents",
-        "/memory": "Memory",
-        "/settings": "Settings",
-        "/marketplace": "Plugins",
-    }.get(active, PRODUCT_NAME)
+    current = next((item["label"] for item in _NAVIGATION
+                    if _is_current_path(item["href"], active)), PRODUCT_NAME)
     phone = (
         '<div class="phone-bar">'
         f'<b class="brand-name">{PRODUCT_NAME}</b>'
-        f'<span class="phone-current">{current_label}</span>'
+        f'<span class="phone-current">{current}</span>'
         '<button type="button" class="phone-menu" aria-expanded="false" '
-        'aria-controls="main-rail">Menu</button></div>'
+        'aria-controls="main-rail-fallback">Menu</button></div>'
     )
     return (
-        f'<nav class="rail" id="main-rail" aria-label="Main">{phone}'
+        f'<nav class="rail" data-server-shell-fallback id="main-rail-fallback" aria-label="Main">{phone}'
         f'<div class="brand"><b class="brand-name">{PRODUCT_NAME}</b></div>'
-        f'{entry("/", "Dashboard")}'
-        # The count rides inside the link: one row on the rail, and
-        # the accessible name carries the waiting number.
-        f'{entry("/inbox", "Inbox", badge)}'
-        f'{entry("/assistant", "Assistant")}'
-        # Agents beside Assistant: both are host surfaces over the one
-        # endpoint, one per question, one per task.
-        f'{entry("/agents", "Agents")}'
-        # Activity, Capabilities and Peers moved under Settings: the rail
-        # carries the surfaces a person uses every day, not every URL the
-        # server can render. Their routes still answer for deep links.
-        f'{entry("/memory", "Memory")}'
-        f'{entry("/mail", "Mail")}'
-        # The marketplace is the Plugins page (spec 022); the address is
-        # unchanged so every saved link still opens it.
-        f'{entry("/marketplace", "Plugins")}'
-        f'{entry("/settings", "Settings")}'
-        f'{toggle}'
+        f'{_rail_entries(active, inbox_count)}{toggle}'
         f'<div class="user"><span class="avatar" aria-hidden="true" title="{PRODUCT_NAME}">{PRODUCT_INITIALS}</span>'
         f'<div><b class="user-name">{PRODUCT_NAME}</b><small>local only</small></div></div>'
         "</nav>"
@@ -1733,7 +1847,11 @@ def status_line(text: str, kind: str = "status") -> str:
     if len(text) > NOTICE_MAX_CHARS:
         text = text[:NOTICE_MAX_CHARS].rstrip()
     role = "alert" if kind == "alert" else "status"
-    return f'<p class="page-status" role="{role}">{html.escape(text)}</p>'
+    outcome = "failure" if role == "alert" else "success"
+    return (
+        f'<p class="page-status" role="{role}" data-outcome="{outcome}">'
+        f'{html.escape(text)}</p>'
+    )
 
 
 def page_shell(
@@ -1758,14 +1876,18 @@ def page_shell(
     so the reader lands at the result without a jump in the markup.
     """
     esc_title = html.escape(title)
+    esc_active = html.escape(active, quote=True)
     return f"""{document_head(f"{title}, {PRODUCT_NAME}")}
 <div class="app">{_rail(active, inbox_count)}
+<link rel="stylesheet" href="/static/spa/assets/server-shell.css">
+<div id="server-shell-root" class="server-shell-mount" data-active="{esc_active}" data-inbox-waiting="{inbox_count}"></div>
 <main id="main"><p class="page-status" id="page-note" role="status" hidden></p><div class="{'doc doc-wide' if wide else 'doc'}">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">{PRODUCT_NAME}</a><span class="crumb-sep" aria-hidden="true">/</span><span aria-current="page">{esc_title}</span></nav>
 {content_html}
 {page_footer(version)}
 </div>
 </main>
+<script type="module" src="/static/spa/assets/server-shell.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>
@@ -1878,6 +2000,8 @@ def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, dat
     return f"""{document_head(PRODUCT_NAME)}
 <div class="app">
 {_rail("/", inbox_count)}
+<link rel="stylesheet" href="/static/spa/assets/server-shell.css">
+<div id="server-shell-root" class="server-shell-mount" data-active="/" data-inbox-waiting="{inbox_count}"></div>
 <main id="main">
 <p class="page-status" id="page-note" role="status" hidden></p>
 {status_line(notice, notice_kind)}
@@ -1895,6 +2019,7 @@ def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, dat
 {page_footer(version, note="Cards show only what their connected sources report.")}
 </main>
 </div>
+<script type="module" src="/static/spa/assets/server-shell.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

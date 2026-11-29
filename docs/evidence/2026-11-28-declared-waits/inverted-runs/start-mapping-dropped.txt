@@ -1,0 +1,46 @@
+=== INVERTED: start-mapping-dropped ===
+file: frontend/src/shell/Shell.tsx
+command: cd frontend && npx vitest run src/test/server-shell-signals.test.tsx
+exit: 1
+
+
+ RUN  v3.2.7 D:/20-projects/Personal Agents/.worktrees/030-4-declared-waits/frontend
+
+ ❯ src/test/server-shell-signals.test.tsx (6 tests | 1 failed) 91ms
+   × the server shell maps page signals > shows working with the declared label and looks at the placeholder centre 40ms
+     → expect(element).toHaveAttribute("data-mood", "working") // element.getAttribute("data-mood") === "working"
+
+Expected the element to have attribute:
+  data-mood="working"
+Received:
+  data-mood="idle"
+   ✓ the server shell maps page signals > shows done for 1.6 seconds on a successful landing outcome, then idle 14ms
+   ✓ the server shell maps page signals > holds blocked with the failure words until the outcome line leaves the document 11ms
+   ✓ the server shell maps page signals > turns a stuck wait into blocked with the watchdog note words until the note goes 11ms
+   ✓ the server shell maps page signals > listens to a focused input in main and ends on blur 8ms
+   ✓ the server shell maps page signals > listens to a focused textarea in main and ends on blur 6ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  00:20:04
+   Duration  1.50s (transform 100ms, setup 165ms, collect 231ms, tests 91ms, environment 643ms, prepare 111ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/test/server-shell-signals.test.tsx > the server shell maps page signals > shows working with the declared label and looks at the placeholder centre
+Error: expect(element).toHaveAttribute("data-mood", "working") // element.getAttribute("data-mood") === "working"
+
+Expected the element to have attribute:
+  data-mood="working"
+Received:
+  data-mood="idle"
+ ❯ src/test/server-shell-signals.test.tsx:43:18
+     41|     });
+     42|
+     43|     expect(face).toHaveAttribute('data-mood', 'working');
+       |                  ^
+     44|     expect(face).toHaveAttribute(
+     45|       'title',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯

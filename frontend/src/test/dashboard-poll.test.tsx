@@ -84,6 +84,24 @@ it('re-reads the payload every 8 seconds while the tab is visible', async () => 
   expect(dashboardFetches(fetchMock)).toHaveLength(5);
 });
 
+it('follows a running pass every 2 seconds', async () => {
+  vi.useFakeTimers();
+  const fetchMock = vi.fn(async () => Response.json({
+    ...DATA,
+    agentLoop: { ...DATA.agentLoop!, running: true, currentStep: 'deskcheck' },
+  }));
+  await mount(fetchMock);
+  expect(dashboardFetches(fetchMock)).toHaveLength(1);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(2000);
+  });
+  expect(dashboardFetches(fetchMock)).toHaveLength(2);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(2000);
+  });
+  expect(dashboardFetches(fetchMock)).toHaveLength(3);
+});
+
 it('pauses while the tab is hidden and resumes when it is visible again', async () => {
   vi.useFakeTimers();
   const fetchMock = vi.fn(async () => Response.json(DATA));

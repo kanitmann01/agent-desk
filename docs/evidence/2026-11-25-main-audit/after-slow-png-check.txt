@@ -1,2 +1,0 @@
-PNG files=1262
-PNG signature/chunk/CRC/decompression failures=0

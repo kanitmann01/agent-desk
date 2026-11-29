@@ -8,8 +8,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && echo tsc --noEmit clean",
     "test": "vitest run",
+    "rail:golden": "vitest run src/test/server-shell-contract.test.tsx --mode update",
     "preview": "vite preview"
   },
   "dependencies": {

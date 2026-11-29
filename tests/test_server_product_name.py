@@ -75,7 +75,7 @@ def test_the_avatar_title_and_initials_render_from_the_constants():
 
 
 def test_the_rail_fallback_label_is_the_name():
-    out = pages.page_shell("Peers", "/peers", "<p>hi</p>", "0.1.0")
+    out = pages.page_shell("Walkthrough", "/walkthrough/calendar", "<p>hi</p>", "0.1.0")
     assert f'<span class="phone-current">{APPROVED_NAME}</span>' in out
 
 

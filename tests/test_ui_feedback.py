@@ -16,7 +16,6 @@ import json
 import re
 import sqlite3
 import sys
-import time
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -33,7 +32,7 @@ from nexuusbot.excel.watcher import ExcelWatch
 from nexuusbot.calendar.watcher import Adapters as CalendarAdapters
 from nexuusbot.calendar.watcher import CalendarBridge
 from nexuusbot.inbox.core import STATUS_DISMISSED, STATUS_WAITING
-from nexuusbot.server import pages, peers_view, wizard_view
+from nexuusbot.server import pages, wizard_view
 
 # Every page this ticket owns, with the rail label the shell carries.
 PAGES = [
@@ -43,7 +42,6 @@ PAGES = [
     "/memory",
     "/mail",
     "/capabilities",
-    "/peers",
     "/settings",
     "/settings/activity",
     "/walkthrough/calendar",
@@ -298,33 +296,27 @@ def test_the_settings_model_forms_wait_on_their_cards(booted):
     assert _attr(page, "id", "updates")
 
 
-def test_the_peer_forms_wait_on_the_peers_result(booted):
-    page = _get(booted, "/peers")
-    pair = _form(page, "/peers/pair")
-    assert _attr(pair, "data-wait", "#peers-result")
-    assert _attr(page, "id", "peers-result")
-    # The install, update and refresh forms only render with a paired
-    # desk; the view is the same surface, rendered with that state.
-    catalog = {
-        "ok": True,
-        "desk": {"name": "This desk", "peer_id": "peer-a"},
-        "pairingCode": None,
-        "discovered": [],
-        "paired": [{
-            "peer_id": "peer-b", "name": "Other desk",
-            "base_url": "127.0.0.1:9999", "state": {"ok": True},
-            "plugins": [
-                {"id": "a-widget", "version": "2", "installed_here": True,
-                 "installed_version": "1", "update_available": True},
-                {"id": "b-widget", "version": "1", "installed_here": False},
-            ],
-        }],
-    }
-    rendered = peers_view.render_peers_page(catalog, "0.0.1")
-    for action in ("/peers/refresh", "/peers/install", "/peers/update"):
-        form = _form(rendered, action)
-        assert _attr(form, "data-wait", "#peers-result"), action
-    assert _attr(rendered, "id", "peers-result")
+@pytest.mark.parametrize("path", ("/memory", "/inbox", "/settings"))
+def test_every_declared_wait_on_memory_inbox_and_settings_names_a_result_region(
+        booted, path):
+    booted.server.memory.add("Priya owns the Acme renewal.", source="page")
+    booted.server.inbox.add(
+        kind="suggestion", origin="a test", title="Follow up",
+        body="A card", action_label="Do it")
+    page = _get(booted, path)
+    forms = re.findall(
+        r"<form\b[^>]*\bdata-wait=[^>]*>.*?</form>", page, flags=re.S)
+    assert forms, path
+    for form in forms:
+        opening = form.split(">", 1)[0]
+        selector = re.search(r"\bdata-wait=[\"']([^\"']+)", opening)
+        label = re.search(r"\bdata-wait-label=[\"']([^\"']+)", opening)
+        assert selector is not None and label is not None, opening
+        assert selector.group(1).startswith("#"), opening
+        assert label.group(1).strip(), opening
+        target = selector.group(1)[1:]
+        assert re.search(r"\bid=[\"']" + re.escape(target) + r"[\"']", page), opening
+        assert _attr(opening, "method", "post"), opening
 
 
 def test_the_wizard_model_steps_wait_on_its_progress(booted):
@@ -394,7 +386,7 @@ def test_the_assistant_result_page_has_a_status_line_and_a_focusable_heading(boo
     # The sentence itself, in the one line status_line renders: the shell
     # always carries a hidden role="status" note, so matching the role
     # alone would pass with the notice deleted.
-    assert ('<p class="page-status" role="status">Your answer is below.</p>'
+    assert ('<p class="page-status" role="status" data-outcome="success">Your answer is below.</p>'
             in page)
     assert "<h1>" in page or "<h1 " in page
     assert "heading.setAttribute('tabindex', '-1')" in pages.APP_JS
@@ -406,7 +398,7 @@ def test_the_agents_result_page_has_a_status_line_and_a_focusable_heading(booted
         booted, "/agents/run",
         {"agent": "worksheet-brief", "brief": "the Q3 review"}, follow=True)
     assert status == 200
-    assert ('<p class="page-status" role="status">Ran Worksheet brief. '
+    assert ('<p class="page-status" role="status" data-outcome="success">Ran Worksheet brief. '
             "Its receipt is at the top of the run history.</p>") in page
     assert "<h1>" in page or "<h1 " in page
 
@@ -418,7 +410,7 @@ def test_the_memory_result_page_has_a_status_line_and_a_focusable_heading(booted
     assert status == 200
     # The notice element itself, not the maintenance button's words.
     assert re.search(
-        r'<p class="page-status"(?: id="memory-notice")? role="status">'
+        r'<p class="page-status"(?: id="memory-notice")? role="status" data-outcome="success">'
         r"Here is what the assistant would recall, best match first\.</p>",
         page,
     ), page
@@ -457,32 +449,6 @@ def test_an_invalid_timeout_keeps_the_typed_value_and_names_the_cause(booted):
     page = _get(booted, headers["Location"])
     assert 'value=\'999\'' in page or 'value="999"' in page
     assert "from 5 to 300" in page
-
-
-def test_a_peer_pairing_refusal_keeps_the_typed_address_and_code(booted):
-    status, headers, body = _post_form(
-        booted, "/peers/pair",
-        {"address": "not-an-address", "code": "ABCD2345"})
-    # The refusal re-renders the page itself: the typed words stay in the
-    # form and the pairing code appears in the body only, never in a
-    # redirect URL that history and query logs would keep.
-    assert status == 200, status
-    page = body.decode("utf-8")
-    assert 'value="not-an-address"' in page
-    assert 'value="ABCD2345"' in page
-    assert "not a host:port address" in page
-    assert "ABCD2345" not in headers.get("Location", "")
-
-
-def test_a_generated_pairing_code_shows_in_the_body_not_the_url(booted):
-    status, headers, body = _post_form(booted, "/peers/code", {})
-    assert status == 200, status
-    page = body.decode("utf-8")
-    code = booted.server.peer_store.active_pairing_code()["code"]
-    # The fresh code is on the page where the reader is looking, and no
-    # redirect carries it in its query.
-    assert code in page
-    assert code not in headers.get("Location", "")
 
 
 def test_the_escalated_wizard_page_keeps_the_answers():
@@ -569,7 +535,7 @@ def test_an_inbox_accept_works_without_script(booted):
         booted, f"/inbox/cards/{card.id}/accept", {})
     assert status == 303, status
     page = _get(booted, headers["Location"])
-    assert '<p class="page-status" role="status">The card was accepted.</p>' in page
+    assert '<p class="page-status" role="status" data-outcome="success">The card was accepted.</p>' in page
     assert booted.server.inbox.get(card.id).status != STATUS_WAITING
 
 
@@ -598,7 +564,7 @@ def test_a_dismissed_card_restores_without_script(booted):
         booted, f"/inbox/dismissed/{card.id}/restore", {})
     assert status == 303, status
     page = _get(booted, headers["Location"])
-    assert ('<p class="page-status" role="status">'
+    assert ('<p class="page-status" role="status" data-outcome="success">'
             "The card is back in your inbox.</p>") in page
     assert booted.server.inbox.get(card.id).status == STATUS_WAITING
 
@@ -621,7 +587,7 @@ def test_an_update_consent_accept_keeps_its_form_and_records_the_allow(booted):
         booted, f"/inbox/cards/{card.id}/accept", {"for_plugin": "1"})
     assert status == 303, status
     page = _get(booted, headers["Location"])
-    assert '<p class="page-status" role="status">The card was accepted.</p>' in page
+    assert '<p class="page-status" role="status" data-outcome="success">The card was accepted.</p>' in page
     assert booted.server.inbox.get(card.id).status != STATUS_WAITING
     assert booted.server.consents.allowed(
         "ar-aging", "filesystem.read: ${workspace}/sales/**")
@@ -654,7 +620,7 @@ def test_the_sales_retest_works_without_script(booted):
             amber, "/sources/excel-watch/retest", {})
         assert status == 303, status
         page = _get(amber, headers["Location"])
-        assert ('<p class="page-status" role="status">'
+        assert ('<p class="page-status" role="status" data-outcome="success">'
                 "Re-tested the workbook just now.</p>") in page
         # The poll ran: the stale amber state is gone.
         assert amber.server.excel.status()["state"] != "stale"
@@ -672,7 +638,7 @@ def test_a_skill_run_works_without_script(booted):
         booted, f"/skills/{created['id']}/run", {})
     assert status == 303, status
     page = _get(booted, headers["Location"])
-    assert ('<p class="page-status" role="status">'
+    assert ('<p class="page-status" role="status" data-outcome="success">'
             "The saved ask ran.</p>") in page
     assert skills.get(created["id"])["use_count"] == 1
 
@@ -689,7 +655,7 @@ def test_the_calendar_retest_works_without_script(booted):
             wired, "/sources/calendar-bridge/retest", {})
         assert status == 303, status
         page = _get(wired, headers["Location"])
-        assert ('<p class="page-status" role="status">'
+        assert ('<p class="page-status" role="status" data-outcome="success">'
                 "Re-tested the calendar just now.</p>") in page
         # The poll ran: the bridge now holds the document and its key event.
         healthy = wired.server.calendar.status()
@@ -703,7 +669,13 @@ def _fresh_calendar():
     """A calendar bridge pointed at a current document, never polled."""
     from datetime import datetime, timedelta
 
-    now = datetime.now().astimezone()
+    # Pin the clock inside today: a real late-evening now plus two hours
+    # crosses midnight, so the key-event fixture used to fail after 22:00.
+    now = datetime.now().astimezone().replace(hour=12, minute=0, second=0, microsecond=0)
+
+    def clock():
+        return now.timestamp()
+
     document = json.dumps({
         "generatedAt": now.isoformat(),
         "events": [{
@@ -717,7 +689,7 @@ def _fresh_calendar():
     }).encode("utf-8")
     adapters = CalendarAdapters(
         read_calendar=lambda: ("onedrive/agent-desk/calendar_sync.json", document),
-        clock=time.time,
+        clock=clock,
     )
     return CalendarBridge(sqlite3.connect(":memory:", check_same_thread=False),
                           adapters)

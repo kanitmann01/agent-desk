@@ -2,6 +2,6 @@
   "family": "demo-and-glossary",
   "ticket": "05",
   "issue": 359,
-  "note": "Cleared by ticket 05 (issue 359): DEMO.md, the demo walkthrough tool header and the glossary title say Nexuus Bot. The retained commands in the demo keep their exact spelling; those are compatibility allowlist entries. The file's entries are emptied here by ticket 07 (issue 361), whose criterion needs every display family's file empty.",
+  "note": "Cleared by ticket 05 (issue 359): the glossary title says Nexuus Bot. The file's entries are emptied here by ticket 07 (issue 361), whose criterion needs every display family's file empty.",
   "entries": []
 }

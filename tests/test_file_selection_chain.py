@@ -335,12 +335,11 @@ def test_the_whole_chain_wizard_to_live_card(walk):
         f"/api/plugins/{plugin_id}/instances/main/pick",
         {"name": "Main"}, auth)
     assert status == 200, body
-    status, _headers, body = walk.request("GET", "/api/layout", auth)
-    assert status == 200
-    keys = [entry["key"] for entry in json.loads(body)["cards"]]
     status, _headers, body = walk.request("GET", "/api/dashboard", auth)
     assert status == 200
-    cards = json.loads(body)["plugins"]["cards"]
+    payload = json.loads(body)
+    keys = [entry["key"] for entry in payload["layout"]["cards"]]
+    cards = payload["plugins"]["cards"]
     family = [c for c in cards
               if c["id"] == plugin_id or c["id"].startswith(f"{plugin_id}~")]
     assert len(family) == 3  # pipeline fresh, spare setup, main setup

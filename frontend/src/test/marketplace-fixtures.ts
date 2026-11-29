@@ -156,3 +156,24 @@ export function packs(packsList: Pack[] = [pack()]): PacksResponse {
     policy: { mode: 'curated', source: 'bundled', signatureStatus: 'required' },
   };
 }
+
+/**
+ * Shield a fetch mock from the shell's own background polls: the Plugins
+ * pages render the shell, which reads the Inbox count from /api/dashboard
+ * and the loop truth from /api/agent-loop itself, and tests that count or
+ * sequence their own calls must never see those polls.
+ */
+export function withShellCount(mock: typeof fetch): typeof fetch {
+  return (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input) === '/api/dashboard') {
+      return Promise.resolve(Response.json({ inbox: { waiting: 0 } }));
+    }
+    if (String(input) === '/api/agent-loop') {
+      return Promise.resolve(Response.json({
+        enabled: true, intervalMinutes: 60, lastRunTs: null, nextRunTs: null,
+        running: false, currentStep: null, lastOk: null, lastSteps: [],
+      }));
+    }
+    return mock(input, init);
+  };
+}

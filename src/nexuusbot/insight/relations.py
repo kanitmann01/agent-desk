@@ -5,7 +5,7 @@ that can be checked: cells become numbers and dates, columns are
 classified, and five conservative detectors look for a relationship the
 total hides. Every finding carries its own numbers and the count of rows it
 rests on, and a detector that cannot clear the threshold in
-specs/009-coupled-intelligence.md returns nothing, because a weak claim is
+the coupled-intelligence spec returns nothing, because a weak claim is
 worse than silence.
 
 Two refusals are deliberate. A percentage column never yields a share or a

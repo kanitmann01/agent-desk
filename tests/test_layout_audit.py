@@ -1,7 +1,7 @@
-"""Unit tests for the pure parts of tools/layout_audit.py.
+"""Unit tests for the pure parts of tests/browser/layout_audit.py.
 
 Playwright is not needed and never imported here. The browser probe and the
-selftest are exercised by `python tools/layout_audit.py --selftest`; these
+selftest are exercised by `python tests/browser/layout_audit.py --selftest`; these
 tests cover the matrix, coverage accounting, fixture loading and pending
 verdict rules that can be checked without a browser.
 """
@@ -20,7 +20,7 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tests" / "browser"))
 
 import layout_audit as audit  # noqa: E402
 
@@ -117,6 +117,26 @@ def test_planned_combos_match_each_condition_child():
         expected.extend(audit._combo_key(combo)
                         for combo in audit.build_combos(child))
     assert [audit._combo_key(combo) for combo in planned] == expected
+
+
+def test_pending_plan_reaches_every_page_the_rail_reaches():
+    """Every rail entry is a planned view, the server-rendered ones included."""
+    entries = json.loads(
+        (ROOT / "src" / "nexuusbot" / "server" / "static"
+         / "navigation.json").read_text(encoding="utf-8"))
+    assert len(entries) == 8
+    views = {view["path"]: view for view in audit.build_views()}
+    for entry in entries:
+        assert entry["href"] in views, entry["href"]
+        assert views[entry["href"]]["kind"] in ("spa", "server")
+    for server_path in ("/inbox", "/assistant", "/agents", "/memory",
+                        "/mail", "/settings"):
+        assert views[server_path]["kind"] == "server"
+    combos = audit.build_combos(
+        _args(conditions="fresh", widths="1280", themes="unkey"))
+    planned = {combo["view"]["path"] for combo in combos}
+    for entry in entries:
+        assert entry["href"] in planned, entry["href"]
 
 
 def _seed_run_folder(tmp_path, planned, findings=None):
@@ -290,6 +310,264 @@ def test_pending_verdicts():
     assert verdict == "disabled-only"
 
 
+def test_face_verdicts_name_a_lit_an_idle_and_an_absent_face():
+    """Each face verdict is reached by its own samples, with the mood seen."""
+    idle_baseline = {"present": True, "slot": "rail", "mood": "idle",
+                     "title": "Nexuus Bot"}
+    lit = audit._face_verdict(idle_baseline, [{
+        "present": True, "slot": "rail", "mood": "working",
+        "title": "Nexuus Bot: Saving", "at": 405,
+    }])
+    assert lit["verdict"] == "lit"
+    assert lit["mood"] == "working"
+    assert lit["slot"] == "rail"
+    assert lit["title"] == "Nexuus Bot: Saving"
+    assert lit["moods"] == ["working"]
+
+    idle = audit._face_verdict(idle_baseline, [])
+    assert idle["verdict"] == "idle"
+    assert idle["mood"] == "idle"
+    assert idle["slot"] == "rail"
+
+    absent = audit._face_verdict(
+        {"present": False, "slot": "", "mood": "", "title": ""},
+        [{"present": False, "slot": "", "mood": "", "title": "", "at": 12}])
+    assert absent["verdict"] == "absent"
+    assert absent["mood"] == ""
+
+    modal = audit._face_verdict(idle_baseline, [{
+        "present": True, "slot": "modal", "mood": "thinking",
+        "title": "Nexuus Bot: Choosing the columns", "at": 220,
+    }])
+    assert modal["verdict"] == "lit"
+    assert modal["slot"] == "modal"
+
+
+def test_face_verdict_ignores_a_mood_that_was_already_there():
+    """A face lit before the control is pressed does not count as its wait."""
+    resting = audit._face_verdict(
+        {"present": True, "slot": "rail", "mood": "waiting",
+         "title": "Nexuus Bot: 3 decisions are waiting"}, [])
+    assert resting["verdict"] == "idle"
+    assert resting["mood"] == "waiting"
+    assert resting["baseline"] == "waiting"
+
+    lit = audit._face_verdict(
+        {"present": True, "slot": "rail", "mood": "waiting", "title": ""},
+        [{"present": True, "slot": "rail", "mood": "working",
+          "title": "Nexuus Bot: Saving", "at": 450}])
+    assert lit["verdict"] == "lit"
+    assert lit["mood"] == "working"
+
+
+def test_face_verdict_ignores_a_background_mood_in_a_busy_window():
+    """A background count appearing after the mark is not the control's light."""
+    baseline = {"present": True, "slot": "rail", "mood": "idle",
+                "title": "Nexuus Bot"}
+    samples = [{"present": True, "slot": "rail", "mood": "waiting",
+                "title": "Nexuus Bot: 3 waiting in Inbox", "at": 420}]
+    face = audit._face_verdict(baseline, samples)
+    assert face["verdict"] == "idle"
+    assert face["background"] == ["waiting"]
+    record = {"verdict": "meets", "face": face,
+              "evidence": {"aria_busy": True}}
+    assert audit._pending_face_missing([record]) == 1
+
+
+def test_face_verdict_ignores_a_background_blocked_mood():
+    """A broken-desk blocked mood arriving after the mark is not a wait."""
+    baseline = {"present": True, "slot": "rail", "mood": "idle",
+                "title": "Nexuus Bot"}
+    samples = [{"present": True, "slot": "rail", "mood": "blocked",
+                "title": "Nexuus Bot: The desk check found a fatal problem",
+                "at": 900}]
+    face = audit._face_verdict(baseline, samples)
+    assert face["verdict"] == "idle"
+    assert face["background"] == ["blocked"]
+
+
+def test_face_verdict_keeps_a_wait_mood_lit():
+    """A wait mood after the mark is the control's light, background or not."""
+    baseline = {"present": True, "slot": "rail", "mood": "waiting",
+                "title": "Nexuus Bot: 3 waiting in Inbox"}
+    samples = [{"present": True, "slot": "rail", "mood": "waiting",
+                "title": "Nexuus Bot: 3 waiting in Inbox", "at": 10},
+               {"present": True, "slot": "rail", "mood": "working",
+                "title": "Nexuus Bot: Saving", "at": 430}]
+    face = audit._face_verdict(baseline, samples)
+    assert face["verdict"] == "lit"
+    assert face["mood"] == "working"
+    assert face["background"] == ["waiting"]
+
+
+def test_face_watch_reads_the_public_mood_attribute():
+    """The watch observes the face slot markup, never a private store."""
+    assert "data-mood" in audit.PENDING_FACE_WATCH_JS
+    assert "MutationObserver" in audit.PENDING_FACE_WATCH_JS
+    assert "[data-face-slot]" in audit.PENDING_FACE_WATCH_JS
+    assert ".face-box" in audit.PENDING_FACE_WATCH_JS
+
+
+def test_face_missing_counts_met_controls_without_a_lit_face():
+    """face-missing is busy waits whose face was idle, absent or unmeasured."""
+    records = [
+        {"verdict": "meets", "face": {"verdict": "idle"},
+         "evidence": {"aria_busy": True}},
+        {"verdict": "meets", "face": {"verdict": "absent"},
+         "evidence": {"wait_changed": True}},
+        {"verdict": "meets", "face": {"verdict": "lit"},
+         "evidence": {"aria_busy": True}},
+        {"verdict": "meets", "face": {"verdict": "idle"},
+         "evidence": {"busy_indicators": [{"path": "span.busy"}]}},
+        {"verdict": "silent", "face": {"verdict": "idle"},
+         "evidence": {"aria_busy": True}},
+        {"verdict": "instant", "face": {"verdict": "absent"}},
+        {"verdict": "skipped"},
+    ]
+    assert audit._pending_face_missing(records) == 3
+    assert audit._pending_face_missing([]) == 0
+
+
+def test_face_missing_ignores_a_label_only_state_toggle():
+    """A control with no busy window has no wait for the face to light."""
+    records = [{
+        "verdict": "meets", "face": {"verdict": "idle"},
+        "evidence": {"labelChanged": True, "aria_busy": False,
+                     "wait_changed": False, "busy_indicators": []},
+    }]
+    assert audit._pending_face_missing(records) == 0
+
+
+def test_pending_fail_names_a_met_control_without_a_lit_face():
+    """--fail-on turns a busy met control with no lit face into a finding."""
+    idle = [{"verdict": "meets", "face": {"verdict": "idle"},
+             "evidence": {"aria_busy": True}}]
+    assert audit._pending_fail(idle, "none") is False
+    assert audit._pending_fail(idle, "low") is True
+    assert audit._pending_fail(idle, "any") is True
+    lit = [{"verdict": "meets", "face": {"verdict": "lit"},
+            "evidence": {"aria_busy": True}}]
+    assert audit._pending_fail(lit, "any") is False
+    label_only = [{"verdict": "meets", "face": {"verdict": "idle"},
+                   "evidence": {"labelChanged": True}}]
+    assert audit._pending_fail(label_only, "any") is False
+
+
+def test_pending_summary_records_face_verdicts_and_face_missing(tmp_path):
+    """The summary names the face verdicts and the controls that missed it."""
+    args = _args(conditions="fresh", widths="800", pending_audit=True)
+    pending = [
+        {"condition": "fresh", "width": 800, "theme": "unkey", "route": "/",
+         "state": "dashboard", "control": "Save", "verdict": "meets",
+         "face": {"verdict": "idle", "mood": "waiting", "slot": "rail",
+                  "title": "Nexuus Bot: 3 decisions are waiting"},
+         "evidence": {"aria_busy": True}},
+        {"condition": "fresh", "width": 800, "theme": "unkey", "route": "/",
+         "state": "dashboard", "control": "Run", "verdict": "meets",
+         "face": {"verdict": "lit", "mood": "working", "slot": "rail",
+                  "title": "Nexuus Bot: Building your deck"},
+         "evidence": {"aria_busy": True}},
+    ]
+    audit._write_summary(tmp_path, [], [], [], args, 0.1, [], [], pending)
+    summary = (tmp_path / "summary.md").read_text("utf-8")
+    assert "face-missing: 1" in summary
+    assert "busy control(s)" in summary
+    assert "lit 1" in summary
+    assert "idle 1" in summary
+    assert "Save" in summary
+
+
+def test_pending_summary_names_quiet_reads(tmp_path):
+    """A completed read with no visible change is counted as quiet, not dead."""
+    args = _args(conditions="fresh", widths="800", pending_audit=True)
+    pending = [
+        {"condition": "fresh", "width": 800, "theme": "unkey",
+         "route": "/marketplace/search?q=watch", "state": "marketplace-search",
+         "control": "Search", "verdict": "quiet",
+         "face": {"verdict": "idle", "mood": "waiting", "slot": "rail"},
+         "evidence": {"requests_completed": [
+             {"method": "GET", "url": "/api/marketplace/catalog?q=watch"}]}},
+    ]
+    audit._write_summary(tmp_path, [], [], [], args, 0.1, [], [], pending)
+    summary = (tmp_path / "summary.md").read_text("utf-8")
+    assert "Quiet reads: 1" in summary
+    assert "not dead" in summary
+    assert "| quiet | 1 |" in summary
+
+
+def test_pending_started_request_with_an_instant_page_change_is_instant():
+    """A request beside an immediate visible change is instant, not silent."""
+    control = {"text": "Coforge theme", "tag": "button"}
+    state = {"control": {"disabled": False}, "indicators": [],
+             "labelChanged": False, "ariaBusy": False}
+    verdict, evidence = audit._pending_verdict(
+        control, state, [{"method": "POST", "url": "/api/dashboard/view"}],
+        [], False, True, ["document-attributes"])
+    assert verdict == "instant"
+    assert evidence["signatureChanged"] is True
+    assert evidence["request_started"] is True
+
+
+def test_pending_started_request_with_no_change_stays_silent():
+    """A request with no visible feedback and no busy state is still silent."""
+    control = {"text": "Save", "tag": "button"}
+    state = {"control": {"disabled": False}, "indicators": [],
+             "labelChanged": False, "ariaBusy": False}
+    verdict, _ = audit._pending_verdict(
+        control, state, [{"method": "POST", "url": "/api/dashboard/view"}],
+        [], False, False, [])
+    assert verdict == "silent"
+
+
+def test_pending_invalid_control_wins_over_a_background_request():
+    """The browser's refusal is the verdict even when a background save runs."""
+    control = {"text": "Save", "tag": "button"}
+    invalid = {"tag": "input", "id": "manual-x", "name": "value",
+               "label": "Set the value"}
+    verdict, evidence = audit._pending_verdict(
+        control, {}, [{"method": "POST", "url": "/api/dashboard/view"}],
+        [], False, False, [], False, invalid)
+    assert verdict == "native-validation"
+    assert evidence["reason"] == "the browser's own message on Set the value"
+
+
+def test_pending_completed_read_is_quiet_and_a_live_read_is_silent():
+    """A finished read with no visible change is quiet; a live one is silent."""
+    control = {"text": "Search", "tag": "button"}
+    state = {"control": {}, "indicators": [], "labelChanged": False,
+             "ariaBusy": False}
+    finished = dict(state, completedRequests=[
+        {"method": "GET", "url": "/api/marketplace/catalog?q=watch"}])
+    verdict, evidence = audit._pending_verdict(
+        control, finished, [], [], False, False, [])
+    assert verdict == "quiet"
+    assert evidence["requests_completed"]
+    assert verdict != "instant"
+    live = dict(state, pendingRequests=[
+        {"method": "GET", "url": "/api/marketplace/catalog?q=watch"}])
+    verdict, evidence = audit._pending_verdict(
+        control, live, [], [], False, False, [])
+    assert verdict == "silent"
+    assert evidence["requests_pending"]
+
+
+def test_pending_quiet_counts_completed_reads():
+    """The quiet count is the completed reads, not any other verdict."""
+    records = [{"verdict": "quiet"}, {"verdict": "quiet"},
+               {"verdict": "instant"}, {"verdict": "meets"}]
+    assert audit._pending_quiet(records) == 2
+    assert audit._pending_quiet([]) == 0
+
+
+def test_pending_empty_control_stays_dead():
+    """No request, no page change and no busy state is still dead."""
+    control = {"text": "Do nothing", "tag": "button"}
+    state = {"control": {}, "indicators": [], "labelChanged": False,
+             "ariaBusy": False}
+    verdict, _ = audit._pending_verdict(control, state, [], [], False, False, [])
+    assert verdict == "dead"
+
+
 def test_pending_stale_wait_text_cannot_earn_meets():
     """A populated result region from before the click is not feedback."""
     control = {"text": "Ask", "tag": "button", "wait_target": "#assistant-thread"}
@@ -458,7 +736,7 @@ def test_native_validation_names_the_field_and_never_checks_it():
     assert "addEventListener('invalid'" in audit.PENDING_INVALID_JS
     verdict, _ = audit._pending_verdict(
         control, {}, [{"method": "POST"}], [], False, False, [], False, invalid)
-    assert verdict != "native-validation"
+    assert verdict == "native-validation"
 
 
 def test_fieldset_disabled_controls_read_as_disabled():
@@ -1122,7 +1400,7 @@ def test_pending_fail_thresholds():
     silent = [{"verdict": "silent"}]
     dead = [{"verdict": "dead"}]
     disabled = [{"verdict": "disabled-only"}]
-    meets = [{"verdict": "meets"}]
+    meets = [{"verdict": "meets", "face": {"verdict": "lit"}}]
     assert audit._pending_fail(silent, "high") is True
     assert audit._pending_fail(dead, "high") is True
     assert audit._pending_fail(disabled, "high") is False
