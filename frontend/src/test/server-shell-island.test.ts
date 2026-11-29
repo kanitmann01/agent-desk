@@ -44,6 +44,7 @@ describe('the server shell island mount', () => {
     await import('../shell/island');
     const element = mounted.render.mock.calls[0][0].props.children;
     expect(element.props.active).toBe(expected);
+    expect(element.props.serverPage).toBe(true);
     await waitFor(() => expect(document.querySelector('.sh-rail')).not.toBeNull(), { timeout: 5000 });
     if (expected === '/') {
       expect(document.querySelector('.sh-rail [aria-current="page"]')).toHaveAttribute('href', '/');

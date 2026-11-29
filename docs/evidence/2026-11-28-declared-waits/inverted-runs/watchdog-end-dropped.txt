@@ -1,0 +1,46 @@
+=== INVERTED: watchdog-end-dropped ===
+file: src/nexuusbot/server/pages.py
+command: cd frontend && npx vitest run src/test/server-waits.test.ts
+exit: 1
+
+
+ RUN  v3.2.7 D:/20-projects/Personal Agents/.worktrees/030-4-declared-waits/frontend
+
+ ❯ src/test/server-waits.test.ts (5 tests | 1 failed) 38ms
+   ✓ a declared server-form wait > starts at 100 ms with the button data-busy label 17ms
+   ✓ a declared server-form wait > starts at 100 ms with the form data-busy label 7ms
+   ✓ a declared server-form wait > starts at 100 ms with the wait label 3ms
+   ✓ a declared server-form wait > starts at 100 ms with the default label 3ms
+   × a declared server-form wait > ends at the watchdog timeout with the stuck note words 9ms
+     → expected [] to deeply equal [ Array(1) ]
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  00:20:02
+   Duration  951ms (transform 27ms, setup 117ms, collect 13ms, tests 38ms, environment 508ms, prepare 95ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/test/server-waits.test.ts > a declared server-form wait > ends at the watchdog timeout with the stuck note words
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   {
+-     "label": "This is taking too long. Check that the desk is still running, then try again.",
+-   },
+- ]
++ []
+
+ ❯ src/test/server-waits.test.ts:121:18
+    119|
+    120|     vi.advanceTimersByTime(1);
+    121|     expect(ends).toEqual([{ label: STUCK_NOTE }]);
+       |                  ^
+    122|     expect(page.getElementById('page-note')?.textContent).toBe(STUCK_N…
+    123|     expect(page.getElementById('page-note')?.getAttribute('data-outcom…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
