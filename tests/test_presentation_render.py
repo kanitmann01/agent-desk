@@ -145,3 +145,59 @@ def test_powerpoint_paths_escape_quotes(tmp_path):
     argv = _command("powerpoint", pptx, tmp_path / "out")
     assert "o''brien.pptx" in argv[-1]
     assert "-env:UserInstallation=" in " ".join(_command("libreoffice", pptx, tmp_path / "out"))
+
+
+def test_the_libreoffice_command_prefers_the_exe(monkeypatch):
+    """Windows PATHEXT resolves soffice to the soffice.COM stub, which will
+    not run headless; the command asks for soffice.exe first."""
+    import shutil as shutil_module
+
+    seen = []
+
+    def fake_which(name):
+        seen.append(name)
+        return f"C:/lo/{name}"
+
+    monkeypatch.setattr(shutil_module, "which", fake_which)
+    pptx = Path("deck.pptx")
+    argv = _command("libreoffice", pptx, Path("out"))
+    assert seen[0] == "soffice.exe", seen
+    assert argv[0] == "C:/lo/soffice.exe"
+
+
+@pytest.mark.skipif(sys.platform != "win32" or shutil.which("soffice.exe") is None,
+                    reason="no Windows LibreOffice")
+def test_the_windows_libreoffice_command_uses_short_paths(tmp_path):
+    """Every path handed to soffice is an 8.3 alias: the launcher fast-fails
+    (0xC0000409) on long or spaced paths (031-3 evidence)."""
+    deck = tmp_path / "deck.pptx"
+    deck.write_bytes(b"placeholder bytes for the argv build")
+    out = tmp_path / "a deeply nested output folder"
+    out.mkdir()
+    argv = _command("libreoffice", deck, out)
+    assert argv[0].lower().endswith("soffice.exe")
+    for arg in (argv[0], argv[-1], argv[-2]):
+        assert " " not in arg, arg
+    assert "-env:UserInstallation=" in argv[1]
+
+
+@pytest.mark.skipif(sys.platform != "win32" or shutil.which("soffice.exe") is None,
+                    reason="no Windows LibreOffice")
+def test_libreoffice_renders_a_deck_from_a_deep_path(tmp_path, monkeypatch):
+    """A deck deep under a long folder renders: the conversion stages through
+    a short temp dir, and the PDF and images land in the caller's folder."""
+    import subprocess as subprocess_module
+
+    deep = tmp_path
+    for name in ("a very long evidence tree segment with spaces",
+                 "another long segment to push the path length up past what "
+                 "the soffice launcher survives today on a volume without "
+                 "eight dot three aliases"):
+        deep = deep / name
+    deep.mkdir(parents=True)
+    deck = deep / "deck.pptx"
+    deck.write_bytes(build_shell())
+    result = render_deck(deck, deep / "preview", runner=subprocess_module.run)
+    assert result["renderer"] == "libreoffice", result
+    assert (deep / result["pdf"]).is_file()
+    assert result["images"], result

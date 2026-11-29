@@ -32,6 +32,7 @@ import html
 from nexuusbot import PRODUCT_NAME
 from nexuusbot.server.pages import document_head, page_footer, status_line
 from nexuusbot.wizard.core import resolve_choice
+from nexuusbot.wizard.vocabulary import QUESTION_DETAIL, QUESTION_UPDATE
 
 # The two waits the wizard shows. The describe step and the answer that
 # completes the choice are when the card and its chart are decided, so
@@ -275,7 +276,12 @@ def _questions_html(session_json: dict) -> str:
     """One plain form per open question: radios, or a text field.
 
     The form whose answer completes the choice draws the card sketch; a
-    form that only opens the next question keeps the plain panel.
+    form that only opens the next question keeps the plain panel. The
+    questions whose composer can legally honor a typed answer (a file
+    pattern, a web address, an update schedule) also carry a "Something
+    else" field: filled, it is the answer, checked by the engine. A refused
+    typed answer re-renders its reason on the form with the typed text
+    kept, so the walk never substitutes a default behind the manager.
     """
     sid = _esc(session_json.get("id"))
     answers = session_json.get("answers")
@@ -289,6 +295,12 @@ def _questions_html(session_json: dict) -> str:
         default = question.get("default")
         if options and default not in options:
             default = options[0]
+        field = question.get("id")
+        custom = field in (QUESTION_DETAIL, QUESTION_UPDATE)
+        typed_attr = ""
+        if custom and isinstance(question.get("custom_typed"), str) \
+                and question["custom_typed"].strip():
+            typed_attr = f' value="{_esc(question["custom_typed"])}"'
         inputs: list[str] = []
         for option in options:
             checked = " checked" if option == default else ""
@@ -298,6 +310,21 @@ def _questions_html(session_json: dict) -> str:
             )
         if inputs:
             inputs_html = "".join(inputs)
+            if custom:
+                inputs_html += (
+                    '<label class="check"><input type="text" '
+                    'name="answer_custom" class="well-input" '
+                    'placeholder="Something else" '
+                    f'aria-label="Something else: '
+                    f'{_esc(question.get("question"))}"{typed_attr}></label>'
+                )
+        elif custom:
+            # A web address has no offered options: the typed field is the
+            # whole answer, and the question is its accessible name.
+            inputs_html = (
+                '<input type="text" name="answer_custom" class="well-input" '
+                f'aria-label="{_esc(question.get("question"))}"{typed_attr}>'
+            )
         else:
             # No options means a free-text answer: the question it sits
             # under is the accessible name, so a screen reader never
@@ -306,13 +333,17 @@ def _questions_html(session_json: dict) -> str:
                 '<input type="text" name="answer" class="well-input" '
                 f'aria-label="{_esc(question.get("question"))}">'
             )
+        refusal_html = ""
+        refusal = question.get("custom_refusal")
+        if isinstance(refusal, str) and refusal.strip():
+            refusal_html = f'<p class="w-note" role="alert">{_esc(refusal)}</p>'
         blocks.append(
             f'<form class="answer" method="post" action="/wizard/{sid}/answer" '
             f'data-wait="#wizard-progress" data-wait-shape="{shape}" '
             f'data-wait-label="{label}" data-busy="Working...">'
             f'<input type="hidden" name="question" value="{idx}">'
             f'<p class="aq">{_esc(question.get("question"))}</p>'
-            f"{inputs_html}"
+            f"{inputs_html}{refusal_html}"
             '<div class="cardrow"><button type="submit" class="btn btn-primary">'
             "Ask</button></div></form>"
         )

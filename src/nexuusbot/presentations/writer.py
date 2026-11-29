@@ -19,7 +19,6 @@ from nexuusbot.presentations.ooxml import (
     CLOSING_TEXT,
     SAMPLE_TEXT,
     _THEME_TYPE,
-    _fill_shape,
     _paragraph,
     _rels,
     _shape,
@@ -38,14 +37,6 @@ _THEME_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationship
 _SLIDE_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.slide+xml"
 _NOTES_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"
 _NOTES_MASTER_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml"
-
-# The roles a list body fills: the starter's content role, and the two
-# shared list roles the newer templates name. All other exhibit roles
-# draw from shapes in their own drawer.
-_LIST_ROLES = ("content", "bullets", "agenda")
-# The exhibit region a recipe names nothing about: the working area
-# between the header band and the footer, inside the half-inch margin.
-_EXHIBIT_REGION = [0.7, 2.15, 11.93, 4.3]
 
 _LEFTOVER = (SAMPLE_TEXT, "Divider Slide Option")
 # XML 1.0 forbids these. A model or a brief can still emit them.
@@ -83,9 +74,12 @@ def write_deck(shell: bytes, recipe: dict, outline: dict) -> bytes:
     _drop_sample_slides(parts)
     spec = {row["role"]: row for row in recipe.get("slides") or [] if isinstance(row, dict)}
     slide_ids = []
+    section_number = 0
     for index, row in enumerate(outline.get("slides") or [], start=1):
         role = str(row.get("role") or "content")
-        rule = spec.get(role, {})
+        if role not in spec:
+            raise ValueError("this template has no layout for that slide")
+        rule = spec[role]
         layout_name = str(rule.get("layout") or "Content")
         layout_part = _find_layout(parts, layout_name)
         if layout_part is None:
@@ -93,24 +87,40 @@ def write_deck(shell: bytes, recipe: dict, outline: dict) -> bytes:
         title = _title_for(row, rule, layout_part)
         bullets = [str(item) for item in (row.get("bullets") or []) if str(item).strip()]
         shapes = _title_shape_for(title, role, layout_part, parts)
-        if role == "title":
-            shapes += _subtitle_for(row, layout_part, parts)
-        ids = _shape_ids()
-        if role in _LIST_ROLES:
+        if role in ("content", "agenda", "bullets"):
             if _layout_has_body(layout_part, parts):
                 shapes += _body_from_layout(bullets, layout_part, parts)
             else:
                 shapes += _body_box(bullets, _region(rule) or [0.9, 1.7, 11.5, 4.6])
         elif role == "table":
-            shapes += _table_frame(row.get("table"),
-                                   (rule.get("slots") or {}).get("table") or {},
-                                   noun="table")
+            shapes += _table_frame(row, rule) + _takeaway_box(row, rule, 4)
         elif role == "comparison":
-            shapes += _table_frame(row.get("comparison"),
-                                   (rule.get("slots") or {}).get("comparison") or {},
-                                   noun="comparison")
-        elif role in _EXHIBITS:
-            shapes += _EXHIBITS[role](row, rule, ids)
+            shapes += _comparison_frame(row, rule) + _takeaway_box(row, rule, 4)
+        elif role == "columns":
+            shapes += _columns_body(row, rule)
+        elif role == "metrics":
+            shapes += _metrics_body(row, rule)
+        elif role == "bignum":
+            shapes += _bignum_body(row, rule)
+        elif role == "bars":
+            shapes += _bars_body(row, rule)
+        elif role == "timeline":
+            shapes += _timeline_body(row, rule)
+        elif role == "matrix":
+            shapes += _matrix_body(row, rule)
+        elif role == "pillars":
+            shapes += _pillars_body(row, rule)
+        elif role == "steps":
+            shapes += _steps_body(row, rule)
+        elif role == "quote":
+            shapes += _quote_body(row, rule)
+        elif role == "section":
+            section_number += 1
+            shapes += _section_numeral(section_number, rule)
+        elif role == "title":
+            shapes += _subtitle_box(row, rule)
+        elif role == "closing":
+            shapes += _asks_box(row, rule)
         notes = str(row.get("notes") or "")
         slide_name = f"ppt/slides/slide{index}.xml"
         parts[slide_name] = _slide_plain(shapes)
@@ -386,29 +396,6 @@ def _title_shape_for(title: str, role: str, layout_part: str, parts: dict) -> st
     return _ph_shape(2, "Title", xfrm, _paragraph(_plain_run(title, pt)), ph)
 
 
-def _subtitle_for(row: dict, layout_part: str, parts: dict) -> str:
-    """The cover's subtitle, when the layout offers a placeholder for it.
-
-    A shell with no subtitle placeholder (the starter's cover) draws none,
-    so the starter's decks are untouched by an outline that carries one.
-    """
-    text = str(row.get("subtitle") or "").strip()
-    if not text:
-        return ""
-    # subTitle: the schema's spelling, as the layout's placeholder writes it
-    found = _placeholder(parts[layout_part], "subTitle")
-    if found is None:
-        return ""
-    ph = found["ph"]
-    pt = _resolved_pt(parts, layout_part, ph) or 18
-    # The size is written explicitly: PowerPoint does not carry a
-    # layout's run size into a subTitle placeholder the way it does for
-    # titles, and an inherited default drew the cover's subtitle at
-    # display size, wrapped, and pushed it under its own box.
-    return _ph_shape(4, "Subtitle", found["xfrm"],
-                     _paragraph(_cell_run(text, pt, None, bold=False)), ph)
-
-
 def _body_from_layout(bullets: list[str], layout_part: str, parts: dict) -> str:
     """The body placeholder the layout already defines, filled and not restyled.
 
@@ -431,23 +418,23 @@ def _body_box(bullets: list[str], region: list) -> str:
     )
 
 
-def _table_frame(body, slots: dict, *, noun: str = "table") -> str:
+def _table_frame(row: dict, rule: dict) -> str:
     """A real table: a graphicFrame whose table carries the header row first.
 
-    The recipe's slots give the box (region, in inches) and the colours
-    and sizes the template's palette and type scale call for: a header
-    row filled with the accent, its text in the background colour, and
-    cell text in the text colour, so the cells stay readable on a dark
+    The recipe's `slots.table` gives the box (region, in inches) and the
+    colours and sizes the template's palette and type scale call for: a
+    header row filled with the accent, its text in the background colour,
+    and cell text in the text colour, so the cells stay readable on a dark
     layout. Text inherits the theme's fonts; nothing else is restyled.
-    The comparison role draws through the same frame: options as columns,
-    criteria as rows.
     """
+    body = row.get("table")
     if not isinstance(body, dict):
-        raise ValueError(f"a {noun} slide must carry a {noun} body")
+        raise ValueError("a table slide must carry a table body")
     header = [str(cell) for cell in body.get("header") or []]
     rows = [[str(cell) for cell in item] for item in body.get("rows") or []]
     if not header or not rows:
-        raise ValueError(f"a {noun} slide must carry a header row and data rows")
+        raise ValueError("a table slide must carry a header row and data rows")
+    slots = (rule.get("slots") or {}).get("table") or {}
     x, y, w, h = (slots.get("region") or [0.9, 1.7, 11.5, 4.6])
     header_pt = int(slots.get("headerPt") or 14)
     cell_pt = int(slots.get("cellPt") or 14)
@@ -484,13 +471,15 @@ def _table_row(cells: list[str], height: int, pt: int, ink: str | None,
     return f'<a:tr h="{height}">{written}</a:tr>'
 
 
-def _cell_run(text: str, pt: int, ink: str | None, bold: bool) -> str:
+def _cell_run(text: str, pt: int, ink: str | None, bold: bool,
+              font: str | None = None) -> str:
     """A run at an explicit size, since table text inherits no placeholder size."""
     size = f' sz="{max(pt, 12) * 100}"'
     weight = ' b="1"' if bold else ""
     colour = f'<a:solidFill><a:srgbClr val="{ink}"/></a:solidFill>' if ink else ""
+    face = f'<a:latin typeface="{escape(font)}"/>' if font else ""
     return (
-        f'<a:r><a:rPr lang="en-US"{size}{weight} dirty="0">{colour}</a:rPr>'
+        f'<a:r><a:rPr lang="en-US"{size}{weight} dirty="0">{colour}{face}</a:rPr>'
         f"<a:t>{_xml_text(text)}</a:t></a:r>"
     )
 
@@ -502,320 +491,402 @@ def _tc_pr(fill: str | None) -> str:
     return f'<a:tcPr><a:solidFill><a:srgbClr val="{fill}"/></a:solidFill></a:tcPr>'
 
 
-def _shape_ids():
-    """Shape ids for one slide's exhibit shapes, unique and deterministic.
+# --- The Executive review's role bodies: text boxes and shape exhibits. ---
+# Every box and rectangle sits inside the recipe's region, inside the
+# half-inch margin; inks, fills and point sizes come from the rule's
+# slots, which the template's palette and type scale fill in
+# (see executive_recipe). Exhibits are rectangles, thin rectangles for
+# lines, and text: no pictures, no chart objects.
 
-    The title takes id 2 and a body placeholder or table 3, so exhibits
-    start at 10.
-    """
-    return iter(range(10, 210))
-
-
-def _exhibit_slots(rule: dict, role: str) -> dict:
-    """The recipe's slots for one exhibit role, colours required.
-
-    A slide drawn with no explicit colour would inherit black and vanish
-    on a dark layout, so the three colour roles must be named; the region
-    falls back to the working area between header band and footer.
-    """
-    slots = (rule.get("slots") or {}).get(role) or {}
-    missing = [key for key in ("ink", "muted", "accent") if not slots.get(key)]
-    if missing:
-        raise ValueError(
-            f"a {role} slide needs slots.{role} with {', '.join(missing)} named")
-    return slots
+def _line(text: str, pt: int, ink: str | None, font: str | None = None,
+          bold: bool = False, align: str | None = None) -> str:
+    """One paragraph with an explicit size and ink, optionally centred."""
+    ppr = f'<a:pPr algn="{align}"/>' if align else ""
+    return f"<a:p>{ppr}{_cell_run(text, pt, ink, bold, font)}</a:p>"
 
 
-def _exhibit_region(slots: dict) -> list:
-    """The exhibit's box in inches: the recipe's region, or the default."""
-    region = slots.get("region")
-    if isinstance(region, list) and len(region) == 4:
-        return [float(value) for value in region]
-    return list(_EXHIBIT_REGION)
-
-
-def _exhibit_run(text: str, pt: int, ink: str, *, bold: bool = False) -> str:
-    """A run at an explicit size and colour, since exhibits inherit nothing."""
-    return _cell_run(text, pt, ink, bold)
-
-
-def _exhibit_box(shape_id: int, name: str, box: tuple, paragraphs: str) -> str:
-    """A plain text box on the slide, no fill, at the box the drawer chose."""
+def _text_box(shape_id: int, name: str, box: tuple, paragraphs: str) -> str:
+    """An unfilled text box at `box` (inches: x, y, w, h)."""
     x, y, w, h = box
     return _shape(shape_id, name, emu(x), emu(y), emu(w), emu(h), paragraphs)
 
 
-def _exhibit_rule(shape_id: int, name: str, x: float, y: float, w: float,
-                  h: float, colour: str) -> str:
-    """A thin rule or marker on the slide: a filled rectangle, no text."""
-    return _fill_shape(shape_id, name, emu(x), emu(y), emu(w), emu(h), colour)
-
-
-def _exhibit_line(text: str, pt: int, ink: str, *, bold: bool = False) -> str:
-    """One paragraph of exhibit prose."""
-    return _paragraph(_exhibit_run(text, pt, ink, bold=bold))
-
-
-def _centered(text: str, pt: int, ink: str) -> str:
-    """One centred paragraph, for labels under or over an exhibit mark."""
-    return f'<a:p><a:pPr algn="ctr"/>{_exhibit_run(text, pt, ink)}</a:p>'
-
-
-def _exhibit_bullets(items: list[str], pt: int, ink: str) -> str:
-    """Bulleted paragraphs at an explicit size, for exhibit point lists."""
-    return "".join(
-        '<a:p><a:pPr marL="342900" indent="-285750"><a:buChar char="•"/></a:pPr>'
-        + _exhibit_run(item, pt, ink) + "</a:p>"
-        for item in items
+def _rect(shape_id: int, name: str, box: tuple, fill: str | None) -> str:
+    """A filled rectangle: a bar, a rule, a tick. A line is a thin rectangle."""
+    x, y, w, h = box
+    return (
+        "<p:sp><p:nvSpPr>"
+        f'<p:cNvPr id="{shape_id}" name="{escape(name)}"/>'
+        "<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>"
+        f'<a:xfrm><a:off x="{emu(x)}" y="{emu(y)}"/><a:ext cx="{emu(w)}" cy="{emu(h)}"/></a:xfrm>'
+        '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+        f'<a:solidFill><a:srgbClr val="{fill}"/></a:solidFill>'
+        "</p:spPr></p:sp>"
     )
 
 
 def _number_text(value) -> str:
-    """A number a slide draws, without a trailing .0 on a whole value."""
-    number = float(value)
+    """A number the way the slide shows it: whole numbers lose the .0."""
+    try:
+        number = float(str(value))
+    except (TypeError, ValueError):
+        return str(value)
     return str(int(number)) if number.is_integer() else str(number)
 
 
-def _clamp01(value) -> float:
-    """A matrix coordinate held inside the field."""
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return 0.5
-    return min(max(number, 0.0), 1.0)
+def _slots(rule: dict, key: str) -> dict:
+    """One role's slots from the recipe rule."""
+    return (rule.get("slots") or {}).get(key) or {}
 
 
-def _columns_exhibit(row: dict, rule: dict, ids) -> str:
-    """Two or three columns of points, thin rules between, no filled boxes."""
-    columns = row.get("columns")
-    if not isinstance(columns, list) or not columns:
+def _takeaway_box(row: dict, rule: dict, shape_id: int) -> str:
+    """The line under a table that states what the table says."""
+    text = str(row.get("takeaway") or "").strip()
+    slots = _slots(rule, "takeaway")
+    if not text or "ink" not in slots:
+        return ""
+    return _text_box(shape_id, "Takeaway",
+                     slots.get("region") or [0.9, 6.45, 11.5, 0.45],
+                     _line(text, int(slots.get("pt") or 16), slots.get("ink")))
+
+
+def _subtitle_box(row: dict, rule: dict) -> str:
+    """The title slide's subtitle, under the title, in the muted ink."""
+    text = str(row.get("subtitle") or "").strip()
+    slots = _slots(rule, "subtitle")
+    if not text or "ink" not in slots:
+        return ""
+    return _text_box(3, "Subtitle", slots.get("region") or [0.7, 3.6, 11.9, 0.8],
+                     _line(text, int(slots.get("pt") or 16), slots.get("ink")))
+
+
+def _asks_box(row: dict, rule: dict) -> str:
+    """The closing slide's asks, under the closing line."""
+    asks = [str(item).strip() for item in (row.get("asks") or []) if str(item).strip()]
+    slots = _slots(rule, "asks")
+    if not asks or "ink" not in slots:
+        return ""
+    paragraphs = "".join(_line(ask, int(slots.get("pt") or 16), slots.get("ink"))
+                         for ask in asks)
+    return _text_box(3, "Asks", slots.get("region") or [2.9, 4.2, 7.5, 1.6], paragraphs)
+
+
+def _columns_body(row: dict, rule: dict) -> str:
+    """Two or three columns, each a heading over its bulleted points."""
+    body = row.get("columns")
+    if not isinstance(body, list) or not body:
         raise ValueError("a columns slide must carry a columns body")
-    slots = _exhibit_slots(rule, "columns")
-    x, y, w, h = _exhibit_region(slots)
-    ink, muted = slots["ink"], slots["muted"]
-    count = len(columns)
-    gutter = 0.35
-    width = (w - (count - 1) * gutter) / count
-    out = []
-    for index, column in enumerate(columns, start=1):
-        if not isinstance(column, dict):
-            raise ValueError("a columns slide must carry a columns body")
-        cx = x + (index - 1) * (width + gutter)
-        out.append(_exhibit_box(
-            next(ids), f"Column {index} heading", (cx, y, width, 0.45),
-            _exhibit_line(str(column.get("heading") or ""), 16, ink, bold=True)))
-        points = [str(item) for item in (column.get("points") or [])]
-        out.append(_exhibit_box(
-            next(ids), f"Column {index} points", (cx, y + 0.55, width, h - 0.55),
-            _exhibit_bullets(points, 16, ink)))
-    for index in range(1, count):
-        rx = x + index * (width + gutter) - gutter / 2 - 0.007
-        out.append(_exhibit_rule(next(ids), f"Column rule {index}", rx, y, 0.014,
-                                 min(h, 3.4), muted))
-    return "".join(out)
+    slots = _slots(rule, "columns")
+    x, y, w, h = slots.get("region") or [0.9, 1.9, 11.5, 4.4]
+    heading_pt = int(slots.get("headingPt") or 16)
+    point_pt = int(slots.get("pointPt") or 16)
+    count = len(body)
+    gap = 0.4
+    slot = (w - gap * (count - 1)) / count
+    shapes = []
+    for index, column in enumerate(body):
+        x0 = x + (slot + gap) * index
+        paragraphs = _line(str(column.get("heading") or ""), heading_pt,
+                           slots.get("headingInk"), bold=True)
+        for point in column.get("bullets") or []:
+            paragraphs += ('<a:p><a:pPr marL="342900" indent="-285750">'
+                           '<a:buChar char="•"/></a:pPr>'
+                           + _cell_run(str(point), point_pt, slots.get("pointInk"), False)
+                           + "</a:p>")
+        shapes.append(_text_box(4 + index, f"Column {index + 1}", (x0, y, slot, h),
+                                paragraphs))
+    if slots.get("rules"):
+        for index in range(1, count):
+            rule_x = x + (slot + gap) * index - gap / 2 - 0.008
+            shapes.append(_rect(20 + index, f"Column rule {index}",
+                                (rule_x, y, 0.016, min(h, 3.4)), slots.get("ruleFill")))
+    return "".join(shapes)
 
 
-def _metrics_exhibit(row: dict, rule: dict, ids) -> str:
-    """Two to four figures side by side, the value the largest type drawn."""
-    figures = row.get("metrics")
-    if not isinstance(figures, list) or not figures:
+def _metrics_body(row: dict, rule: dict) -> str:
+    """A strip of key figures: the value large in the figures face, over its label."""
+    body = row.get("metrics")
+    if not isinstance(body, list) or not body:
         raise ValueError("a metrics slide must carry a metrics body")
-    slots = _exhibit_slots(rule, "metrics")
-    x, y, w, _h = _exhibit_region(slots)
-    ink, muted = slots["ink"], slots["muted"]
-    count = len(figures)
-    width = w / count
-    out = []
-    for index, figure in enumerate(figures, start=1):
-        if not isinstance(figure, dict):
-            raise ValueError("a metrics slide must carry a metrics body")
-        bx = x + (index - 1) * width
-        runs = _exhibit_run(str(figure.get("value") or ""), 28, ink)
-        unit = str(figure.get("unit") or "")
-        if unit:
-            runs += _exhibit_run(" " + unit, 14, muted)
-        out.append(_exhibit_box(next(ids), f"Figure {index} value",
-                                (bx, y, width - 0.25, 0.6), _paragraph(runs)))
-        out.append(_exhibit_box(next(ids), f"Figure {index} label",
-                                (bx, y + 0.7, width - 0.25, 0.4),
-                                _exhibit_line(str(figure.get("label") or ""), 16, ink)))
-        change = str(figure.get("change") or "")
+    slots = _slots(rule, "metrics")
+    x, y, w, _h = slots.get("region") or [0.9, 2.3, 11.5, 3.2]
+    value_pt = int(slots.get("valuePt") or 28)
+    label_pt = int(slots.get("labelPt") or 16)
+    change_pt = int(slots.get("changePt") or 14)
+    font = slots.get("font")
+    slot = w / len(body)
+    shapes = []
+    for index, figure in enumerate(body):
+        x0 = x + slot * index + 0.15
+        box_w = slot - 0.3
+        value = " ".join(str(part).strip() for part in (figure.get("value"), figure.get("unit"))
+                         if str(part or "").strip())
+        shapes.append(_text_box(4 + index * 3, f"Value {index + 1}", (x0, y, box_w, 0.62),
+                                _line(value, value_pt, slots.get("valueInk"), font=font)))
+        shapes.append(_text_box(5 + index * 3, f"Label {index + 1}",
+                                (x0, y + 0.7, box_w, 0.42),
+                                _line(str(figure.get("label") or ""), label_pt,
+                                      slots.get("labelInk"))))
+        change = str(figure.get("change") or "").strip()
         if change:
-            out.append(_exhibit_box(next(ids), f"Figure {index} change",
-                                    (bx, y + 1.15, width - 0.25, 0.3),
-                                    _exhibit_line(change, 12, muted)))
-    return "".join(out)
+            shapes.append(_text_box(6 + index * 3, f"Change {index + 1}",
+                                    (x0, y + 1.18, box_w, 0.36),
+                                    _line(change, change_pt, slots.get("changeInk"))))
+    return "".join(shapes)
 
 
-def _bars_exhibit(row: dict, rule: dict, ids) -> str:
-    """One measure across labelled values: accent bars on a muted baseline.
+def _bignum_body(row: dict, rule: dict) -> str:
+    """One figure, largest type on the slide, over its label and its sentence."""
+    body = row.get("bignum")
+    if not isinstance(body, dict):
+        raise ValueError("a bignum slide must carry a bignum body")
+    slots = _slots(rule, "bignum")
+    x, y, w, _h = slots.get("region") or [0.9, 1.8, 11.5, 3.9]
+    font = slots.get("font")
+    value = " ".join(str(part).strip() for part in (body.get("value"), body.get("unit"))
+                     if str(part or "").strip())
+    sentence_w = 9.0
+    return "".join([
+        _text_box(4, "Value", (x, y, w, 1.3),
+                  _line(value, int(slots.get("valuePt") or 72), slots.get("valueInk"),
+                        font=font, align="ctr")),
+        _text_box(5, "Label", (x, y + 1.4, w, 0.45),
+                  _line(str(body.get("label") or ""), int(slots.get("labelPt") or 16),
+                        slots.get("labelInk"), align="ctr")),
+        _text_box(6, "Sentence", (x + (w - sentence_w) / 2, y + 2.35, sentence_w, 1.1),
+                  _line(str(body.get("sentence") or ""), int(slots.get("sentencePt") or 16),
+                        slots.get("sentenceInk"), align="ctr")),
+    ])
 
-    The slide's title carries the measure's name; the bars carry the
-    values, the muted caption over each bar, and the category under it.
-    """
+
+def _bars_body(row: dict, rule: dict) -> str:
+    """A bar exhibit: one rectangle per value on a baseline, numbers over, labels under."""
     body = row.get("bars")
-    values = body.get("values") if isinstance(body, dict) else None
-    if not isinstance(values, list) or not values:
+    if not isinstance(body, dict) or not body.get("values"):
         raise ValueError("a bars slide must carry a bars body")
-    slots = _exhibit_slots(rule, "bars")
-    x, y, w, h = _exhibit_region(slots)
-    ink, muted, accent = slots["ink"], slots["muted"], slots["accent"]
-    count = len(values)
-    slot = w / count
-    label_h = 0.42
-    caption_h = 0.36
-    baseline = y + h - label_h
-    area = baseline - y - caption_h
-    numbers = [max(float(item.get("value") or 0.0), 0.0) for item in values]
-    top = max(numbers) or 1.0
-    out = [_exhibit_rule(next(ids), "Bars baseline", x, baseline, w, 0.014, muted)]
-    for index, (item, number) in enumerate(zip(values, numbers), start=1):
-        if not isinstance(item, dict):
-            raise ValueError("a bars slide must carry a bars body")
-        sx = x + (index - 1) * slot
-        bar_w = slot * 0.5
-        height = max(number / top * area, 0.05)
-        out.append(_exhibit_rule(next(ids), f"Bar {index}",
-                                 sx + (slot - bar_w) / 2, baseline - height,
-                                 bar_w, height, accent))
-        out.append(_exhibit_box(next(ids), f"Bar {index} value",
-                                (sx, baseline - height - caption_h, slot, 0.3),
-                                _centered(_number_text(item.get("value") or 0), 12, muted)))
-        out.append(_exhibit_box(next(ids), f"Bar {index} label",
-                                (sx, baseline + 0.08, slot, 0.36),
-                                _centered(str(item.get("label") or ""), 12, ink)))
-    return "".join(out)
+    values = body["values"]
+    slots = _slots(rule, "bars")
+    x, y, w, h = slots.get("region") or [0.9, 1.8, 11.5, 4.5]
+    value_pt = int(slots.get("valuePt") or 12)
+    label_pt = int(slots.get("labelPt") or 12)
+    font = slots.get("font")
+    label_h = 0.34
+    value_h = 0.28
+    baseline = y + h - label_h - 0.08
+    usable = (baseline - y) - value_h - 0.08
+    numbers = []
+    for item in values:
+        try:
+            numbers.append(float(item.get("value")))
+        except (TypeError, ValueError):
+            raise ValueError("a bar value must be a number")
+    biggest = max(numbers) or 1.0
+    slot = w / len(values)
+    bar_w = min(1.1, slot * 0.55)
+    shapes = [_rect(3, "Baseline", (x, baseline, w, 0.016), slots.get("axisFill"))]
+    for index, item in enumerate(values):
+        height = max(numbers[index] / biggest * usable, 0.05)
+        bx = x + slot * index + (slot - bar_w) / 2
+        shapes.append(_rect(4 + index, f"Bar {index + 1}",
+                            (bx, baseline - height, bar_w, height), slots.get("barFill")))
+        shapes.append(_text_box(40 + index, f"Bar value {index + 1}",
+                                (x + slot * index, baseline - height - value_h - 0.04,
+                                 slot, value_h),
+                                _line(_number_text(item.get("value")), value_pt,
+                                      slots.get("valueInk"), font=font, align="ctr")))
+        shapes.append(_text_box(60 + index, f"Bar label {index + 1}",
+                                (x + slot * index, baseline + 0.1, slot, label_h),
+                                _line(str(item.get("label") or ""), label_pt,
+                                      slots.get("labelInk"), align="ctr")))
+    return "".join(shapes)
 
 
-def _timeline_exhibit(row: dict, rule: dict, ids) -> str:
-    """Milestones on one line: the date above, the milestone below."""
+def _timeline_body(row: dict, rule: dict) -> str:
+    """A roadmap that reads left to right: one line, a tick, a date and a line per milestone."""
     body = row.get("timeline")
-    milestones = body.get("milestones") if isinstance(body, dict) else None
-    if not isinstance(milestones, list) or not milestones:
-        raise ValueError("a timeline slide must carry a milestones body")
-    slots = _exhibit_slots(rule, "timeline")
-    x, y, w, _h = _exhibit_region(slots)
-    ink, muted, accent = slots["ink"], slots["muted"], slots["accent"]
-    count = len(milestones)
-    slot = w / count
-    line_y = y + 1.35
-    out = [_exhibit_rule(next(ids), "Timeline line", x, line_y, w, 0.014, muted)]
-    for index, milestone in enumerate(milestones, start=1):
-        if not isinstance(milestone, dict):
-            raise ValueError("a timeline slide must carry a milestones body")
-        mx = x + (index - 1) * slot
-        centre = mx + slot / 2
-        out.append(_exhibit_rule(next(ids), f"Milestone {index} marker",
-                                 centre - 0.07, line_y - 0.063, 0.14, 0.14, accent))
-        out.append(_exhibit_box(next(ids), f"Milestone {index} date",
-                                (mx, line_y - 0.62, slot, 0.3),
-                                _centered(str(milestone.get("date") or ""), 12, muted)))
-        out.append(_exhibit_box(next(ids), f"Milestone {index} text",
-                                (mx, line_y + 0.24, slot, 0.9),
-                                _centered(str(milestone.get("text") or ""), 16, ink)))
-    return "".join(out)
+    if not isinstance(body, list) or not body:
+        raise ValueError("a timeline slide must carry a timeline body")
+    slots = _slots(rule, "timeline")
+    x, y, w, h = slots.get("region") or [0.9, 2.4, 11.5, 3.2]
+    date_pt = int(slots.get("datePt") or 14)
+    text_pt = int(slots.get("textPt") or 14)
+    font = slots.get("font")
+    middle = y + h / 2
+    slot = w / len(body)
+    shapes = [_rect(3, "Timeline", (x, middle - 0.01, w, 0.02), slots.get("lineFill"))]
+    for index, milestone in enumerate(body):
+        centre = x + slot * (index + 0.5)
+        shapes.append(_rect(4 + index, f"Tick {index + 1}",
+                            (centre - 0.015, middle - 0.09, 0.03, 0.18),
+                            slots.get("tickFill")))
+        shapes.append(_text_box(40 + index, f"Date {index + 1}",
+                                (x + slot * index, middle - 0.52, slot, 0.36),
+                                _line(str(milestone.get("date") or ""), date_pt,
+                                      slots.get("dateInk"), font=font, align="ctr")))
+        shapes.append(_text_box(60 + index, f"Milestone {index + 1}",
+                                (x + slot * index, middle + 0.16, slot, 1.3),
+                                _line(str(milestone.get("text") or ""), text_pt,
+                                      slots.get("textInk"), align="ctr")))
+    return "".join(shapes)
 
 
-def _matrix_exhibit(row: dict, rule: dict, ids) -> str:
-    """Items placed on the field the layout drew, axes already named there.
-
-    The layout's cross and axis labels are the structure; the slide adds
-    one accent dot per item with its label above it, clamped into the
-    field so no label crosses the margin.
-    """
+def _matrix_body(row: dict, rule: dict) -> str:
+    """A 2x2 matrix: two named axes, items placed as dots with their labels."""
     body = row.get("matrix")
-    items = body.get("items") if isinstance(body, dict) else None
-    if not isinstance(items, list) or not items:
+    if not isinstance(body, dict) or not body.get("items"):
         raise ValueError("a matrix slide must carry a matrix body")
-    slots = _exhibit_slots(rule, "matrix")
-    fx, fy, fw, fh = (float(value) for value in
-                      (slots.get("field") or [1.35, 2.35, 9.9, 3.85]))
-    ink, accent = slots["ink"], slots["accent"]
-    label_w, label_h = 2.3, 0.34
-    out = []
-    for index, item in enumerate(items, start=1):
-        if not isinstance(item, dict):
-            raise ValueError("a matrix slide must carry a matrix body")
-        px = fx + _clamp01(item.get("x")) * fw
-        py = fy + (1 - _clamp01(item.get("y"))) * fh
-        dx = min(max(px - 0.05, fx), fx + fw - 0.1)
-        dy = min(max(py - 0.05, fy), fy + fh - 0.1)
-        out.append(_exhibit_rule(next(ids), f"Matrix item {index}",
-                                 dx, dy, 0.1, 0.1, accent))
-        lx = min(max(px - label_w / 2, 0.7), 12.63 - label_w)
-        ly = min(max(py - label_h - 0.1, fy), fy + fh - label_h)
-        out.append(_exhibit_box(next(ids), f"Matrix item {index} label",
-                                (lx, ly, label_w, label_h),
-                                _centered(str(item.get("label") or ""), 14, ink)))
-    return "".join(out)
+    items = body["items"]
+    axes = body.get("axes") or {}
+    slots = _slots(rule, "matrix")
+    x, y, w, h = slots.get("region") or [1.6, 1.8, 10.2, 4.2]
+    axis_pt = int(slots.get("axisPt") or 16)
+    item_pt = int(slots.get("itemPt") or 14)
+    middle_x = x + w / 2
+    middle_y = y + h / 2
+    shapes = [] if slots.get("axes_on_layout") else [
+        _rect(3, "Axis y", (middle_x - 0.008, y, 0.016, h), slots.get("axisFill")),
+        _rect(4, "Axis x", (x, middle_y - 0.008, w, 0.016), slots.get("axisFill")),
+        _text_box(5, "Axis x name", (x + w - 2.4, middle_y + 0.14, 2.4, 0.36),
+                  _line(str(axes.get("x") or ""), axis_pt, slots.get("axisInk"), align="r")),
+        _text_box(6, "Axis y name", (x + 0.12, y + 0.08, 2.4, 0.36),
+                  _line(str(axes.get("y") or ""), axis_pt, slots.get("axisInk"))),
+    ]
+    for index, item in enumerate(items):
+        try:
+            across = min(max(float(item.get("x")), 0.0), 1.0)
+            up = min(max(float(item.get("y")), 0.0), 1.0)
+        except (TypeError, ValueError):
+            raise ValueError("a matrix position must be two numbers")
+        px = x + across * w
+        py = y + (1 - up) * h
+        dx = min(max(px - 0.07, x), x + w - 0.14)
+        dy = min(max(py - 0.07, y), y + h - 0.14)
+        shapes.append(_rect(10 + index, f"Dot {index + 1}",
+                            (dx, dy, 0.14, 0.14), slots.get("dotFill")))
+        label_x = min(max(px - 1.0, 0.55), 10.8)
+        shapes.append(_text_box(30 + index, f"Item {index + 1}",
+                                (label_x, py + 0.12, 2.0, 0.34),
+                                _line(str(item.get("label") or ""), item_pt,
+                                      slots.get("itemInk"), align="ctr")))
+    return "".join(shapes)
 
 
-def _steps_exhibit(row: dict, rule: dict, ids) -> str:
-    """A chain of steps that reads left to right: a marker per step on one
-    line, its number above, its text below."""
+def _pillars_body(row: dict, rule: dict) -> str:
+    """Three or four pillars: a band, a heading, and its lines under each."""
+    body = row.get("pillars")
+    if not isinstance(body, list) or not body:
+        raise ValueError("a pillars slide must carry a pillars body")
+    slots = _slots(rule, "pillars")
+    x, y, w, h = slots.get("region") or [0.9, 1.9, 11.5, 4.4]
+    heading_pt = int(slots.get("headingPt") or 16)
+    line_pt = int(slots.get("linePt") or 16)
+    count = len(body)
+    gap = 0.4
+    slot = (w - gap * (count - 1)) / count
+    shapes = []
+    for index, pillar in enumerate(body):
+        x0 = x + (slot + gap) * index
+        paragraphs = _line(str(pillar.get("heading") or ""), heading_pt,
+                           slots.get("headingInk"), bold=True)
+        for text in pillar.get("bullets") or []:
+            paragraphs += _line(str(text), line_pt, slots.get("lineInk"))
+        if slots.get("rules"):
+            shapes.append(_text_box(4 + index * 2, f"Pillar {index + 1}",
+                                    (x0, y, slot, h), paragraphs))
+        else:
+            shapes.append(_rect(4 + index * 2, f"Pillar band {index + 1}",
+                                (x0, y, slot, 0.12), slots.get("bandFill")))
+            shapes.append(_text_box(5 + index * 2, f"Pillar {index + 1}",
+                                    (x0, y + 0.28, slot, h - 0.34), paragraphs))
+    if slots.get("rules"):
+        for index in range(1, count):
+            rule_x = x + (slot + gap) * index - gap / 2 - 0.008
+            shapes.append(_rect(20 + index, f"Pillar rule {index}",
+                                (rule_x, y, 0.016, min(h, 3.4)), slots.get("ruleFill")))
+    return "".join(shapes)
+
+
+def _steps_body(row: dict, rule: dict) -> str:
+    """A chain of steps that reads left to right, its order visible."""
     steps = row.get("steps")
     if not isinstance(steps, list) or not steps:
         raise ValueError("a steps slide must carry a steps body")
-    slots = _exhibit_slots(rule, "steps")
-    x, y, w, _h = _exhibit_region(slots)
-    ink, muted, accent = slots["ink"], slots["muted"], slots["accent"]
-    count = len(steps)
-    slot = w / count
+    slots = _slots(rule, "steps")
+    x, y, w, _h = slots.get("region") or [0.7, 2.15, 11.93, 4.3]
+    number_pt = int(slots.get("numberPt") or 12)
+    text_pt = int(slots.get("textPt") or 16)
+    slot = w / len(steps)
     line_y = y + 1.0
-    out = [_exhibit_rule(next(ids), "Steps line", x, line_y, w, 0.014, muted)]
-    for index, step in enumerate(steps, start=1):
-        cx = x + (index - 1) * slot + slot / 2
-        out.append(_exhibit_rule(next(ids), f"Step {index} marker",
-                                 cx - 0.1, line_y - 0.093, 0.2, 0.2, accent))
-        out.append(_exhibit_box(next(ids), f"Step {index} number",
-                                (x + (index - 1) * slot, line_y - 0.52, slot, 0.3),
-                                _centered(str(index), 12, muted)))
-        out.append(_exhibit_box(next(ids), f"Step {index} text",
-                                (x + (index - 1) * slot, line_y + 0.28, slot, 1.1),
-                                _centered(str(step), 16, ink)))
-    return "".join(out)
+    shapes = [_rect(3, "Steps line", (x, line_y, w, 0.016), slots.get("lineFill"))]
+    for index, step in enumerate(steps):
+        centre = x + slot * (index + 0.5)
+        shapes.append(_rect(4 + index, f"Step {index + 1} marker",
+                            (centre - 0.1, line_y - 0.093, 0.2, 0.2), slots.get("markerFill")))
+        shapes.append(_text_box(40 + index, f"Step {index + 1} number",
+                                (x + slot * index, line_y - 0.52, slot, 0.3),
+                                _line(str(index + 1), number_pt, slots.get("numberInk"), align="ctr")))
+        shapes.append(_text_box(60 + index, f"Step {index + 1} text",
+                                (x + slot * index, line_y + 0.28, slot, 1.1),
+                                _line(str(step), text_pt, slots.get("textInk"), align="ctr")))
+    return "".join(shapes)
 
 
-def _pillars_exhibit(row: dict, rule: dict, ids) -> str:
-    """Three or four pillars: heading and lines per column, thin rules
-    between the columns, never filled boxes."""
-    pillars = row.get("pillars")
-    if not isinstance(pillars, list) or not pillars:
-        raise ValueError("a pillars slide must carry a pillars body")
-    slots = _exhibit_slots(rule, "pillars")
-    x, y, w, h = _exhibit_region(slots)
-    ink, muted = slots["ink"], slots["muted"]
-    count = len(pillars)
-    gutter = 0.4
-    width = (w - (count - 1) * gutter) / count
-    out = []
-    for index, pillar in enumerate(pillars, start=1):
-        if not isinstance(pillar, dict):
-            raise ValueError("a pillars slide must carry a pillars body")
-        cx = x + (index - 1) * (width + gutter)
-        out.append(_exhibit_box(
-            next(ids), f"Pillar {index} heading", (cx, y, width, 0.45),
-            _exhibit_line(str(pillar.get("heading") or ""), 16, ink, bold=True)))
-        lines = [str(line) for line in (pillar.get("lines") or [])]
-        out.append(_exhibit_box(
-            next(ids), f"Pillar {index} lines", (cx, y + 0.55, width, h - 0.55),
-            "".join(_exhibit_line(line, 16, ink) for line in lines)))
-    for index in range(1, count):
-        rx = x + index * (width + gutter) - gutter / 2 - 0.007
-        out.append(_exhibit_rule(next(ids), f"Pillar rule {index}", rx, y, 0.014,
-                                 min(h, 3.4), muted))
-    return "".join(out)
+def _section_numeral(number: int, rule: dict) -> str:
+    """The divider's oversized section number, when the rule names its box.
+
+    The numeral is the section's order in the deck, zero padded, drawn
+    where the template's `slots.num` puts it (the Minimal template's
+    character: one oversized number on a divider). A template that
+    carries no number box draws none.
+    """
+    slots = _slots(rule, "num")
+    if "region" not in slots or "ink" not in slots:
+        return ""
+    x, y, w, h = slots["region"]
+    return _text_box(4, "Section number", (x, y, w, h),
+                     _line(f"{number:02d}", int(slots.get("pt") or 96),
+                           slots["ink"], font=slots.get("font"), align="ctr"))
 
 
-_EXHIBITS = {
-    "columns": _columns_exhibit,
-    "metrics": _metrics_exhibit,
-    "bars": _bars_exhibit,
-    "timeline": _timeline_exhibit,
-    "matrix": _matrix_exhibit,
-    "steps": _steps_exhibit,
-    "pillars": _pillars_exhibit,
-}
+def _quote_body(row: dict, rule: dict) -> str:
+    """A quote and its attribution.
+
+    The quote stands large in the face the rule names (the Minimal
+    template draws it in its display face); the attribution sits under
+    it, in the accent ink, the slide's one accent element.
+    """
+    body = row.get("quote")
+    if not isinstance(body, dict) or not str(body.get("quote") or "").strip():
+        raise ValueError("a quote slide must carry a quote")
+    slots = _slots(rule, "quote")
+    x, y, w, h = slots.get("region") or [1.7, 2.0, 9.9, 2.9]
+    ax, ay, aw, ah = slots.get("attrRegion") or [1.7, 5.2, 9.9, 0.5]
+    return "".join([
+        _text_box(4, "Quote text", (x, y, w, h),
+                  _line(str(body.get("quote")), int(slots.get("pt") or 32),
+                        slots.get("ink"), font=slots.get("font"))),
+        _text_box(5, "Attribution", (ax, ay, aw, ah),
+                  _line(str(body.get("attribution") or ""), int(slots.get("attrPt") or 16),
+                        slots.get("attrInk"), align="r")),
+    ])
+
+
+def _comparison_frame(row: dict, rule: dict) -> str:
+    """A comparison grid drawn as a table: options as columns, criteria as rows."""
+    body = row.get("comparison")
+    if not isinstance(body, dict):
+        raise ValueError("a comparison slide must carry a comparison body")
+    criteria = [str(item) for item in body.get("criteria") or []]
+    options = body.get("options") or []
+    if not criteria or not options:
+        raise ValueError("a comparison slide must carry criteria and options")
+    grid = {
+        "header": ["Criterion", *[str(option.get("name") or "") for option in options]],
+        "rows": [[criterion, *[str((option.get("values") or [])[position])
+                              for option in options]]
+                 for position, criterion in enumerate(criteria)],
+    }
+    return _table_frame({"table": grid}, rule)
 
 
 def _bullet_paragraphs(bullets: list[str], pt: int | None = None) -> str:

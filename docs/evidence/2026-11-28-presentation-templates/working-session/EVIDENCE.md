@@ -97,9 +97,9 @@ that variant's palette in its slots, a manifest declaring the deck
 tools; the plugin itself ships in ticket 031-7), then
 `presentation_create` from a hand-written fourteen-slide outline, one
 slide per role, every role at its spec cap (agenda 8 items, bullets 5,
-columns 3 by 4, comparison 5 criteria against 3 options, table 6 rows of
-5 cells, metrics 4, bars 8, timeline 6, matrix 6 items, steps 6, pillars
-4 by 3), then `presentation_inspect` (ok, no problems, every item
+columns 3 by 4 bullets, comparison 5 criteria against 3 options,
+table 6 rows of 5 cells, metrics 4, bars 8, timeline 6 milestones,
+matrix 6 items on two named axes, steps 6, pillars 4 by 3 bullets), then `presentation_inspect` (ok, no problems, every item
 present in the read back), `presentation_render` (PowerPoint COM), and a
 second render of the same decks through LibreOffice via the runner
 seam. Transcripts: `specimen-console.txt`, `specimen-transcript.txt`,
@@ -192,9 +192,9 @@ is the sanctioned way to move the pin.
 - Steps read left to right with their order visible twice over: muted
   numbers one to six above the markers, and ascending x positions
   (asserted on the written XML and visible in the renders).
-- Comparison draws through the table frame (options as columns,
-  criteria as rows) with the comparison's own caps, keeping one table
-  implementation.
+- Comparison draws through the shared table frame (options as
+  columns, criteria as rows) with the comparison's own caps, keeping
+  one table implementation.
 - The template's type scale uses the smaller floor the spec allows for
   tables: 12 pt header and cells; prose and list items stay at 16 pt and
   up; matrix labels are the label class at 14 pt; nothing in any shell

@@ -10,7 +10,7 @@ import {
   type FaceConfig,
   type FacePresetId,
 } from './config';
-import { FaceProvider, useFaceActions } from './FaceProvider';
+import { useFaceActions } from './FaceProvider';
 import FaceSlot from './FaceSlot';
 import { FACE_MOODS, MOOD_DEFAULT_LABELS, type FaceMood } from './moods';
 import { AGENT_NAME } from './name';
@@ -60,7 +60,7 @@ function InteractiveDemo({
   return (
     <div className="face-sheet-demo">
       <div className="face-sheet-stage">
-        <FaceSlot slot="rail" />
+        <FaceSlot slot="rail" config={config} />
         <span className="face-sheet-label">{AGENT_NAME}</span>
         <span className="face-sheet-meta">
           {config.label} ({config.eyes.widthMd}x{config.eyes.heightMd}px, r={config.eyes.radius}px)
@@ -138,13 +138,11 @@ function FaceSheetApp() {
 
       <section className="face-sheet-section">
         <h2>Interactive demo</h2>
-        <FaceProvider config={activeConfig}>
-          <InteractiveDemo
-            presetId={presetId}
-            onSelectPreset={setPresetId}
-            config={activeConfig}
-          />
-        </FaceProvider>
+        <InteractiveDemo
+          presetId={presetId}
+          onSelectPreset={setPresetId}
+          config={activeConfig}
+        />
       </section>
 
       <section className="face-sheet-section">

@@ -38,17 +38,19 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
-if str(REPO / "src") not in sys.path:
-    sys.path.insert(0, str(REPO / "src"))
+for folder in (REPO / "src", REPO / "tests"):
+    if str(folder) not in sys.path:
+        sys.path.insert(0, str(folder))
 
 from nexuusbot.presentations.ooxml import (
     WORKING_PALETTE,
-    WORKING_TYPE_SCALE,
     build_working_shell,
+    working_recipe,
 )
 from nexuusbot.presentations.packs import TemplatePack
 from nexuusbot.presentations.render import render_deck
 from nexuusbot.presentations.tools import run_tool
+from test_presentation_working import _working_outline
 
 LOCK = Path("D:/20-projects/Personal Agents/.scratch/render.lock")
 LOCK_NAME = ".worktrees/031-4-working"
@@ -102,136 +104,15 @@ def release_lock() -> None:
 
 
 def _recipe(variant: str) -> dict:
-    """One recipe using all fourteen roles, with this variant's palette."""
-    palette = WORKING_PALETTE[variant]
-    exhibit = {"region": [0.7, 2.15, 11.93, 4.3], "ink": palette["text"],
-               "muted": palette["muted"], "accent": palette["accent"]}
-    matrix = {"field": [1.35, 2.35, 9.9, 3.85], "ink": palette["text"],
-              "muted": palette["muted"], "accent": palette["accent"]}
-    grid = {"region": [0.7, 2.15, 11.93, 4.3], "headerFill": palette["accent"],
-            "headerInk": palette["background"], "cellInk": palette["text"],
-            "headerPt": WORKING_TYPE_SCALE["table_header"],
-            "cellPt": WORKING_TYPE_SCALE["table_cell"]}
-    return {
-        "id": f"working-tracer-{variant}",
-        "name": f"Working tracer ({variant})",
-        "sections": [],
-        "slides": [
-            {"role": "title", "layout": "Title Slide", "slots": {"title": {"maxChars": 60}}},
-            {"role": "agenda", "layout": "Agenda"},
-            {"role": "section", "layout": "Section"},
-            {"role": "bullets", "layout": "Bullets"},
-            {"role": "columns", "layout": "Columns", "slots": {"columns": dict(exhibit)}},
-            {"role": "comparison", "layout": "Comparison", "slots": {"comparison": dict(grid)}},
-            {"role": "table", "layout": "Table", "slots": {"table": dict(grid)}},
-            {"role": "metrics", "layout": "Metrics", "slots": {"metrics": dict(exhibit)}},
-            {"role": "bars", "layout": "Bars", "slots": {"bars": dict(exhibit)}},
-            {"role": "timeline", "layout": "Timeline", "slots": {"timeline": dict(exhibit)}},
-            {"role": "matrix", "layout": "Matrix", "slots": {"matrix": dict(matrix)}},
-            {"role": "steps", "layout": "Steps", "slots": {"steps": dict(exhibit)}},
-            {"role": "pillars", "layout": "Pillars", "slots": {"pillars": dict(exhibit)}},
-            {"role": "closing", "layout": "Closing", "fixed": True},
-        ],
-    }
+    """The shared Working recipe, named for this variant's pack entry."""
+    recipe = working_recipe(variant)
+    recipe["id"] = f"working-tracer-{variant}"
+    return recipe
 
 
 def _outline() -> dict:
-    """Every role at its spec cap: the specimen the verdict pass reads."""
-    return {
-        "title": "Working session specimen",
-        "slides": [
-            {"role": "title", "title": "The analysis, end to end",
-             "subtitle": "Everything the team looks at together"},
-            {"role": "agenda", "title": "Where we are going",
-             "bullets": ["Context", "Findings", "Options", "Trade-offs",
-                         "Decision", "Owners", "Risks", "Next steps"],
-             "notes": "Sources: none supplied for this specimen."},
-            {"role": "section", "title": "The findings"},
-            {"role": "bullets", "title": "What the data says",
-             "bullets": ["Volume is up a fifth", "Churn holds under two percent",
-                         "Support waits shorten", "Costs track the plan"],
-             "notes": "Sources: none supplied for this specimen."},
-            {"role": "columns", "title": "Three streams side by side",
-             "columns": [
-                 {"heading": "Demand", "points": ["Volume up", "Mix shifts", "Seasonality flat", "Pipeline fills"]},
-                 {"heading": "Delivery", "points": ["Cycle time down", "Quality steady", "Backlog clears", "Hiring lands"]},
-                 {"heading": "Cost", "points": ["Unit cost holds", "Cloud spend trims", "Licences fold", "Plan tracks"]},
-             ],
-             "notes": "Sources: none supplied for this specimen."},
-            {"role": "comparison", "title": "Build, buy or partner",
-             "comparison": {
-                 "header": ["Criterion", "Build", "Buy", "Partner"],
-                 "rows": [
-                     ["Cost", "high", "medium", "low"],
-                     ["Speed", "slow", "fast", "medium"],
-                     ["Control", "full", "limited", "shared"],
-                     ["Risk", "medium", "low", "medium"],
-                     ["Fit", "exact", "close", "close"],
-                 ],
-             },
-             "notes": "Sources: none supplied for this specimen."},
-            {"role": "table", "title": "The quarter by measure",
-             "table": {
-                 "header": ["Measure", "This quarter", "Target", "Change", "Owner"],
-                 "rows": [
-                     ["Revenue", "4.2M", "4.0M", "+5.0%", "Sales"],
-                     ["Gross margin", "61%", "58%", "+3.0 pts", "Finance"],
-                     ["Churn", "1.8%", "2.0%", "-0.2 pts", "Success"],
-                     ["Runway", "19 months", "18 months", "+1 month", "Finance"],
-                     ["Cycle time", "9 days", "10 days", "-1 day", "Delivery"],
-                     ["CSAT", "4.4", "4.3", "+0.1", "Support"],
-                 ],
-             },
-             "notes": "Sources: none supplied for this specimen."},
-            {"role": "metrics", "title": "The quarter in four figures",
-             "metrics": [
-                 {"label": "Revenue", "value": "4.2", "unit": "M", "change": "+5.0% vs target"},
-                 {"label": "Gross margin", "value": "61", "unit": "%", "change": "+3.0 pts"},
-                 {"label": "Churn", "value": "1.8", "unit": "%", "change": "-0.2 pts"},
-                 {"label": "Runway", "value": "19", "unit": "months", "change": "+1 month"},
-             ],
-             "notes": "Sources: none supplied for this specimen."},
-            {"role": "bars", "title": "Volume by month",
-             "bars": {"measure": "Orders by month",
-                      "values": [{"label": "Apr", "value": 31}, {"label": "May", "value": 34},
-                                 {"label": "Jun", "value": 38}, {"label": "Jul", "value": 41},
-                                 {"label": "Aug", "value": 39}, {"label": "Sep", "value": 44},
-                                 {"label": "Oct", "value": 47}, {"label": "Nov", "value": 52}]},
-             "notes": "Sources: none supplied for this specimen."},
-            {"role": "timeline", "title": "The plan to March",
-             "timeline": {"milestones": [
-                 {"date": "Dec", "text": "Spec frozen"},
-                 {"date": "Jan", "text": "Pilot live"},
-                 {"date": "Feb", "text": "Rollout"},
-                 {"date": "Mar", "text": "Review"},
-                 {"date": "Apr", "text": "Handover"},
-                 {"date": "May", "text": "Retire old"},
-             ]},
-             "notes": "Sources: none supplied for this specimen."},
-            {"role": "matrix", "title": "Where the work sits",
-             "matrix": {"items": [
-                 {"label": "Quick wins", "x": 0.18, "y": 0.82},
-                 {"label": "Big bets", "x": 0.78, "y": 0.8},
-                 {"label": "Fill-ins", "x": 0.2, "y": 0.22},
-                 {"label": "Question marks", "x": 0.8, "y": 0.2},
-                 {"label": "Core", "x": 0.5, "y": 0.55},
-                 {"label": "Watch", "x": 0.55, "y": 0.14},
-             ]},
-             "notes": "Sources: none supplied for this specimen."},
-            {"role": "steps", "title": "How a change ships",
-             "steps": ["Draft", "Review", "Sign", "Pilot", "Roll", "Retire"],
-             "notes": "Sources: none supplied for this specimen."},
-            {"role": "pillars", "title": "The plan stands on four pillars",
-             "pillars": [
-                 {"heading": "Demand", "lines": ["Feed the pipeline", "Keep the mix", "Price with care"]},
-                 {"heading": "Delivery", "lines": ["Shorten the cycle", "Hold the quality", "Land the hiring"]},
-                 {"heading": "Cost", "lines": ["Trim the cloud bill", "Fold the licences", "Track the plan"]},
-                 {"heading": "People", "lines": ["Staff the pilot", "Share the on-call", "Grow the leads"]},
-             ],
-             "notes": "Sources: none supplied for this specimen."},
-            {"role": "closing"},
-        ],
-    }
+    """The canonical fourteen-role specimen, every role at its cap."""
+    return _working_outline()
 
 
 def _libreoffice_runner(argv, timeout):

@@ -328,6 +328,15 @@
     },
     {
       "category": "environment-and-tooling",
+      "identifier": "agentdesk-lo-",
+      "context_paths": ["src/*", "tools/*", "scripts/*", "docs/ops/compatibility.md"],
+      "context": "Temporary directory prefix of the Windows LibreOffice render staging.",
+      "purpose": "Runtime and tooling temp names are retained contracts.",
+      "owner": "Spec 031 ticket 031-3 (issue 339)",
+      "review_trigger": "A founder-approved migration spec."
+    },
+    {
+      "category": "environment-and-tooling",
       "identifier": "agentdesk-bundle-",
       "context_paths": ["src/*", "tools/*", "scripts/*", "docs/ops/compatibility.md"],
       "context": "Temporary directory prefix of bundle build work.",

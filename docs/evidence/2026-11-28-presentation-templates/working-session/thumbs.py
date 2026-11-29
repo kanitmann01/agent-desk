@@ -38,8 +38,8 @@ if str(REPO / "src") not in sys.path:
 
 from nexuusbot.presentations.ooxml import (
     WORKING_PALETTE,
-    WORKING_TYPE_SCALE,
     build_working_shell,
+    working_recipe,
 )
 from nexuusbot.presentations.render import render_deck
 from nexuusbot.presentations.writer import package_problems, write_deck
@@ -93,18 +93,8 @@ def release_lock() -> None:
 
 
 def _recipe(variant: str) -> dict:
-    """The steps rule for one variant: region and that variant's palette."""
-    palette = WORKING_PALETTE[variant]
-    return {
-        "id": "working-tracer",
-        "sections": [],
-        "slides": [{
-            "role": "steps", "layout": "Steps",
-            "slots": {"steps": {"region": [0.7, 2.15, 11.93, 4.3],
-                                "ink": palette["text"], "muted": palette["muted"],
-                                "accent": palette["accent"]}},
-        }],
-    }
+    """The shared Working recipe's steps rule for one variant."""
+    return working_recipe(variant)
 
 
 def _outline() -> dict:

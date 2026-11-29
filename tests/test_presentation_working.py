@@ -31,6 +31,7 @@ from nexuusbot.presentations.ooxml import (
     build_shell,
     build_working_shell,
     read_parts,
+    working_recipe,
 )
 from nexuusbot.presentations.writer import package_problems, slide_texts, write_deck
 from test_presentation_executive import STARTER_SHA256
@@ -365,36 +366,8 @@ def test_the_working_palette_meets_the_contrast_floor():
 
 
 def _working_recipe(variant: str) -> dict:
-    """One recipe that uses all fourteen roles, with this variant's palette."""
-    palette = WORKING_PALETTE[variant]
-    exhibit = {"region": [0.7, 2.15, 11.93, 4.3], "ink": palette["text"],
-               "muted": palette["muted"], "accent": palette["accent"]}
-    matrix = {"field": [1.35, 2.35, 9.9, 3.85], "ink": palette["text"],
-              "muted": palette["muted"], "accent": palette["accent"]}
-    grid = {"region": [0.7, 2.15, 11.93, 4.3], "headerFill": palette["accent"],
-            "headerInk": palette["background"], "cellInk": palette["text"],
-            "headerPt": WORKING_TYPE_SCALE["table_header"],
-            "cellPt": WORKING_TYPE_SCALE["table_cell"]}
-    return {
-        "id": "working-tracer",
-        "sections": [],
-        "slides": [
-            {"role": "title", "layout": "Title Slide", "slots": {"title": {"maxChars": 60}}},
-            {"role": "agenda", "layout": "Agenda"},
-            {"role": "section", "layout": "Section"},
-            {"role": "bullets", "layout": "Bullets"},
-            {"role": "columns", "layout": "Columns", "slots": {"columns": dict(exhibit)}},
-            {"role": "comparison", "layout": "Comparison", "slots": {"comparison": dict(grid)}},
-            {"role": "table", "layout": "Table", "slots": {"table": dict(grid)}},
-            {"role": "metrics", "layout": "Metrics", "slots": {"metrics": dict(exhibit)}},
-            {"role": "bars", "layout": "Bars", "slots": {"bars": dict(exhibit)}},
-            {"role": "timeline", "layout": "Timeline", "slots": {"timeline": dict(exhibit)}},
-            {"role": "matrix", "layout": "Matrix", "slots": {"matrix": dict(matrix)}},
-            {"role": "steps", "layout": "Steps", "slots": {"steps": dict(exhibit)}},
-            {"role": "pillars", "layout": "Pillars", "slots": {"pillars": dict(exhibit)}},
-            {"role": "closing", "layout": "Closing", "fixed": True},
-        ],
-    }
+    """The Working session's shared role rules and this variant's palette."""
+    return working_recipe(variant)
 
 
 def _working_outline() -> dict:
@@ -413,19 +386,17 @@ def _working_outline() -> dict:
                          "Support waits shorten", "Costs track the plan"]},
             {"role": "columns", "title": "Three streams side by side",
              "columns": [
-                 {"heading": "Demand", "points": ["Volume up", "Mix shifts", "Seasonality flat", "Pipeline fills"]},
-                 {"heading": "Delivery", "points": ["Cycle time down", "Quality steady", "Backlog clears", "Hiring lands"]},
-                 {"heading": "Cost", "points": ["Unit cost holds", "Cloud spend trims", "Licences fold", "Plan tracks"]},
+                 {"heading": "Demand", "bullets": ["Volume up", "Mix shifts", "Seasonality flat", "Pipeline fills"]},
+                 {"heading": "Delivery", "bullets": ["Cycle time down", "Quality steady", "Backlog clears", "Hiring lands"]},
+                 {"heading": "Cost", "bullets": ["Unit cost holds", "Cloud spend trims", "Licences fold", "Plan tracks"]},
              ]},
             {"role": "comparison", "title": "Build, buy or partner",
              "comparison": {
-                 "header": ["Criterion", "Build", "Buy", "Partner"],
-                 "rows": [
-                     ["Cost", "high", "medium", "low"],
-                     ["Speed", "slow", "fast", "medium"],
-                     ["Control", "full", "limited", "shared"],
-                     ["Risk", "medium", "low", "medium"],
-                     ["Fit", "exact", "close", "close"],
+                 "criteria": ["Cost", "Speed", "Control", "Risk", "Fit"],
+                 "options": [
+                     {"name": "Build", "values": ["high", "slow", "full", "medium", "exact"]},
+                     {"name": "Buy", "values": ["medium", "fast", "limited", "low", "close"]},
+                     {"name": "Partner", "values": ["low", "medium", "shared", "medium", "close"]},
                  ],
              }},
             {"role": "table", "title": "The quarter by measure",
@@ -448,22 +419,22 @@ def _working_outline() -> dict:
                  {"label": "Runway", "value": "19", "unit": "months", "change": "+1 month"},
              ]},
             {"role": "bars", "title": "Volume by month",
-             "bars": {"measure": "Orders by month",
+             "bars": {"label": "Orders by month",
                       "values": [{"label": "Apr", "value": 31}, {"label": "May", "value": 34},
                                  {"label": "Jun", "value": 38}, {"label": "Jul", "value": 41},
                                  {"label": "Aug", "value": 39}, {"label": "Sep", "value": 44},
                                  {"label": "Oct", "value": 47}, {"label": "Nov", "value": 52}]}},
             {"role": "timeline", "title": "The plan to March",
-             "timeline": {"milestones": [
+             "timeline": [
                  {"date": "Dec", "text": "Spec frozen"},
                  {"date": "Jan", "text": "Pilot live"},
                  {"date": "Feb", "text": "Rollout"},
                  {"date": "Mar", "text": "Review"},
                  {"date": "Apr", "text": "Handover"},
                  {"date": "May", "text": "Retire old"},
-             ]}},
+             ]},
             {"role": "matrix", "title": "Where the work sits",
-             "matrix": {"items": [
+             "matrix": {"axes": {"x": "EFFORT", "y": "IMPACT"}, "items": [
                  {"label": "Quick wins", "x": 0.18, "y": 0.82},
                  {"label": "Big bets", "x": 0.78, "y": 0.8},
                  {"label": "Fill-ins", "x": 0.2, "y": 0.22},
@@ -475,10 +446,10 @@ def _working_outline() -> dict:
              "steps": ["Draft", "Review", "Sign", "Pilot", "Roll", "Retire"]},
             {"role": "pillars", "title": "The plan stands on four pillars",
              "pillars": [
-                 {"heading": "Demand", "lines": ["Feed the pipeline", "Keep the mix", "Price with care"]},
-                 {"heading": "Delivery", "lines": ["Shorten the cycle", "Hold the quality", "Land the hiring"]},
-                 {"heading": "Cost", "lines": ["Trim the cloud bill", "Fold the licences", "Track the plan"]},
-                 {"heading": "People", "lines": ["Staff the pilot", "Share the on-call", "Grow the leads"]},
+                 {"heading": "Demand", "bullets": ["Feed the pipeline", "Keep the mix", "Price with care"]},
+                 {"heading": "Delivery", "bullets": ["Shorten the cycle", "Hold the quality", "Land the hiring"]},
+                 {"heading": "Cost", "bullets": ["Trim the cloud bill", "Fold the licences", "Track the plan"]},
+                 {"heading": "People", "bullets": ["Staff the pilot", "Share the on-call", "Grow the leads"]},
              ]},
             {"role": "closing"},
         ],
@@ -555,7 +526,7 @@ def test_a_working_deck_round_trips_through_the_tools(tmp_path):
         assert item in joined
     for pillar in outline["slides"][12]["pillars"]:  # four pillars
         assert pillar["heading"] in joined
-        for line in pillar["lines"]:
+        for line in pillar["bullets"]:
             assert line in joined
     assert "The analysis, end to end" in joined
     assert "Everything the team looks at together" in joined  # the subtitle
@@ -645,7 +616,7 @@ def test_a_written_working_matrix_places_every_item_inside_the_field():
     recipe = _working_recipe("dark")
     outline = {"title": "Positions", "slides": [
         {"role": "matrix", "title": "Where the work sits",
-         "matrix": {"items": [
+         "matrix": {"axes": {"x": "EFFORT", "y": "IMPACT"}, "items": [
              {"label": "Quick wins", "x": 0.18, "y": 0.82},
              {"label": "Big bets", "x": 0.78, "y": 0.8},
              {"label": "Edge case", "x": 0.0, "y": 0.0},
@@ -658,7 +629,7 @@ def test_a_written_working_matrix_places_every_item_inside_the_field():
     left, top = field[0], field[1]
     right, bottom_ = field[0] + field[2], field[1] + field[3]
     dots = re.findall(
-        r'<p:cNvPr id="\d+" name="Matrix item \d+"/>.*?<a:off x="(\d+)" y="(\d+)"/>',
+        r'<p:cNvPr id="\d+" name="Dot \d+"/>.*?<a:off x="(\d+)" y="(\d+)"/>',
         xml)
     assert len(dots) == 3
     margin = 0.5
@@ -676,10 +647,10 @@ def test_a_written_working_pillars_slide_separates_its_columns_with_rules():
     outline = {"title": "Pillars", "slides": [
         {"role": "pillars", "title": "Four pillars carry the plan",
          "pillars": [
-             {"heading": "Demand", "lines": ["Feed the pipeline", "Keep the mix"]},
-             {"heading": "Delivery", "lines": ["Shorten the cycle", "Hold the quality"]},
-             {"heading": "Cost", "lines": ["Trim the bill", "Fold the licences"]},
-             {"heading": "People", "lines": ["Staff the pilot", "Share the on-call"]},
+             {"heading": "Demand", "bullets": ["Feed the pipeline", "Keep the mix"]},
+             {"heading": "Delivery", "bullets": ["Shorten the cycle", "Hold the quality"]},
+             {"heading": "Cost", "bullets": ["Trim the bill", "Fold the licences"]},
+             {"heading": "People", "bullets": ["Staff the pilot", "Share the on-call"]},
          ]},
     ]}
     blob = write_deck(build_working_shell(variant="dark"), recipe, outline)

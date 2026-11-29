@@ -121,6 +121,38 @@ def test_wizard_requires_a_session(env):
     assert status == 401
 
 
+def test_availability_answers_ready_with_a_reason_beside_the_flag(env, auth):
+    """The availability answer explains itself (spec 034): with an AI
+    connection the flag stays true exactly as every existing client reads
+    it, and the reason beside it reads as vocabulary, not prose."""
+    status, _h, body = env.request("GET", "/api/wizard/availability", auth)
+    assert status == 200
+    assert json.loads(body) == {"autofill": True, "reason": "ready"}
+
+
+def test_availability_without_a_connection_says_no_connection(tmp_path, monkeypatch):
+    """A desk with no AI connection saved gets autofill false, as always,
+    plus the no-connection reason the describe door turns into an honest
+    invitation instead of a silent downgrade."""
+    for name in ("AGENTDESK_LLM_BASE", "AGENTDESK_LLM_KEY", "AGENTDESK_LLM_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    clock = FakeClock(NOW)
+    from nexuusbot.wizard.core import WizardStore
+
+    booted = server_harness.Booted(
+        plugins=make_runtime(tmp_path),
+        wizard_store=WizardStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        inbox_store=InboxStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+    )
+    try:
+        auth = booted.exchange()
+        status, _h, body = booted.request("GET", "/api/wizard/availability", auth)
+        assert status == 200
+        assert json.loads(body) == {"autofill": False, "reason": "no-connection"}
+    finally:
+        booted.close()
+
+
 def test_get_wizard_requires_a_session(env):
     # The start form lives behind the same gate as every other page.
     status, _h, _b = env.request("GET", "/wizard", env.host_header())
@@ -272,7 +304,8 @@ def test_form_answer_with_a_malformed_index_keeps_the_walk_open(tmp_path, monkey
         assert status == 303
         session = booted.server.wizard_store.get(started["id"])
         assert session.state == "questions"
-        assert session.answers == {}
+        # The malformed form answered nothing: only the words' fill remains.
+        assert session.answers == {"source": "An Excel workbook"}
         assert booted.server.plugins.list_records() == []
     finally:
         booted.close()
@@ -430,8 +463,12 @@ def test_wizard_completes_with_no_endpoint_configured(tmp_path, monkeypatch):
         auth = booted.exchange()
         started = json.loads(booted.post_json("/wizard/start",
                                               {"description": CANONICAL}, auth)[2])
-        assert [q["id"] for q in started["questions"]] == ["source"]
-        # The walk invites an AI connection in place of the old error alert.
+        # The words' fill works without AI: the workbook is named, so the
+        # walk opens part-answered instead of blank.
+        assert started["autofilled"] is True
+        assert started["answers"]["source"] == "An Excel workbook"
+        assert [q["id"] for q in started["questions"]] == ["source", "show", "update"]
+        # The walk still invites an AI connection for the rest of the fill.
         page = booted.request("GET", f"/wizard/{started['id']}", auth)[2].decode("utf-8")
         assert "Add an AI connection" in page
         assert "/settings#connections" in page
@@ -496,6 +533,76 @@ def test_the_full_no_js_walk_ends_on_an_approved_page(tmp_path, monkeypatch):
         assert "a workbook you pick in setup" in page
         assert "reports/*.xlsx" not in page
         assert "Set up its data" in page
+    finally:
+        booted.close()
+
+
+DEAD_COMBO_DESCRIPTION = "Last week's sales by region from my workbook"
+DEAD_COMBO_CHOICES = {
+    "source": "An Excel workbook",
+    "show": "How it moved",
+    "update": "Each morning at 8",
+}
+
+
+def walk_with_form_posts(booted, session_id, auth, choices):
+    """Answer every question the walk asks, one form post per question.
+
+    Each round reads the session's own question list, so the walk is driven
+    the way the page drives it: only questions the walk actually asked are
+    answered. The session, after the last post, comes back.
+    """
+    answered = set()
+    session = booted.server.wizard_store.get(session_id)
+    for _ in range(len(choices) + 2):
+        pending = [q for q in session.questions
+                   if q["id"] in choices and q["id"] not in answered]
+        if not pending:
+            return session
+        question = pending[0]
+        index = next(i for i, q in enumerate(session.questions)
+                     if q["id"] == question["id"])
+        status, _h, _b = post_form(booted, f"/wizard/{session_id}/answer",
+                                   {"question": str(index),
+                                    "answer": choices[question["id"]]}, auth)
+        assert status == 303
+        answered.add(question["id"])
+        session = booted.server.wizard_store.get(session_id)
+    return session
+
+
+def test_the_dead_combo_walk_reaches_preview_and_installs(tmp_path, monkeypatch):
+    """The previously-dead combo (workbook, "How it moved", "Each morning at
+    8") over real form posts: answering every question the walk asked used
+    to loop on the same questions forever, because the resolver demanded a
+    look the walk never asks. Now the walk reaches the preview, and approval
+    installs and renders the approved screen."""
+    for name in ("AGENTDESK_LLM_BASE", "AGENTDESK_LLM_KEY", "AGENTDESK_LLM_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    clock = FakeClock(NOW)
+    from nexuusbot.wizard.core import WizardStore
+
+    booted = server_harness.Booted(
+        plugins=make_runtime(tmp_path),
+        wizard_store=WizardStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        inbox_store=InboxStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+    )
+    try:
+        auth = booted.exchange()
+        started = json.loads(booted.post_json("/wizard/start",
+                                              {"description": DEAD_COMBO_DESCRIPTION},
+                                              auth)[2])
+        session = walk_with_form_posts(booted, started["id"], auth, DEAD_COMBO_CHOICES)
+        assert session.state == "preview", session.answers
+        assert session.draft is not None
+        status, headers, _b = post_form(booted, f"/wizard/{started['id']}/approve",
+                                        {}, auth)
+        assert status == 303
+        assert headers["Location"] == f"/wizard/{started['id']}"
+        records = booted.server.plugins.list_records()
+        assert [r["state"] for r in records] == ["enabled"]
+        page = booted.request("GET", f"/wizard/{started['id']}", auth)[2].decode("utf-8")
+        assert "Added" in page
     finally:
         booted.close()
 
@@ -572,6 +679,124 @@ def test_a_partial_fill_leaves_the_rest_asking(env, auth):
     assert [q["id"] for q in started["questions"]] == ["source", "show", "update"]
 
 
+# ---- the fill without AI (spec 034-2) --------------------------------------
+
+WORDS_REASON = "matched the words in your description"
+NO_AI_DESCRIPTION = "Sales by region from my sales workbook every morning"
+NO_AI_FILL = {"source": "An Excel workbook", "update": "Each morning at 8"}
+
+
+@pytest.fixture()
+def no_ai_env(tmp_path, monkeypatch):
+    """A booted desk with no AI connection anywhere: the words are all the
+    fill has."""
+    for name in ("AGENTDESK_LLM_BASE", "AGENTDESK_LLM_KEY", "AGENTDESK_LLM_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    clock = FakeClock(NOW)
+    from nexuusbot.wizard.core import WizardStore
+
+    booted = server_harness.Booted(
+        plugins=make_runtime(tmp_path),
+        wizard_store=WizardStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        inbox_store=InboxStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+    )
+    try:
+        yield booted
+    finally:
+        booted.close()
+
+
+def test_start_without_an_ai_connection_fills_from_the_words(no_ai_env):
+    """The JSON start on a desk with no AI connection: the words' own
+    choices preselect the walk, the session says autofilled, and every
+    filled field carries the words' reason, which names no model."""
+    auth = no_ai_env.exchange()
+    started = json.loads(no_ai_env.post_json(
+        "/wizard/start", {"description": NO_AI_DESCRIPTION}, auth)[2])
+
+    assert started["autofilled"] is True
+    assert started["answers"] == NO_AI_FILL
+    assert started["reasons"] == {key: WORDS_REASON for key in NO_AI_FILL}
+    # The walk page renders the filled choices as the selected radios.
+    page = no_ai_env.request("GET", f"/wizard/{started['id']}", auth)[2].decode("utf-8")
+    assert 'value="An Excel workbook" checked' in page
+    assert 'value="Each morning at 8" checked' in page
+    assert "Filled in from your description" in page
+
+
+def test_the_describe_form_post_fills_from_the_words(no_ai_env):
+    """The no-JS path: a describe post for session "new" makes the same
+    part-answered walk the JSON start makes."""
+    auth = no_ai_env.exchange()
+    status, headers, _b = post_form(no_ai_env, "/wizard/new/answer",
+                                    {"description": NO_AI_DESCRIPTION}, auth)
+    assert status == 303
+    sid = headers["Location"].rsplit("/", 1)[-1]
+    session = no_ai_env.server.wizard_store.get(sid)
+    assert session.autofilled is True
+    assert session.answers == NO_AI_FILL
+    assert session.reasons["update"] == WORDS_REASON
+
+
+def test_an_unusable_model_reply_degrades_to_the_words(tmp_path, monkeypatch):
+    """A saved connection that answers nonsense is no connection for the
+    fill: the words still fill it, with the words' reasons."""
+    for name in ("AGENTDESK_LLM_BASE", "AGENTDESK_LLM_KEY", "AGENTDESK_LLM_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    clock = FakeClock(NOW)
+    from nexuusbot.wizard.core import WizardStore
+
+    booted = server_harness.Booted(
+        plugins=make_runtime(tmp_path),
+        wizard_store=WizardStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        inbox_store=InboxStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        llm=lambda prompt: "sounds good!",
+    )
+    try:
+        auth = booted.exchange()
+        started = json.loads(booted.post_json(
+            "/wizard/start", {"description": "a morning list of my mail"}, auth)[2])
+        assert started["autofilled"] is True
+        assert started["answers"]["source"] == "My mail"
+        assert started["reasons"]["source"] == WORDS_REASON
+    finally:
+        booted.close()
+
+
+def test_a_connected_model_fills_where_the_words_were_silent(tmp_path, monkeypatch):
+    """The layering over HTTP: a checked model answer rides over the words'
+    fill, and the words cover what the model left open."""
+    for name in ("AGENTDESK_LLM_BASE", "AGENTDESK_LLM_KEY", "AGENTDESK_LLM_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+
+    def quiet_model(prompt: str) -> str:
+        if AUTOFILL_MARKER in prompt:
+            return json.dumps({"source": "An Excel workbook",
+                               "show": "The rows behind it"})
+        return json.dumps({"title": "Sales", "description": "The watched rows."})
+
+    clock = FakeClock(NOW)
+    from nexuusbot.wizard.core import WizardStore
+
+    booted = server_harness.Booted(
+        plugins=make_runtime(tmp_path),
+        wizard_store=WizardStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        inbox_store=InboxStore(sqlite3.connect(":memory:", check_same_thread=False), clock),
+        llm=quiet_model,
+    )
+    try:
+        auth = booted.exchange()
+        started = json.loads(booted.post_json(
+            "/wizard/start", {"description": "my sales workbook every morning"},
+            auth)[2])
+        assert started["autofilled"] is True
+        assert started["answers"] == {"source": "An Excel workbook",
+                                      "update": "Each morning at 8",
+                                      "show": "The rows behind it"}
+    finally:
+        booted.close()
+
+
 def test_wizard_names_the_cause_when_the_saved_base_is_malformed(tmp_path, monkeypatch):
     """A malformed saved base makes every consult raise, so the
     questions are the standard ones: the note must say so instead of
@@ -593,8 +818,10 @@ def test_wizard_names_the_cause_when_the_saved_base_is_malformed(tmp_path, monke
         auth = booted.exchange()
         started = json.loads(booted.post_json("/wizard/start",
                                               {"description": CANONICAL}, auth)[2])
-        assert [q["id"] for q in started["questions"]] == ["source"]
-        assert started["autofilled"] is False
+        # The failing model degrades to the words' fill, never to nothing.
+        assert started["autofilled"] is True
+        assert started["answers"]["source"] == "An Excel workbook"
+        assert [q["id"] for q in started["questions"]] == ["source", "show", "update"]
         page = booted.request("GET", f"/wizard/{started['id']}", auth)[2].decode("utf-8")
         assert "Add an AI connection" in page
     finally:
@@ -691,3 +918,168 @@ def test_the_describe_door_opens_the_describe_page(env, auth):
     # Typing the words there creates the real session.
     status, _h, _b = env.post_json("/wizard/new/answer", {"description": CANONICAL}, auth)
     assert status == 303
+
+
+# ---- custom answers (the typed "Something else", spec 034-3) ----------------
+
+CSV_WORDS = "Sales totals from my csv exports"
+WEB_WORDS = "A tile that reads a web page"
+
+
+def field_index(session, field):
+    """The page position of one question on the session's current walk."""
+    return next(i for i, q in enumerate(session.questions)
+                if q["id"] == field)
+
+
+def answer_form(booted, session_id, auth, index, **fields):
+    """One no-JS form post: the question index plus answer/answer_custom."""
+    payload = {"question": str(index)}
+    payload.update(fields)
+    return post_form(booted, f"/wizard/{session_id}/answer", payload, auth)
+
+
+def test_a_custom_file_pattern_builds_a_draft_reading_exactly_that_glob(no_ai_env):
+    """The typed pattern rides the same answer form: it becomes the one
+    glob the plugin reads, in place of every offered pattern."""
+    auth = no_ai_env.exchange()
+    started = json.loads(no_ai_env.post_json(
+        "/wizard/start", {"description": CSV_WORDS}, auth)[2])
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    status, _h, _b = answer_form(no_ai_env, started["id"], auth,
+                                 field_index(session, "detail"),
+                                 answer_custom="sales/2026/*.csv")
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    assert session.answers["detail"] == "sales/2026/*.csv"
+    status, _h, _b = answer_form(no_ai_env, started["id"], auth,
+                                 field_index(session, "show"),
+                                 answer="The rows behind it")
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    status, _h, _b = answer_form(no_ai_env, started["id"], auth,
+                                 field_index(session, "update"),
+                                 answer="When I open the desk")
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    assert session.state == "preview"
+    manifest = session.draft["manifest"]
+    assert manifest["permissions"]["filesystem"]["read"] == [
+        "${workspace}/sales/2026/*.csv"]
+    assert manifest["contributes"]["widgets"][0]["dataSource"]["file"] == \
+        "${workspace}/sales/2026/*.csv"
+    assert "reports/*.csv" not in json.dumps(manifest)
+
+
+def test_a_custom_web_address_builds_a_draft_for_exactly_that_host(no_ai_env):
+    """The typed address becomes the one URL and the one-host optional
+    permission the consent sheet shows."""
+    auth = no_ai_env.exchange()
+    started = json.loads(no_ai_env.post_json(
+        "/wizard/start", {"description": WEB_WORDS}, auth)[2])
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    status, _h, _b = answer_form(no_ai_env, started["id"], auth,
+                                 field_index(session, "detail"),
+                                 answer_custom="https://dashboard.corp.example/metrics.json")
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    assert session.answers["detail"] == "https://dashboard.corp.example/metrics.json"
+    status, _h, _b = answer_form(no_ai_env, started["id"], auth,
+                                 field_index(session, "show"),
+                                 answer="The latest figure")
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    status, _h, _b = answer_form(no_ai_env, started["id"], auth,
+                                 field_index(session, "update"),
+                                 answer="When I open the desk")
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    assert session.state == "preview"
+    manifest = session.draft["manifest"]
+    widget = manifest["contributes"]["widgets"][0]["dataSource"]
+    assert widget["url"] == "https://dashboard.corp.example/metrics.json"
+    assert manifest["optionalPermissions"]["network"]["allow"] == [
+        "dashboard.corp.example"]
+    assert manifest["permissions"]["network"]["allow"] == []
+
+
+def test_an_illegal_custom_value_is_refused_on_the_page_with_the_words_kept(no_ai_env):
+    """An absolute path typed as the pattern is refused in plain language,
+    the typed text stays in the field, and nothing is built."""
+    auth = no_ai_env.exchange()
+    started = json.loads(no_ai_env.post_json(
+        "/wizard/start", {"description": CSV_WORDS}, auth)[2])
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    status, headers, _b = answer_form(no_ai_env, started["id"], auth,
+                                      field_index(session, "detail"),
+                                      answer_custom="C:/data/secret.csv")
+    assert status == 303
+    assert headers["Location"] == f"/wizard/{started['id']}"
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    assert session.state == "questions"
+    assert session.draft is None
+    assert session.answers == {"source": "A CSV file"}  # nothing substituted
+    page = no_ai_env.request("GET", f"/wizard/{started['id']}", auth)[2].decode("utf-8")
+    assert "must sit inside the workspace" in page
+    assert 'value="C:/data/secret.csv"' in page
+    assert no_ai_env.server.plugins.list_records() == []
+
+
+def test_the_json_answer_contract_accepts_the_custom_field(no_ai_env):
+    """A JSON client answers one question with answer_custom exactly like
+    the form does: a legal value builds, a refused value keeps the walk
+    open with the reason on the page."""
+    auth = no_ai_env.exchange()
+    started = json.loads(no_ai_env.post_json(
+        "/wizard/start", {"description": CSV_WORDS}, auth)[2])
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    # An illegal typed value refuses the same way over JSON.
+    status, _h, _b = no_ai_env.post_json(
+        f"/wizard/{started['id']}/answer",
+        {"question": field_index(session, "detail"),
+         "answer_custom": "data/../secrets.csv"}, auth)
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    assert session.state == "questions"
+    assert session.draft is None
+    assert "detail" not in session.answers
+    page = no_ai_env.request("GET", f"/wizard/{started['id']}", auth)[2].decode("utf-8")
+    assert "must sit inside the workspace" in page
+    # A legal typed value builds, exactly like the form post does.
+    status, _h, _b = no_ai_env.post_json(
+        f"/wizard/{started['id']}/answer",
+        {"question": field_index(session, "detail"),
+         "answer_custom": "sales/*.csv"}, auth)
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    assert session.state == "preview"
+    assert session.answers["detail"] == "sales/*.csv"
+    assert session.draft["manifest"]["permissions"]["filesystem"]["read"] == [
+        "${workspace}/sales/*.csv"]
+
+
+def test_a_custom_schedule_builds_the_clock_the_words_name(no_ai_env):
+    """A typed schedule resolves through the existing mapping: the draft's
+    activation event is the clock the words named."""
+    auth = no_ai_env.exchange()
+    started = json.loads(no_ai_env.post_json(
+        "/wizard/start", {"description": CSV_WORDS}, auth)[2])
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    status, _h, _b = answer_form(no_ai_env, started["id"], auth,
+                                 field_index(session, "detail"),
+                                 answer_custom="sales/*.csv")
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    status, _h, _b = answer_form(no_ai_env, started["id"], auth,
+                                 field_index(session, "show"),
+                                 answer="The rows behind it")
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    status, _h, _b = answer_form(no_ai_env, started["id"], auth,
+                                 field_index(session, "update"),
+                                 answer_custom="mondays")
+    assert status == 303
+    session = no_ai_env.server.wizard_store.get(started["id"])
+    assert session.answers["update"] == "Monday morning"
+    assert session.state == "preview"
+    assert "onSchedule:0 8 * * 1" in session.draft["manifest"]["activationEvents"]

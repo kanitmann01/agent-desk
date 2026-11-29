@@ -4,10 +4,11 @@ Every shell comes from `build_shell_from_table`: a layout table (the boxes
 of each role, in inches, with the type each box draws) and a template (its
 palette, theme slots, fonts, mark and footer). `build_shell` is the starter
 committed in the registry, byte for byte what main ships; `build_executive_shell`
-is the Executive review template's first three layouts (Title Slide, Table,
-Closing); `build_working_shell` is the Working session template, all
-fourteen layouts. Dark and light differ only by colour. Nothing here is a
-brand palette.
+is the Executive review template's fourteen layouts, one per slide role;
+`build_minimal_shell` is the Minimal template's fourteen: large type and
+white space for a talk, a statement cover, an oversized divider number, a
+figure that fills a slide, a quote. Dark and light differ only by colour.
+Nothing here is a brand palette.
 """
 
 from __future__ import annotations
@@ -254,18 +255,12 @@ def build_shell_from_table(table: tuple, template: dict, *, variant: str = "dark
     writer later drops. `template` carries the palette (background and
     text per variant), the theme colour slots per variant, the fonts, the
     mark colour or None for no mark, and the footer and document label.
-
-    A row may also carry: a `kicker` label box above the title; a thin
-    `rule`; a `subtitle` placeholder under the cover title; `axes`, the
-    named axis labels of a matrix layout; and a `field`, whose cross the
-    builder draws. Everything optional is art the writer leaves alone.
     """
     if variant not in ("dark", "light"):
         raise ValueError(f"unknown variant {variant}")
     palette = template["palette"][variant]
     bg = palette["background"]
     ink = palette["text"]
-    muted = palette.get("muted", ink)
     heading = template["fonts"][0]
     body_face = template["fonts"][-1]
     name = template["name"]
@@ -278,18 +273,21 @@ def build_shell_from_table(table: tuple, template: dict, *, variant: str = "dark
         title = row["title"]
         box = (title["x"], title["y"], title["w"], title["h"])
         text = title.get("text", "")
+        # A row may name its own face: a display title (a statement cover)
+        # draws in the display face, the other titles in the heading face.
+        face = title.get("font", heading)
         shapes = _title_shape(text, ink, box, title["pt"],
-                              f'<p:ph type="{title["ph"]}"/>', heading)
+                              f'<p:ph type="{title["ph"]}"/>', face)
         if row.get("sample"):
             sample = _title_shape(SAMPLE_TEXT, ink, box, title["pt"],
-                                  f'<p:ph type="{title["ph"]}"/>', heading)
+                                  f'<p:ph type="{title["ph"]}"/>', face)
         shape_id = 5
         kicker = row.get("kicker")
         if kicker:
             label = kicker.get("text") or template.get("kicker_text") or ""
             shapes += _label_shape(shape_id, "Kicker", label,
                                    (kicker["x"], kicker["y"], kicker["w"], kicker["h"]),
-                                   kicker["pt"], muted, heading,
+                                   kicker["pt"], palette.get("muted", ink), heading,
                                    spc=kicker.get("spc", 150))
             shape_id += 1
         subtitle = row.get("subtitle")
@@ -302,24 +300,26 @@ def build_shell_from_table(table: tuple, template: dict, *, variant: str = "dark
         rule = row.get("rule")
         if rule:
             shapes += _fill_shape(shape_id, "Rule", emu(rule["x"]), emu(rule["y"]),
-                                  emu(rule["w"]), emu(rule["h"]), muted)
+                                  emu(rule["w"]), emu(rule["h"]), palette.get("muted", ink))
             shape_id += 1
         for axis in row.get("axes") or []:
             shapes += _label_shape(shape_id, f"Axis {axis['text']}", axis["text"],
                                    (axis["x"], axis["y"], axis["w"], axis["h"]),
-                                   axis["pt"], muted, heading,
+                                   axis["pt"], palette.get("muted", ink), heading,
                                    spc=axis.get("spc", 150), vert=axis.get("vert", False),
-                                   algn=axis.get("algn", ""))
+                                   algn=axis.get("align", axis.get("algn", "")))
             shape_id += 1
         field = row.get("field")
         if field:
             half = 0.007
             fx, fy, fw, fh = field["x"], field["y"], field["w"], field["h"]
             shapes += _fill_shape(shape_id, "Matrix cross vertical",
-                                  emu(fx + fw / 2 - half), emu(fy), emu(half * 2), emu(fh), muted)
+                                  emu(fx + fw / 2 - half), emu(fy), emu(half * 2), emu(fh),
+                                  palette.get("muted", ink))
             shape_id += 1
             shapes += _fill_shape(shape_id, "Matrix cross horizontal",
-                                  emu(fx), emu(fy + fh / 2 - half), emu(fw), emu(half * 2), muted)
+                                  emu(fx), emu(fy + fh / 2 - half), emu(fw), emu(half * 2),
+                                  palette.get("muted", ink))
         body = row.get("body")
         if body and body_placeholder:
             shapes += _body_shape(ink, (body["x"], body["y"], body["w"], body["h"]),
@@ -421,13 +421,267 @@ def build_shell_from_table(table: tuple, template: dict, *, variant: str = "dark
 
 
 def build_executive_shell(*, variant: str = "dark") -> bytes:
-    """The Executive review shell: title, table and closing from its layout table.
+    """The Executive review shell: fourteen layouts, one per slide role.
 
-    Clean and corporate: no mark, no edge bar, Segoe UI throughout, and the
-    table layout the writer draws its real table on.
+    Clean and corporate: no mark, no edge bar, Segoe UI throughout, and a
+    real table layout, a metrics strip, shape-drawn exhibits and pillars.
     """
     return build_shell_from_table(EXECUTIVE_LAYOUT_TABLE, EXECUTIVE_TEMPLATE,
                                   variant=variant)
+
+
+def executive_recipe(variant: str = "dark") -> dict:
+    """The Executive review's recipe rule per role: layouts, boxes, colours.
+
+    The writer takes its inks, fills and point sizes from the rule's
+    slots, so this is the one place the template's palette and type
+    scale meet the roles. The pack that ships in ticket 031-7 serves
+    this document as its recipe JSON.
+    """
+    if variant not in EXECUTIVE_PALETTE:
+        raise ValueError(f"unknown variant {variant}")
+    palette = EXECUTIVE_PALETTE[variant]
+    scale = EXECUTIVE_TYPE_SCALE
+    figures = EXECUTIVE_FONTS["figures"]
+
+    def table_slots():
+        """The grid's region and colours: an accent header, text-ink cells."""
+        return {"region": [0.9, 1.7, 11.5, 4.6],
+                "headerFill": palette["accent"], "headerInk": palette["background"],
+                "cellInk": palette["text"],
+                "headerPt": scale["table_header"], "cellPt": scale["table_cell"]}
+
+    def takeaway_slots():
+        """The takeaway line under a table: the slide's one accent element."""
+        return {"region": EXECUTIVE_REGIONS["takeaway"], "ink": palette["accent"],
+                "pt": scale["body"]}
+
+    return {
+        "id": "executive-review",
+        "name": "Executive review",
+        "sections": [],
+        "slides": [
+            {"role": "title", "layout": "Title Slide",
+             "slots": {"title": {"maxChars": 60},
+                       "subtitle": {"region": EXECUTIVE_REGIONS["subtitle"],
+                                    "ink": palette["muted"], "pt": scale["subtitle"]}}},
+            {"role": "agenda", "layout": "Agenda",
+             "slots": {"title": {"maxChars": 60},
+                       "body": {"region": [0.9, 1.7, 11.5, 4.6],
+                                "minPt": scale["agenda_item"]}}},
+            {"role": "section", "layout": "Divider",
+             "slots": {"title": {"maxChars": 40}}},
+            {"role": "bullets", "layout": "Bullets",
+             "slots": {"title": {"maxChars": 60},
+                       "body": {"region": [0.9, 1.7, 11.5, 4.6],
+                                "minPt": scale["body"]}}},
+            {"role": "columns", "layout": "Columns",
+             "slots": {"title": {"maxChars": 60},
+                       "columns": {"region": EXECUTIVE_REGIONS["columns"],
+                                   "headingInk": palette["accent"],
+                                   "pointInk": palette["text"],
+                                   "headingPt": scale["columns_heading"],
+                                   "pointPt": scale["columns_point"]}}},
+            {"role": "comparison", "layout": "Comparison",
+             "slots": {"title": {"maxChars": 60}, "table": table_slots(),
+                       "takeaway": takeaway_slots()}},
+            {"role": "table", "layout": "Table",
+             "slots": {"title": {"maxChars": 60}, "table": table_slots(),
+                       "takeaway": takeaway_slots()}},
+            {"role": "metrics", "layout": "Metrics",
+             "slots": {"title": {"maxChars": 60},
+                       "metrics": {"region": EXECUTIVE_REGIONS["metrics"],
+                                   "valueInk": palette["accent"],
+                                   "labelInk": palette["text"],
+                                   "changeInk": palette["muted"],
+                                   "valuePt": scale["metric_value"],
+                                   "labelPt": scale["metric_label"],
+                                   "changePt": scale["metric_change"],
+                                   "font": figures}}},
+            {"role": "bignum", "layout": "Bignum",
+             "slots": {"title": {"maxChars": 60},
+                       "bignum": {"region": EXECUTIVE_REGIONS["bignum"],
+                                  "valueInk": palette["accent"],
+                                  "labelInk": palette["muted"],
+                                  "sentenceInk": palette["text"],
+                                  "valuePt": scale["bignum_value"],
+                                  "labelPt": scale["bignum_label"],
+                                  "sentencePt": scale["bignum_sentence"],
+                                  "font": figures}}},
+            {"role": "bars", "layout": "Bars",
+             "slots": {"title": {"maxChars": 60},
+                       "bars": {"region": EXECUTIVE_REGIONS["bars"],
+                                "barFill": palette["accent"],
+                                "axisFill": palette["muted"],
+                                "valueInk": palette["text"],
+                                "labelInk": palette["muted"],
+                                "valuePt": scale["bar_value"],
+                                "labelPt": scale["bar_label"],
+                                "font": figures}}},
+            {"role": "timeline", "layout": "Timeline",
+             "slots": {"title": {"maxChars": 60},
+                       "timeline": {"region": EXECUTIVE_REGIONS["timeline"],
+                                    "lineFill": palette["muted"],
+                                    "tickFill": palette["accent"],
+                                    "dateInk": palette["text"],
+                                    "textInk": palette["muted"],
+                                    "datePt": scale["timeline_date"],
+                                    "textPt": scale["timeline_text"],
+                                    "font": figures}}},
+            {"role": "matrix", "layout": "Matrix",
+             "slots": {"title": {"maxChars": 60},
+                       "matrix": {"region": EXECUTIVE_REGIONS["matrix"],
+                                  "axisFill": palette["muted"],
+                                  "axisInk": palette["muted"],
+                                  "itemInk": palette["text"],
+                                  "dotFill": palette["accent"],
+                                  "axisPt": scale["matrix_axis"],
+                                  "itemPt": scale["matrix_label"]}}},
+            {"role": "pillars", "layout": "Pillars",
+             "slots": {"title": {"maxChars": 60},
+                       "pillars": {"region": EXECUTIVE_REGIONS["pillars"],
+                                   "bandFill": palette["accent_tint"],
+                                   "headingInk": palette["text"],
+                                   "lineInk": palette["text"],
+                                   "headingPt": scale["pillar_heading"],
+                                   "linePt": scale["pillar_line"]}}},
+            {"role": "closing", "layout": "Closing", "fixed": True,
+             "slots": {"asks": {"region": EXECUTIVE_REGIONS["closing_asks"],
+                                "ink": palette["text"], "pt": scale["closing_ask"]}}},
+        ],
+    }
+
+
+def minimal_recipe(variant: str = "dark") -> dict:
+    """The Minimal template's recipe rule per role: layouts, boxes, colours.
+
+    The writer takes its inks, fills and point sizes from the rule's
+    slots, so this is the one place the template's palette and type
+    scale meet the roles. The divider's rule names the box its oversized
+    number draws in; the bignum and quote rules name the box their text
+    fits (the fit budget reads it). The pack that ships in ticket 031-7
+    serves this document as its recipe JSON.
+    """
+    if variant not in MINIMAL_PALETTE:
+        raise ValueError(f"unknown variant {variant}")
+    palette = MINIMAL_PALETTE[variant]
+    scale = MINIMAL_TYPE_SCALE
+    text_face = MINIMAL_FONTS["text"]
+    display_face = MINIMAL_FONTS["display"]
+
+    def table_slots():
+        """The grid's region and colours: an accent header, text-ink cells."""
+        return {"region": MINIMAL_REGIONS["table"],
+                "headerFill": palette["accent"], "headerInk": palette["background"],
+                "cellInk": palette["text"],
+                "headerPt": scale["table_header"], "cellPt": scale["table_cell"]}
+
+    def takeaway_slots():
+        """The takeaway line under a grid, in the text ink."""
+        return {"region": MINIMAL_REGIONS["takeaway"], "ink": palette["text"],
+                "pt": scale["body"]}
+
+    return {
+        "id": "minimal",
+        "name": "Minimal",
+        "sections": [],
+        "slides": [
+            {"role": "title", "layout": "Title Slide",
+             "slots": {"title": {"maxChars": 60},
+                       "subtitle": {"region": MINIMAL_REGIONS["subtitle"],
+                                    "ink": palette["muted"], "pt": scale["subtitle"]}}},
+            {"role": "agenda", "layout": "Agenda",
+             "slots": {"title": {"maxChars": 60},
+                       "body": {"region": [0.9, 1.8, 11.5, 4.5],
+                                "minPt": scale["agenda_item"]}}},
+            {"role": "section", "layout": "Divider",
+             "slots": {"title": {"maxChars": 40},
+                       "num": {"region": MINIMAL_REGIONS["section_num"],
+                               "ink": palette["accent"], "pt": scale["section_numeral"],
+                               "font": display_face}}},
+            {"role": "bullets", "layout": "Bullets",
+             "slots": {"title": {"maxChars": 60},
+                       "body": {"region": [0.9, 1.8, 11.5, 4.5],
+                                "minPt": scale["body"]}}},
+            {"role": "columns", "layout": "Columns",
+             "slots": {"title": {"maxChars": 60},
+                       "columns": {"region": MINIMAL_REGIONS["columns"],
+                                   "headingInk": palette["text"],
+                                   "pointInk": palette["text"],
+                                   "headingPt": scale["columns_heading"],
+                                   "pointPt": scale["columns_point"]}}},
+            {"role": "comparison", "layout": "Comparison",
+             "slots": {"title": {"maxChars": 60}, "table": table_slots(),
+                       "takeaway": takeaway_slots()}},
+            {"role": "table", "layout": "Table",
+             "slots": {"title": {"maxChars": 60}, "table": table_slots(),
+                       "takeaway": takeaway_slots()}},
+            {"role": "metrics", "layout": "Metrics",
+             "slots": {"title": {"maxChars": 60},
+                       "metrics": {"region": MINIMAL_REGIONS["metrics"],
+                                   "valueInk": palette["accent"],
+                                   "labelInk": palette["text"],
+                                   "changeInk": palette["muted"],
+                                   "valuePt": scale["metric_value"],
+                                   "labelPt": scale["metric_label"],
+                                   "changePt": scale["metric_change"],
+                                   "font": text_face}}},
+            {"role": "bignum", "layout": "Bignum",
+             "slots": {"title": {"maxChars": 60},
+                       "bignum": {"region": MINIMAL_REGIONS["bignum"],
+                                  "valueInk": palette["accent"],
+                                  "labelInk": palette["muted"],
+                                  "sentenceInk": palette["text"],
+                                  "valuePt": scale["bignum_value"],
+                                  "labelPt": scale["bignum_label"],
+                                  "sentencePt": scale["bignum_sentence"],
+                                  "font": display_face},
+                       "body": {"region": MINIMAL_REGIONS["bignum_sentence"],
+                                "minPt": scale["bignum_sentence"]}}},
+            {"role": "bars", "layout": "Bars",
+             "slots": {"title": {"maxChars": 60},
+                       "bars": {"region": MINIMAL_REGIONS["bars"],
+                                "barFill": palette["accent"],
+                                "axisFill": palette["muted"],
+                                "valueInk": palette["text"],
+                                "labelInk": palette["muted"],
+                                "valuePt": scale["bar_value"],
+                                "labelPt": scale["bar_label"],
+                                "font": text_face}}},
+            {"role": "timeline", "layout": "Timeline",
+             "slots": {"title": {"maxChars": 60},
+                       "timeline": {"region": MINIMAL_REGIONS["timeline"],
+                                    "lineFill": palette["muted"],
+                                    "tickFill": palette["accent"],
+                                    "dateInk": palette["text"],
+                                    "textInk": palette["muted"],
+                                    "datePt": scale["timeline_date"],
+                                    "textPt": scale["timeline_text"],
+                                    "font": text_face}}},
+            {"role": "matrix", "layout": "Matrix",
+             "slots": {"title": {"maxChars": 60},
+                       "matrix": {"region": MINIMAL_REGIONS["matrix"],
+                                  "axisFill": palette["muted"],
+                                  "axisInk": palette["muted"],
+                                  "itemInk": palette["text"],
+                                  "dotFill": palette["accent"],
+                                  "axisPt": scale["matrix_axis"],
+                                  "itemPt": scale["matrix_label"]}}},
+            {"role": "quote", "layout": "Quote",
+             "slots": {"title": {"maxChars": 60},
+                       "quote": {"region": MINIMAL_REGIONS["quote"],
+                                 "ink": palette["text"], "pt": scale["quote_text"],
+                                 "font": display_face,
+                                 "attrRegion": MINIMAL_REGIONS["quote_attribution"],
+                                 "attrInk": palette["accent"],
+                                 "attrPt": scale["quote_attribution"]},
+                       "body": {"region": MINIMAL_REGIONS["quote"],
+                                "minPt": scale["quote_text"]}}},
+            {"role": "closing", "layout": "Closing", "fixed": True,
+             "slots": {"asks": {"region": MINIMAL_REGIONS["closing_asks"],
+                                "ink": palette["text"], "pt": scale["closing_ask"]}}},
+        ],
+    }
 
 
 # A layout table: one row per layout the shell carries, the boxes of each
@@ -453,12 +707,52 @@ EXECUTIVE_LAYOUT_TABLE = (
     {"layout": LAYOUT_TITLE,
      "title": {"x": 0.7, "y": 2.4, "w": 11.9, "h": 1.1, "pt": 40, "ph": "ctrTitle"},
      "sample": True},
+    {"layout": "Agenda",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 28, "ph": "title"},
+     "body": {"x": 0.9, "y": 1.7, "w": 11.5, "h": 4.6, "pt": 16}},
+    {"layout": LAYOUT_DIVIDER,
+     "title": {"x": 0.7, "y": 2.8, "w": 11.9, "h": 1.1, "pt": 28, "ph": "title"}},
+    {"layout": "Bullets",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 28, "ph": "title"},
+     "body": {"x": 0.9, "y": 1.7, "w": 11.5, "h": 4.6, "pt": 16}},
+    {"layout": "Columns",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 28, "ph": "title"}},
+    {"layout": "Comparison",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 28, "ph": "title"}},
     {"layout": "Table",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 28, "ph": "title"}},
+    {"layout": "Metrics",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 28, "ph": "title"}},
+    {"layout": "Bignum",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 28, "ph": "title"}},
+    {"layout": "Bars",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 28, "ph": "title"}},
+    {"layout": "Timeline",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 28, "ph": "title"}},
+    {"layout": "Matrix",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 28, "ph": "title"}},
+    {"layout": "Pillars",
      "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 28, "ph": "title"}},
     {"layout": LAYOUT_CLOSING,
      "title": {"x": 0.7, "y": 2.8, "w": 11.9, "h": 1.1, "pt": 32, "ph": "ctrTitle",
                "text": CLOSING_TEXT}},
 )
+
+# The content regions each role draws into, in inches, all inside the
+# half-inch margin (checked by tests). A role's recipe rule may name its
+# own region; these are the template's.
+EXECUTIVE_REGIONS = {
+    "columns": [0.9, 1.9, 11.5, 4.4],
+    "metrics": [0.9, 2.3, 11.5, 3.2],
+    "bignum": [0.9, 1.8, 11.5, 3.9],
+    "bars": [0.9, 1.8, 11.5, 4.5],
+    "timeline": [0.9, 2.4, 11.5, 3.2],
+    "matrix": [1.6, 1.8, 10.2, 4.2],
+    "pillars": [0.9, 1.9, 11.5, 4.4],
+    "subtitle": [0.7, 3.6, 11.9, 0.8],
+    "closing_asks": [2.9, 4.2, 7.5, 1.6],
+    "takeaway": [0.9, 6.45, 11.5, 0.45],
+}
 
 # The Executive review palette. Five colour roles: background, text, accent,
 # muted, and two tints of the accent. Dark and light are two sets of values
@@ -485,14 +779,34 @@ EXECUTIVE_PALETTE = {
 
 # The Executive review type scale, inside the spec's limits: titles 28 pt
 # and up, prose 16 pt and up, table cells, captions and footers 12 pt and
-# up, nothing below 12 pt.
+# up, nothing below 12 pt. Figures stand large: the strip values and the
+# bignum draw big, in the figures face.
 EXECUTIVE_TYPE_SCALE = {
-    "display": 40,       # the title layout's title
-    "heading": 28,       # a table slide's title
-    "body": 16,          # prose the writer draws
-    "table_header": 14,  # a table's header row
-    "table_cell": 14,    # a table's data cells
-    "footer": 12,        # the master footer
+    "display": 40,        # the title layout's title
+    "heading": 28,        # a content slide's title
+    "body": 16,           # prose the writer draws
+    "subtitle": 16,       # the title slide's subtitle
+    "agenda_item": 16,    # an agenda line
+    "closing_ask": 16,    # a closing ask
+    "columns_heading": 16,
+    "columns_point": 16,
+    "pillar_heading": 16,
+    "pillar_line": 16,
+    "table_header": 14,   # a table's header row
+    "table_cell": 14,     # a table's data cells
+    "footer": 12,         # the master footer
+    "metric_value": 28,   # a key figure's value, large
+    "metric_label": 16,
+    "metric_change": 14,  # the change line, a caption
+    "bignum_value": 72,   # the one figure, largest type on the slide
+    "bignum_label": 16,
+    "bignum_sentence": 16,
+    "bar_value": 12,      # the number over a bar
+    "bar_label": 12,      # the category under the baseline
+    "timeline_date": 14,
+    "timeline_text": 14,
+    "matrix_axis": 16,
+    "matrix_label": 14,
 }
 EXECUTIVE_FONTS = {"heading": "Segoe UI", "body": "Segoe UI", "figures": "Consolas"}
 
@@ -546,6 +860,167 @@ EXECUTIVE_TEMPLATE = {
     # the 7.0 inch line (the starter's committed footer predates that rule).
     "footer_box": (0.7, 6.6, 6, 0.3),
 }
+
+
+MINIMAL_FONTS = {"display": "Segoe UI Light", "text": "Segoe UI"}
+
+MINIMAL_LAYOUT_TABLE = (
+    {"layout": LAYOUT_TITLE,
+     "title": {"x": 0.7, "y": 2.4, "w": 11.9, "h": 1.4, "pt": 44, "ph": "ctrTitle",
+               "font": MINIMAL_FONTS["display"]},
+     "sample": True},
+    {"layout": "Agenda",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 32, "ph": "title"},
+     "body": {"x": 0.9, "y": 1.8, "w": 11.5, "h": 4.5, "pt": 18}},
+    {"layout": LAYOUT_DIVIDER,
+     "title": {"x": 0.7, "y": 3.9, "w": 11.9, "h": 1.3, "pt": 32, "ph": "title"}},
+    {"layout": "Bullets",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 32, "ph": "title"},
+     "body": {"x": 0.9, "y": 1.8, "w": 11.5, "h": 4.5, "pt": 18}},
+    {"layout": "Columns",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 32, "ph": "title"}},
+    {"layout": "Comparison",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 32, "ph": "title"}},
+    {"layout": "Table",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 32, "ph": "title"}},
+    {"layout": "Metrics",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 32, "ph": "title"}},
+    {"layout": "Bignum",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 32, "ph": "title"}},
+    {"layout": "Bars",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 32, "ph": "title"}},
+    {"layout": "Timeline",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 32, "ph": "title"}},
+    {"layout": "Matrix",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 32, "ph": "title"}},
+    {"layout": "Quote",
+     "title": {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 32, "ph": "title"}},
+    {"layout": LAYOUT_CLOSING,
+     "title": {"x": 0.7, "y": 2.6, "w": 11.9, "h": 1.2, "pt": 40, "ph": "ctrTitle",
+               "text": CLOSING_TEXT}},
+)
+
+# The content regions each role draws into, in inches, all inside the
+# half-inch margin (checked by tests). The divider's number box and the
+# quote's boxes belong to this template's own two roles' character: an
+# oversized numeral over a small section title, and one large quotation.
+MINIMAL_REGIONS = {
+    "columns": [0.9, 1.9, 11.5, 4.4],
+    "metrics": [0.9, 2.4, 11.5, 3.0],
+    "bignum": [0.9, 1.7, 11.5, 4.6],
+    "bignum_sentence": [2.15, 4.05, 9.0, 1.1],
+    "bars": [0.9, 1.9, 11.5, 4.4],
+    "timeline": [0.9, 2.5, 11.5, 3.1],
+    "matrix": [1.6, 1.9, 10.2, 4.1],
+    "subtitle": [0.7, 4.0, 11.9, 0.8],
+    "closing_asks": [2.9, 4.3, 7.5, 1.6],
+    "takeaway": [0.9, 6.45, 11.5, 0.45],
+    "table": [0.9, 1.7, 11.5, 4.6],
+    "quote": [1.7, 2.0, 9.9, 2.9],
+    "quote_attribution": [1.7, 5.2, 9.9, 0.5],
+    "section_num": [0.7, 1.2, 11.9, 2.4],
+}
+
+# The Minimal palette. Five colour roles: background, text, accent, muted,
+# and two tints of the accent. Warm graphite ground, one terracotta
+# accent, used on one element per slide. Dark and light are two sets of
+# values for the same roles. Every ink meets a 4.5:1 contrast against its
+# background in both variants (checked by tests, not remembered).
+MINIMAL_PALETTE = {
+    "dark": {
+        "background": "141210",
+        "text": "F5F2ED",
+        "accent": "D89A78",
+        "muted": "A39C92",
+        "accent_tint": "EFC3A8",
+        "accent_deep": "9C6248",
+    },
+    "light": {
+        "background": "FAF8F5",
+        "text": "201C18",
+        "accent": "A34A28",
+        "muted": "6B655D",
+        "accent_tint": "EAD3C4",
+        "accent_deep": "7C3418",
+    },
+}
+
+# The Minimal type scale, inside the spec's limits: titles 28 pt and up,
+# prose 16 pt and up, table cells, captions and footers 12 pt and up,
+# nothing below 12 pt. This template's own floors sit higher: a statement
+# cover at 44 pt, an oversized divider number at 96 pt, and the one figure
+# that fills a slide at 72 pt. Display sizes draw in the display face.
+MINIMAL_TYPE_SCALE = {
+    "display": 44,         # the cover's statement title
+    "section_numeral": 96, # the divider's oversized number
+    "heading": 32,         # a content slide's title
+    "body": 18,            # prose the writer draws
+    "subtitle": 18,
+    "agenda_item": 18,
+    "closing_ask": 18,
+    "columns_heading": 18,
+    "columns_point": 18,
+    "quote_text": 32,      # the quote, in the display face
+    "quote_attribution": 16,
+    "table_header": 14,    # a table's header row
+    "table_cell": 14,      # a table's data cells
+    "footer": 12,          # the master footer
+    "metric_value": 36,    # a key figure's value, large
+    "metric_label": 16,
+    "metric_change": 14,   # the change line, a caption
+    "bignum_value": 72,    # the one figure, largest type on its slide
+    "bignum_label": 18,
+    "bignum_sentence": 18,
+    "bar_value": 12,       # the number over a bar
+    "bar_label": 12,       # the category under the baseline
+    "timeline_date": 14,
+    "timeline_text": 14,
+    "matrix_axis": 16,
+    "matrix_label": 14,
+}
+
+# The Minimal theme slots, mapped from the palette roles the way the
+# Executive review maps them: text, background, muted, and the accent
+# with its two tints.
+_MINIMAL_SLOTS = {
+    variant: {
+        "dk1": colours["text"],
+        "lt1": colours["background"],
+        "dk2": colours["muted"],
+        "lt2": colours["accent_tint"],
+        "accent1": colours["accent"],
+        "accent2": colours["accent_tint"],
+        "accent3": colours["accent_deep"],
+        "accent4": colours["accent"],
+        "accent5": colours["accent_deep"],
+        "accent6": colours["accent_tint"],
+        "hlink": colours["accent"],
+        "folHlink": colours["accent_deep"],
+    }
+    for variant, colours in MINIMAL_PALETTE.items()
+}
+
+MINIMAL_TEMPLATE = {
+    "name": "Minimal",
+    "palette": MINIMAL_PALETTE,
+    "colours": _MINIMAL_SLOTS,
+    "fonts": (MINIMAL_FONTS["text"], MINIMAL_FONTS["text"]),
+    "mark": None,
+    # Inside the half-inch margin nothing may cross: the footer sits above
+    # the 7.0 inch line, as the Executive review's does.
+    "footer_box": (0.7, 6.6, 6, 0.3),
+}
+
+
+def build_minimal_shell(*, variant: str = "dark") -> bytes:
+    """The Minimal shell: fourteen layouts, one per slide role.
+
+    Large type and white space, for a talk: a statement cover in the
+    display face, a divider whose number the writer draws at 96 pt, and
+    no mark, no rule and no accent element on any layout.
+    """
+    return build_shell_from_table(MINIMAL_LAYOUT_TABLE, MINIMAL_TEMPLATE,
+                                  variant=variant)
 
 
 def build_working_shell(*, variant: str = "dark") -> bytes:
@@ -699,6 +1174,69 @@ WORKING_TEMPLATE = {
     # layout, styled as a label, never a second title.
     "kicker_text": "WORKING SESSION",
 }
+
+
+def working_recipe(variant: str = "dark") -> dict:
+    """The Working session's role rules, in the shared writer's slot shape."""
+    if variant not in WORKING_PALETTE:
+        raise ValueError(f"unknown variant {variant}")
+    palette = WORKING_PALETTE[variant]
+    scale = WORKING_TYPE_SCALE
+    region = [0.7, 2.15, 11.93, 4.3]
+    grid = {"region": region, "headerFill": palette["accent"],
+            "headerInk": palette["background"], "cellInk": palette["text"],
+            "headerPt": scale["table_header"], "cellPt": scale["table_cell"]}
+    return {
+        "id": "working-tracer",
+        "name": "Working session",
+        "sections": [],
+        "slides": [
+            {"role": "title", "layout": "Title Slide",
+             "slots": {"title": {"maxChars": 60},
+                       "subtitle": {"region": [0.7, 3.95, 9.5, 0.6],
+                                    "ink": palette["muted"], "pt": 18}}},
+            {"role": "agenda", "layout": "Agenda",
+             "slots": {"body": {"region": region, "minPt": scale["body"]}}},
+            {"role": "section", "layout": "Section"},
+            {"role": "bullets", "layout": "Bullets",
+             "slots": {"body": {"region": region, "minPt": scale["body"]}}},
+            {"role": "columns", "layout": "Columns",
+             "slots": {"columns": {"region": region, "headingInk": palette["text"],
+                                   "pointInk": palette["text"], "headingPt": 16,
+                                   "pointPt": 16, "rules": True,
+                                   "ruleFill": palette["muted"]}}},
+            {"role": "comparison", "layout": "Comparison",
+             "slots": {"table": dict(grid)}},
+            {"role": "table", "layout": "Table", "slots": {"table": dict(grid)}},
+            {"role": "metrics", "layout": "Metrics",
+             "slots": {"metrics": {"region": region, "valueInk": palette["text"],
+                                   "labelInk": palette["text"], "changeInk": palette["muted"],
+                                   "valuePt": 28, "labelPt": 16, "changePt": 12}}},
+            {"role": "bars", "layout": "Bars",
+             "slots": {"bars": {"region": region, "barFill": palette["accent"],
+                                "axisFill": palette["muted"], "valueInk": palette["muted"],
+                                "labelInk": palette["text"], "valuePt": 12, "labelPt": 12}}},
+            {"role": "timeline", "layout": "Timeline",
+             "slots": {"timeline": {"region": [0.7, 2.15, 11.93, 2.7],
+                                    "lineFill": palette["muted"], "tickFill": palette["accent"],
+                                    "dateInk": palette["muted"], "textInk": palette["text"],
+                                    "datePt": 12, "textPt": 16}}},
+            {"role": "matrix", "layout": "Matrix",
+             "slots": {"matrix": {"region": [1.35, 2.35, 9.9, 3.85],
+                                  "axisFill": palette["muted"], "axisInk": palette["muted"],
+                                  "itemInk": palette["text"], "dotFill": palette["accent"],
+                                  "axisPt": 12, "itemPt": 14, "axes_on_layout": True}}},
+            {"role": "steps", "layout": "Steps",
+             "slots": {"steps": {"region": region, "lineFill": palette["muted"],
+                                 "markerFill": palette["accent"], "numberInk": palette["muted"],
+                                 "textInk": palette["text"], "numberPt": 12, "textPt": 16}}},
+            {"role": "pillars", "layout": "Pillars",
+             "slots": {"pillars": {"region": region, "headingInk": palette["text"],
+                                   "lineInk": palette["text"], "headingPt": 16, "linePt": 16,
+                                   "rules": True, "ruleFill": palette["muted"]}}},
+            {"role": "closing", "layout": "Closing", "fixed": True},
+        ],
+    }
 
 
 def _theme(name: str, fonts: tuple, slots: dict) -> bytes:

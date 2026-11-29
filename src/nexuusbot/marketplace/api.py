@@ -440,6 +440,10 @@ class _API:
             "shared": shared,
             "enabled": record.get("state") == "enabled",
             "dataDirSize": self._dir_size(record.get("data_dir")),
+            # The made-by line rides only for a plugin the desk authored
+            # (spec 034): a manager-made record has no maker key and
+            # carries no line.
+            **({"madeBy": "desk"} if record.get("maker") == "desk" else {}),
         }
 
     @staticmethod

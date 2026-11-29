@@ -357,11 +357,14 @@ describe('the counter-evidence press', () => {
     });
   });
 
-  it("announces the check's own phase, pending verb and done outcome", () => {
+  it("announces the check's own phase and pending verb; the face outcome rides the primitives (030-1)", () => {
     const source = readFileSync(resolve(here, '..', 'dashboard', 'PluginCardView.tsx'), 'utf8');
     expect(source).toContain("'Checking the counter-evidence'");
     expect(source).toContain("'Checking the counter-evidence...'");
-    expect(source).toContain("'Counter-evidence checked'");
+    // 030-1: the hand-written done label is gone; the phase hook, with
+    // thinking and the refusal, carries the face story.
+    expect(source).toContain("mood: 'thinking'");
+    expect(source).not.toContain("'Counter-evidence checked'");
     // The desk's vocabulary: never widget, never Hermes (whole words, so
     // an identifier such as WidgetCard does not read as copy).
     expect(source).not.toMatch(/\bwidget\b|\bHermes\b/i);

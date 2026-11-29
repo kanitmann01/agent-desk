@@ -1,0 +1,41 @@
+=== INVERTED: gate-inverted ===
+[31m   [31m×[31m the tenth-of-a-second gate[2m > [22mregisters from the shared button pending state with the pending verb[39m[32m 10[2mms[22m[39m
+[31m     → expected [ 'working:Saving...' ] to deeply equal [][39m
+   [32m✓[39m the tenth-of-a-second gate[2m > [22mregisters from PendingShape past its own gate and from PendingBody while mounted[32m 6[2mms[22m[39m
+   [32m✓[39m the tenth-of-a-second gate[2m > [22mregisters the memory islands line from one second and the button from a tenth[32m 9[2mms[22m[39m
+   [32m✓[39m mood, failed and quiet[2m > [22mhonours thinking and reading moods[32m 2[2mms[22m[39m
+   [32m✓[39m mood, failed and quiet[2m > [22mholds blocked with the failure text until the component clears it[32m 11[2mms[22m[39m
+   [32m✓[39m mood, failed and quiet[2m > [22mgives done for the 1.6 s hold at a real end, and nothing for a quiet wait[32m 9[2mms[22m[39m
+   [32m✓[39m mood, failed and quiet[2m > [22mgives nothing at the end of a quiet wait[32m 6[2mms[22m[39m
+   [32m✓[39m mood, failed and quiet[2m > [22mwithdraws the activity when the component unmounts[32m 2[2mms[22m[39m
+   [32m✓[39m one wait, one activity[2m > [22mmerges the claims of every primitive carrying the same wait and fires done once[32m 8[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/test/face-wait.test.tsx[2m > [22mthe tenth-of-a-second gate[2m > [22mregisters from the shared button pending state with the pending verb
+[31m[1mAssertionError[22m: expected [ 'working:Saving...' ] to deeply equal [][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- [][39m
+[31m+ [[39m
+[31m+   "working:Saving...",[39m
+[31m+ ][39m
+
+[36m [2m❯[22m src/test/face-wait.test.tsx:[2m127:21[22m[39m
+    [90m125| [39m      [35mawait[39m vi[33m.[39m[34madvanceTimersByTimeAsync[39m([34m99[39m)[33m;[39m
+    [90m126| [39m    })[33m;[39m
+    [90m127| [39m    [34mexpect[39m([34mwaits[39m())[33m.[39m[34mtoEqual[39m([])[33m;[39m
+    [90m   | [39m                    [31m^[39m
+    [90m128| [39m    [35mawait[39m [34mact[39m([35masync[39m () [33m=>[39m {
+    [90m129| [39m      [35mawait[39m vi[33m.[39m[34madvanceTimersByTimeAsync[39m([34m2[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m10 passed[39m[22m[90m (11)[39m
+[2m   Start at [22m 13:41:22
+[2m   Duration [22m 1.16s[2m (transform 105ms, setup 110ms, collect 216ms, tests 120ms, environment 456ms, prepare 83ms)[22m
+

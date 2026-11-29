@@ -80,6 +80,18 @@ def test_questions_state_renders_every_question_as_radio_forms():
     assert page.count("Ask</button>") == 2
 
 
+def test_an_autofilled_session_names_the_fill_and_shows_the_choices():
+    """The walk page for a description-filled session (with or without an
+    AI connection): the fill note renders, and the filled choices are the
+    pre-selected radios, changeable in place."""
+    session = dict(QUESTIONS_SESSION, autofilled=True,
+                   reasons={"detail": "matched the words in your description"})
+    page = render_wizard_page(session, VERSION)
+    assert "Filled in from your description" in page
+    assert 'value="The sales workbook" checked' in page
+    assert 'value="By region" checked' in page
+
+
 def test_a_question_without_options_names_its_free_text_input():
     """The no-options fallback input carries the question as its name.
 
@@ -291,6 +303,88 @@ def test_dynamic_values_are_escaped():
     assert "&lt;script&gt;" in page
     assert "Read &quot;Q4&quot; &amp; totals &lt;here&gt;?" in page
     assert "<b>" not in page
+
+
+# ---- custom answers (the typed "Something else", spec 034-3) ---------------
+
+WALK_SESSION = {
+    "id": "wiz-8",
+    "state": "questions",
+    "description": "Sales totals from my csv exports every morning.",
+    "questions": [
+        {"id": "source", "question": "What should this tile watch?",
+         "options": ["A CSV file", "My mail"], "default": "A CSV file"},
+        {"id": "detail", "question": "Which file should it read?",
+         "options": ["reports/*.csv", "data/*.csv", "exports/*.csv"],
+         "default": "reports/*.csv"},
+        {"id": "show", "question": "What should the tile show?",
+         "options": ["The latest figure", "The rows behind it"],
+         "default": "The latest figure"},
+        {"id": "look", "question": "How should it look?",
+         "options": ["A table", "A list"], "default": "A table"},
+        {"id": "update", "question": "When should it update?",
+         "options": ["When I open the desk", "Each morning at 8"],
+         "default": "When I open the desk"},
+    ],
+}
+
+
+def test_the_file_web_and_update_questions_offer_a_something_else_input():
+    """The questions whose composer can honor a typed answer carry the
+    "Something else" field beside their choices; source, show and look
+    never do, because their answers stay members of the closed tables."""
+    page = render_wizard_page(WALK_SESSION, VERSION)
+    assert page.count('name="answer_custom"') == 2
+    assert "Something else" in page
+    # The typed field never replaces the offered choices: they stay radios.
+    assert page.count('type="radio"') == 11
+
+
+def test_the_web_address_question_types_into_the_custom_field():
+    """A web source's detail has no options at all: its whole answer is the
+    typed custom field, named by the question for screen readers."""
+    session = {
+        "id": "wiz-6",
+        "state": "questions",
+        "description": "A tile that reads a web page.",
+        "questions": [
+            {"id": "source", "question": "What should this tile watch?",
+             "options": ["A web page", "My mail"], "default": "A web page"},
+            {"id": "detail", "question": "Which web address should it read?",
+             "options": [], "default": ""},
+        ],
+    }
+    page = render_wizard_page(session, VERSION)
+    assert page.count('name="answer_custom"') == 1
+    assert 'aria-label="Which web address should it read?"' in page
+    # Only the source question above it offers choices; the address form
+    # has no radios of its own.
+    assert page.count('type="radio"') == 2
+
+
+def test_a_refused_custom_answer_keeps_the_typed_text_and_names_the_reason():
+    """The honest refusal: the reason renders on the question's own form,
+    and the typed text stays in the field so it can be corrected."""
+    session = dict(WALK_SESSION)
+    session["questions"] = [dict(q) for q in WALK_SESSION["questions"]]
+    session["questions"][1]["custom_refusal"] = (
+        "A file pattern must sit inside the workspace: relative, no .. and "
+        "no spaces, like reports/*.csv.")
+    session["questions"][1]["custom_typed"] = "C:/data/secret.csv"
+    page = render_wizard_page(session, VERSION)
+    assert "must sit inside the workspace" in page
+    assert 'value="C:/data/secret.csv"' in page
+    assert 'name="answer_custom"' in page
+
+
+def test_refusal_copy_is_escaped():
+    session = dict(WALK_SESSION)
+    session["questions"] = [dict(q) for q in WALK_SESSION["questions"]]
+    session["questions"][4]["custom_refusal"] = '<script>bad()</script>'
+    session["questions"][4]["custom_typed"] = '"><script>'
+    page = render_wizard_page(session, VERSION)
+    assert "<script>" not in page
+    assert "&lt;script&gt;" in page
 
     preview = {
         "id": "wiz-y",

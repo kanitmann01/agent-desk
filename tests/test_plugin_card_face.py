@@ -207,3 +207,26 @@ def test_a_wizard_built_tile_applies_the_chosen_face(tmp_path):
     assert manifest["_chosen_face"] is True
     assert manifest["_ui_elements"] == [
         {"type": "metric", "binding": "value", "label": "Deals"}]
+
+
+def test_a_desk_made_tile_applies_the_chosen_face(tmp_path):
+    """A desk-made plugin (spec 034) is composed from the ask's own words,
+    so it draws that face exactly as the same ask approved through the
+    wizard walk would: the marker rides on its manifest too."""
+    from nexuusbot.plugins.runtime import PluginRuntime
+
+    runtime = PluginRuntime(
+        plugins_dir=tmp_path / "plugins",
+        data_dir=tmp_path / "data",
+        workspace_dir=tmp_path / "workspace",
+        now=NOW,
+    )
+    plugin = runtime.install(str(_workbook_zip(
+        tmp_path, [{"type": "metric", "binding": "value", "label": "Deals"}])),
+        source="desk")
+    entry = runtime.record(plugin["id"])
+    manifest = runtime._active_manifest(entry)
+
+    assert manifest["_chosen_face"] is True
+    assert manifest["_ui_elements"] == [
+        {"type": "metric", "binding": "value", "label": "Deals"}]

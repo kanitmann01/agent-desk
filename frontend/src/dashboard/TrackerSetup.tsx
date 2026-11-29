@@ -253,6 +253,7 @@ export default function TrackerSetup({
           disabled={ctx.busy || !instanceName.trim()}
           pending={ctx.busyShown && ctx.action === 'confirm'}
           pendingLabel="Saving..."
+          failed={ctx.failed}
         >
           Confirm
         </Button>

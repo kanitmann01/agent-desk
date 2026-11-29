@@ -97,9 +97,11 @@ export function InstalledPage() {
   // control is inert while this is set, so a second press cannot replace
   // the first row's pending state.
   const [busy, setBusy] = useState<{ id: string; action: string } | null>(null);
-  const busyShown = useBusy(busy !== null);
+  // The pressed control itself carries the face, so the dim gate stays quiet
+  // and each wait holds one activity (spec 030).
+  const busyShown = useBusy(busy !== null, 100, { quiet: true });
   const [retrying, setRetrying] = useState(false);
-  const retryBusy = useBusy(retrying);
+  const retryBusy = useBusy(retrying, 100, { quiet: true });
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [consentRecord, setConsentRecord] = useState<InstalledSummary | null>(null);
@@ -421,6 +423,7 @@ export function InstalledPage() {
           <p>{load.message}</p>
           <Button tone="secondary" disabled={retrying}
                   pending={retryBusy} pendingLabel="Trying again…"
+                  failed={load.kind === 'error' ? load.message : false}
                   onClick={() => { setRetrying(true); setAttempt((n) => n + 1); }}>
             Try again
           </Button>
@@ -460,6 +463,7 @@ export function InstalledPage() {
                       <span className="mkt-mono" title={record.pinned.sha256}>sha256:{shortDigest(record.pinned.sha256)}</span>
                       <span className="mkt-sep" aria-hidden="true">·</span>
                       <StatusChip status={record.status.status} />
+                      {record.madeBy === 'desk' && <><span className="mkt-sep" aria-hidden="true">·</span><span className="mkt-chip" title="The desk made this plugin by itself (spec 034)">Made by your desk</span></>}
                       {record.shared && <><span className="mkt-sep" aria-hidden="true">·</span><span className="mkt-chip">Shared</span></>}
                     </p>
                   </div>
@@ -509,6 +513,7 @@ export function InstalledPage() {
                       </Button>
                       <Button tone="secondary" disabled={anyBusy}
                               pending={pendingFor('decline')} pendingLabel="Declining…"
+                              failed={sheetError || error}
                               onClick={() => void declineConsent(record)}>
                         Decline
                       </Button>
@@ -524,6 +529,7 @@ export function InstalledPage() {
                     </p>
                     <Button tone="primary" disabled={anyBusy}
                             pending={pendingFor('update')} pendingLabel="Reviewing the update…"
+                            failed={error}
                             onClick={() => void reviewUpdate(record)}>
                       Review and update
                     </Button>
@@ -536,12 +542,14 @@ export function InstalledPage() {
                   <div className="mkt-actions mkt-installed-actions">
                     <Button tone="secondary" disabled={anyBusy} onClick={() => void toggle(record)}
                             pending={pendingFor(record.enabled ? 'disable' : 'enable')}
-                            pendingLabel={record.enabled ? 'Disabling…' : 'Enabling…'}>
+                            pendingLabel={record.enabled ? 'Disabling…' : 'Enabling…'}
+                            failed={error}>
                       {record.enabled ? 'Disable' : 'Enable'}
                     </Button>
                     <Button tone="secondary" disabled={anyBusy}
                             pending={pendingFor(record.shared ? 'unshare' : 'share')}
                             pendingLabel={record.shared ? 'Stopping sharing…' : 'Sharing…'}
+                            failed={error}
                             onClick={() => void toggleShare(record)}>
                       {record.shared ? 'Stop sharing' : 'Share with peers'}
                     </Button>
@@ -615,6 +623,7 @@ export function InstalledPage() {
               <Button tone="primary" disabled={busy !== null}
                       pending={busyShown}
                       pendingLabel={confirm.kind === 'rollback' ? 'Rolling back…' : 'Uninstalling…'}
+                      failed={confirmError}
                       onClick={() => void doConfirm()}>
                 {confirm.kind === 'rollback' ? 'Roll back' : 'Uninstall'}
               </Button>

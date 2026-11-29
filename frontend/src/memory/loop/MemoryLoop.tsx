@@ -247,7 +247,8 @@ type ActOutcome = (url: string, body: unknown, failure: string) => Promise<Outco
 
 /** One place for the quiet refresh line and its failure, never a wipe. */
 function RefreshLine({ active, error, onRetry }: { active: boolean; error: string | null; onRetry: () => void }) {
-  const busy = useBusy(active);
+  // A refresh's end is not news, so it never reaches the face (spec 030).
+  const busy = useBusy(active, 100, { quiet: true });
   if (error) {
     return (
       <p className="ml-refresh-line" role="alert">
@@ -593,7 +594,8 @@ function CandidateItem({ candidate, pending, blocked, error, onDecide }: {
 function Switch({ id, label, hint, on, disabled, pending = false, onToggle }: {
   id: string; label: string; hint?: string; on: boolean; disabled?: boolean; pending?: boolean; onToggle: () => void;
 }) {
-  const busy = useBusy(pending);
+  // The wait line under the row carries the face; the gate stays quiet (spec 030).
+  const busy = useBusy(pending, 100, { quiet: true });
   return (
     <div className={`ml-switch-row${disabled ? ' is-disabled' : ''}`}>
       <span className="ml-switch-label" id={`${id}-label`}>
@@ -625,8 +627,9 @@ function CaptureSettings({ data, actOutcome, onChanged }: { data: LoopState; act
   const [pendingAuto, setPendingAuto] = useState<'ask' | 'auto' | null>(null);
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
   const [result, setResult] = useState<string | null>(null);
-  const askBusy = useBusy(pendingKey === 'memory_auto_approve' && pendingAuto === 'ask');
-  const autoBusy = useBusy(pendingKey === 'memory_auto_approve' && pendingAuto === 'auto');
+  // The wait line under the segments carries the face; the gates stay quiet (spec 030).
+  const askBusy = useBusy(pendingKey === 'memory_auto_approve' && pendingAuto === 'ask', 100, { quiet: true });
+  const autoBusy = useBusy(pendingKey === 'memory_auto_approve' && pendingAuto === 'auto', 100, { quiet: true });
   /** Flip one setting, then re-read so the switches show the stored value. */
   const toggle = async (key: string) => {
     if (pendingKey) return;

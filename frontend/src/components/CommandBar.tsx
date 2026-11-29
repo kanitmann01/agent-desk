@@ -77,8 +77,9 @@ export default function CommandBar({ busy, disabled = false, needsAi = false, on
 
   // The 100 ms gate: a fast model call never flashes a busy label. The
   // send control is disabled from the first millisecond, so a second
-  // press cannot start a second ask.
-  const pending = useBusy(busy);
+  // press cannot start a second ask. The ask's face story is the answer
+  // area's phase, so this gate stays quiet (spec 030).
+  const pending = useBusy(busy, 100, { quiet: true });
   const sendLabel = pending ? 'Asking your AI...' : 'Research';
   const empty = question.trim() === '';
 

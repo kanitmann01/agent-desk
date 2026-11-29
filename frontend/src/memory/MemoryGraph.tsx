@@ -134,7 +134,8 @@ export default function MemoryGraph({
 
 /** One quiet refresh line, never a wipe of the picture that is already there. */
 function GraphRefreshLine({ active, error, onRetry }: { active: boolean; error: string | null; onRetry: () => void }) {
-  const busy = useBusy(active);
+  // A refresh's end is not news, so it never reaches the face (spec 030).
+  const busy = useBusy(active, 100, { quiet: true });
   if (error) {
     return (
       <p className="mg-refresh-line" role="alert">

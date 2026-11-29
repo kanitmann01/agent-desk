@@ -152,6 +152,9 @@ VOCABULARY: list[tuple[str, str, str]] = [
     # the skill and counts, never the prompt or the feedback's words. Only
     # agent-made skills are ever created, refined or curated by the desk.
     ("skill.created", "decision", "The desk noticed the same ask coming back and made it a skill by itself, active immediately, with an Undo on Activity. The row names the skill, never the ask's words."),
+    # The desk's own plugin (spec 034, ticket 034-5): the consolidation
+    # pass compiled a repeated tile ask and installed it desk-made.
+    ("plugin.created", "decision", "The desk noticed the same tile ask coming back and built and installed a plugin for it by itself, in pilot mode, with an Undo on Activity. The row names the plugin, never the ask's words."),
     ("skill.refined", "decision", "The desk rewrote one of its own skills from the queued feedback through the endpoint, as a new version with an Undo that restores the earlier prompt. The row names the skill, never the prompt or the feedback."),
     ("llm.skill-refine", "endpoint", "One desk-made skill's prompt and the queued feedback about it were sent to the company LLM endpoint so the skill can be rewritten. The row names the model and the request's size, never the prompt or the feedback's words."),
     ("skill.curated", "decision", "The weekly curator moved unused, unpinned, desk-made skills between active, stale and archived, after writing a snapshot. The row carries the pass's counts; each move is its own Undo row on Activity."),

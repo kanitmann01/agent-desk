@@ -86,6 +86,8 @@ export interface InstalledSummary {
   shared: boolean;
   enabled: boolean;
   dataDirSize: number;
+  /** Present only on a plugin the desk authored (spec 034). */
+  madeBy?: 'desk';
 }
 
 export interface MarketPolicy {

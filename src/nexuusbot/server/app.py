@@ -111,6 +111,7 @@ from nexuusbot.feeder.platform import current_platform, default_collectors
 from nexuusbot.feeder.runner import OutlookFeeder
 from nexuusbot.ledger import Ledger, LedgerError, may_act
 from nexuusbot.ledger import undo as ledger_undo
+from nexuusbot.ledger.undo import _capture_current, _payload
 from nexuusbot.engine import (
     ConnectionSpec,
     MAX_ACTIONS_PER_TURN,
@@ -232,12 +233,17 @@ from nexuusbot.server.wizard_view import (
 from nexuusbot.wizard.core import (
     WizardCompiler,
     WizardError,
+    WizardSession,
     WizardStore,
+    checked_custom_answer,
+    fill_from_description,
     merge_answers,
     normalize_answers,
     questions_for_answers,
     resolve_choice,
+    safe_slug,
 )
+from nexuusbot.wizard.vocabulary import QUESTION_SOURCE
 from nexuusbot.server.touches import render_touches
 from nexuusbot.server.core import (
     ATTENTION,
@@ -767,6 +773,114 @@ def _plugin_audit_detail(action: str, result: dict) -> str:
         return f"data source: {result.get('status', '')}"
     return ""
 
+
+class DeskPluginMaker:
+    """The compile-and-install port the consolidator's plugin branch
+    drives (spec 034): one repeated tile ask in, one installed desk-made
+    plugin out.
+
+    The compile runs through the wizard engine with no model callable,
+    so the deterministic fill from the description's words decides every
+    choice, and the engine's shared validator is the gate; a refused ask
+    raises and the consolidator falls back to its card. The install goes
+    through the plugin runtime with source "desk" and maker "desk", so
+    pilot mode applies as for any new install. already_made reads the
+    runtime's own record for the id this ask would build, so a pattern
+    the desk has already served never installs over itself.
+    """
+
+    def __init__(self, plugins: PluginRuntime) -> None:
+        """Hold the plugin runtime the installs and the lookups use."""
+        self.plugins = plugins
+
+    @staticmethod
+    def _plugin_id(sample: str) -> str:
+        """The manifest id a desk build of this ask would carry: the
+        composer derives it from the description the same way."""
+        return f"wizard-{safe_slug(sample)}"
+
+    def already_made(self, sample: str) -> bool:
+        """Whether the plugin this ask would build is already installed."""
+        try:
+            record = self.plugins.record(self._plugin_id(sample))
+        except PluginError:
+            return False
+        return bool(record.get("versions"))
+
+    def create(self, sample: str) -> dict:
+        """Compile the ask offline, install it as desk-made, and return
+        the install result with the pattern's hash for the ledger.
+
+        The wizard session is a throwaway: the desk's build needs no
+        stored conversation, only the engine's compile-and-validate.
+        """
+        filled, _reasons = fill_from_description(sample)
+        session = WizardSession(id=f"desk-{secrets.token_hex(6)}",
+                                description=sample)
+        draft = WizardCompiler(None).build(session, filled)
+        with tempfile.TemporaryDirectory() as tmp:
+            plugin_dir = Path(tmp) / draft["manifest"]["id"]
+            plugin_dir.mkdir()
+            (plugin_dir / "manifest.json").write_text(
+                json.dumps(draft["manifest"], indent=2), encoding="utf-8")
+            (plugin_dir / "widget.ui.json").write_text(
+                json.dumps(draft["ui_schema"], indent=2), encoding="utf-8")
+            zip_path = Path(tmp) / "desk-plugin.zip"
+            with zipfile.ZipFile(zip_path, "w") as zf:
+                for file in plugin_dir.rglob("*"):
+                    zf.write(file, file.relative_to(plugin_dir).as_posix())
+            result = self.plugins.install(zip_path, source="desk", maker="desk")
+        return {**result, "pattern": pattern_hash(sample)}
+
+    def remove(self, plugin_id: str) -> None:
+        """Uninstall through the runtime's own lifecycle call: the
+        un-create an unrecordable ledger entry demands."""
+        self.plugins.uninstall(plugin_id)
+
+
+@ledger_undo.register("plugin-install")
+def _undo_plugin_install(server: "NexuusBotServer", entry, before) -> bytes | None:
+    """The reverse of a desk-made plugin install: uninstall the plugin.
+
+    One direction only: the capture names the plugin and the uninstall
+    (the runtime's own lifecycle call) removes its files, but the
+    capture cannot bring the bytes back, so a capture that says the
+    plugin stood (the redo half) refuses instead of guessing. The
+    pattern's cooldown starts here, so the next consolidation pass does
+    not re-create the tile the manager just declined, exactly as the
+    skill undo does.
+    """
+    data = _payload(entry, before)
+    plugin_id = data.get("id")
+    plugins = getattr(server, "plugins", None)
+    if plugins is None or not isinstance(plugin_id, str) or not plugin_id:
+        raise LedgerError("The plugin runtime is not available, so nothing was changed.")
+    if data.get("installed") is not False:
+        raise LedgerError(
+            "That change's plugin cannot be brought back from its capture;"
+            " remove it on the Plugins surface instead.")
+    try:
+        record = plugins.record(plugin_id)
+    except PluginError:
+        record = None
+    installed_now = bool(record and record.get("versions"))
+    current = _capture_current(
+        server, json.dumps({"id": plugin_id, "installed": installed_now},
+                           sort_keys=True).encode("utf-8"))
+    if not installed_now:
+        # The tile is already gone; the undo has nothing left to reverse.
+        return current
+    try:
+        plugins.uninstall(plugin_id)
+    except PluginError as exc:
+        raise LedgerError(f"The plugin refused the undo: {exc}") from None
+    consolidator = getattr(server, "consolidator", None)
+    pattern = (entry.detail or {}).get("pattern")
+    if consolidator is not None and isinstance(pattern, str) and pattern:
+        consolidator.dismiss_cooldown(pattern)
+    return current
+
+
 class NexuusBotServer(ThreadingHTTPServer):
     """The app server: sessions, source table, and the excel watch."""
 
@@ -968,6 +1082,34 @@ class NexuusBotServer(ThreadingHTTPServer):
                     self.audit_conn, "skill.created", target=skill["name"],
                     detail=f"skill {skill['id']}; ledger {entry.id}")
 
+        def _record_plugin_created(result: dict) -> None:
+            """The ledger entry for a plugin the desk made by itself,
+            plus its audit row (spec 034). The before capture is the
+            not-installed state the undo restores; a capture that cannot
+            be stored raises, and the consolidator answers by
+            un-installing, exactly like the skills un-create. The
+            pattern hash rides in the detail so the undo can cool the
+            pattern down."""
+            before = json.dumps({
+                "id": result["id"], "installed": False,
+            }, sort_keys=True).encode("utf-8")
+            entry = self.ledger.record(
+                actor="agent",
+                action="plugin.created",
+                subject=f"plugin:{result['id']}",
+                why=(f"Made the plugin {result['id']} by itself after the"
+                     " same tile ask kept coming back."),
+                undo_kind="plugin-install",
+                before=before,
+                detail={"plugin": result["id"],
+                        "pattern": result.get("pattern", "")},
+            )
+            if self.audit_conn is not None:
+                audit_store.record(
+                    self.audit_conn, "plugin.created", target=result["id"],
+                    detail=f"plugin {result['id']}; ledger {entry.id}")
+
+        plugin_maker = DeskPluginMaker(plugins) if plugins is not None else None
         self.consolidator = (
             Consolidator(
                 activity_log, inbox_store, skill_store, activity_log.clock,
@@ -977,6 +1119,13 @@ class NexuusBotServer(ThreadingHTTPServer):
                     and bool(settings_store.get("skills_auto_create"))
                 ),
                 on_created=_record_skill_created,
+                create_plugin_directly=lambda: (
+                    settings_store is not None
+                    and may_act(settings_store, "plugin.create")
+                    and bool(settings_store.get("plugins_auto_create"))
+                ),
+                on_plugin_created=_record_plugin_created,
+                plugin_maker=plugin_maker,
             )
             if activity_log is not None and inbox_store is not None and skill_store is not None
             else None
@@ -1835,12 +1984,18 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
     def _send_wizard_availability(self) -> None:
         """Say whether the description can fill the wizard's choices in.
 
-        The page asks this once, on mount, to decide between the fill dialog
+        The door asks this on the click, to decide between the fill dialog
         and the plain question walk. It is a read-only probe: it resolves the
-        AI connection the wizard would use and makes no model call.
+        AI connection the wizard would use and makes no model call. The
+        reason beside the flag names the state in vocabulary ("ready" or
+        "no-connection") so the door can invite adding a connection instead
+        of silently downgrading; clients that read only the flag are
+        unaffected.
         """
         compiler = self._wizard_compiler()
-        self._send_json(200, {"autofill": compiler is not None and compiler.llm is not None})
+        ready = compiler is not None and compiler.llm is not None
+        self._send_json(200, {"autofill": ready,
+                              "reason": "ready" if ready else "no-connection"})
 
     def _send_plugins_api_list(self) -> None:
         """Serve the plugin records the widgets and the marketplace page read."""
@@ -2745,25 +2900,42 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         return question.strip() if isinstance(question, str) and question.strip() else None
 
     def _answers_from_form(self, body: dict, questions: list,
-                           earlier: dict | None = None) -> dict | None:
-        """A form post's fields as an answers dict, or None when the body
-        is not one question form's shape. Each form carries the question's
-        index in a hidden field and the chosen option in the answer field;
-        earlier answers win over defaults, this form's choice wins over
-        both, so answering the forms one at a time keeps every choice."""
-        choice = body.get("answer")
-        if not isinstance(choice, str) or not choice.strip():
-            return None
+                           earlier: dict | None = None) -> tuple[dict | None,
+                                                                 dict | None]:
+        """A question post's fields as an answers dict, plus any refusal.
+
+        Each form carries the question's index in a hidden field and either
+        a chosen option in ``answer`` or a typed "Something else" answer in
+        ``answer_custom``; the JSON contract takes the same fields. A typed
+        answer wins over the radio and is checked by the engine, so an
+        illegal value comes back as a refusal dict instead of answers.
+        Earlier answers win over defaults, this form's choice wins over
+        both, so answering the forms one at a time keeps every choice.
+        """
         index_text = str(body.get("question", ""))
         if not index_text.isascii() or not index_text.isdigit():
-            return None
+            return None, None
         index = int(index_text)
         if index >= len(questions):
-            return None
+            return None, None
+        custom = body.get("answer_custom")
+        custom = custom.strip() if isinstance(custom, str) else ""
+        choice = body.get("answer")
+        choice = choice.strip() if isinstance(choice, str) else ""
+        if not custom and not choice:
+            return None, None
+        question = questions[index]
         answers = {q["id"]: q.get("default", "") for q in questions}
         answers.update(earlier or {})
-        answers[questions[index]["id"]] = choice.strip()
-        return answers
+        if custom:
+            value, reason = checked_custom_answer(
+                question.get("id"), custom, answers.get(QUESTION_SOURCE, ""))
+            if reason:
+                return None, {"index": index, "typed": custom, "reason": reason}
+            answers[question["id"]] = value
+            return answers, None
+        answers[question["id"]] = choice
+        return answers, None
 
     def _run_llm_turn(self, question: str, *, summary_mode: bool):
         """Answer one question, degraded rather than broken when the endpoint is off.
@@ -4639,7 +4811,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                        "recommend_deadlines", "recommend_meetings",
                        "recommend_horizon_days", "recommend_model_rank",
                        "recommend_threshold", "auto_update", "auto_update_plugins",
-                       "skills_auto_create", "skills_auto_refine", "skills_curator"):
+                       "skills_auto_create", "skills_auto_refine", "skills_curator",
+                       "plugins_auto_create"):
             self._send_json(400, {"error": "unknown setting"})
             return
         value = server.settings.toggle(key)
@@ -4667,14 +4840,14 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                      "agent_loop_minutes", "auto_update",
                      "auto_update_plugins", "learn_topics", "learn_profile",
                      "skills_auto_create", "skills_auto_refine",
-                     "skills_curator") or key.startswith("memory_"):
+                     "skills_curator", "plugins_auto_create") or key.startswith("memory_"):
             # The memory loop reads its switches on every capture, the
             # autonomy switch is read by ledger.may_act before each action,
             # the agent loop re-reads its interval on every wake, the
             # learn-topics and profile-review steps read their switches at
-            # every pass, and the skills switches are read by the
-            # consolidator and the loop's skills and curator steps on every
-            # pass.
+            # every pass, and the skills and plugins switches are read by
+            # the consolidator and the loop's skills and curator steps on
+            # every pass.
             pass
         else:
             self._apply_source_toggles(key, value)
@@ -7030,10 +7203,10 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
     def _advance_describe(self, session, description: str) -> None:
         """Let the description fill the choices in, then ask what is left.
 
-        With no AI connection nothing is filled and the source question opens
-        the walk. With one, the autofill preselects what it can and the same
-        walk shows the rest; a field it could not fill is simply still open.
-        Either way the questions are the closed vocabulary's, never invented.
+        The words' own fill runs with or without an AI connection; where an
+        endpoint answered and its labels checked out, its answers win on the
+        fields they named. A field nothing determined is simply still open,
+        and the questions are the closed vocabulary's, never invented.
         """
         compiler = self._wizard_compiler()
         if compiler is None:
@@ -7132,14 +7305,26 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             self._send_redirect(f"/wizard/{session_id}")
             return
         answers = body.get("answers")
-        if answers is None and self._is_form_submit():
-            answers = self._answers_from_form(body, session.questions,
-                                              session.answers)
-            if answers is None:
+        refusal = None
+        if answers is None:
+            answers, refusal = self._answers_from_form(
+                body, session.questions, session.answers)
+            if answers is None and refusal is None and self._is_form_submit():
                 # A form post carrying no usable answer is a no-op: it must
                 # not build from whatever the session already held.
                 self._send_redirect(f"/wizard/{session_id}")
                 return
+        if refusal is not None:
+            # The typed answer is refused on the page, in plain language,
+            # with the typed text kept for correcting: nothing is built and
+            # no default stands in.
+            if 0 <= refusal["index"] < len(session.questions):
+                target = session.questions[refusal["index"]]
+                target["custom_refusal"] = refusal["reason"]
+                target["custom_typed"] = refusal["typed"]
+            wizard.save(session)
+            self._send_redirect(f"/wizard/{session_id}")
+            return
         if not answers:
             # A post with no answer at all is the manager opening the walk,
             # not answering it: the questions stay, unanswered.
@@ -8622,8 +8807,10 @@ def skills_step_run(ctx) -> dict:
     """The `skills` loop step: consolidate, then drain the feedback queue.
 
     Consolidate runs every pass exactly as the read path runs it; whether
-    it makes a card or a skill directly is the create_directly switch's
-    answer at that moment (autonomy and skills_auto_create).
+    it makes a card, a skill directly, or the desk's own plugin is the
+    switches' answer at that moment (autonomy, skills_auto_create and
+    plugins_auto_create). No step joins the registry for the plugin
+    branch: it rides this one (spec 034).
     """
     server = ctx.server
     counts: dict = {}
@@ -8634,6 +8821,8 @@ def skills_step_run(ctx) -> dict:
             counts["created"] = 1
         elif outcome.get("proposed"):
             counts["proposed"] = 1
+        elif outcome.get("createdPlugin"):
+            counts["plugin_created"] = 1
     counts.update(_drain_skill_feedback(ctx))
     return counts
 

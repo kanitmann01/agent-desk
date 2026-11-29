@@ -1615,6 +1615,7 @@ keeps it out of both. Skills you made are never touched by either.</p>
 {_toggle_button("skills_auto_create", settings_values.get("skills_auto_create", True), label="Skills: create from repeated asks")}
 {_toggle_button("skills_auto_refine", settings_values.get("skills_auto_refine", True), label="Skills: improve from feedback")}
 {_toggle_button("skills_curator", settings_values.get("skills_curator", True), label="Skills: weekly curator")}
+{_toggle_button("plugins_auto_create", settings_values.get("plugins_auto_create", True), label="Plugins: create from repeated asks")}
 </div>
 <p class='empty'>{curator_line}</p>
 {skills_html}

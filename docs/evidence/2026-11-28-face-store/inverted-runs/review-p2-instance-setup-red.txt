@@ -1,0 +1,36 @@
+=== REVIEW P2 RED RUN (unmodified source, final test): marketplace InstanceSetupSheet create/confirm buttons carry neither pending nor failed and LeadCtx has no failed, so the instance-setup wait never reaches the face. Test: frontend/src/test/marketplace-manage-instances.test.tsx 'lights the face during the create wait and holds blocked when the create is refused (030-1)'. Command: cd frontend && npx vitest run src/test/marketplace-manage-instances.test.tsx -t 'lights the face' ===
+   [2m[90m↓[39m[22m the manage view configures a config-backed plugin[2m > [22ma dialog that could not open in create mode shows the sentence, drops the note and opens the block
+   [2m[90m↓[39m[22m the manage view configures a config-backed plugin[2m > [22mthe edit sheet shows the same sentence and drops the note as well
+   [2m[90m↓[39m[22m the manage view configures a config-backed plugin[2m > [22ma typed path posts to stage and lands on the columns step
+   [2m[90m↓[39m[22m the manage view configures a config-backed plugin[2m > [22ma chosen file uploads as octet-stream and lands on the columns step
+   [2m[90m↓[39m[22m the manage view configures a config-backed plugin[2m > [22ma cancelled dialog keeps the note and the block collapsed, still one click away
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/test/marketplace-manage-instances.test.tsx[2m > [22mthe manage view configures a config-backed plugin[2m > [22mlights the face during the create wait and holds blocked when the create is refused (030-1)
+[31m[1mAssertionError[22m: expected [] to deeply equal [ 'working:Creating…' ][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- [[39m
+[32m-   "working:Creating…",[39m
+[32m- ][39m
+[31m+ [][39m
+
+[36m [2m❯[22m src/test/marketplace-manage-instances.test.tsx:[2m290:28[22m[39m
+    [90m288| [39m      [35mawait[39m vi[33m.[39m[34madvanceTimersByTimeAsync[39m([34m100[39m)[33m;[39m
+    [90m289| [39m    })[33m;[39m
+    [90m290| [39m    [34mexpect[39m([34mrequestWaits[39m())[33m.[39m[34mtoEqual[39m([[32m'working:Creating…'[39m])[33m;[39m
+    [90m   | [39m                           [31m^[39m
+    [90m291| [39m    const face = document.querySelector('[data-face-slot="rail"] .face…
+    [90m292| [39m    [34mexpect[39m(face)[33m.[39m[34mtoHaveAttribute[39m([32m'data-mood'[39m[33m,[39m [32m'working'[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[33m15 skipped[39m[90m (16)[39m
+[2m   Start at [22m 14:55:14
+[2m   Duration [22m 2.08s[2m (transform 381ms, setup 143ms, collect 735ms, tests 164ms, environment 743ms, prepare 109ms)[22m
+
