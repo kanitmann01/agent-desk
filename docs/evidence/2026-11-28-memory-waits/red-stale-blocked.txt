@@ -1,0 +1,58 @@
+# RED RUN before the fix: a later single decision kept the approve-all failure blocked
+# command: npx vitest run src/test/face-memory-waits.test.tsx -t 'clears an approve-all partial failure'
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mD:/20-projects/Personal Agents/.worktrees/030-5-memory-waits/frontend[39m
+
+ [31m❯[39m src/test/face-memory-waits.test.tsx [2m([22m[2m19 tests[22m[2m | [22m[31m1 failed[39m[2m | [22m[33m18 skipped[39m[2m)[22m[32m 112[2mms[22m[39m
+   [2m[90m↓[39m[22m Memory island waits on the shared face store[2m > [22mholds the Memory first read as reading, then returns to idle when it lands
+   [2m[90m↓[39m[22m Memory island waits on the shared face store[2m > [22mholds the graph first read as reading, then returns to idle when it lands
+   [2m[90m↓[39m[22m Memory island waits on the shared face store[2m > [22mholds a quiet graph refresh as reading and keeps a refusal blocked until retry succeeds
+   [2m[90m↓[39m[22m Memory island waits on the shared face store[2m > [22mholds a quiet Memory refresh as reading and keeps a refusal blocked until retry succeeds
+   [2m[90m↓[39m[22m Memory island waits on the shared face store[2m > [22mholds a model-backed reflection as thinking on both timelines, then done and idle
+   [2m[90m↓[39m[22m Memory island waits on the shared face store[2m > [22mholds a capture setting as working from the gate, then names it from one second
+   [2m[90m↓[39m[22m Memory island waits on the shared face store[2m > [22mholds an approval as working on both timelines, then done and idle
+   [2m[90m↓[39m[22m Memory island waits on the shared face store[2m > [22mholds the wait line activity from one second after the same single press
+   [2m[90m↓[39m[22m Memory island waits on the shared face store[2m > [22mholds a rejection as working on both timelines, then done and idle
+   [2m[90m↓[39m[22m Memory island waits on the shared face store[2m > [22mholds approve-all as working through both candidates, then done and idle
+[31m   [31m×[31m Memory island waits on the shared face store[2m > [22mclears an approve-all partial failure when a later decision succeeds[39m[32m 111[2mms[22m[39m
+[31m     → expected { mood: 'blocked', …(5) } to match object { mood: 'idle' }
+(12 matching properties omitted from actual)[39m
+   [2m[90m↓[39m[22m Memory island waits on the shared face store[2m > [22mholds a channel switch as working, then names it from one second
+   [2m[90m↓[39m[22m Memory island waits on the shared face store[2m > [22mholds the automatic-capture choice as working, then names it from one second
+   [2m[90m↓[39m[22m Memory island waits on the shared face store[2m > [22mkeeps a refused capture setting blocked until the retry succeeds
+   [2m[90m↓[39m[22m Memory island waits on the shared face store[2m > [22mholds a typed fact as working on both timelines, then done and idle
+   [2m[90m↓[39m[22m Memory island waits on the shared face store[2m > [22mholds a removal check as reading on both timelines, then done and idle
+   [2m[90m↓[39m[22m Memory island waits on the shared face store[2m > [22mholds a confirmed removal and its undo as working, each on both timelines
+   [2m[90m↓[39m[22m Memory island waits on the shared face store[2m > [22mholds Keep both as working, then done and idle
+   [2m[90m↓[39m[22m Memory island waits on the shared face store[2m > [22mholds a saved edit as working on both timelines, then idle without a done pulse
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/test/face-memory-waits.test.tsx[2m > [22mMemory island waits on the shared face store[2m > [22mclears an approve-all partial failure when a later decision succeeds
+[31m[1mAssertionError[22m: expected { mood: 'blocked', …(5) } to match object { mood: 'idle' }
+(12 matching properties omitted from actual)[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[32m-   "mood": "idle",[39m
+[31m+   "mood": "blocked",[39m
+[2m  }[22m
+
+[36m [2m❯[22m src/test/face-memory-waits.test.tsx:[2m507:27[22m[39m
+    [90m505| [39m    [34mexpect[39m([34mgetSnapshot[39m())[33m.[39m[34mtoMatchObject[39m({ mood[33m:[39m [32m'done'[39m })[33m;[39m
+    [90m506| [39m    [35mawait[39m [34madvance[39m([33mDONE_DURATION_MS[39m)[33m;[39m
+    [90m507| [39m    [34mexpect[39m([34mgetSnapshot[39m())[33m.[39m[34mtoMatchObject[39m({ mood[33m:[39m [32m'idle'[39m })[33m;[39m
+    [90m   | [39m                          [31m^[39m
+    [90m508| [39m  })[33m;[39m
+    [90m509| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[33m18 skipped[39m[90m (19)[39m
+[2m   Start at [22m 03:05:29
+[2m   Duration [22m 1.10s[2m (transform 141ms, setup 71ms, collect 243ms, tests 112ms, environment 364ms, prepare 74ms)[22m
+

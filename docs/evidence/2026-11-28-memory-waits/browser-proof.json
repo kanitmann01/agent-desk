@@ -4,11 +4,13 @@
     "width": 1280,
     "height": 900
   },
-  "holds": "page-level fetch shim, requests never leave the browser while held",
+  "holds": "page-level fetch shim for the island writes; the sweep's native submit is paused with preventDefault for its photograph, then the same form is submitted for real",
+  "navigation_paused_for_photograph": true,
   "seeded": {
     "sample_data": true,
     "facts": 3,
-    "review_card": "card-Lyh7fJ2ImPM4"
+    "review_card": "card-ev98c6bPSrMT",
+    "junk_fact": "I do not have any information about that."
   },
   "waits": [
     {
@@ -52,6 +54,12 @@
       "mood": "reading",
       "title": "Nexuus Bot: Reading the graph\u2026",
       "label_expected": "Reading the graph\u2026"
+    },
+    {
+      "photograph": "sweep-wait.png",
+      "mood": "working",
+      "title": "Nexuus Bot: Deleting...",
+      "label_expected": "Deleting..."
     }
   ],
   "photographs": [
@@ -61,24 +69,25 @@
     "review-approve.png",
     "reflect.png",
     "removal-check.png",
-    "graph-first-read.png"
+    "graph-first-read.png",
+    "sweep-wait.png"
   ],
   "external_requests": [],
   "result": "PASS",
-  "base_head": "65a788910468e6f9646ead899c4b95f4b83537af",
+  "base_head": "06bd11c3c818b37dc7ff15074d3679d51c78f444",
   "source_state": "working tree with ticket 030-5 changes",
   "source_sha256": {
-    "frontend/src/memory/loop/MemoryLoop.tsx": "c046412b75d423d779858222d661c9d172fd266385bfd72c586bbcd943000e5b",
+    "frontend/src/memory/loop/MemoryLoop.tsx": "9fe39b0d95734ea9d319deaafa156786cf065d50c6ae5699f8c7b841c2b45f56",
     "frontend/src/memory/MemoryGraph.tsx": "52309e58f6ff797fc30ff3801dca147ed209dee2c4f4c614a84685e36bf5c526",
     "frontend/src/memory/feedback.tsx": "810c5ffcd4ececef286200d3f16453ef08c4b1dfb63713ddf049c6d50ea0712e",
     "frontend/src/face/useFaceWait.ts": "e228573addb906f22fe86cbba5c0a6bf2858024de155590a3a758e8a4b953729",
-    "src/nexuusbot/server/static/spa/assets/memory-loop.js": "046e6c6c570f107cebdf30755dd2687d3ff773b0c73df64f021bfbad4cc82269",
+    "src/nexuusbot/server/static/spa/assets/memory-loop.js": "80c4b591625d8bd826e51d71cce41cf3c966418d5ccdb59dbe38ebc62b2ed55a",
     "src/nexuusbot/server/static/spa/assets/memory-graph.js": "451ba1df0d53c7193ed6a2ee883fe86f029f9d09da5394b22dbe8c8e628d90c6"
   },
   "isolation": {
-    "data_folder": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-memory-waits-odmx8bt_\\data",
-    "keychain": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-memory-waits-odmx8bt_\\keychain.json",
-    "model_base": "http://127.0.0.1:56010/v1",
+    "data_folder": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-memory-waits-a1bs80iw\\data",
+    "keychain": "C:\\Users\\mannk\\AppData\\Local\\Temp\\agentdesk-memory-waits-a1bs80iw\\keychain.json",
+    "model_base": "http://127.0.0.1:62058/v1",
     "real_desk_read": false,
     "real_keychain_read": false,
     "real_model_key_read": false

@@ -234,6 +234,12 @@ def _run_browser(desk, mock_port, browser):
         draft = _seed_review_card(
             context, desk["base"], "Acme renews in February and has 40 seats.")
         print(f"review card staged: {draft}", flush=True)
+        junk = context.request.post(
+            desk["base"] + "/memory/add",
+            data=json.dumps({"text": "I do not have any information about that."}),
+            headers={"Content-Type": "application/json"}, timeout=60000)
+        assert junk.status in (200, 201), (junk.status, junk.text()[:200])
+        print("junk fact seeded for the sweep", flush=True)
 
         # 1. The Memory island's first read, held before it leaves.
         _spec(page, [{"url": "/api/memory/loop", "method": "GET"}])
@@ -333,13 +339,43 @@ def _run_browser(desk, mock_port, browser):
         _wait_idle(page)
         print("graph first read: reading, then idle", flush=True)
 
+        # 8. The sweep's declared wait: pause the submit for the photograph,
+        # then submit the same form for real and follow the page back.
+        print("opening /memory/sweep with one junk candidate", flush=True)
+        page.goto(desk["base"] + "/memory/sweep",
+                  wait_until="domcontentloaded", timeout=60000)
+        page.locator("form[action='/memory/sweep'] input[type=checkbox]").first.check()
+        page.evaluate(
+            "() => { window.__pauseSweepSubmit = event => event.preventDefault(); "
+            "document.addEventListener('submit', window.__pauseSweepSubmit); }")
+        page.locator("form[action='/memory/sweep'] button[type=submit]").click()
+        _wait_face(page, "working", "Deleting...")
+        _shot(page, "sweep-wait.png", waits, "working", "Deleting...")
+        with page.expect_navigation(wait_until="domcontentloaded", timeout=60000):
+            page.evaluate(
+                "() => { document.removeEventListener('submit', window.__pauseSweepSubmit); "
+                "HTMLFormElement.prototype.submit.call("
+                "document.querySelector(\"form[action='/memory/sweep']\")); }")
+        _wait_idle(page)
+        print("sweep: working on its declared wait, then idle", flush=True)
+
         assert external == [], external
 
         return {
             "browser": browser.version,
             "viewport": VIEWPORT,
-            "holds": "page-level fetch shim, requests never leave the browser while held",
-            "seeded": {"sample_data": True, "facts": 3, "review_card": draft},
+            "holds": (
+                "page-level fetch shim for the island writes; the sweep's native "
+                "submit is paused with preventDefault for its photograph, then the "
+                "same form is submitted for real"
+            ),
+            "navigation_paused_for_photograph": True,
+            "seeded": {
+                "sample_data": True,
+                "facts": 3,
+                "review_card": draft,
+                "junk_fact": "I do not have any information about that.",
+            },
             "waits": waits,
             "photographs": [wait["photograph"] for wait in waits],
             "external_requests": external,

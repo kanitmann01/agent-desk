@@ -35,7 +35,7 @@ ae939645ca013d82c5942a7d61dc31b22ebb2bf1fad0dd9b54791eedbd04c45f *./assets/index
 8bab2b78667b42ba7415751c43c149a8ed709a1049ba3f3592a711b09b8f6bcd *./assets/memory-graph.css
 451ba1df0d53c7193ed6a2ee883fe86f029f9d09da5394b22dbe8c8e628d90c6 *./assets/memory-graph.js
 5cc740659f8968558d8398db5a3923e33aa0443b8138e65b2de07accdfc008a6 *./assets/memory-loop.css
-046e6c6c570f107cebdf30755dd2687d3ff773b0c73df64f021bfbad4cc82269 *./assets/memory-loop.js
+80c4b591625d8bd826e51d71cce41cf3c966418d5ccdb59dbe38ebc62b2ed55a *./assets/memory-loop.js
 12fe2b174f70b732553c46dae097be6a70b3f4a3d3cf305dbbbf236ac3b182b7 *./assets/montserrat-cyrillic-600-normal-CQEPC0hM.woff2
 e43f70482ed5f31349432c33e73a9fbf3f73491b98b2c881fa0351dbe71b4217 *./assets/montserrat-cyrillic-600-normal-DUglwBrH.woff
 045bd7c4e47fa6e32d2c2eb2b739050f0e30eec8da01b3dac4eed3467a299f29 *./assets/montserrat-cyrillic-700-normal-BvLYcGP1.woff
