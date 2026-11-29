@@ -224,18 +224,10 @@ export interface PluginCard {
 }
 
 // One card in the dashboard's layout as the payload lists it: visible
-// cards only, in render order, a custom title riding along when the
-// user renamed the card (null means the card's default display name).
+// cards only, in render order, a custom title riding along when one was
+// saved (null means the card's default display name).
 export interface LayoutCard {
   key: string; // "sales" | "commitments" | "research" | "skills" | plugin id
-  title: string | null;
-}
-
-// The full layout GET /api/layout returns and POST /api/layout takes:
-// every card, hidden ones included, in the desired order.
-export interface LayoutCardState {
-  key: string;
-  hidden: boolean;
   title: string | null;
 }
 

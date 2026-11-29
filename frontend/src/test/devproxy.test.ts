@@ -123,8 +123,8 @@ describe('the dev proxy covers every server page the SPA links to', () => {
   });
 
   it('sees the card path constants the href scan cannot', () => {
-    // CommitmentsCard keeps its walkthrough link behind a constant; the
-    // scan must keep seeing it, or this pin has gone hollow.
+    // The Brief keeps its walkthrough link behind a constant; the scan
+    // must keep seeing it, or this pin has gone hollow.
     expect(pathConstants).toContain('/walkthrough/calendar');
   });
 

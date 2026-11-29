@@ -162,11 +162,11 @@ export default function Brief({
   const changedCount = movers.filter((mover) => mover.kind === 'changed').length;
   const addedCount = movers.filter((mover) => mover.kind === 'added').length;
   const removedCount = movers.filter((mover) => mover.kind === 'removed').length;
-  // The layout is the truth the Customize panel saves: a plugin card the
-  // layout does not list is hidden, and the layout's order is the order
-  // the plugin cells render in. The server resolves every installed
-  // plugin into the layout, so a card is missing from this list only
-  // because the user hid it.
+  // The stored layout is the truth: a plugin card the layout does not
+  // list is hidden, and the layout's order is the order the plugin cells
+  // render in. The server resolves every installed plugin into the
+  // layout, so a card is missing from this list only because it was
+  // hidden earlier.
   const layoutOrder = new Map(data.layout.cards.map((card, index) => [card.key, index]));
   // The payload lists visible cards only; a builtin absent from it is one
   // the reader hid, so its cells do not render.
@@ -500,7 +500,7 @@ export default function Brief({
     });
   }
   // The saved asks ride in the lower row as a builtin cell, ordered with
-  // the plugin cells by the layout the Customize panel saved.
+  // the plugin cells by the stored layout.
   const lowerCards: Array<{ key: string; kind: string; order: number; node: ReactNode }> = [];
   if (skillsShown) {
     lowerCards.push({

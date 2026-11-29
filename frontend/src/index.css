@@ -247,8 +247,7 @@ main{padding:28px 36px 60px;max-width:1200px;width:100%;min-width:0;margin:0 aut
 .cmd-send:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--accent)}
 .cmd-send:active:not(:disabled){filter:brightness(.92)}
 
-/* The bento grid: role-sized spans, never a uniform mosaic. */
-.bento{display:grid;grid-template-columns:repeat(12,1fr);gap:16px;align-items:stretch}
+/* The grid: role-sized spans, never a uniform mosaic. */
 .cell{position:relative;display:flex;min-width:0}
 .span-4{grid-column:span 4}.span-5{grid-column:span 5}.span-7{grid-column:span 7}
 .span-8{grid-column:span 8}.span-12{grid-column:span 12}
@@ -331,18 +330,7 @@ main{padding:28px 36px 60px;max-width:1200px;width:100%;min-width:0;margin:0 aut
 
 /* The hero KPI. The value is the only 28px mono object on the page; its
    command comes from that, not from size. Green when healthy;
-   terracotta speaks through the delta chips and the table rows. */
-.kpi .label{font-size:12px;font-weight:600;color:var(--muted)}
-.kpi .sub{font-size:12px;color:var(--muted)}
-.kpi-split{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.kpi-chip{
-  display:inline-flex;align-items:center;font-family:var(--font-mono);font-size:11.5px;font-weight:600;
-  border-radius:var(--r-pill);padding:3px 10px;max-width:100%;
-}
-.kpi-chip.up{color:var(--accent-text);background:var(--accent-tint)}
-.kpi-chip.down{color:var(--text-2);background:var(--surface-2)}
-/* Healthy sales: the count on the left, what changed on the right. */
-.sales-hero{display:grid;grid-template-columns:minmax(0,236px) minmax(0,1fr);gap:8px 28px;align-items:start}
+   terracotta speaks through the table rows. */
 .sales-delta{min-width:0;padding-top:4px}
 table.rows{width:100%;border-collapse:collapse;font-size:13px}
 table.rows td{padding:8px 8px 8px 0;border-bottom:1px solid var(--rule);overflow-wrap:break-word}
@@ -357,11 +345,6 @@ table.rows td.neg{color:var(--text-2)}
 .delta.down{color:var(--text-2);background:var(--surface-2)}
 .empty{color:var(--muted);font-size:13px}
 
-.event{display:flex;gap:14px;border-radius:var(--r-inner);padding:12px 14px;background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--rule)}
-.event .when{font-family:var(--font-mono);font-size:12.5px;font-weight:600;color:var(--accent-text);white-space:nowrap;padding-top:2px}
-.event > div{min-width:0}
-.event b{display:block;font-weight:700;overflow-wrap:anywhere}
-.event small{color:var(--text-2)}
 .w-big{font-family:var(--font-mono);font-size:15px;font-weight:600;color:var(--text)}
 .w-note{font-size:12.5px;color:var(--muted)}
 .w-list-block{display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -400,25 +383,6 @@ table.rows td.neg{color:var(--text-2)}
 .w-why-list li{display:flex;flex-direction:column;gap:1px;border-left:1px solid var(--rule);padding-left:8px}
 .w-why-claim{font-size:12px;color:var(--text-2)}
 .w-why-meta{font-size:11.5px;color:var(--muted)}
-.subhead{font-size:12px;font-weight:600;color:var(--muted)}
-.subhead-tight{margin-bottom:4px}
-
-.check{display:flex;gap:10px;align-items:flex-start;padding:7px 0;font-size:13.5px;cursor:pointer}
-.check .box{
-  width:18px;height:18px;border-radius:var(--r-inner);border:1.5px solid var(--faint);
-  display:grid;place-items:center;color:transparent;transition:background-color var(--dur) ease,border-color var(--dur) ease,color var(--dur) ease;margin-top:1px;flex:none;
-}
-.check:hover .box{border-color:var(--text-2)}
-.check[aria-checked="true"] .box{
-  background:var(--accent);border-color:var(--accent);
-  color:var(--on-accent);
-}
-.check[aria-checked="true"] span:not(.box){text-decoration:line-through;color:var(--muted)}
-.follow{
-  display:inline-flex;align-items:center;gap:8px;background:var(--surface-2);color:var(--accent-text);
-  border-radius:var(--r-pill);padding:5px 12px;font-size:12.5px;font-weight:600;align-self:flex-start;
-  max-width:100%;
-}
 
 .well{
   display:flex;gap:10px;align-items:center;border-radius:var(--r-control);padding:12px 14px;
@@ -431,17 +395,6 @@ table.rows td.neg{color:var(--text-2)}
 .well-input::placeholder{color:var(--muted)}
 .well-input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
-.answer{
-  border-radius:var(--r-inner);padding:14px 16px;font-size:13.5px;color:var(--text);
-  background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--rule);
-}
-.answer .aq{font-family:var(--font-display);font-weight:700;font-size:14.5px;margin-bottom:8px;color:var(--text)}
-.src{
-  display:inline-flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:11px;color:var(--text-2);
-  background:var(--surface);box-shadow:inset 0 0 0 1px var(--rule);
-  border-radius:var(--r-pill);padding:3px 10px;margin:10px 8px 0 0;max-width:100%;
-}
-.research-status{display:flex;align-items:center;gap:10px;color:var(--text-2);font-size:13px}
 .command-status{margin:6px 0 0}
 
 /* Feedback on every wait (spec 027): one plain phase line in the region
@@ -965,13 +918,11 @@ table.rows td.neg{color:var(--text-2)}
   .brief .cell-health{order:8}
   .wire-wide,.is-wide .plugin-unset{flex-direction:column;align-items:stretch}
   .wire-wide > .wire-chart,.wire-wide > .wire-lines,.wire-wide > .wire-rows{flex:none}
-  .bento{grid-template-columns:1fr}
   .span-4,.span-5,.span-7,.span-8,.span-12{grid-column:auto}
   main{padding:22px 16px 56px}
   .hero{flex-direction:column;align-items:flex-start}
   .hero-actions{align-items:flex-start;padding-bottom:0}
   .cmd-hint{display:none}
-  .sales-hero{grid-template-columns:1fr}
 }
 @media (max-width:560px){
   /* The bar stays one row: Research shrinks to an icon button inside
@@ -1002,59 +953,6 @@ table.rows td.neg{color:var(--text-2)}
 }
 .nowrap{white-space:nowrap}
 
-/* Customize mode (the layout ticket): the dashboard rearranges itself
-   on the same paper. The panel and the strip are Input Well surfaces
-   with hairline rings; the per-card controls are quiet mini buttons;
-   the drag states speak the selected-state vocabulary (a Green Soft
-   wash on the card, a dimmed source), never motion: reordering is
-   instant. */
-.cust-panel{
-  display:flex;flex-direction:column;gap:4px;margin:0 0 24px;padding:12px 16px;
-  border-radius:var(--r-control);background:var(--surface-2);
-  box-shadow:inset 0 0 0 1px var(--rule);
-}
-.cust-hint{font-size:12.5px;color:var(--text-2)}
-.cust-note{font-size:12px;color:var(--muted)}
-.cust-panel-wire{max-width:420px;min-height:28px}
-.cust-cell{grid-column:span 6;display:flex;flex-direction:column;gap:8px}
-/* A tracker's figure prints in full, so its customize tile takes the row. */
-.cust-cell:has(.tracker-card){grid-column:1/-1}
-.cust-cell.drag-src .card{opacity:.7}
-.cust-cell.drag-over .card{background:var(--accent-tint)}
-.cust-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 4px}
-.cust-grip{
-  display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;
-  border-radius:var(--r-inner);color:var(--muted);cursor:grab;
-  transition:background var(--dur) ease,color var(--dur) ease;
-}
-.cust-grip:hover{background:var(--surface-3);color:var(--text)}
-.cust-btn{
-  display:inline-flex;align-items:center;border-radius:var(--r-control);padding:4px 10px;
-  min-height:28px;font-size:12.5px;font-weight:600;color:var(--text-2);white-space:nowrap;
-  background:var(--surface);box-shadow:inset 0 0 0 1px var(--rule);
-  transition:background var(--dur) ease,color var(--dur) ease;
-}
-.cust-btn:hover:not(:disabled){background:var(--surface-2);color:var(--text)}
-.cust-rename{
-  flex:1 1 120px;min-width:0;font-size:12.5px;color:var(--text);
-  background:var(--surface);border:1px solid var(--rule);border-radius:var(--r-inner);
-  padding:4px 8px;
-}
-.cust-rename:focus{outline:2px solid var(--accent-text);outline-offset:1px}
-.cust-hidden{margin-top:24px;display:flex;flex-direction:column;gap:8px}
-.cust-hidden ul{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:0}
-.cust-hidden li{
-  display:inline-flex;align-items:center;gap:8px;padding:4px 4px 4px 12px;
-  border-radius:var(--r-pill);background:var(--surface);
-  box-shadow:inset 0 0 0 1px var(--rule);
-  font-size:12.5px;font-weight:600;color:var(--text-2);
-}
-@media (max-width:1120px){
-  .cust-cell{grid-column:span 12}
-}
-@media (max-width:980px){
-  .cust-cell{grid-column:auto}
-}
 /* At a very narrow width (a phone, or a desk at high zoom) the status
    word breaks inside its cell and the numeric columns keep a little more
    of the table; the numbers themselves stay in their small scroller. */

@@ -100,13 +100,7 @@ from nexuusbot.keys.store import (
     UnknownConnection,
     mask_key,
 )
-from nexuusbot.layout import (
-    BUILTIN_KEYS as BUILTIN_LAYOUT_KEYS,
-    LayoutError,
-    LayoutStore,
-    parse_layout,
-    resolved_layout,
-)
+from nexuusbot.layout import LayoutStore
 from nexuusbot.feeder.platform import current_platform, default_collectors
 from nexuusbot.feeder.runner import OutlookFeeder
 from nexuusbot.ledger import Ledger, LedgerError, may_act
@@ -2435,17 +2429,6 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
     def _send_preferences_values(self) -> None:
         """Serve the stored insight preferences."""
         self._send_json(200, PreferenceStore(default_data_dir()).read())
-
-    def _send_layout_api(self) -> None:
-        """Serve the full layout, hidden cards included.
-
-        That is the recoverable truth behind the payload's visible-only listing.
-        """
-        self._send_json(200, {
-            "cards": resolved_layout(
-                self.server.layout,  # type: ignore[attr-defined]
-                enabled_plugin_ids(self.server)),
-        })
 
     def _plugin_setup_get_request(self) -> None:
         """Read the plugin setup view a path under /api/plugins/ names with instances."""
@@ -4880,34 +4863,6 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             demo_data.unwire_sample_sources(server)
         else:
             demo_data.restore_sample_wiring(server, wiring)
-
-    def _layout_save(self) -> None:
-        """Save the full desired dashboard layout (issue #66).
-
-        The body is the complete card list in the desired order; the
-        array order is the card order, and unmentioned rows are dropped.
-        Keys outside the current card universe (builtins plus installed
-        plugins) are refused with the named layout errors, so a stale
-        plugin id cannot be stored forever and a typo cannot invent a
-        card.
-        """
-        server = self.server  # type: ignore[attr-defined]
-        if self._require_store(server.layout, "layout store") is None:
-            return
-        body = self._read_json_body() or {}
-        known = set(BUILTIN_LAYOUT_KEYS) | set(enabled_plugin_ids(server))
-        try:
-            cards = parse_layout(body.get("cards"), known)
-        except LayoutError as exc:
-            payload = {"error": exc.code, "message": str(exc)}
-            if exc.key is not None:
-                payload["key"] = exc.key
-            self._send_json(400, payload)
-            return
-        server.layout.replace(cards)
-        self._send_json(200, {
-            "cards": resolved_layout(server.layout, enabled_plugin_ids(server)),
-        })
 
     def _dashboard_view_report(self) -> None:
         """Record that the page showed one dashboard, spending pilot views.

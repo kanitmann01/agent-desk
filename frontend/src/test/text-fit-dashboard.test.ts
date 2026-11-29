@@ -382,10 +382,6 @@ describe('the tracker reading is one separated block', () => {
     expect(decl(css, '.tracker-reading-more summary', 'cursor')).toBe('pointer');
     expect(decl(css, '.tracker-reading-more[open] summary', 'margin-bottom')).toBe('8px');
   });
-
-  it('lets a customize tracker tile take the full row with its figure', () => {
-    expect(css).toContain('.cust-cell:has(.tracker-card){grid-column:1/-1}');
-  });
 });
 
 describe('the dashboard gives the lower cards room', () => {
