@@ -1,0 +1,31 @@
+First-run disclosure for tools/ci_local.py on ticket 030-7 (review round)
+
+The first run after rebuilding the committed bundle stopped at 6/7 gates.
+pytest reported 11 failures in tests/test_naming_contract.py and
+tests/test_brand_naming.py. Those tests enumerate git's tracked files through
+tools/naming_guard.py, and the rebuild had deleted and renamed the
+hash-named bundle files. The new bundle was not staged yet, so the guard read
+a path the new build had removed:
+
+    FileNotFoundError: 'src/nexuusbot/server/static/spa/assets/Shell-BWiATs1V.js'
+
+Nothing in the product code failed. Staging the ticket's changes
+(git add -A) made the index match the worktree, and the rerun passed all
+seven gates (see ci-local.txt). This is a first-run artifact of the
+hash-named committed bundle, not a flake and not a code failure.
+
+First-run tail:
+
+Nexuus Bot local CI  (data dir: C:\Users\mannk\AppData\Local\Temp\agentdesk-ci-5dyv1llw)
+checkout: D:\20-projects\Personal Agents\.worktrees\030-7-dialogs
+------------------------------------------------------------------------
+PASS  py-grammar          2.8s  498 files parse under 3.10
+FAIL  pytest            141.0s  parallel -n 8: 11 failed, 4191 passed, 5 skipped, 14 warnings in 133.90s (0:02:13) | FAILED tests/test_naming_contract.py::test_every_old_form_occurrence_in_live_trees_is_classified; FAILED tests/test_brand_naming.py::test_the_guard_passes_on_the_untouched_tree; FAILED tests/test_brand_naming.py::test_an_old_wordmark_fails_the_guard - Fil...
+PASS  frontend-check      6.9s  tsc --noEmit clean
+PASS  frontend-tests     13.8s       Tests   748 passed (748)
+PASS  licenses            0.5s  sbom, license gate and notices all clean
+PASS  registry-ci         0.4s  REGISTRY-CI PASS
+PASS  brand-leak          0.1s  BRAND-LEAK PASS (2 pack(s), 0 hash(es))
+------------------------------------------------------------------------
+6/7 gates passed in 166s
+FAILED gates: pytest

@@ -170,6 +170,7 @@ export default function AgentFace({
       data-mood={mood}
       data-size={size}
       data-preset={config.id}
+      data-step={typeof stepIndex === 'number' ? String(stepIndex) : undefined}
       aria-hidden="true"
       title={tooltip}
       onClick={() => brainRef.current?.triggerSquash()}

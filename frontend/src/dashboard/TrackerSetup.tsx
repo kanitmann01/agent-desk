@@ -15,6 +15,9 @@ import InstanceWalk, {
   type WalkOpen,
   type WalkSave,
 } from '../components/InstanceWalk';
+import FaceSlot from '../face/FaceSlot';
+import { useFaceActivity } from '../face/useFaceActivity';
+import { useFaceWait } from '../face/useFaceWait';
 import { ChartSketch } from './cells';
 
 const STEPS = ['Open', 'Choose what to track', 'Confirm'] as const;
@@ -90,8 +93,28 @@ export default function TrackerSetup({
   const [disclosure, setDisclosure] = useState('');
   const [suggested, setSuggested] = useState(false);
   const [suggesting, setSuggesting] = useState(true);
+  // True only while the suggestion request itself runs: the initial
+  // `suggesting` also covers the first choose render before AskOnce.
+  const [suggestRunning, setSuggestRunning] = useState(false);
   const [suggestFailed, setSuggestFailed] = useState(false);
   const [noModel, setNoModel] = useState(false);
+
+  // The dialog's own face (spec 029/030): thinking while the columns are
+  // chosen, done when a proposal is ready. A failure and the no-model hint
+  // are the walk's own (blocked with its cause; idle with the hint).
+  useFaceWait('tracker-suggest', {
+    active: suggestRunning,
+    mood: 'thinking',
+    label: 'Choosing the columns',
+    scope: 'modal',
+    quiet: true,
+  });
+  useFaceActivity({
+    mood: 'done',
+    scope: 'modal',
+    label: 'A proposal is ready',
+    active: proposal !== null,
+  });
 
   const base = `/api/plugins/${encodeURIComponent(pluginId)}/instances/${encodeURIComponent(instanceId)}`;
   const pickUrl = `${base}/pick`;
@@ -190,6 +213,7 @@ export default function TrackerSetup({
     }
     asked.current = token;
     setSuggesting(true);
+    setSuggestRunning(true);
     setSuggestFailed(false);
     setNoModel(false);
     const answer = await ctx.ask(async () => {
@@ -200,9 +224,21 @@ export default function TrackerSetup({
         return { ok: false, message: 'The dashboard could not reach its own server; nothing was suggested.' };
       }
       if (res.status === 401) { onExpired(); return { ok: false }; }
-      const data = res.data as { proposal?: Proposal | null; disclosure?: string; available?: boolean };
-      if (!res.ok || !data.proposal) {
-        if (res.ok) setNoModel(true);
+      const data = res.data as {
+        proposal?: Proposal | null; disclosure?: string; available?: boolean;
+        message?: string;
+      } | null;
+      if (!res.ok) {
+        // The server's own refusal is the cause the face holds blocked
+        // with; a body without a sentence still names an honest failure.
+        return {
+          ok: false,
+          message: data?.message || 'The suggestion did not run.',
+        };
+      }
+      if (!data?.proposal) {
+        if (data?.message) return { ok: false, message: data.message };
+        setNoModel(true);
         return { ok: true };
       }
       setDisclosure(data.disclosure || '');
@@ -211,6 +247,7 @@ export default function TrackerSetup({
     });
     setSuggestFailed(answer === undefined);
     setSuggesting(false);
+    setSuggestRunning(false);
   }
 
   /** Fill the controls from the suggestion and move to the naming step. */
@@ -384,6 +421,7 @@ export default function TrackerSetup({
         </>
       )}
       confirmBody={confirmBody}
+      face={<FaceSlot slot="modal" size="sm" />}
     />
   );
 }
