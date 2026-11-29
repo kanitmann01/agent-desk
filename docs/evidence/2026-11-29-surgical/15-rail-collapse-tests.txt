@@ -1,0 +1,42 @@
+Ticket 035-15: the collapsed rail reads at a glance
+Captured: 2026-11-29T15:15:46-05:00
+Worktree: ticket/035-15-rail-collapse at 1091b9a8
+
+== npm run check (tsc --noEmit), frontend ==
+> nexuusbot-dashboard-spa@0.1.0 check
+> tsc --noEmit
+
+
+== npm test: shell face-rail tokens ==
+   [33m[2m✓[22m[39m the research command bar[2m > [22masks on Enter and clears only when answered [33m 405[2mms[22m[39m
+   [33m[2m✓[22m[39m the research command bar[2m > [22mkeeps the question when the ask did not answer [33m 311[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m3 passed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[32m98 passed[39m[22m[90m (98)[39m
+[2m   Start at [22m 15:15:52
+[2m   Duration [22m 4.45s[2m (transform 482ms, setup 341ms, collect 1.65s, tests 3.25s, environment 1.05s, prepare 268ms)[22m
+
+
+== npm test: text-fit-dashboard (rail wrap contract, shares index.css) ==
+[2m      Tests [22m [1m[32m43 passed[39m[22m[90m (43)[39m
+[2m   Start at [22m 15:15:58
+[2m   Duration [22m 564ms[2m (transform 52ms, setup 163ms, collect 57ms, tests 13ms, environment 0ms, prepare 144ms)[22m
+
+
+== full frontend suite ==
+[2m      Tests [22m [1m[32m697 passed[39m[22m[90m (697)[39m
+[2m   Start at [22m 15:16:00
+[2m   Duration [22m 10.50s[2m (transform 3.35s, setup 11.08s, collect 25.05s, tests 73.01s, environment 48.72s, prepare 5.97s)[22m
+
+
+== pytest server rail pins ==
+........................................................................ [ 51%]
+...................................................................      [100%]
+139 passed in 40.06s
+
+== pytest import sanity: RAIL_MARKS ==
+{'/': 'Da', '/inbox': 'In', '/assistant': 'As', '/agents': 'Ag', '/memory': 'Me', '/mail': 'Ma', '/marketplace': 'Pl', '/settings': 'Se'}
+
+Geometry note: the collapsed width stays 68px in both sheets; the
+two-letter marks fit the 48px inner column, so no tokens geometry moved.
+Layout audit not re-run: no geometry moved (its fixtures pin fit, not marks).
