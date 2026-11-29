@@ -22,7 +22,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
-AUDIT_PATH = REPO / "tools" / "layout_audit.py"
+AUDIT_PATH = REPO / "tests" / "browser" / "layout_audit.py"
 LOCK = Path("D:/20-projects/Personal Agents/.scratch/render.lock")
 MOCK_DELAY_MS = 4000
 VIEWPORT = {"width": 1280, "height": 900}
@@ -65,6 +65,15 @@ def _release_lock(token: str) -> None:
     except OSError:
         pass
 
+
+
+def _free_port() -> int:
+    """A loopback port nothing listens on, for the dead-endpoint refusal."""
+    import socket
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
 
 def _save_mock_connection(context, base: str, mock_port: int) -> None:
     """Save the loopback mock into the stand-in keychain."""
@@ -149,16 +158,29 @@ def _run_browser(desk, mock_port: int, browser) -> dict:
 
         page.goto(desk["base"] + "/agents",
                   wait_until="domcontentloaded", timeout=60000)
-        page.locator("#brief-worksheet-brief").evaluate(
-            "el => { el.required = false; }")
+        # The refusal must be reachable the way a real user reaches it:
+        # the manager turns the endpoint switch off in Settings (the
+        # desk's own toggle), then presses Run with a valid brief. The
+        # runner answers degraded with the pinned cause, the landing
+        # page shows the alert outcome, and the face holds blocked.
+        toggle = context.request.post(
+            desk["base"] + "/settings/toggle",
+            form={"key": "endpoint_enabled"},
+            max_redirects=0,
+            timeout=60000,
+        )
+        assert toggle.status in (200, 201, 303), toggle.status
+        page.locator("#brief-worksheet-brief").fill("the Q3 business review")
         run.click()
         page.locator('.face-slot-rail .face-box[data-mood="blocked"]').wait_for(
-            timeout=10000)
+            timeout=60000)
         blocked = _face(page)
         refusal = page.locator('.page-status[data-outcome="failure"]')
         assert refusal.count() == 1
-        assert "Type a brief first" in refusal.inner_text()
-        assert "Type a brief first" in blocked["title"], blocked
+        refusal_text = refusal.inner_text()
+        assert "Company endpoint calls are turned off" in refusal_text, refusal_text
+        assert "Company endpoint calls are turned off" in blocked["title"], blocked
+        assert blocked["mood"] == "blocked", blocked
         blocked_path = HERE / "worksheet-refused-blocked.png"
         page.screenshot(path=str(blocked_path), full_page=True)
         assert external == [], external
@@ -168,6 +190,7 @@ def _run_browser(desk, mock_port: int, browser) -> dict:
             "viewport": VIEWPORT,
             "mock_delay_ms": MOCK_DELAY_MS,
             "navigation_paused_for_photograph": True,
+            "refusal_via_settings_endpoint_toggle": True,
             "working": working,
             "done": done,
             "success_outcome": success_outcome,

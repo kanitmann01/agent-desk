@@ -122,4 +122,17 @@ describe('the server shell maps page signals', () => {
     expect(face).toHaveAttribute('data-mood', 'idle');
     expect(getSnapshot().lookTarget).toBeNull();
   });
+
+  it('leaves no listener behind: an event after cleanup never reaches the face', () => {
+    const face = renderServerPage();
+    signal('nexuusbot:wait-start', { label: 'Working before unmount.' });
+    expect(face).toHaveAttribute('data-mood', 'working');
+
+    cleanup();
+    resetFaceStore();
+
+    signal('nexuusbot:wait-start', { label: 'Working after unmount.' });
+    expect(getSnapshot().mood).toBe('idle');
+    expect(getSnapshot().label).toBeUndefined();
+  });
 });
