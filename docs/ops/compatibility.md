@@ -56,6 +56,7 @@ tolerated only there, never globally.
 | environment-and-tooling | `agentdesk-engine-smoke-` | `Temporary directory prefix of engine sidecar smoke checks.` | Spec 032 out-of-scope items 1 and 2 | A founder-approved migration spec. |
 | environment-and-tooling | `agentdesk-feedback-` | `Temporary directory prefix of feedback walkthrough runs.` | Spec 032 out-of-scope items 1 and 2 | A founder-approved migration spec. |
 | environment-and-tooling | `agentdesk-layout-` | `Temporary directory prefix of layout audit runs.` | Spec 032 out-of-scope items 1 and 2 | A founder-approved migration spec. |
+| environment-and-tooling | `agentdesk-lo-` | `Temporary directory prefix of the Windows LibreOffice render staging.` | Spec 031 ticket 031-3 (issue 339) | A founder-approved migration spec. |
 | environment-and-tooling | `agentdesk-bundle-` | `Temporary directory prefix of bundle build work.` | Spec 032 out-of-scope items 1 and 2 | A founder-approved migration spec. |
 | environment-and-tooling | `agentdesk-wizard-` | `Temporary directory prefix of wizard runs.` | Spec 032 out-of-scope items 1 and 2 | A founder-approved migration spec. |
 | environment-and-tooling | `agentdesk-selfcheck-` | `Temporary directory prefix of server selfchecks.` | Spec 032 out-of-scope items 1 and 2 | A founder-approved migration spec. |
