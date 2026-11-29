@@ -226,6 +226,71 @@ def test_snoozing_a_card_records_its_title_not_its_private_body(env, auth):
     assert "private margin note" not in json.dumps(entries)
 
 
+def test_snoozing_a_decided_card_is_a_noop(env, auth):
+    card = _add(env, auth)
+    status, _h, _b = env.post_json(
+        f"/inbox/cards/{card['id']}/dismiss", {}, auth)
+    assert status == 200
+    entries = env.server.activity_log.entries()
+    before = json.loads(env.request("GET", "/api/dashboard", auth)[2])
+
+    status, _h, body = env.post_json(
+        f"/inbox/cards/{card['id']}/snooze", {"choice": "1h"}, auth)
+    assert status == 409
+    assert json.loads(body)["card"]["status"] == "dismissed"
+    assert env.server.activity_log.entries() == entries
+    after = json.loads(env.request("GET", "/api/dashboard", auth)[2])
+    assert after["learned"]["interactions"] == before["learned"]["interactions"]
+
+
+@pytest.mark.parametrize("decision", ["accept", "dismiss"])
+def test_a_second_decision_writes_no_second_activity(env, auth, decision):
+    card = _add(env, auth)
+    route = f"/inbox/cards/{card['id']}/{decision}"
+    assert env.post_json(route, {}, auth)[0] == 200
+    entries = env.server.activity_log.entries()
+    assert len(entries) == 1
+
+    assert env.post_json(route, {}, auth)[0] == 409
+    assert env.server.activity_log.entries() == entries
+    rows = env.server.audit_conn.execute(
+        "SELECT action FROM audit WHERE target = ?", (card["id"],)).fetchall()
+    assert len(rows) == 1
+
+
+@pytest.mark.parametrize("decision", ["accept", "dismiss"])
+def test_concurrent_decisions_log_only_the_real_transition(
+        env, auth, monkeypatch, decision):
+    card = _add(env, auth)
+    inbox = env.server.inbox
+    real_decide = getattr(inbox, decision)
+    barrier = threading.Barrier(2)
+
+    def synchronized_decide(card_id, **kwargs):
+        barrier.wait(timeout=5)
+        return real_decide(card_id, **kwargs)
+
+    monkeypatch.setattr(inbox, decision, synchronized_decide)
+    statuses = []
+
+    def decide() -> None:
+        statuses.append(env.post_json(
+            f"/inbox/cards/{card['id']}/{decision}", {}, auth)[0])
+
+    threads = [threading.Thread(target=decide), threading.Thread(target=decide)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10)
+        assert not thread.is_alive()
+
+    assert sorted(statuses) == [200, 409]
+    assert len(env.server.activity_log.entries()) == 1
+    rows = env.server.audit_conn.execute(
+        "SELECT action FROM audit WHERE target = ?", (card["id"],)).fetchall()
+    assert len(rows) == 1
+
+
 def test_every_card_type_carries_its_origin_line(env, auth):
     for kind in ("suggestion", "skill_proposal", "update_consent", "brief"):
         payload = _add(env, auth, kind=kind, origin=f"origin for {kind}")

@@ -98,6 +98,13 @@ def _wait_text(page, needle: str, timeout: int = 30000) -> None:
         "needle => document.body.innerText.includes(needle)", arg=needle, timeout=timeout)
 
 
+def _learned_count(page) -> int:
+    """Read the exact learned sentence from the dashboard."""
+    match = re.search(r"Learned from (\d+) interactions\.", _text(page))
+    assert match, "dashboard is missing the exact learned-interactions sentence"
+    return int(match.group(1))
+
+
 def step_fresh(page, desk):
     """1. A fresh desk opens on the dashboard with the Get started strip."""
     def run(assertions: list[str]) -> None:
@@ -279,6 +286,11 @@ def step_dismiss(page, desk, data_dir: Path, keychain: Path):
         page.goto(desk.base + "/settings/activity", wait_until="domcontentloaded")
         page.wait_for_selector(".app", timeout=30000)
         _shot(page, "08-dismiss-and-learn", "activity-before")
+        page.goto(desk.base + "/", wait_until="domcontentloaded")
+        page.wait_for_selector(".app", timeout=30000)
+        learned_before = _learned_count(page)
+        assertions.append(f"learned before dismiss: {learned_before}")
+        assert learned_before >= 1
         page.goto(desk.base + "/inbox", wait_until="domcontentloaded")
         page.wait_for_selector("button[data-dismiss]", timeout=30000)
         _shot(page, "08-dismiss-and-learn", "inbox-before")
@@ -291,6 +303,11 @@ def step_dismiss(page, desk, data_dir: Path, keychain: Path):
             arg=card_id, timeout=30000)
         _shot(page, "08-dismiss-and-learn", "inbox-after")
         assertions.append(f"dismissed card {card_id}")
+        page.goto(desk.base + "/", wait_until="domcontentloaded")
+        page.wait_for_selector(".app", timeout=30000)
+        learned_after_dismiss = _learned_count(page)
+        assertions.append(f"learned after dismiss: {learned_after_dismiss}")
+        assert learned_after_dismiss >= learned_before + 1
         desk.close()
         restarted = readiness.Desk(data_dir, keychain, readiness._free_udp_port())
         restarted.login()
@@ -304,15 +321,20 @@ def step_dismiss(page, desk, data_dir: Path, keychain: Path):
             page.goto(restarted.base + "/settings/activity", wait_until="domcontentloaded")
             page.wait_for_selector(".app", timeout=30000)
             _shot(page, "08-dismiss-and-learn", "activity-after")
-            activity = _text(page).lower()
-            assertions.append(f"activity mentions dismiss: {'dismiss' in activity}")
-            assert "dismiss" in activity
+            dismiss_rows = page.locator("tbody tr", has_text=card_id)
+            assert dismiss_rows.count() >= 1, f"no activity row names card {card_id}"
+            assert any("dismissed" in row.inner_text().lower()
+                       for row in dismiss_rows.all())
+            assertions.append(f"activity has the dismiss row for card {card_id}")
             page.goto(restarted.base + "/", wait_until="domcontentloaded")
             page.wait_for_selector(".app", timeout=30000)
             _shot(page, "08-dismiss-and-learn", "learned-line")
-            body = _text(page).lower()
-            assertions.append(f"dashboard mentions learned: {'learned' in body}")
-            assert "learned" in body
+            learned_after_restart = _learned_count(page)
+            assertions.append(f"learned after restart: {learned_after_restart}")
+            assert learned_after_restart >= 1
+            assert learned_after_restart >= learned_after_dismiss
+            assert (f"Learned from {learned_after_restart} interactions."
+                    in _text(page))
         finally:
             restarted.close()
     _step(page, "08-dismiss-and-learn", run)

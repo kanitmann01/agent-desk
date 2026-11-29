@@ -15,6 +15,8 @@ from collections.abc import Callable
 
 from nexuusbot.locking import serialized as _serialized, store_lock
 
+ASK_KINDS = ("research", "assistant")
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS activity (
   id INTEGER PRIMARY KEY,
@@ -73,12 +75,22 @@ class ActivityLog:
         return int(row[0]) if row else 0
 
     @_serialized
-    def entries(self, limit: int = 200) -> list[dict]:
-        """The newest `limit` entries, oldest first, each with its row id
-        (spec 016: the profile review and its latch count by id)."""
+    def entries(self, limit: int = 200,
+                kinds: tuple[str, ...] | None = None) -> list[dict]:
+        """The newest `limit` entries, oldest first, each with its row id.
+
+        When `kinds` is given, the filter runs before the limit so ask-only
+        readers keep their full window even after many other interactions.
+        """
+        where = ""
+        params: list = [limit]
+        if kinds is not None:
+            placeholders = ", ".join("?" for _ in kinds)
+            where = f" WHERE kind IN ({placeholders})"
+            params[0:0] = list(kinds)
         rows = self.conn.execute(
-            "SELECT id, ts, kind, text FROM (SELECT * FROM activity ORDER BY id DESC LIMIT ?)"
-            " ORDER BY id ASC",
-            (limit,),
+            "SELECT id, ts, kind, text FROM (SELECT * FROM activity"
+            f"{where} ORDER BY id DESC LIMIT ?) ORDER BY id ASC",
+            params,
         ).fetchall()
         return [{"id": r[0], "ts": r[1], "kind": r[2], "text": r[3]} for r in rows]
