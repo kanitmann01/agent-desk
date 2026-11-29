@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 2,
+  "id": "outlook-digest",
+  "name": "Reply Digest",
+  "version": "0.1.0",
+  "publisher": "agent-desk",
+  "class": "declarative",
+  "engines": {
+    "dashboardHost": ">=0.1.0 <2.0.0"
+  },
+  "license": "MIT",
+  "category": "communication",
+  "tags": [
+    "audit",
+    "fixture",
+    "reply"
+  ],
+  "icon": "mail",
+  "summary": "A local audit fixture whose digest card offers a reply draft.",
+  "description": "Reads the audit desk's fixture mail folder through the same header-only outlook-brief pipeline the Outlook brief uses, and renders the active threads so the reading's reply-draft press stands on the card. The feedback walkthrough installs it because the full seed ships no digest card; it reads the chosen folder's message headers only and calls no model.",
+  "highlights": [
+    "Reads the fixture folder's headers only",
+    "Renders the active threads as list rows",
+    "Carries the reading's reply-draft press"
+  ],
+  "permissions": {
+    "filesystem": {
+      "read": [],
+      "write": []
+    },
+    "network": {
+      "allow": []
+    },
+    "llm": {
+      "allow": false
+    },
+    "shell": "none"
+  },
+  "activationEvents": [
+    "onWidget:outlook-digest"
+  ],
+  "contributes": {
+    "widgets": [
+      {
+        "id": "outlook-digest",
+        "size": "2x2",
+        "dataSource": {
+          "type": "outlook-brief"
+        },
+        "render": {
+          "type": "ui-schema",
+          "file": "widget.ui.json"
+        }
+      }
+    ]
+  },
+  "minHost": ">=0.1.0",
+  "sample": "sample.json"
+}

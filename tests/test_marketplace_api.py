@@ -314,6 +314,25 @@ def test_install_accepts_a_tree_that_matches_the_pin(booted):
     assert "pinned" in installed_plugins(booted)
 
 
+def test_the_installed_view_names_the_desk_only_for_desk_made(booted, tmp_path):
+    """The made-by line (spec 034, ticket 034-5): a desk-made install
+    carries madeBy "desk" in the Installed payload and starts in pilot
+    mode like any new plugin; a manager-made install carries no line."""
+    from .plugins_fixtures import VALID_PLUGIN_DIR, build_zip, valid_zip
+
+    desk_zip = valid_zip(tmp_path / "desk.zip",
+                         overrides={"id": "desk-made-tile"})
+    booted.server.plugins.install(desk_zip, source="desk", maker="desk")
+    manager_zip = build_zip(VALID_PLUGIN_DIR, tmp_path / "manager.zip",
+                            manifest_overrides={"id": "manager-pick"})
+    booted.server.plugins.install(manager_zip, source="zip")
+
+    installed = installed_plugins(booted)
+    assert installed["desk-made-tile"]["madeBy"] == "desk"
+    assert installed["desk-made-tile"]["pilot"]["views"] > 0
+    assert "madeBy" not in installed["manager-pick"]
+
+
 def test_install_refuses_a_missing_catalog_pin(booted):
     root = workspace(booted) / "fixtures"
     folder = make_plugin(root, "unpinned")

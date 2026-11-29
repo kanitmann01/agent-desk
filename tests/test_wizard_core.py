@@ -30,6 +30,8 @@ from nexuusbot.wizard import (
     WizardCompiler,
     WizardError,
     WizardStore,
+    checked_custom_answer,
+    fill_from_description,
     merge_answers,
     questions_for_answers,
     resolve_choice,
@@ -150,6 +152,61 @@ def test_a_single_look_is_folded_away_rather_than_asked():
     assert "look" not in [q["id"] for q in questions_for_answers(answers)]
 
 
+def _walk_answers(source_label: str, show_label: str) -> dict:
+    """The answers a manager ends with after answering exactly the questions
+    the walk asks: the source, the chosen show, then every question still
+    open, each with its default (a typed value where the walk takes one)."""
+    answers = {vocab.QUESTION_SOURCE: source_label}
+    for _ in range(MAX_QUESTIONS + 1):
+        open_questions = [q for q in questions_for_answers(answers)
+                          if q["id"] not in answers]
+        if not open_questions:
+            break
+        for question in open_questions:
+            if question["id"] == vocab.QUESTION_SHOW:
+                answers[question["id"]] = show_label
+            elif question["options"]:
+                answers[question["id"]] = question["default"]
+            else:
+                # The one free-text question (a web address) takes typing.
+                answers[question["id"]] = "https://example.com/feed.json"
+    return answers
+
+
+WALK_COMBOS = [
+    pytest.param(label, vocab.SHOW_LABELS[show],
+                 id=f"{source_type}-{show}".replace("_", "-"))
+    for label, source_type in vocab.SOURCE_CHOICES
+    for show in vocab.shows_for(source_type)
+]
+
+
+@pytest.mark.parametrize("source_label,show_label", WALK_COMBOS)
+def test_answering_exactly_the_asked_questions_always_resolves(source_label, show_label):
+    """The walk-completion property (spec 034): for every source and show the
+    vocabulary offers, answering exactly the questions the walk asks leaves no
+    open field in choice resolution. A step the walk folds (one legal look)
+    is never asked, so its missing answer must not block the build."""
+    answers = _walk_answers(source_label, show_label)
+    choice = resolve_choice(answers)
+    assert choice is not None, (source_label, show_label, answers)
+
+
+def test_the_fold_fills_in_only_when_the_look_was_never_answered():
+    """The fold rule mirrors the question builder exactly: one legal look and
+    no answer resolves to that look; an explicit look outside the chosen path
+    still leaves the field open, the honest skip."""
+    answered = {"source": "An Excel workbook", "show": "How it moved",
+                "look": "A table", "update": "When I open the desk"}
+    # "A table" is a rows look, not a change look: the field stays open.
+    assert resolve_choice(answered) is None
+    folded = {"source": "An Excel workbook", "show": "How it moved",
+              "update": "When I open the desk"}
+    choice = resolve_choice(folded)
+    assert choice is not None
+    assert choice.look == "status"
+
+
 def test_every_binding_the_wizard_offers_is_one_the_host_fills():
     """A look names a binding, and a binding no reader fills is a permanently
     blank tile. The host's own binding list is the contract, so the wizard's
@@ -227,8 +284,16 @@ def test_autofill_drops_a_change_choice_for_a_source_with_no_event():
     assert filled["source"] == "A web page"
 
 
-def test_autofill_without_an_endpoint_claims_nothing():
-    assert WizardCompiler(None).autofill("A morning list of my mail") == {}
+def test_without_an_endpoint_the_words_fill_the_walk():
+    """No AI connection is no longer an empty walk: the description's own
+    words fill what they support, with reasons that name no model."""
+    filled = WizardCompiler(None).autofill("A morning list of my mail")
+
+    assert filled == {"source": "My mail"}
+    filled, reasons = WizardCompiler(None).autofill_with_reasons(
+        "Sales by region from my sales workbook every morning")
+    assert filled == {"source": "An Excel workbook", "update": "Each morning at 8"}
+    assert reasons == {key: "matched the words in your description" for key in filled}
 
 
 def test_autofill_garbage_reply_fills_nothing():
@@ -243,6 +308,362 @@ def test_the_manager_s_own_answer_survives_an_autofill():
 
     assert merged["source"] == "My calendar"
     assert merged["show"] == "One status line"
+
+
+# ---- the words' own fill (the reader, spec 034-2) --------------------------
+
+WORDS_REASON = "matched the words in your description"
+
+
+def test_the_words_fill_the_named_sources():
+    """Each named ask maps to its exact vocabulary label and nothing else:
+    the reader selects members of the tables, it never invents them."""
+    fills = {
+        "Trend of last week's sales workbook": "An Excel workbook",
+        "Our department spreadsheet": "An Excel workbook",
+        "A list of my mail": "My mail",
+        "Everything in my inbox": "My mail",
+        "My calendar each morning": "My calendar",
+        "Today's meetings": "My calendar",
+        "Watch the pricing page": "A web page",
+        "Summarize the research": "Research already on the desk",
+        "The number I keep for support tickets": "A number I keep",
+        "My notes file": "A notes file",
+        "A CSV of exports": "A CSV file",
+        "The JSON the vendor drops": "A JSON file",
+    }
+    for description, label in fills.items():
+        filled, reasons = fill_from_description(description)
+        assert filled.get("source") == label, description
+        assert reasons["source"] == WORDS_REASON, description
+
+
+def test_a_named_file_pattern_fills_detail_for_file_sources_only():
+    """A file pattern in the words fills a file source's detail; a
+    workbook's file is picked per instance in setup, so no detail is ever
+    invented for it, and a page ask with no address stays open there."""
+    filled, _reasons = fill_from_description("sales totals from exports/*.csv")
+    assert filled["source"] == "A CSV file"
+    assert filled["detail"] == "exports/*.csv"
+
+    filled, _reasons = fill_from_description("the vendor feed data/*.json")
+    assert filled["source"] == "A JSON file"
+    assert filled["detail"] == "data/*.json"
+
+    filled, _reasons = fill_from_description("my notes file notes/ideas.md")
+    assert filled["source"] == "A notes file"
+    assert filled["detail"] == "notes/ideas.md"
+
+    filled, _reasons = fill_from_description("sales workbook reports/*.xlsx")
+    assert filled["source"] == "An Excel workbook"
+    assert "detail" not in filled
+
+    filled, _reasons = fill_from_description("the pricing page")
+    assert filled["source"] == "A web page"
+    assert "detail" not in filled
+
+    filled, _reasons = fill_from_description("the page at https://example.com/prices")
+    assert filled["source"] == "A web page"
+    assert filled["detail"] == "https://example.com/prices"
+
+
+def test_schedule_words_fill_the_offered_update_choices():
+    """Every named schedule lands on the exact clock, hook or view choice
+    the walk offers, per the chosen source."""
+    cases = {
+        "workbook every morning": "Each morning at 8",
+        "workbook each morning": "Each morning at 8",
+        "csv export refreshed every hour": "Every hour",
+        "csv export refreshed hourly": "Every hour",
+        "my mail when it changes": "When it changes",
+        "my mail as it changes": "When it changes",
+        "my calendar when I open the desk": "When I open the desk",
+        "my calendar whenever the desk opens": "When I open the desk",
+        "workbook every monday": "Monday morning",
+        "workbook every friday": "Friday afternoon",
+        "workbook every monday morning": "Monday morning",
+    }
+    for description, label in cases.items():
+        filled, _reasons = fill_from_description(description)
+        assert filled.get("update") == label, description
+
+
+def test_a_change_word_the_source_cannot_offer_stays_open():
+    """A web page has no change event to watch, so the words never fill it:
+    the question stays for the manager."""
+    filled, _reasons = fill_from_description("the pricing page when it changes")
+
+    assert filled["source"] == "A web page"
+    assert "update" not in filled
+
+
+def test_schedule_words_without_a_source_fill_nothing():
+    """An update choice needs the source whose question carries it: with no
+    source named, a schedule alone fills nothing at all."""
+    filled, reasons = fill_from_description("a summary refreshed every morning")
+
+    assert filled == {}
+    assert reasons == {}
+
+
+def test_show_words_fill_the_shows_the_source_offers():
+    """Show words fill the exact label, but only where the chosen source
+    offers that show."""
+    cases = [
+        ("workbook numbers moved this week", "How it moved"),
+        ("workbook numbers changed this week", "How it moved"),
+        ("workbook numbers trend", "How it moved"),
+        ("csv exports lately", "How it has gone lately"),
+        ("csv exports recently", "How it has gone lately"),
+        ("csv exports as a trend line", "How it has gone lately"),
+        ("workbook rows by region", "The rows behind it"),
+        ("workbook list of rows", "The rows behind it"),
+        ("my mail that needs me", "The items that need me"),
+        ("my mail needing my attention", "The items that need me"),
+        ("my mail status", "One status line"),
+        ("my calendar status", "One status line"),
+    ]
+    for description, label in cases:
+        filled, _reasons = fill_from_description(description)
+        assert filled.get("show") == label, description
+
+
+def test_show_words_the_source_does_not_offer_stay_open():
+    """A workbook has no trend show and no items show: those words leave
+    the show question open for it."""
+    filled, _reasons = fill_from_description("workbook exports lately")
+    assert "show" not in filled
+
+    filled, _reasons = fill_from_description("workbook rows that need me")
+    assert filled["show"] == "The rows behind it"
+
+
+def test_an_unrelated_description_fills_nothing():
+    """Words the tables cannot hear fill nothing, not even a default."""
+    for description in ("", "Something nice for the team",
+                        "the weekly standup notes"):
+        filled, reasons = fill_from_description(description)
+        assert filled == {}, description
+        assert reasons == {}, description
+
+
+def test_every_word_fill_is_a_vocabulary_member():
+    """The never-invents property over every sample in this file: each
+    filled value is exactly the label its question offers."""
+    samples = [
+        "sales workbook every morning", "my mail when it changes",
+        "the pricing page", "csv exports lately", "my calendar status",
+        "the number I keep hourly", "my notes file rows",
+        "exports/*.csv when it changes", "research every friday",
+    ]
+    for description in samples:
+        filled, _reasons = fill_from_description(description)
+        for key, value in filled.items():
+            if key == "source":
+                assert value in vocab.SOURCE_LABELS, description
+            elif key == "show":
+                source_type = vocab.source_for_label(filled["source"])
+                assert value in [vocab.SHOW_LABELS[show]
+                                 for show in vocab.shows_for(source_type)]
+            elif key == "update":
+                source_type = vocab.source_for_label(filled["source"])
+                assert value in vocab.update_choices(source_type), description
+            elif key == "detail":
+                source_type = vocab.source_for_label(filled["source"])
+                assert value in vocab.FILE_DETAIL.get(source_type, ()) \
+                    or source_type == "http-get", description
+            else:
+                pytest.fail(f"unexpected filled field {key}")
+
+
+def test_a_checked_model_answer_rides_over_the_words():
+    """The layering: the words fill first, and a checked endpoint answer
+    wins on the field it answered; the reasons merge the same way."""
+    reply = json.dumps({
+        "source": "An Excel workbook", "show": "The rows behind it",
+        "reasons": {"show": "It lists the watched rows."},
+    })
+    filled, reasons = WizardCompiler(lambda prompt: reply).autofill_with_reasons(
+        "my sales workbook every morning")
+
+    assert filled["source"] == "An Excel workbook"
+    assert filled["update"] == "Each morning at 8"  # the words' fill survives
+    assert filled["show"] == "The rows behind it"  # the model filled the silence
+    assert reasons["show"] == "It lists the watched rows."
+    assert reasons["update"] == WORDS_REASON
+
+
+def test_a_failing_endpoint_degrades_to_the_words():
+    """A connection that raises is no connection: the fill is the words',
+    never nothing."""
+    def broken(prompt):
+        raise RuntimeError("connection refused")
+
+    filled, reasons = WizardCompiler(broken).autofill_with_reasons(
+        "my notes file every morning")
+
+    assert filled["source"] == "A notes file"
+    assert filled["update"] == "Each morning at 8"
+    assert reasons["source"] == WORDS_REASON
+
+
+def test_an_illegal_model_label_degrades_to_the_words():
+    """A dropped model label cannot blank the field the words themselves
+    determined."""
+    reply = json.dumps({"source": "A salesforce org"})
+
+    filled, _reasons = WizardCompiler(lambda prompt: reply).autofill_with_reasons(
+        "sales workbook every morning")
+
+    assert filled["source"] == "An Excel workbook"
+    assert filled["update"] == "Each morning at 8"
+
+
+def test_a_conflicting_model_answer_wins_the_field_it_answered():
+    """The conflict case, pinned: where the words and a checked model
+    answer disagree, the model's answer is the one in force."""
+    reply = json.dumps({"source": "My mail",
+                        "reasons": {"source": "The ask names the mail."}})
+
+    filled, reasons = WizardCompiler(lambda prompt: reply).autofill_with_reasons(
+        "my sales workbook every morning")
+
+    assert filled["source"] == "My mail"
+    assert reasons["source"] == "The ask names the mail."
+    assert filled["update"] == "Each morning at 8"  # the words' field survives
+    assert reasons["update"] == WORDS_REASON
+
+
+def test_a_model_field_won_without_a_reason_is_attributed_honestly():
+    """A field the endpoint won but did not explain never keeps the words'
+    reason: that would name the wrong source for the choice."""
+    reply = json.dumps({"source": "My mail"})
+
+    filled, reasons = WizardCompiler(lambda prompt: reply).autofill_with_reasons(
+        "my sales workbook every morning")
+
+    assert filled["source"] == "My mail"
+    assert reasons["source"] == "suggested by your AI connection"
+    assert reasons["update"] == WORDS_REASON
+
+
+# ---- custom answers (the typed "Something else", spec 034-3) ---------------
+
+
+def test_a_legal_custom_file_pattern_is_accepted_with_its_clean_value():
+    """A clean workspace-relative pattern is honored: it comes back as the
+    canonical stored value the composer reads, with no refusal."""
+    value, refusal = checked_custom_answer("detail", "reports/*.xlsx",
+                                           "A CSV file")
+    assert (value, refusal) == ("reports/*.xlsx", "")
+
+    value, refusal = checked_custom_answer("detail", "${workspace}/sales/2026/*.csv",
+                                           "A CSV file")
+    assert (value, refusal) == ("sales/2026/*.csv", "")
+
+
+def test_a_custom_absolute_path_is_refused_in_plain_language():
+    """An absolute path would widen the read past the workspace, so the
+    typed answer is refused with a reason a manager can act on."""
+    value, refusal = checked_custom_answer("detail", "C:/data/secret.csv",
+                                           "A CSV file")
+    assert value == ""
+    assert refusal
+    assert "workspace" in refusal.lower()
+
+
+def test_a_custom_parent_escape_is_refused():
+    value, refusal = checked_custom_answer("detail", "data/../secrets.csv",
+                                           "A JSON file")
+    assert value == ""
+    assert refusal
+
+
+def test_a_custom_pattern_with_spaces_is_refused():
+    value, refusal = checked_custom_answer("detail", "my reports/*.csv",
+                                           "A CSV file")
+    assert value == ""
+    assert refusal
+
+
+def test_a_legal_custom_web_address_is_accepted():
+    """An absolute http(s) address is honored as the one address the tile
+    reads; trailing punctuation is trimmed like everywhere else."""
+    value, refusal = checked_custom_answer(
+        "detail", "https://example.com/data.json", "A web page")
+    assert (value, refusal) == ("https://example.com/data.json", "")
+
+    value, refusal = checked_custom_answer(
+        "detail", "http://intranet.corp.example/metrics", "A web page")
+    assert (value, refusal) == ("http://intranet.corp.example/metrics", "")
+
+
+def test_a_custom_non_http_scheme_is_refused():
+    value, refusal = checked_custom_answer(
+        "detail", "ftp://example.com/data.json", "A web page")
+    assert value == ""
+    assert "http" in refusal.lower()
+
+
+def test_a_custom_address_without_a_scheme_is_refused():
+    value, refusal = checked_custom_answer(
+        "detail", "example.com/data.json", "A web page")
+    assert value == ""
+    assert refusal
+
+
+def test_a_custom_schedule_phrase_is_accepted_as_its_clock_choice():
+    """Schedule words the desk already reads resolve through the existing
+    mapping to the clock choice the composer accepts."""
+    value, refusal = checked_custom_answer("update", "mondays",
+                                           "A CSV file")
+    assert (value, refusal) == ("Monday morning", "")
+
+    value, refusal = checked_custom_answer("update", "Every hour",
+                                           "A web page")
+    assert (value, refusal) == ("Every hour", "")
+
+    value, refusal = checked_custom_answer("update", "each morning",
+                                           "An Excel workbook")
+    assert (value, refusal) == ("Each morning at 8", "")
+
+
+def test_an_unparseable_schedule_is_refused():
+    value, refusal = checked_custom_answer("update", "every 30 minutes",
+                                           "A CSV file")
+    assert value == ""
+    assert refusal
+
+
+def test_a_schedule_the_source_cannot_offer_is_refused():
+    """A web page has no change event, so change words stay refused there
+    even though another source could honor them."""
+    value, refusal = checked_custom_answer("update", "when it changes",
+                                           "A web page")
+    assert value == ""
+    assert refusal
+
+
+def test_source_show_and_look_refuse_a_typed_answer():
+    """Only the questions whose composer can honor a typed value admit one:
+    source, show and look stay members of the closed tables."""
+    for field, text in (("source", "My thermometer"),
+                        ("show", "A pie chart"),
+                        ("look", "A pie chart")):
+        value, refusal = checked_custom_answer(field, text, "A CSV file")
+        assert value == "", field
+        assert refusal, field
+
+
+def test_a_custom_answer_only_builds_when_the_rest_of_the_choice_resolves():
+    """A legal custom value flows through the same choice resolution as an
+    offered option: with it in the answers, the choice completes."""
+    answers = {"source": "A CSV file", "detail": "sales/*.csv",
+               "show": "The rows behind it", "look": "A table",
+               "update": "Monday morning"}
+    choice = resolve_choice(answers)
+    assert choice is not None
+    assert choice.detail == "sales/*.csv"
 
 
 # ---- building without an endpoint -----------------------------------------

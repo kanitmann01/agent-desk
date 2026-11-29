@@ -283,7 +283,8 @@ class PluginRuntime:
 
     # ---- lifecycle ----
 
-    def install(self, plugin_path: Path, source: str = "zip") -> dict:
+    def install(self, plugin_path: Path, source: str = "zip",
+                maker: str | None = None) -> dict:
         """Install a plugin from a zip or an already-verified directory.
 
         Directory sources are the registry path: the registry machinery
@@ -292,7 +293,10 @@ class PluginRuntime:
         same for both shapes. An install over an already-installed
         plugin is an update: the same scope-diff consent machinery
         decides, and version history and pilot state survive instead of
-        being replaced.
+        being replaced. maker records who authored the install ("desk"
+        for the desk's own, from spec 034); a plain install records no
+        maker at all, and the absent key reads as manager-made, so
+        existing lockfiles come forward unchanged.
         """
         plugin_path = Path(plugin_path)
         try:
@@ -353,6 +357,10 @@ class PluginRuntime:
             "schedules": schedules,
             "data_dir": str(data_dir),
         }
+        if maker:
+            # Desk-made provenance rides the record (spec 034): an absent
+            # key is the manager-made reading, so no migration ever runs.
+            entry["maker"] = maker
         entry["data_source"] = self._attach_runner(plugin_id, entry)
         state["plugins"][plugin_id] = entry
         self._write(state)
@@ -899,11 +907,12 @@ class PluginRuntime:
                     manifest["_ui_elements"] = elements
         except (OSError, ValueError):
             pass
-        # A wizard-built plugin's tile was composed from the manager's own
-        # choice of face, so it draws that. Everything else keeps the classic
-        # tracker card, charts included: excel-report's schema is not
-        # distinguishable from a chosen face by its elements alone.
-        if str(entry.get("source") or "") == "wizard":
+        # A wizard-built or desk-made plugin's tile was composed from the
+        # manager's own choice (the walk) or the ask's own words (the desk),
+        # so it draws that. Everything else keeps the classic tracker card,
+        # charts included: excel-report's schema is not distinguishable from
+        # a chosen face by its elements alone.
+        if str(entry.get("source") or "") in ("wizard", "desk"):
             manifest["_chosen_face"] = True
         return manifest
 

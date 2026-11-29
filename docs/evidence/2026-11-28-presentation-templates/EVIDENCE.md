@@ -118,7 +118,7 @@ the contrast item is exact palette arithmetic. Transcript:
 - dark: body text 16.12:1, header text 6.22:1 (floor 4.5:1)
 - light: body text 15.28:1, header text 6.18:1 (floor 4.5:1)
 - `slide-1.png [dark]` PASS: nothing outside the half-inch margin; title present; title glyphs reach 40 pt
-- `slide-2.png [dark]` PASS: margin; 28 pt heading; accent header band with readable header text; no title/table overlap; cell text inside the margin at 14 pt
+- `slide-2.png [dark]` PASS: margin; 28 pt heading; accent header band with readable header text; no title/table overlap; cell text band inside the margin (span checked against the 12 pt floor, not a per-glyph read)
 - `slide-3.png [dark]` PASS: margin; closing text at 32 pt
 - `slide-1.png [light]` PASS: same four checks
 - `slide-2.png [light]` PASS: same nine checks
@@ -127,7 +127,10 @@ the contrast item is exact palette arithmetic. Transcript:
 Instrument checks per image: the outer half-inch holds background pixels
 only (margin and clipping); title/table/closing bands carry text of the
 expected colour with glyph spans consistent with their point sizes (40/28/32
-pt, floor 28; cells measured at 14 pt, floor 12); the title band and the
+pt, floor 28); the cell check measures the first-to-last cell-text row span,
+not a per-glyph size, so it bounds the band's height against the 12 pt floor
+rather than reading any glyph as "14 pt" (the 14 pt table sizes are asserted
+in the written XML by the tests); the title band and the
 table band are disjoint (no overlap); the accent header band carries
 background-coloured glyph pixels inside it (readable header on the fill).
 The instrument is committed at `check_images.py` so the pass is repeatable.

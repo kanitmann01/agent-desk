@@ -463,6 +463,7 @@ export function InstalledPage() {
                       <span className="mkt-mono" title={record.pinned.sha256}>sha256:{shortDigest(record.pinned.sha256)}</span>
                       <span className="mkt-sep" aria-hidden="true">·</span>
                       <StatusChip status={record.status.status} />
+                      {record.madeBy === 'desk' && <><span className="mkt-sep" aria-hidden="true">·</span><span className="mkt-chip" title="The desk made this plugin by itself (spec 034)">Made by your desk</span></>}
                       {record.shared && <><span className="mkt-sep" aria-hidden="true">·</span><span className="mkt-chip">Shared</span></>}
                     </p>
                   </div>

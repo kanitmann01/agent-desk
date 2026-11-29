@@ -1,0 +1,5 @@
+FEEDBACK WALK METRIC (audit-5 re-walk, walked head: merge 87e29f16)
+OUT D:/20-projects/Personal Agents/.scratch/a5-rewalk/walks/feedback-synced/20261128-142439
+METRIC actions=7 met=7 not-met=0 absent=0
+Exit code: 0
+Note: the pre-sync walk (20261128-135951) printed the identical METRIC line.

@@ -83,8 +83,10 @@ REASON_LIMIT = 300
 SLUG_LIMIT = 40
 DEFAULT_TITLE = "Wizard widget"
 
+# A file pattern written in the words. The extension ends it, so a wildcard
+# may sit right before the dot ("reports/*.csv") the way managers write.
 GLOB_PATTERN = re.compile(
-    r"[A-Za-z0-9_.\-*/\\]*[A-Za-z0-9_]\.(?:xlsx|xlsm|csv|json|ics|md)\b"
+    r"[A-Za-z0-9_.\-*/\\]*\.(?:xlsx|xlsm|csv|json|ics|md)\b"
 )
 URL_PATTERN = re.compile(r"https?://[A-Za-z0-9._-]+(?:/[A-Za-z0-9._\-/%]*)?")
 # The deterministic fallback when no URL was named anywhere: the same
@@ -496,6 +498,118 @@ def _http_host(url: str) -> str:
     return (urlsplit(url).hostname or "").lower() or "example.com"
 
 
+# ---- the description's own words ----------------------------------------
+#
+# The fill that works without an AI connection, and the floor a failing or
+# unusable endpoint degrades to. Every table below maps the manager's words
+# to a member the vocabulary already offers; the reader selects, it never
+# invents, and a field the words do not support stays out of the fill.
+
+WORDS_REASON = "matched the words in your description"
+
+# File extension in the words -> the source type that reads such files.
+GLOB_SOURCE_TYPES: dict[str, str] = {
+    "xlsx": "excel-watch",
+    "xlsm": "excel-watch",
+    "csv": "csv-watch",
+    "json": "json-watch",
+    "md": "markdown-watch",
+}
+
+# The plain words that name each source. First match wins.
+SOURCE_WORDS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bworkbooks?\b|\bspreadsheets?\b", re.IGNORECASE), "excel-watch"),
+    (re.compile(r"\bcsv\b", re.IGNORECASE), "csv-watch"),
+    (re.compile(r"\bjson\b", re.IGNORECASE), "json-watch"),
+    (re.compile(r"\bnotes?\s+files?\b|\bmarkdown\b", re.IGNORECASE), "markdown-watch"),
+    (re.compile(r"\b(?:web\s+pages?|websites?|web\s+sites?|pages?)\b",
+                re.IGNORECASE), "http-get"),
+    (re.compile(r"\bcalendars?\b|\bmeetings?\b", re.IGNORECASE), "calendar-read"),
+    (re.compile(r"\b(?:e-?mail|mail)s?\b|\binbox\b", re.IGNORECASE), "mail-digest"),
+    (re.compile(r"\bresearch\b", re.IGNORECASE), "research-brief"),
+    (re.compile(r"\bnumbers?\s+(?:i|we)\s+(?:keep|track|maintain)\b"
+                r"|\b(?:i|we)\s+(?:keep|track|maintain)\s+(?:a\s+|the\s+|my\s+)?"
+                r"numbers?\b", re.IGNORECASE), "manual-metric"),
+)
+
+# The schedule words -> the update label they name, in most-specific order
+# so "every monday morning" lands on the weekday choice, not the morning one.
+UPDATE_WORDS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bmondays?\b", re.IGNORECASE), "Monday morning"),
+    (re.compile(r"\bfridays?\b", re.IGNORECASE), "Friday afternoon"),
+    (re.compile(r"\b(?:every|each)\s+morning\b|\bmornings\b", re.IGNORECASE),
+     "Each morning at 8"),
+    (re.compile(r"\b(?:every|each)\s+hours?\b|\bhourly\b", re.IGNORECASE), "Every hour"),
+    (re.compile(r"\bwhen\s+it\s+changes\b|\bas\s+it\s+changes\b", re.IGNORECASE),
+     vocab.UPDATE_HOOK_LABEL),
+    (re.compile(r"\bwhen\s+(?:i|we)\s+open\b|\bopens\b", re.IGNORECASE),
+     vocab.UPDATE_VIEW_LABEL),
+)
+
+# The show words, longest phrase first so "trend line" never reads as
+# plain "trend". Each key fills only when the chosen source offers it.
+SHOW_WORDS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\btrend\s+lines?\b|\blately\b|\brecently\b|\bover\s+time\b",
+                re.IGNORECASE), vocab.SHOW_TREND),
+    (re.compile(r"\bmoved\b|\bchanged\b|\btrend\b", re.IGNORECASE), vocab.SHOW_CHANGE),
+    (re.compile(r"\brows\b", re.IGNORECASE), vocab.SHOW_ROWS),
+    (re.compile(r"\bneeds?\s+me\b|\bmy\s+attention\b", re.IGNORECASE), vocab.SHOW_ITEMS),
+    (re.compile(r"\bstatus\b", re.IGNORECASE), vocab.SHOW_STATUS),
+)
+
+_SOURCE_TYPE_LABELS = {source: label for label, source in vocab.SOURCE_CHOICES}
+
+
+def fill_from_description(description: str) -> tuple[dict, dict]:
+    """The choices the description's own words determine, one reason each.
+
+    Pure text in, vocabulary labels out: every filled value is an exact
+    label the questions already offer, never an invention, and any field
+    the words do not support stays out so the walk keeps asking it. A file
+    pattern named in the words fills a file source's detail; a workbook's
+    file is picked per instance in setup, so its detail is never filled,
+    and a page's address is filled only when the words carry a URL.
+    """
+    text = str(description or "")
+    filled: dict = {}
+    source_type = ""
+    url = URL_PATTERN.search(text)
+    if url:
+        source_type = "http-get"
+        filled[vocab.QUESTION_DETAIL] = url.group(0).rstrip("/.,;:!?")
+    else:
+        glob_match = GLOB_PATTERN.search(text)
+        glob = _clean_glob(glob_match.group(0)) if glob_match else ""
+        extension = glob.rsplit(".", 1)[-1].lower() if glob else ""
+        if extension in GLOB_SOURCE_TYPES:
+            source_type = GLOB_SOURCE_TYPES[extension]
+            if source_type in vocab.FILE_DETAIL:
+                filled[vocab.QUESTION_DETAIL] = glob
+        else:
+            for pattern, candidate in SOURCE_WORDS:
+                if pattern.search(text):
+                    source_type = candidate
+                    break
+    if not source_type:
+        return {}, {}
+    filled[vocab.QUESTION_SOURCE] = _SOURCE_TYPE_LABELS[source_type]
+
+    for pattern, label in UPDATE_WORDS:
+        # update_for_label refuses a choice the source cannot offer (a web
+        # page has no change event), so the label never invents.
+        if pattern.search(text) and vocab.update_for_label(label, source_type)[0]:
+            filled[vocab.QUESTION_UPDATE] = label
+            break
+
+    for pattern, show in SHOW_WORDS:
+        if pattern.search(text) and show in vocab.shows_for(source_type):
+            filled[vocab.QUESTION_SHOW] = vocab.SHOW_LABELS[show]
+            break
+
+    reason = _short_text(WORDS_REASON, BLURB_LIMIT)
+    return filled, {key: reason for key in filled}
+
+
 @dataclass
 class Choice:
     """One answered field of the wizard, once its label is resolved.
@@ -519,7 +633,9 @@ def resolve_choice(answers: dict) -> Choice | None:
     A label outside the legal set for its field leaves that field open, which
     is how a dropped autofill and a manager's skip are both handled: the
     question stays on the page. ``detail`` is only required for a web source,
-    because a file pattern has a usable default.
+    because a file pattern has a usable default. The fold rule mirrors the
+    question builder: a look with exactly one legal member is never asked,
+    so with no explicit answer that member is the answer.
     """
     source_type = vocab.source_for_label(answers.get(vocab.QUESTION_SOURCE))
     if not source_type:
@@ -528,6 +644,10 @@ def resolve_choice(answers: dict) -> Choice | None:
     if not show:
         return None
     look = vocab.look_for_label(answers.get(vocab.QUESTION_LOOK), source_type, show)
+    if not look and vocab.QUESTION_LOOK not in answers:
+        legal_looks = vocab.looks_for(source_type, show)
+        if len(legal_looks) == 1:
+            look = legal_looks[0]
     if not look:
         return None
     update_mode, update_value = vocab.update_for_label(
@@ -688,6 +808,60 @@ def checked_reasons(data: dict, checked: dict) -> dict:
     }
 
 
+# The plain-language bounds for a typed custom answer. Each names the bound
+# itself, so a manager can correct the value instead of guessing at codes.
+GLOB_REFUSAL = ("A file pattern must sit inside the workspace: relative, "
+                "no .. and no spaces, like reports/*.csv.")
+URL_REFUSAL = ("Type the full web address, starting with http:// or "
+               "https://, like https://example.com/data.json.")
+SCHEDULE_REFUSAL = ("Type a refresh schedule the desk can build: "
+                    + ", ".join(label for label, _ in vocab.CLOCK_CHOICES)
+                    + ".")
+CHOICE_REFUSAL = ("This question takes one of the offered choices; there "
+                  "is nothing to type here.")
+
+
+def checked_custom_answer(
+    question_id: object, text: object, source_label: object
+) -> tuple[str, str]:
+    """A typed "Something else" answer, checked against the composer's own
+    bounds.
+
+    Returns (value, refusal): the canonical stored value when the words can
+    be honored, or the plain-language reason when they cannot. Only the
+    questions whose composer can legally honor a typed value admit one: a
+    file source's detail (a clean workspace-relative pattern of the same
+    shape ``_clean_glob`` accepts, with absolute paths refused too), the web
+    address (an absolute http(s) URL), and the update choice (a schedule the
+    clock composer accepts, resolved through the existing words and labels).
+    Source, show and look refuse, because those answers must stay members of
+    the closed tables; a refusal never substitutes a default.
+    """
+    field = question_id if isinstance(question_id, str) else ""
+    typed = text.strip() if isinstance(text, str) else ""
+    source_type = vocab.source_for_label(source_label)
+    if field == vocab.QUESTION_DETAIL and source_type in vocab.FILE_DETAIL:
+        glob = _clean_glob(typed)
+        if glob and not re.match(r"[A-Za-z]:", glob):
+            return glob, ""
+        return "", GLOB_REFUSAL
+    if field == vocab.QUESTION_DETAIL and source_type == "http-get":
+        match = URL_PATTERN.match(typed)
+        if match and match.end() == len(typed):
+            return match.group(0).rstrip("/.,;:!?"), ""
+        return "", URL_REFUSAL
+    if field == vocab.QUESTION_UPDATE and source_type:
+        for pattern, label in UPDATE_WORDS:
+            if pattern.search(typed):
+                if vocab.update_for_label(label, source_type)[0] == vocab.UPDATE_CLOCK:
+                    return label, ""
+                break
+        if vocab.update_for_label(typed, source_type)[0] == vocab.UPDATE_CLOCK:
+            return typed, ""
+        return "", SCHEDULE_REFUSAL
+    return "", CHOICE_REFUSAL
+
+
 def merge_answers(earlier: dict, filled: dict) -> dict:
     """The filled choices laid over the answers already given.
 
@@ -834,12 +1008,13 @@ class WizardCompiler:
         return questions_for_answers(answers or {})
 
     def autofill(self, description: str) -> dict:
-        """Preselect the fields from the description; empty when unusable.
+        """Preselect the fields the description's words determine, with the
+        endpoint's checked answers riding over them; empty when neither has
+        anything.
 
         The reply may only name plain-language labels from the vocabulary.
         Anything else is dropped, and the field it would have filled is left
-        open for the manager. With no endpoint, this returns nothing at all,
-        which is how the caller knows not to claim any fill happened.
+        open for the manager.
         """
         return self._autofill_reply(description)[0]
 
@@ -848,20 +1023,39 @@ class WizardCompiler:
         return self._autofill_reply(description)
 
     def _autofill_reply(self, description: str) -> tuple[dict, dict]:
-        """One endpoint round trip, parsed and checked against the vocabulary."""
+        """One layered fill: the words first, the endpoint over them.
+
+        The words' fill runs whether or not an AI connection exists, so a
+        missing, failing, or unusable endpoint still opens the walk
+        part-answered; a checked endpoint answer wins on the field it
+        answered, and the reasons merge the same way. The words' reasons
+        never name a model, so a desk with no AI connection never claims
+        one answered.
+        """
+        filled, reasons = fill_from_description(description)
         if self.llm is None:
-            return {}, {}
+            return filled, reasons
         try:
             reply = self.llm(AUTOFILL_PROMPT.format(
                 description=description, sources=", ".join(vocab.SOURCE_LABELS),
                 followups=_autofill_followups()))
             data = _load_json_reply(reply)
         except Exception:
-            return {}, {}
+            return filled, reasons
         if not isinstance(data, dict):
-            return {}, {}
+            return filled, reasons
         checked = _checked_autofill(data)
-        return checked, checked_reasons(data, checked)
+        layered = dict(filled)
+        layered.update(checked)
+        # A field the endpoint won but did not explain keeps an honest
+        # attribution: the words' reason would name the wrong source.
+        model_reasons = checked_reasons(data, checked)
+        layered_reasons = {key: value for key, value in reasons.items()
+                           if key not in checked}
+        layered_reasons.update(model_reasons)
+        for key in checked:
+            layered_reasons.setdefault(key, "suggested by your AI connection")
+        return layered, layered_reasons
 
     # -- building ---------------------------------------------------------
 
