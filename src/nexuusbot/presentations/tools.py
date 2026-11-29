@@ -126,10 +126,20 @@ _TOOLS = {
 
 
 def tool_catalog(packs: list[TemplatePack] | None = None) -> list[dict]:
-    """The tools the installed template packs declare, in a stable order."""
+    """The declared tools, keeping the starter as the shipped default.
+
+    Installed packs keep their alphabetical precedence. Other shipped
+    templates follow the starter, so adding one does not change who answers
+    a default tool call.
+    """
     rows = []
     seen: set[str] = set()
-    for pack in packs if packs is not None else load_packs():
+    available = packs if packs is not None else load_packs()
+    ordered = sorted(
+        available,
+        key=lambda pack: (pack.source == "shipped" and pack.id != "starter", pack.id),
+    )
+    for pack in ordered:
         manifest = _manifest(pack)
         contributes = manifest.get("contributes")
         if not isinstance(contributes, dict):

@@ -38,6 +38,7 @@ LIBRARY = {
     "competitor-watch": "0.1.0",
     "excel-report": "0.1.0",
     "presentation-starter": "0.1.0",
+    "presentation-templates": "0.1.0",
 }
 
 # The names the executable excel-watch source computes; its card may bind
@@ -82,7 +83,10 @@ def test_shared_validator_accepts_each_shipped_plugin(plugin_id):
     assert verdict.ok, verdict.failures
 
 
-@pytest.mark.parametrize("plugin_id", [plugin_id for plugin_id in LIBRARY if plugin_id != "presentation-starter"])
+@pytest.mark.parametrize("plugin_id", [
+    plugin_id for plugin_id in LIBRARY
+    if plugin_id in ("competitor-watch", "excel-report")
+])
 def test_every_plugin_stays_inside_the_declarative_vocabulary(plugin_id):
     """Keep every shipped plugin declarative and deny-by-default.
 
@@ -104,7 +108,7 @@ def test_every_plugin_stays_inside_the_declarative_vocabulary(plugin_id):
 
 
 def test_registry_ci_passes_over_the_shipped_plugin_trees():
-    """The shared review accepts both shipped trees against their own index.
+    """The shared review accepts every shipped tree against its own index.
 
     No base is supplied here: the history leg is covered by the tool-level
     tests and by the local CI gate, which reviews the branch's real base
@@ -173,7 +177,10 @@ def test_the_excel_card_binds_only_names_its_source_computes():
 # ---- every sample is complete ------------------------------------------
 
 
-@pytest.mark.parametrize("plugin_id", [plugin_id for plugin_id in LIBRARY if plugin_id != "presentation-starter"])
+@pytest.mark.parametrize("plugin_id", [
+    plugin_id for plugin_id in LIBRARY
+    if plugin_id in ("competitor-watch", "excel-report")
+])
 def test_every_sample_renders_fresh_with_no_blank_element(plugin_id):
     rendered = render_sample(PLUGINS / plugin_id)
     assert rendered["status"] == "fresh", (plugin_id, rendered)

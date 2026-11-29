@@ -335,7 +335,7 @@ def test_plugin_data_rooted_manual_metric_file_keeps_network_allowed(tmp_path):
 def test_every_registry_plugin_manifest_validates():
     manifests = sorted(
         (REPO_ROOT / "registry" / "plugins").glob("*/manifest.json"))
-    assert len(manifests) == 3
+    assert len(manifests) == 4
     for manifest_path in manifests:
         verdict = validate_plugin(manifest_path.parent)
         assert verdict.ok, (manifest_path.parent.name, verdict.as_dict())
@@ -518,4 +518,55 @@ def test_v2_sample_is_capped_at_32_kib(tmp_path):
         tmp_path, manifest, files={"sample.json": oversized}))
 
     assert has(failures(verdict), "bad-sample", "32768")
+
+
+def _presentation_manifest(*, role="quote", font="Segoe UI"):
+    """One declarative template whose recipe and font are valid by default."""
+    manifest = manifest_copy()
+    manifest["permissions"]["filesystem"] = {"read": [], "write": []}
+    manifest["contributes"] = {
+        "presentationTemplates": [{
+            "id": "minimal",
+            "name": "Minimal",
+            "variants": {"dark": "shells/dark.pptx"},
+            "recipes": ["recipes/minimal.json"],
+            "roles": ["title", "quote", "closing"],
+            "fonts": {"body": font},
+        }]
+    }
+    recipe = {
+        "id": "minimal-dark",
+        "slides": [
+            {"role": "title", "layout": "Title Slide"},
+            {"role": role, "layout": "Quote"},
+            {"role": "closing", "layout": "Closing"},
+        ],
+    }
+    return manifest, recipe
+
+
+def test_a_recipe_role_the_template_does_not_declare_is_refused(tmp_path):
+    manifest, recipe = _presentation_manifest(role="pillars")
+
+    verdict = validate_plugin(write_plugin(
+        tmp_path, manifest,
+        files={"shells/dark.pptx": "pptx",
+               "recipes/minimal.json": json.dumps(recipe)}))
+
+    assert not verdict.ok
+    assert has(failures(verdict), "bad-schema",
+               "recipe recipes/minimal.json uses role 'pillars'")
+
+
+def test_a_font_outside_the_windows_office_allow_list_is_refused(tmp_path):
+    manifest, recipe = _presentation_manifest(font="Papyrus")
+
+    verdict = validate_plugin(write_plugin(
+        tmp_path, manifest,
+        files={"shells/dark.pptx": "pptx",
+               "recipes/minimal.json": json.dumps(recipe)}))
+
+    assert not verdict.ok
+    assert has(failures(verdict), "bad-schema",
+               "font 'Papyrus' is not in the Windows/Office allow-list")
 

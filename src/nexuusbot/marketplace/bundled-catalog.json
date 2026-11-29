@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-27T20:23:26.661649+00:00",
+  "generatedAt": "2026-11-29T04:24:07.735500+00:00",
   "plugins": [
     {
       "category": "research",
@@ -45,6 +45,23 @@
       "latest": "0.1.0",
       "minHost": "",
       "name": "Presentation starter",
+      "publisher": "agent-desk",
+      "risk": "low",
+      "signature": "",
+      "tags": [
+        "presentation",
+        "template"
+      ],
+      "yanked": false
+    },
+    {
+      "category": "communication",
+      "changelog": "",
+      "digest": "b7c82a468d847ad29ffa36e123013fd4c0e5e52fd80d98167279f0c798b02b02",
+      "id": "presentation-templates",
+      "latest": "0.1.0",
+      "minHost": "",
+      "name": "Presentation templates",
       "publisher": "agent-desk",
       "risk": "low",
       "signature": "",

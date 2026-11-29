@@ -378,11 +378,12 @@ def test_every_bundled_dto_carries_a_capabilities_block(registry_desk):
     assert "excel-watch" in excel["capabilities"]["sources"]
     assert excel["capabilities"]["network"] == []
     assert excel["capabilities"]["permissions"] == []
-    starter = next(entry for entry in catalog["entries"]
-                   if entry["id"] == "presentation-starter")
-    assert starter["capabilities"]["network"] == []
-    assert starter["capabilities"]["permissions"] == []
-    for plugin_id in ("excel-report", "presentation-starter"):
+    for plugin_id in ("presentation-starter", "presentation-templates"):
+        template_pack = next(entry for entry in catalog["entries"]
+                             if entry["id"] == plugin_id)
+        assert template_pack["capabilities"]["network"] == []
+        assert template_pack["capabilities"]["permissions"] == []
+    for plugin_id in ("excel-report", "presentation-starter", "presentation-templates"):
         detail_payload = _marketplace(
             registry_desk, f"/api/marketplace/plugin/{plugin_id}")
         assert detail_payload["plugin"]["capabilities"]["network"] == []

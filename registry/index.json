@@ -67,6 +67,28 @@
         "template"
       ],
       "dependencies": {}
+    },
+    {
+      "id": "presentation-templates",
+      "publisher": "agent-desk",
+      "latest": "0.1.0",
+      "risk": "low",
+      "class": "declarative",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "sha256": "b7c82a468d847ad29ffa36e123013fd4c0e5e52fd80d98167279f0c798b02b02",
+          "source": "local",
+          "yanked": false
+        }
+      ],
+      "name": "Presentation templates",
+      "category": "communication",
+      "tags": [
+        "presentation",
+        "template"
+      ],
+      "dependencies": {}
     }
   ],
   "schemaVersion": 1
