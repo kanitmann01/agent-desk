@@ -79,8 +79,9 @@ export default function DescribePlugin() {
   // takeover owns the face while it is open, so the probe stays quiet (spec 030).
   const probeBusy = useBusy(probing, 100, { quiet: true });
 
-  // The eyes step down the five rows while the model fills them; the wait
-  // itself keeps the tenth-of-a-second gate.
+  // The eyes step down the five rows as a simulated waiting animation
+  // while the model fills every row at once; the wait itself keeps the
+  // tenth-of-a-second gate.
   useEffect(() => {
     if (phase.kind !== 'asking') {
       setFillStep(0);
@@ -112,6 +113,10 @@ export default function DescribePlugin() {
     label: 'Filling your choices in',
     stepIndex: fillStep,
     scope: 'modal',
+    // The dialog holds its own done while the filled choices are on
+    // screen; a pulse from this wait would outlive the close and wear
+    // the wrong ("filling") label on the done face.
+    quiet: true,
     failed: phase.kind === 'failed' ? phase.message : false,
   });
   useFaceActivity({

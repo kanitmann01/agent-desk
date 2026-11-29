@@ -224,9 +224,21 @@ export default function TrackerSetup({
         return { ok: false, message: 'The dashboard could not reach its own server; nothing was suggested.' };
       }
       if (res.status === 401) { onExpired(); return { ok: false }; }
-      const data = res.data as { proposal?: Proposal | null; disclosure?: string; available?: boolean };
-      if (!res.ok || !data.proposal) {
-        if (res.ok) setNoModel(true);
+      const data = res.data as {
+        proposal?: Proposal | null; disclosure?: string; available?: boolean;
+        message?: string;
+      } | null;
+      if (!res.ok) {
+        // The server's own refusal is the cause the face holds blocked
+        // with; a body without a sentence still names an honest failure.
+        return {
+          ok: false,
+          message: data?.message || 'The suggestion did not run.',
+        };
+      }
+      if (!data?.proposal) {
+        if (data?.message) return { ok: false, message: data.message };
+        setNoModel(true);
         return { ok: true };
       }
       setDisclosure(data.disclosure || '');

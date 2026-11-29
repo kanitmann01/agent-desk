@@ -1,0 +1,16 @@
+Review round red run, before the P2 fix (unmodified TrackerSetup suggestion adapter)
+Command: cd frontend && npm test -- --run src/test/describe-plugin.test.tsx src/test/tracker-setup.test.tsx
+
+Both new tracker HTTP failure tests were red: the adapter answered
+{ok:true} for a non-ok response, the walk error stayed empty, and the
+dialog face stayed idle instead of holding blocked with the server cause.
+
+FAIL  src/test/tracker-setup.test.tsx > tracker setup sheet > holds blocked with the server cause when the suggestion answers 500
+  await waitFor(() => expect(dialogMood()).toBe('blocked'))
+  (no alert was rendered, so findByRole('alert') timed out)
+
+FAIL  src/test/tracker-setup.test.tsx > tracker setup sheet > holds blocked with an honest sentence when a 400 names no message
+  await waitFor(() => expect(dialogMood()).toBe('blocked'))
+  (no alert was rendered, so findByRole('alert') timed out)
+
+Tests: 2 failed | 29 passed (31)

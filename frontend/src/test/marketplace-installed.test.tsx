@@ -160,8 +160,10 @@ describe('installed plugins', () => {
     await user.click(screen.getByRole('button', { name: 'Purge data' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Purge data for AR Aging' });
-    // A purge is procedural: it mounts no face (spec 030).
+    // A purge is procedural: it mounts no face and the rail face stays.
     expect(dialog.querySelector('[data-face-slot], .face-box')).toBeNull();
+    expect(document.querySelector('[data-face-slot="rail"]')).not.toBeNull();
+    expect(document.querySelector('[data-face-slot="modal"]')).toBeNull();
     const confirm = within(dialog).getByRole('button', { name: 'Purge data' });
     const field = within(dialog).getByLabelText(/Type delete-data:ar-aging to confirm/);
     const phrase = within(dialog).getByText('delete-data:ar-aging');

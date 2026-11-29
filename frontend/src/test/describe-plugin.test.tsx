@@ -5,7 +5,8 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetFaceStore } from '../face/store';
+import { getSnapshot, resetFaceStore } from '../face/store';
+import { AGENT_NAME } from '../face/name';
 import MarketplaceApp from '../marketplace/MarketplaceApp';
 import { catalog } from './marketplace-fixtures';
 
@@ -252,19 +253,24 @@ describe('describing a plugin (spec 024)', () => {
 
   // The dialog's own face (spec 029 user story 21, spec 030 "the two
   // working dialogs"). One test per mood the ticket names.
-  it('gives the dialog face listening while the words are typed', async () => {
+  it('gives the dialog face listening, looking at the words field, while words are typed', async () => {
     stubServer(true);
     const form = await openDescribe();
     await userEvent.click(within(form).getByRole('button'));
     const dialog = await screen.findByRole('dialog');
 
-    await userEvent.click(within(dialog).getByLabelText('Describe the plugin you want'));
+    await userEvent.type(within(dialog).getByLabelText('Describe the plugin you want'),
+                         'A morning list');
 
     await waitFor(() => expect(dialogMood()).toBe('listening'));
+    expect(dialogFace()).toHaveAttribute(
+      'title', `${AGENT_NAME}: Listening to your description`);
+    // The face looks toward the field the manager is writing in.
+    expect(getSnapshot().lookTarget).not.toBeNull();
     expect(dialogFace()).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('fills with the face working, the row index stepping as the fields fill', async () => {
+  it('fills with the face working through a simulated row step while every row fills at once', async () => {
     let release: (value: Response) => void = () => {};
     const held = new Promise<Response>((resolve) => { release = resolve; });
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
@@ -284,7 +290,8 @@ describe('describing a plugin (spec 024)', () => {
     await waitFor(() => expect(dialogMood()).toBe('working'));
     const firstStep = dialogFace()?.getAttribute('data-step');
     expect(firstStep).toBe('0');
-    // The eyes step down the rows while the model fills them.
+    // A simulated waiting animation: the eyes step down the rows while the
+    // model fills all five at once. It is not a per-row reveal.
     await waitFor(() => expect(dialogFace()?.getAttribute('data-step')).not.toBe(firstStep));
 
     release(jsonResponse(FILLED, 201));
@@ -292,7 +299,14 @@ describe('describing a plugin (spec 024)', () => {
   });
 
   it('gives the dialog face done when the choices are filled', async () => {
-    stubServer(true);
+    let release: (value: Response) => void = () => {};
+    const held = new Promise<Response>((resolve) => { release = resolve; });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/wizard/availability')) return jsonResponse({ autofill: true });
+      if (url.includes('/wizard/start')) return held;
+      return jsonResponse(catalog());
+    }));
     const form = await openDescribe();
     await userEvent.click(within(form).getByRole('button'));
     const dialog = await screen.findByRole('dialog');
@@ -300,8 +314,48 @@ describe('describing a plugin (spec 024)', () => {
                          'A morning list of my mail');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Fill it in for me' }));
 
+    // Outlast the tenth-of-a-second gate, so the fill wait holds a claim
+    // and its own done pulse is in play when the rows land.
+    await waitFor(() => expect(dialogMood()).toBe('working'));
+    release(jsonResponse(FILLED, 201));
     expect(await within(dialog).findByText('My mail')).toBeInTheDocument();
     await waitFor(() => expect(dialogMood()).toBe('done'));
+    // The held done is the explicit one, not the fill wait's own pulse.
+    expect(dialogFace()).toHaveAttribute('title', `${AGENT_NAME}: The choices are filled in`);
+  });
+
+  it('reopens after a filled dialog with no stale done pulse over the new typing', async () => {
+    let release: (value: Response) => void = () => {};
+    const held = new Promise<Response>((resolve) => { release = resolve; });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/wizard/availability')) return jsonResponse({ autofill: true });
+      if (url.includes('/wizard/start')) return held;
+      return jsonResponse(catalog());
+    }));
+    const form = await openDescribe();
+    await userEvent.click(within(form).getByRole('button'));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Describe the plugin you want'),
+                         'A morning list of my mail');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fill it in for me' }));
+    await waitFor(() => expect(dialogMood()).toBe('working'));
+    release(jsonResponse(FILLED, 201));
+    expect(await within(dialog).findByText('My mail')).toBeInTheDocument();
+
+    // Close at once, then reopen inside the 1.6 s window a done pulse
+    // would hold; typing must show listening, never the fill's stale done.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(within(form).getByRole('button',
+                                                { name: 'Describe a plugin in plain English' }));
+    const reopened = await screen.findByRole('dialog');
+    await userEvent.type(within(reopened).getByLabelText('Describe the plugin you want'),
+                         'A morning list');
+
+    await waitFor(() => expect(dialogMood()).toBe('listening'));
+    expect(dialogFace()).toHaveAttribute(
+      'title', `${AGENT_NAME}: Listening to your description`);
   });
 
   it('gives the dialog face blocked, with the cause, when the fill is refused', async () => {

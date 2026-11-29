@@ -4,6 +4,8 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import FaceSlot from '../face/FaceSlot';
+import { resetFaceStore } from '../face/store';
 import MemoryGraph from '../memory/MemoryGraph';
 import MemoryLoop from '../memory/loop/MemoryLoop';
 import { removedSummary } from '../memory/loop/copy';
@@ -118,6 +120,7 @@ function serve(initial: LoopState, extra: Record<string, unknown> = {}, options:
 
 afterEach(() => {
   cleanup();
+  resetFaceStore();
   vi.unstubAllGlobals();
 });
 
@@ -298,14 +301,17 @@ describe('MemoryLoop', () => {
       '/api/memory/undo': { ok: true },
     });
     const user = userEvent.setup();
-    render(<MemoryLoop pollMs={0} />);
+    // The Memory page mounts the shell's rail island in the same document.
+    render(<><FaceSlot slot="rail" /><MemoryLoop pollMs={0} /></>);
     const panel = await screen.findByRole('tabpanel');
     const row = within(panel).getByText('Acme renews in February.').closest('li') as HTMLElement;
     await user.click(within(row).getByRole('button', { name: 'Forget…' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Acme renews in February.' });
-    // A memory removal is procedural: it mounts no face (spec 030).
+    // A memory removal is procedural: it mounts no face and the rail face stays.
     expect(dialog.querySelector('[data-face-slot], .face-box')).toBeNull();
+    expect(document.querySelector('[data-face-slot="rail"]')).not.toBeNull();
+    expect(document.querySelector('[data-face-slot="modal"]')).toBeNull();
     expect(within(dialog).getByText('Observations removed')).toBeTruthy();
     expect(within(dialog).getByText('Acme renews in February and has 40 seats.')).toBeTruthy();
     expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }));

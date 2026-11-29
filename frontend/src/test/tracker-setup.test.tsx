@@ -528,6 +528,52 @@ describe('tracker setup sheet', () => {
     expect(dialogFace()).toHaveAttribute('title', expect.stringContaining('nothing was suggested'));
   });
 
+  it('holds blocked with the server cause when the suggestion answers 500', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/widgets/settings')) return jsonResponse({});
+      if (target.endsWith('/pick')) return jsonResponse({ preview: openPreview });
+      if (target.endsWith('/suggest')) {
+        return jsonResponse({
+          error: 'config:workbook-unreadable',
+          message: 'The workbook could not be read. Check that the file still opens.',
+        }, 500);
+      }
+      return jsonResponse({}, 404);
+    }));
+    render(<TrackerCard card={setupCard} onRefetch={async () => {}} onExpired={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The workbook could not be read. Check that the file still opens.');
+    await waitFor(() => expect(dialogMood()).toBe('blocked'));
+    expect(dialogFace()).toHaveAttribute(
+      'title', expect.stringContaining('The workbook could not be read'));
+  });
+
+  it('holds blocked with an honest sentence when a 400 names no message', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/widgets/settings')) return jsonResponse({});
+      if (target.endsWith('/pick')) return jsonResponse({ preview: openPreview });
+      if (target.endsWith('/suggest')) {
+        return jsonResponse({ error: 'config:missing-file' }, 400);
+      }
+      return jsonResponse({}, 404);
+    }));
+    render(<TrackerCard card={setupCard} onRefetch={async () => {}} onExpired={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The suggestion did not run.');
+    await waitFor(() => expect(dialogMood()).toBe('blocked'));
+    expect(dialogFace()).toHaveAttribute(
+      'title', expect.stringContaining('The suggestion did not run.'));
+  });
+
   it('leaves the dialog face idle with the hint when no model is configured', async () => {
     const user = userEvent.setup();
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
