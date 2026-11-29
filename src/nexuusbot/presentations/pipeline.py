@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 import secrets
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from nexuusbot.llm import LlmUnavailable
@@ -132,26 +132,40 @@ def _workbook_facts(excel: dict) -> str:
         for index, cell in enumerate(row):
             if index in (period_at, target_at, label_at) or index >= len(headers):
                 continue
-            value = _cell_number(cell)
+            value = _cell_figure(cell)
             if value is not None:
-                parts.append(f"{headers[index]} {_figure_text(value)}")
+                parts.append(f"{headers[index]} {value}")
         if target_at is not None and target_at < len(row):
-            target = _cell_number(row[target_at])
+            target = _cell_figure(row[target_at])
             if target is not None:
-                parts.append(f"against target {_figure_text(target)}")
+                parts.append(f"against target {target}")
         if parts:
             facts.append(f"{head}: {', '.join(parts)}")
     return "; ".join(facts)
 
 
 def _cell_number(value) -> float | None:
-    """One grid cell as a number, or None. Currency marks and commas are fine."""
+    """One grid cell as a number, or None. Currency marks, commas and a
+    trailing percent sign are fine."""
     if isinstance(value, bool) or value is None or str(value).strip() == "":
         return None
+    text = str(value).replace(",", "").replace("$", "").strip()
+    if text.endswith("%"):
+        text = text[:-1].strip()
     try:
-        return float(str(value).replace(",", "").replace("$", ""))
+        return float(text)
     except ValueError:
         return None
+
+
+def _cell_figure(value) -> str | None:
+    """One grid cell as the workbook shows it: a percent keeps its sign and
+    a number loses the .0."""
+    text = str(value).strip()
+    if text.endswith("%") and _cell_number(text) is not None:
+        return text
+    number = _cell_number(value)
+    return None if number is None else _figure_text(number)
 
 
 def _figure_text(value: float) -> str:
@@ -160,9 +174,10 @@ def _figure_text(value: float) -> str:
 
 
 def _last_read(ts) -> str:
-    """The watch's last good read as local ISO text, blank without one."""
+    """The watch's last good read as UTC ISO text ending in Z, like the
+    page watch's `at`, blank without one."""
     try:
-        return datetime.fromtimestamp(float(ts)).isoformat(timespec="seconds")
+        return datetime.fromtimestamp(float(ts), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     except (TypeError, ValueError, OSError, OverflowError):
         return ""
 
