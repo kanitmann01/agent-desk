@@ -578,7 +578,7 @@ PLUGIN_FILE_PICK_SNIPPET = _PICKER_SNIPPET_TEMPLATE.format(
 # it surfaces: the parser, the refuse-on-spawn path and the setup route.
 _PICKER_UNAVAILABLE = (
     "The file dialog could not open on this computer. "
-    "Type the file's path, or upload the file instead."
+    "Upload the file instead."
 )
 
 def _picker_outcome(stdout: str) -> str | None:
@@ -6826,7 +6826,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 if declared > MAX_UPLOAD_BYTES:
                     raise ConfigError(
                         "config:too-large",
-                        "The file is larger than 4 MB. Save a smaller copy, or type the file's path instead.",
+                        "The file is larger than 4 MB. Save a smaller copy and upload that.",
                     )
                 raw = getattr(self, "_raw_body", b"")
                 self._send_json(200, upload(

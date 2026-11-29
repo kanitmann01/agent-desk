@@ -63,8 +63,8 @@ const EDIT_STEPS = ['Open the workbook', 'Choose what to track', 'Confirm'] as c
  * Creating starts at the naming step and editing at opening the workbook;
  * both then assign columns, pick rows and confirm. A staged file outside the
  * workspace folder turns the refusal into a one-time acceptance instead of a
- * dead end, and a picker that cannot open reveals the typed-path and upload
- * ways in, since the sheet's note about a file dialog would no longer be true.
+ * dead end, and a picker that cannot open reveals the upload, since the
+ * sheet's note about a file dialog would no longer be true.
  */
 export function InstanceSetupSheet({
   title, pluginName, setupPluginId, target, onCancel, onDone, onChanged,
@@ -89,12 +89,6 @@ export function InstanceSetupSheet({
       if (way.kind === 'pick') {
         const res = await postInstance<{ instance: InstanceDocument; preview: GridPreview }>(
           setupPluginId, tail('/pick'), { name: instance.name });
-        setInstance(res.instance);
-        return { ok: true, preview: res.preview };
-      }
-      if (way.kind === 'stage') {
-        const res = await postInstance<{ instance: InstanceDocument; preview: GridPreview }>(
-          setupPluginId, tail('/stage'), { path: way.path });
         setInstance(res.instance);
         return { ok: true, preview: res.preview };
       }

@@ -31,7 +31,7 @@ interface SetupStripProps {
   /** Reload the dashboard once the sample switch has answered. */
   onRefetch: () => Promise<void>;
   onExpired: () => void;
-  /** The shared connect walk: the server's picker, then the typed path. */
+  /** The shared connect walk: the server's picker. */
   workbook: WorkbookConnect;
 }
 
@@ -57,7 +57,6 @@ export default function SetupStrip({ setup, onDismiss, onRefetch, onExpired, wor
   // each wait holds one activity (spec 030).
   const sampleShown = useBusy(sampleBusy, 100, { quiet: true });
   const pickShown = useBusy(workbook.busy && workbook.busyKind === 'pick', 100, { quiet: true });
-  const connectShown = useBusy(workbook.busy && workbook.busyKind === 'connect', 100, { quiet: true });
   const workbookPhase = workbook.busyKind === 'pick'
     ? 'Opening the file dialog'
     : 'Connecting the workbook';
@@ -172,31 +171,6 @@ export default function SetupStrip({ setup, onDismiss, onRefetch, onExpired, wor
       ) : null}
       {sampleNote ? <p className="alert" role="status">{sampleNote}</p> : null}
       {workbook.note ? <p className="alert" role="status">{workbook.note}</p> : null}
-      {workbook.manualOpen ? (
-        <div className="well">
-          <input
-            className="well-input"
-            type="text"
-            name="workbook-path"
-            autoComplete="off"
-            aria-label="Workbook path"
-            placeholder="Full path to the workbook…"
-            value={workbook.pathInput}
-            onChange={(e) => workbook.setPathInput(e.target.value)}
-            onKeyDown={workbook.onPathKey}
-          />
-          <Button
-            tone="primary"
-            className="btn-sm"
-            disabled={workbook.busy}
-            pending={connectShown}
-            pendingLabel="Connecting..." quiet
-            onClick={() => void workbook.connect(workbook.pathInput.trim())}
-          >
-            Connect
-          </Button>
-        </div>
-      ) : null}
     </section>
   );
 }

@@ -1,5 +1,5 @@
 // The shared instance-setup walk: open a workbook (the server's picker,
-// a typed path or an upload), assign the columns and pick the rows on
+// or an upload when the dialog cannot open), assign the columns and pick the rows on
 // the preview grid, then confirm. The dashboard's tracker sheet and the
 // marketplace's instance sheet are this walk with app-specific slots
 // (the tracker's suggestion and chart controls, the marketplace's create
@@ -16,10 +16,9 @@ import { announce } from './feedback';
 import { useBusy } from './useBusy';
 import { useFaceActivity } from '../face/useFaceActivity';
 
-/** One of the three ways a workbook gets opened. */
+/** One of the two ways a workbook gets opened. */
 export type OpenWay =
   | { kind: 'pick' }
-  | { kind: 'stage'; path: string }
   | { kind: 'upload'; file: File };
 
 /** An open attempt's answer: the preview grid, or the sentence to show. */
@@ -140,7 +139,7 @@ interface InstanceWalkProps {
 type Phase = 'lead' | 'open' | 'choose' | 'confirm';
 
 /** The one request in flight, so its own control carries the pending verb. */
-export type WalkAction = 'pick' | 'stage' | 'upload' | 'confirm' | 'accept' | 'ask' | null;
+export type WalkAction = 'pick' | 'upload' | 'confirm' | 'accept' | 'ask' | null;
 
 /**
  * Render the workbook walk inside the desk's modal shell.
@@ -195,7 +194,6 @@ export default function InstanceWalk({
   // the picker's own fallback when the dialog could not open.
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [pickerDown, setPickerDown] = useState(false);
-  const [typedPath, setTypedPath] = useState('');
   const [fileToUpload, setFileToUpload] = useState<File | null>(null);
 
   /** The current choice, as the confirm payload and onDone receive it. */
@@ -227,8 +225,8 @@ export default function InstanceWalk({
   }
 
   /**
-   * One tail for every way in: the dialog's pick, a typed path and an
-   * uploaded file all land on the same preview grid.
+   * One tail for every way in: the dialog's pick and an uploaded file
+   * land on the same preview grid.
    */
   async function runOpen(way: OpenWay) {
     setBusy(true);
@@ -256,9 +254,8 @@ export default function InstanceWalk({
       setPicked(grid.rows.map((_row, index) => index));
       setValueColumn('');
       setLabelColumn('');
-      // The chosen path and file were consumed by this open; a later
-      // open must not start with a stale selection.
-      setTypedPath('');
+      // The chosen file was consumed by this open; a later open must
+      // not start with a stale selection.
       setFileToUpload(null);
       setPhase('choose');
       return;
@@ -415,30 +412,10 @@ export default function InstanceWalk({
               onClick={() => setRecoveryOpen((open) => !open)}
               disabled={busy}
             >
-              Type a path or upload instead
+              Upload a file instead
             </Button>
             {recoveryOpen && (
               <div className="setup-choose">
-                <div className="setup-actions">
-                  <label className="setup-field">
-                    Workbook path
-                    <input
-                      aria-label="Workbook path"
-                      value={typedPath}
-                      onChange={(event) => setTypedPath(event.target.value)}
-                      disabled={busy}
-                    />
-                  </label>
-                  <Button
-                    onClick={() => void runOpen({ kind: 'stage', path: typedPath.trim() })}
-                    disabled={busy || typedPath.trim() === ''}
-                    pending={busyShown && action === 'stage'}
-                  failed={error}
-                    pendingLabel="Opening..."
-                  >
-                    Use this path
-                  </Button>
-                </div>
                 <div className="setup-actions">
                   <label className="setup-field">
                     Workbook file

@@ -137,7 +137,6 @@ export default function TrackerSetup({
   const suggestUrl = `${base}/suggest`;
   const confirmUrl = `${base}/confirm`;
   const outsideUrl = `${base}/outside`;
-  const stageUrl = `${base}/stage`;
   // The file name is a path segment: the server drops the query string
   // before routing, so an encoded name is the only place it survives.
   const uploadUrl = `${base}/upload/`;
@@ -171,7 +170,6 @@ export default function TrackerSetup({
   async function open(way: OpenWay): Promise<WalkOpen> {
     try {
       if (way.kind === 'pick') return openAnswer(await postJson(pickUrl, { name }));
-      if (way.kind === 'stage') return openAnswer(await postJson(stageUrl, { path: way.path }));
       return openAnswer(await postFile(uploadUrl + encodeURIComponent(way.file.name), way.file));
     } catch {
       return { ok: false, message: 'The dashboard could not reach its own server; the workbook was not opened.' };

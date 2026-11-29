@@ -11,7 +11,7 @@ from tests import excel_fixtures
 
 _PICKER_UNAVAILABLE = (
     "The file dialog could not open on this computer. "
-    "Type the file's path, or upload the file instead."
+    "Upload the file instead."
 )
 
 
@@ -241,8 +241,8 @@ def test_an_upload_over_the_cap_is_413_and_the_server_survives(booted):
     assert status == 413, body
     assert json.loads(body) == {
         "error": "config:too-large",
-        "message": "The file is larger than 4 MB. Save a smaller copy, "
-                   "or type the file's path instead.",
+        "message": "The file is larger than 4 MB. Save a smaller copy "
+                   "and upload that.",
     }
 
     status, _headers, _body = server.request("GET", "/api/dashboard", auth)
