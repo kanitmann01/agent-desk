@@ -1,9 +1,13 @@
 """Load presentation packs from the checkout and the user's machine.
 
 A pack is a plugin directory whose manifest contributes
-`presentationTemplates`. The checkout's registry is the shipped set.
-`~/.agent-desk/templates` (or AGENTDESK_TEMPLATES) is the installed set.
-The same template id from both places keeps the installed pack.
+`presentationTemplates`. Three places are read, weakest first: the
+checkout's registry (shipped), the marketplace install directory
+(`<data dir>/plugins/<plugin>-<version>`, where the install lockfile
+names the live version), and `~/.agent-desk/templates` (or
+AGENTDESK_TEMPLATES), the person's own packs. The same template id
+keeps the later source: an installed pack wins a shipped one, and a
+pack under AGENTDESK_TEMPLATES wins both.
 """
 
 from __future__ import annotations
@@ -14,10 +18,11 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from nexuusbot.registry.install import tree_digest
+from nexuusbot.registry.install import LOCK_NAME, tree_digest
 from nexuusbot.registry.source import discover_repo_registry
 
 USER_ENV = "AGENTDESK_TEMPLATES"
+DATA_ENV = "AGENTDESK_DATA"
 
 
 @dataclass(frozen=True)
@@ -84,36 +89,90 @@ def user_templates_dir(environ: dict | None = None) -> Path:
     return Path.home() / ".agent-desk" / "templates"
 
 
+def default_plugins_dir(user_dir: Path, environ: dict | None = None) -> Path:
+    """The marketplace install directory: the plugin runtime's own folder.
+
+    The server builds its plugin runtime with `plugins_dir=data_dir /
+    "plugins"`. The user templates folder is `<data dir>/templates`, or
+    AGENTDESK_TEMPLATES elsewhere, so the install folder is its sibling;
+    AGENTDESK_DATA names the data dir directly and wins when set.
+    """
+    environ = os.environ if environ is None else environ
+    override = str(environ.get(DATA_ENV, "")).strip()
+    data = Path(override) if override else Path(user_dir).parent
+    return data / "plugins"
+
+
 def load_packs(registry_root: Path | None = None,
                user_dir: Path | None = None,
-               environ: dict | None = None) -> list[TemplatePack]:
-    """Shipped packs, then installed packs. An id collision keeps the install.
+               environ: dict | None = None,
+               plugins_dir: Path | None = None) -> list[TemplatePack]:
+    """Shipped packs, then marketplace installs, then the user's own.
 
-    `registry_root` defaults to this checkout's registry. A missing
-    directory contributes nothing, which is the honest empty.
+    An id collision keeps the later source. `registry_root` defaults to
+    this checkout's registry; `plugins_dir` defaults to the data dir's
+    plugin folder. A missing directory contributes nothing, which is the
+    honest empty.
     """
     if registry_root is None:
         discovered = discover_repo_registry()
         registry_root = discovered
     if user_dir is None:
         user_dir = user_templates_dir(environ)
+    if plugins_dir is None:
+        plugins_dir = default_plugins_dir(user_dir, environ)
     found: dict[str, TemplatePack] = {}
     if registry_root is not None:
         plugins = Path(registry_root) / "plugins"
         for pack in _packs_under(plugins, "shipped"):
             found[pack.id] = pack
+    for pack in _packs_under(plugins_dir, "installed",
+                             live=_locked_versions(plugins_dir)):
+        found[pack.id] = pack
     for pack in _packs_under(user_dir, "installed"):
         found[pack.id] = pack
     return [found[key] for key in sorted(found)]
 
 
-def _packs_under(root: Path | None, source: str) -> list[TemplatePack]:
-    """Every presentation template in the child directories of `root`."""
+def _locked_versions(plugins_dir: Path | None) -> dict[str, str]:
+    """The plugin version the install lockfile points at, per plugin id.
+
+    An update leaves the older versioned directory on disk for rollback
+    and repoints the lock; reading the pointer keeps the live version
+    deterministic instead of guessing from directory names or mtimes.
+    """
+    if plugins_dir is None:
+        return {}
+    lock_path = Path(plugins_dir) / LOCK_NAME
+    try:
+        lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    plugins = lock.get("plugins") if isinstance(lock, dict) else None
+    if not isinstance(plugins, dict):
+        return {}
+    picked: dict[str, str] = {}
+    for plugin_id, entry in plugins.items():
+        version = entry.get("version") if isinstance(entry, dict) else None
+        if isinstance(version, str) and version.strip():
+            picked[str(plugin_id)] = version.strip()
+    return picked
+
+
+def _packs_under(root: Path | None, source: str,
+                 live: dict[str, str] | None = None) -> list[TemplatePack]:
+    """Every presentation template in the child directories of `root`.
+
+    `live` maps a plugin id to the one version the lockfile names; any
+    other version of that plugin on disk is left out. A child directory
+    the lock does not mention is still read, because a pack copied in by
+    hand has no pointer to follow.
+    """
     if root is None or not Path(root).is_dir():
         return []
     packs = []
     for child in sorted(Path(root).iterdir()):
-        if not child.is_dir():
+        if not child.is_dir() or child.name.startswith("."):
             continue
         manifest_path = child / "manifest.json"
         if not manifest_path.is_file():
@@ -126,11 +185,14 @@ def _packs_under(root: Path | None, source: str) -> list[TemplatePack]:
         templates = contributes.get("presentationTemplates") if isinstance(contributes, dict) else None
         if not isinstance(templates, list):
             continue
+        version = str(manifest.get("version") or "")
+        wanted = (live or {}).get(str(manifest.get("id") or ""))
+        if wanted is not None and wanted != version:
+            continue
         try:
             digest = tree_digest(child)
         except OSError:
             digest = ""
-        version = str(manifest.get("version") or "")
         for item in templates:
             pack = _one(child, item, version, digest, source)
             if pack is not None:

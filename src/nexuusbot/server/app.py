@@ -3334,7 +3334,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         self._send_json(200, payload)
 
     def _presentation_packs(self) -> list:
-        """Shipped packs plus anything installed under the user templates dir."""
+        """Shipped packs, marketplace installs, then the user template dir."""
         return load_packs()
 
     def _presentation_endpoint(self) -> tuple[bool, str]:

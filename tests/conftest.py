@@ -7,6 +7,7 @@ stay covered exactly as before, whether or not the bundle is present in
 this checkout; the SPA tests re-point app.SPA_DIR at the real build.
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -42,3 +43,17 @@ def sandbox_localappdata(monkeypatch, tmp_path):
     reach of a poll. The sandbox holds no store, which is also the state
     the feeder's unavailable cause is verified against."""
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+
+
+@pytest.fixture(autouse=True)
+def sandbox_data_dir(monkeypatch, tmp_path):
+    """Keep discovery away from the real user data directory.
+
+    The presentation loader reads installed template packs from
+    `<data dir>/plugins`, the same folder the server's plugin runtime
+    uses, and AGENTDESK_DATA moves that folder. A test that does not name
+    its own data dir would otherwise list whatever is installed in the
+    real `~/.agent-desk/plugins`. An explicitly set AGENTDESK_DATA (the
+    local CI tool pins one per run) is left alone."""
+    if not os.environ.get("AGENTDESK_DATA"):
+        monkeypatch.setenv("AGENTDESK_DATA", str(tmp_path / "agentdesk-data"))
