@@ -73,5 +73,5 @@ feedback primitives. They declare their waits with `data-wait`,
 `data-wait-label` and `data-busy`; ticket 030-4 (#444, merged into main before
 this branch's merge commit) turns a declared wait into a face activity on the
 server shell, and 030-4's own browser proof photographs that path. This ticket's
-browser proof therefore photographs the seven island waits above, not those
-four server forms.
+browser proof therefore photographs seven of the island waits in the tables
+above, not those four server forms.
