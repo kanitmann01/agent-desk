@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexuus Bot: a local-first work desk</title>
+<meta name="description" content="Nexuus Bot is a local-first web workspace for your workbook, calendar, exported mail, memory, agents, and plugins. It runs on your machine, listens on loopback only, and needs no admin rights.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314595a'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%23ffffff' stroke-width='3'/%3E%3Ccircle cx='25' cy='7' r='3' fill='%23ffffff'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #f6f6f4;
+  --surface: #ffffff;
+  --ink: #1e2a32;
+  --ink-soft: #55636e;
+  --line: #d8dee3;
+  --accent: #14595a;
+  --accent-hover: #0f4647;
+  --accent-tint: #f0f7f6;
+  --code-bg: #eef1ee;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.wrap { max-width: 1060px; margin: 0 auto; padding: 0 20px; }
+a { color: var(--accent); }
+code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 0.92em;
+  background: var(--code-bg);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.topbar { background: var(--surface); border-bottom: 1px solid var(--line); }
+.topbar-inner {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+.brand { font-weight: 700; letter-spacing: 0.01em; }
+.topbar nav { display: flex; gap: 18px; flex-wrap: wrap; }
+.topbar nav a { color: var(--ink-soft); text-decoration: none; font-size: 0.95rem; }
+.topbar nav a:hover { color: var(--accent); text-decoration: underline; }
+
+.hero { padding: 48px 0 8px; }
+.hero h1 { font-size: 2.3rem; margin: 0 0 10px; letter-spacing: -0.01em; }
+.promise { font-size: 1.15rem; color: var(--ink-soft); max-width: 48rem; margin: 0 0 28px; }
+.shot { margin: 0; }
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+figcaption { color: var(--ink-soft); font-size: 0.9rem; margin-top: 8px; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 28px;
+  margin: 28px 0;
+}
+.card h2 { margin: 0 0 14px; font-size: 1.4rem; }
+.card h3 { font-size: 1.05rem; margin: 18px 0 8px; }
+.points { margin: 0; padding-left: 1.2rem; }
+.points li { margin: 6px 0; }
+.muted { color: var(--ink-soft); font-size: 0.95rem; }
+
+.release-line {
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-size: 0.95rem;
+}
+
+.dl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  margin: 18px 0;
+}
+.dl-option { border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
+.dl-option.primary { border-color: var(--accent); }
+.dl-option h3 { margin-top: 0; }
+.btn {
+  display: inline-block;
+  background: var(--accent);
+  color: #ffffff;
+  text-decoration: none;
+  padding: 10px 16px;
+  border-radius: 6px;
+  font-weight: 600;
+  margin: 6px 0 12px;
+  overflow-wrap: anywhere;
+}
+.btn:hover { background: var(--accent-hover); }
+.btn.secondary { background: var(--surface); color: var(--accent); border: 1px solid var(--accent); }
+.btn.secondary:hover { background: var(--accent-tint); }
+.dl-option p { margin: 0; color: var(--ink-soft); font-size: 0.95rem; }
+
+.lane-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  margin-top: 6px;
+}
+.lane-grid h4 { margin: 0 0 8px; font-size: 1rem; }
+.lane-grid ol { margin: 0; padding-left: 1.2rem; }
+.lane-grid li { margin: 6px 0; font-size: 0.95rem; }
+
+.pointers { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.pointers p { margin: 6px 0; }
+
+.prompt-head { margin: 14px 0; }
+#copy-prompt {
+  font: inherit;
+  background: var(--surface);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+#copy-prompt:hover { background: var(--accent-tint); }
+
+pre#agent-prompt-text, pre.code {
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 18px;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  white-space: pre;
+}
+pre.code code { background: none; padding: 0; font-size: inherit; border-radius: 0; }
+
+.two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+footer { border-top: 1px solid var(--line); margin-top: 40px; background: var(--surface); }
+.footer-inner { padding: 24px 20px; color: var(--ink-soft); font-size: 0.92rem; }
+.footer-inner p { margin: 4px 0; }
+.footer-inner a { margin-right: 18px; }
+
+@media (max-width: 640px) {
+  .card { padding: 20px; }
+  .hero { padding-top: 32px; }
+  .hero h1 { font-size: 1.8rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <span class="brand">Nexuus Bot</span>
+    <nav aria-label="Page sections">
+      <a href="#what">What it does</a>
+      <a href="#download">Download</a>
+      <a href="#agent-setup">Agent setup</a>
+      <a href="#it-review">IT review</a>
+      <a href="#privacy">Privacy</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section class="hero">
+  <h1>Nexuus Bot</h1>
+  <p class="promise">A local-first web workspace for your workbook, calendar, exported mail, memory, agents, and plugins: it shows what changed, answers work questions, and keeps every action behind visible controls. It runs on this machine, listens on loopback only, and needs no admin rights.</p>
+  <figure class="shot">
+    <img src="assets/dashboard.png" alt="Nexuus Bot dashboard with sample workbook, calendar, decision, and plugin cards" width="1280" height="800">
+    <figcaption>The dashboard with a sample workbook, calendar, decision, and plugin cards.</figcaption>
+  </figure>
+</section>
+
+<section id="what" class="card">
+  <h2>What it does</h2>
+  <ul class="points">
+    <li>Build a morning brief from workbook changes, calendar commitments, decisions, and desk health.</li>
+    <li>Connect named OpenAI-compatible endpoints and route jobs to different models.</li>
+    <li>Ask research questions and save repeatable skills.</li>
+    <li>Keep a local memory graph with sources, review controls, optional encryption, and a graph view.</li>
+    <li>Browse, validate, install, update, and roll back Class D plugins through one consent path.</li>
+  </ul>
+</section>
+
+<section id="download" class="card">
+  <h2>Download</h2>
+  <p class="release-line" id="release-line" hidden>
+    Latest release: <strong id="release-version"></strong>, published <span id="release-date"></span>.
+    <a id="release-notes-link" href="https://github.com/kanitmann01/agent-desk/releases">Release notes</a>
+  </p>
+  <p>Both Windows downloads are plain zips on the
+  <a href="https://github.com/kanitmann01/agent-desk/releases">releases page</a>.
+  The links below always point at the latest release. Every release ships
+  <code>SHA256SUMS.txt</code> with a checksum for each file.</p>
+
+  <div class="dl-grid">
+    <div class="dl-option primary">
+      <h3>Portable zip (recommended)</h3>
+      <a class="btn" href="https://github.com/kanitmann01/agent-desk/releases/latest/download/nexuus-bot-win64-portable.zip">Download nexuus-bot-win64-portable.zip <span data-asset-size="nexuus-bot-win64-portable.zip" hidden></span></a>
+      <p>An exe-free bundle with signed embedded Python. Extract it anywhere in your user folder and double-click <code>NexuusBot.cmd</code>. No install step, no admin rights, and no SmartScreen warning.</p>
+    </div>
+    <div class="dl-option">
+      <h3>AgentDesk.exe bundle</h3>
+      <a class="btn secondary" href="https://github.com/kanitmann01/agent-desk/releases/latest/download/nexuus-bot-win64-exe.zip">Download nexuus-bot-win64-exe.zip <span data-asset-size="nexuus-bot-win64-exe.zip" hidden></span></a>
+      <p>A Nuitka-compiled <code>AgentDesk.exe</code>. Windows SmartScreen shows one warning on the first run, until the binary has download reputation or code signing. This is the lane IT allowlists; see <a href="#it-review">What this touches</a>.</p>
+    </div>
+  </div>
+
+  <h3>After the download</h3>
+  <div class="lane-grid">
+    <div>
+      <h4>Portable zip</h4>
+      <ol>
+        <li>Extract the zip into a folder under your user profile, for example <code>%LOCALAPPDATA%\NexuusBot</code>.</li>
+        <li>Double-click <code>NexuusBot.cmd</code>.</li>
+        <li>The first run opens your browser at a one-time <code>/auth</code> link on <code>127.0.0.1</code>. That link creates your local session.</li>
+        <li>Data stays in <code>%USERPROFILE%\.agent-desk</code>. Move it with the <code>AGENTDESK_DATA</code> environment variable.</li>
+        <li>To uninstall, delete the extracted folder, and the data folder if you no longer want your data.</li>
+      </ol>
+    </div>
+    <div>
+      <h4>AgentDesk.exe bundle</h4>
+      <ol>
+        <li>Extract the zip and run <code>AgentDesk.exe</code>.</li>
+        <li>SmartScreen shows one warning on the first run. Choose "More info", then "Run anyway". The warning stops once the binary has reputation or is signed.</li>
+        <li>The first run opens your browser at a one-time <code>/auth</code> link on <code>127.0.0.1</code>.</li>
+        <li>Data stays in <code>%USERPROFILE%\.agent-desk</code>. Nothing is installed machine-wide.</li>
+        <li>To uninstall, delete the extracted folder, and the data folder if you no longer want your data.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="pointers">
+    <p><strong>Have a coding agent?</strong> Paste the setup prompt below into Claude Code, Codex CLI, Cursor, or any coding agent. Jump to <a href="#agent-setup">the agent setup prompt</a>.</p>
+    <p><strong>On macOS or Linux?</strong> There is no packaged build yet. Use the same <a href="#agent-setup">agent prompt</a>, or <a href="#run-from-source">run from source</a>.</p>
+  </div>
+</section>
+
+<!-- Canonical source: docs/agent-setup.md in the agent-desk repository.
+     The pre below mirrors that file. Edit the .md first, then update this
+     block so the two stay in sync. -->
+<section id="agent-setup" class="card">
+  <h2>Set it up with your coding agent</h2>
+  <p>Give this prompt to Claude Code, Codex CLI, Cursor, or any coding agent with terminal access. It installs and runs Nexuus Bot from source inside your user profile, with no admin steps. The canonical copy lives at <a href="https://github.com/kanitmann01/agent-desk/blob/main/docs/agent-setup.md">docs/agent-setup.md</a>.</p>
+  <div class="prompt-head">
+    <button type="button" id="copy-prompt" hidden>Copy the prompt</button>
+  </div>
+  <pre id="agent-prompt-text">Set up and run Nexuus Bot on this machine, from source, entirely inside my user profile, with no admin steps.
+
+Nexuus Bot is a local-first web workspace. It serves a web app that listens on 127.0.0.1 only, opens it in my browser, and keeps its data under my user profile.
+
+## Steps
+
+Windows (PowerShell or Command Prompt):
+
+    git clone https://github.com/kanitmann01/agent-desk.git
+    cd agent-desk
+    python -m venv .venv
+    .venv\Scripts\activate
+    python -m pip install -e .
+    python -m nexuusbot.server
+
+macOS and Linux:
+
+    git clone https://github.com/kanitmann01/agent-desk.git
+    cd agent-desk
+    python3 -m venv .venv
+    source .venv/bin/activate
+    python -m pip install -e .
+    python -m nexuusbot.server
+
+Notes:
+- Python 3.10 or later is required.
+- The server prefers port 8765. When that port is busy it falls back to a free ephemeral port.
+- On start the server prints a one-time /auth link and opens my browser at it. That link creates my local session. Pass --no-browser if I should open the link myself.
+
+## Verify
+
+- The auth page loads, and after the one-time link is used the dashboard renders.
+- On the port the server printed, http://127.0.0.1:PORT/health returns 401 without the session cookie and 200 with it.
+- Report the port the server actually bound to.
+
+## Guardrails
+
+- Never request elevation and never make machine-wide changes: no administrator prompts, no services, no registry edits, no scheduled tasks, no firewall rules.
+- Keep everything inside my user profile: the clone, the .venv, and the data folder (%USERPROFILE%\.agent-desk on Windows, ~/.agent-desk on macOS and Linux).
+- If a step would need administrator rights, stop and tell me instead of proceeding.
+
+## Troubleshooting
+
+- Python floor: run python --version (or python3 --version). It must be 3.10 or later. If Python is missing or too old, stop and tell me; do not install it machine-wide on your own.
+- Port busy: no action needed. The server falls back to an ephemeral port and prints the correct one-time link. Use the link it prints.
+- Keyring unavailable: on a machine without a usable OS keychain, model API keys cannot be stored. That is expected, not a fault to fix. Keys can still be provided per session through the environment or the Settings page.
+- Node is not needed. The app serves a committed web bundle; this setup has no npm install and no frontend build.
+
+## Privacy
+
+Raw workbook and mail files stay on this machine. Mail reads headers only and is off by default. Typed questions and selected context go to the model endpoint I configure in Settings.</pre>
+</section>
+
+<section id="run-from-source" class="card">
+  <h2>Run from source</h2>
+  <p>Python 3.10 or later is required. Node is not: the app serves a committed web bundle, so there is no frontend build step for users.</p>
+  <div class="two-col">
+    <div>
+      <h3>Windows</h3>
+      <pre class="code"><code>git clone https://github.com/kanitmann01/agent-desk.git
+cd agent-desk
+python -m venv .venv
+.venv\Scripts\activate
+python -m pip install -e .
+python -m nexuusbot.server</code></pre>
+    </div>
+    <div>
+      <h3>macOS and Linux</h3>
+      <pre class="code"><code>git clone https://github.com/kanitmann01/agent-desk.git
+cd agent-desk
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+python -m nexuusbot.server</code></pre>
+    </div>
+  </div>
+  <p>The server prefers port 8765 and falls back to a free port when it is busy. It prints the one-time <code>/auth</code> link and opens your browser at it. Add <code>--no-browser</code> to open the link yourself.</p>
+</section>
+
+<section id="it-review" class="card">
+  <h2>What this touches</h2>
+  <p class="muted">A summary for IT review. The full guide, including the AppLocker publisher-rule template, lives at <a href="https://github.com/kanitmann01/agent-desk/blob/main/docs/ops/distribution.md">docs/ops/distribution.md</a>.</p>
+  <ul class="points">
+    <li>The server binds to <code>127.0.0.1</code> only and raises on any other interface. No inbound firewall rule is needed; the app makes outbound calls only to the model and data endpoints the user configures.</li>
+    <li>Data lives in a per-user root, <code>%USERPROFILE%\.agent-desk</code> by default, overridable with <code>AGENTDESK_DATA</code>.</li>
+    <li>No admin rights, no service, no machine-wide registry key, no scheduled task, no driver, no startup entry.</li>
+    <li>Every release ships a CycloneDX SBOM, a per-file SHA-256 manifest, and <code>SHA256SUMS.txt</code>.</li>
+    <li>AppLocker reality: under default EXE rules, custom executables, including any bundled <code>python.exe</code>, are blocked in user-writable folders. The portable zip stays script-based, and the agent-prompt lane (IT-installed Python in Program Files plus source) runs fine, because <code>.py</code> files are not in any AppLocker rule collection. The <code>AgentDesk.exe</code> lane needs the publisher-rule template from the distribution guide, and a publisher condition needs a signed binary; the build is unsigned today.</li>
+    <li>The running app exposes a <code>/what-this-touches</code> page for a local review of what it reads, writes, and calls.</li>
+  </ul>
+</section>
+
+<section id="privacy" class="card">
+  <div class="two-col">
+    <div>
+      <h2>Privacy</h2>
+      <ul class="points">
+        <li>Raw workbook and mail files stay on this machine.</li>
+        <li>Mail reads headers only, never message bodies, and is off by default.</li>
+        <li>Typed questions and selected context go to the model endpoint you configure.</li>
+        <li>Memory encryption is optional and off by default.</li>
+      </ul>
+    </div>
+    <div>
+      <figure class="shot">
+        <img src="assets/memory.png" alt="Nexuus Bot memory page with sample facts, sources, and graph controls" width="1280" height="800" loading="lazy">
+        <figcaption>Memory keeps its sources beside each fact.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="status" class="card">
+  <h2>Status and license</h2>
+  <ul class="points">
+    <li>Nexuus Bot is single-user evaluation software.</li>
+    <li>The core uses a proprietary draft license that counsel has not reviewed. Treat the terms as a draft.</li>
+    <li>The plugin SDK uses Apache-2.0.</li>
+    <li>No release is published yet. The download links above point at fixed asset names and resolve once the first release ships.</li>
+  </ul>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap footer-inner">
+    <p>
+      <a href="https://github.com/kanitmann01/agent-desk">Repository</a><a href="https://github.com/kanitmann01/agent-desk/tree/main/docs">Documentation</a><a href="https://github.com/kanitmann01/agent-desk/blob/main/docs/ops/distribution.md">Distribution guide</a><a href="https://github.com/kanitmann01/agent-desk/blob/main/docs/agent-setup.md">Agent setup</a><a href="https://github.com/kanitmann01/agent-desk/blob/main/LICENSE">License</a><a href="https://github.com/kanitmann01/agent-desk/blob/main/LICENSE-SDK">SDK license</a>
+    </p>
+    <p>Nexuus Bot. Local-first by construction.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  /* Copy button: navigator.clipboard first, textarea fallback second.
+     The button starts hidden so a no-JS page shows no dead control. */
+  var copyBtn = document.getElementById("copy-prompt");
+  var promptPre = document.getElementById("agent-prompt-text");
+  if (copyBtn && promptPre) {
+    copyBtn.hidden = false;
+    var label = copyBtn.textContent;
+    function fallbackCopy(text) {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
+      document.body.removeChild(ta);
+      return ok;
+    }
+    function finish(ok) {
+      if (ok) {
+        copyBtn.textContent = "Copied";
+      } else {
+        /* Select the text so Ctrl+C works. */
+        var range = document.createRange();
+        range.selectNodeContents(promptPre);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        copyBtn.textContent = "Press Ctrl+C to copy";
+      }
+      copyBtn.disabled = true;
+      window.setTimeout(function () {
+        copyBtn.textContent = label;
+        copyBtn.disabled = false;
+      }, 2500);
+    }
+    copyBtn.addEventListener("click", function () {
+      var text = promptPre.textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          function () { finish(true); },
+          function () { finish(fallbackCopy(text)); }
+        );
+      } else {
+        finish(fallbackCopy(text));
+      }
+    });
+  }
+
+  /* Release info. Optional: when the GitHub API is unreachable, the
+     dynamic line and asset sizes stay hidden and the static links
+     above keep working. */
+  var api = "https://api.github.com/repos/kanitmann01/agent-desk/releases/latest";
+  if (!window.fetch) { return; }
+  var options = { headers: { "Accept": "application/vnd.github+json" } };
+  if (typeof AbortController === "function") {
+    var controller = new AbortController();
+    options.signal = controller.signal;
+    window.setTimeout(function () { controller.abort(); }, 10000);
+  }
+  window.fetch(api, options).then(function (res) {
+    if (!res.ok) { throw new Error("HTTP " + res.status); }
+    return res.json();
+  }).then(function (release) {
+    if (!release || !release.assets) { return; }
+    var sizes = {};
+    release.assets.forEach(function (asset) {
+      if (asset && asset.name) { sizes[asset.name] = asset.size; }
+    });
+    Array.prototype.forEach.call(
+      document.querySelectorAll("[data-asset-size]"),
+      function (el) {
+        var size = sizes[el.getAttribute("data-asset-size")];
+        if (typeof size === "number" && size >= 0) {
+          var mb = size / (1024 * 1024);
+          var text = mb >= 10
+            ? Math.round(mb) + " MB"
+            : (mb >= 1 ? mb.toFixed(1) + " MB" : Math.max(1, Math.round(size / 1024)) + " KB");
+          el.textContent = " (" + text + ")";
+          el.hidden = false;
+        }
+      }
+    );
+    if (release.tag_name) {
+      var version = document.getElementById("release-version");
+      if (version) { version.textContent = release.tag_name; }
+      var line = document.getElementById("release-line");
+      if (line) { line.hidden = false; }
+    }
+    if (release.published_at) {
+      var date = document.getElementById("release-date");
+      if (date) { date.textContent = release.published_at.slice(0, 10); }
+    }
+    if (release.html_url) {
+      var notesLink = document.getElementById("release-notes-link");
+      if (notesLink) { notesLink.href = release.html_url; }
+    }
+  }).catch(function () {
+    /* Release info is optional. Nothing to do: the static text stands. */
+  });
+})();
+</script>
+
+</body>
+</html>
