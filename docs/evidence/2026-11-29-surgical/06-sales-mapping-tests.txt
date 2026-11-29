@@ -1,0 +1,74 @@
+Ticket 035-6: the sheet and columns that feed pipeline and moves are selectable
+Captured 2026-11-29 on the ticket/035-06-sales-mapping worktree.
+
+Command counts
+--------------
+pytest (new + touched excel suites): 21 mapping + 41 existing excel + 48 server excel/dashboard = 110 passed
+vitest (touched files): 71 passed (8 in sales-mapping-sheet.test.tsx)
+vitest (whole frontend suite): 717 passed
+tsc --noEmit: clean
+
+Evidence recipe (private ports, kept off the shared 8765/5199)
+--------------------------------------------------------------
+backend: AGENTDESK_DATA=<temp>/agentdesk-035-06-ev/data python -m nexuusbot.server --port 8871 --no-browser
+frontend: npx vite --config vite.evidence.config.ts (a temp copy of vite.config.ts with BACKEND=127.0.0.1:8871, port 5411; deleted before commit)
+browser: Playwright against http://localhost:5411, opened via the printed start link path (/auth/<token>)
+workbook: <temp>/agentdesk-035-06-ev/workbooks/Q4-pipeline.xlsx, a real two-sheet xlsx built with the stdlib
+  (declared tabs: Archive first, Pipeline second), registered through POST /sources/excel-watch (the typed-path
+  fallback's own call) so the native file dialog stayed closed during capture
+delta baseline: one 25-hour-old reference snapshot written with the product's own store API
+  (nexuusbot.excel.store.save_snapshot) so the mapped re-test shows a real 24-hour delta
+screenshots: 06-sales-mapping-sheet.png (the Change data sheet over the probed Pipeline grid,
+  Sheet=Pipeline picked, all five roles assigned by header clicks), 06-sales-mapping-tile.png
+  (the re-tested configured tiles: hero +22,500, two mover rows from the mapped columns)
+server truth after the save: GET /sources/excel-watch/mapping answered
+  {"sheet":"Pipeline","columns":{"deal":"Deal","region":"Region","stage":"Stage","amount":"Amount","close":"Close date"}}
+
+================ pytest: tests/test_excel_mapping.py (new) ================
+cachedir: .pytest_cache
+rootdir: D:\20-projects\Personal Agents\agent-desk\.worktrees\035-06-salemapping
+configfile: pyproject.toml
+plugins: anyio-4.13.0, Faker-40.40.0, langsmith-0.9.0, platformdirs-4.13.5, asyncio-1.4.0, cov-7.1.0, django-4.12.0, mock-3.15.1, snapshot-0.9.0, xdist-3.8.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 21 items
+
+tests/test_excel_mapping.py::test_sheet_names_come_from_the_declared_tab_order PASSED [  4%]
+tests/test_excel_mapping.py::test_sheet_names_of_a_single_sheet_workbook_list_it PASSED [  9%]
+tests/test_excel_mapping.py::test_a_named_sheet_argument_reads_that_sheet PASSED [ 14%]
+tests/test_excel_mapping.py::test_the_default_still_reads_the_first_declared_sheet PASSED [ 19%]
+tests/test_excel_mapping.py::test_an_unknown_sheet_name_is_the_unreadable_cause_not_a_crash PASSED [ 23%]
+tests/test_excel_mapping.py::test_a_saved_mapping_changes_the_columns_the_delta_reads PASSED [ 28%]
+tests/test_excel_mapping.py::test_removing_the_mapping_restores_positional_behavior_byte_for_byte PASSED [ 33%]
+tests/test_excel_mapping.py::test_the_mapping_survives_a_restart PASSED  [ 38%]
+tests/test_excel_mapping.py::test_a_mapped_column_that_left_the_sheet_is_the_amber_cause PASSED [ 42%]
+tests/test_excel_mapping.py::test_status_carries_the_mapping_and_the_declared_sheets PASSED [ 47%]
+tests/test_excel_mapping.py::test_validate_mapping_refuses_an_unknown_column_and_sheet PASSED [ 52%]
+tests/test_excel_mapping.py::test_reading_returns_the_current_mapping_and_the_sheets PASSED [ 57%]
+tests/test_excel_mapping.py::test_saving_a_mapping_re_tests_and_the_delta_follows_it PASSED [ 61%]
+tests/test_excel_mapping.py::test_saving_refuses_a_column_the_sheet_does_not_have PASSED [ 66%]
+tests/test_excel_mapping.py::test_saving_refuses_a_sheet_the_workbook_does_not_have PASSED [ 71%]
+tests/test_excel_mapping.py::test_an_incomplete_mapping_is_refused PASSED [ 76%]
+tests/test_excel_mapping.py::test_clearing_the_mapping_restores_the_first_sheet PASSED [ 80%]
+tests/test_excel_mapping.py::test_reading_with_a_sheet_parameter_probes_that_sheet PASSED [ 85%]
+tests/test_excel_mapping.py::test_probing_an_unknown_sheet_answers_400_with_the_cause PASSED [ 90%]
+tests/test_excel_mapping.py::test_mapping_routes_need_a_session PASSED   [ 95%]
+tests/test_excel_mapping.py::test_saving_an_unmapped_desk_stays_untouched PASSED [100%]
+
+============================= 21 passed in 5.50s ==============================
+
+============ pytest: existing excel suites (no regressions) ============
+........................................................................ [ 74%]
+.........................                                                [100%]
+97 passed in 24.30s
+
+============ npm run check (tsc --noEmit) ============
+> tsc --noEmit
+
+
+============ vitest: touched files ============
+[2m Test Files [22m [1m[32m6 passed[39m[22m[90m (6)[39m
+[2m      Tests [22m [1m[32m71 passed[39m[22m[90m (71)[39m
+
+============ vitest: whole frontend suite ============
+[2m Test Files [22m [1m[32m50 passed[39m[22m[90m (50)[39m
+[2m      Tests [22m [1m[32m717 passed[39m[22m[90m (717)[39m

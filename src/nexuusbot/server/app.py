@@ -61,7 +61,8 @@ from nexuusbot.calendar.watcher import (
 )
 from nexuusbot.capabilities import GATES, CapabilitiesCache, GateRunners, default_gate_runners
 from nexuusbot.consents import ConsentStore
-from nexuusbot.excel.watcher import ExcelWatch, default_adapters
+from nexuusbot.excel.core import WorkbookLocked, WorkbookUnreadable
+from nexuusbot.excel.watcher import ROLE_COLUMNS, ExcelWatch, default_adapters
 from nexuusbot.inbox import service as inbox_service
 from nexuusbot.inbox.core import (
     KIND_MAIL_FOLLOW_UP,
@@ -2618,6 +2619,65 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         excel.retest()
         if self._is_form_submit():
             self._send_notice_redirect("/", "Re-tested the workbook just now.")
+            return
+        self._send_json(200, excel.status())
+
+    def _excel_mapping_read(self) -> None:
+        """The saved mapping, the workbook's sheets, and one sheet's grid.
+
+        A sheet query parameter probes that sheet's bounded grid straight
+        from the workbook, so the mapping sheet shows a sheet's own
+        headers before anything is saved; a sheet the workbook does not
+        have (or cannot be read right now) answers 400 with the cause.
+        """
+        excel = self._require_store(self.server.excel, "excel watch")
+        if excel is None:
+            return
+        _, _sep, query = self.path.partition("?")
+        wanted = parse_qs(query).get("sheet", [""])[0] if query else ""
+        payload = excel.mapping_status()
+        if wanted:
+            try:
+                payload["grid"] = excel.probe_sheet(wanted)
+            except (WorkbookLocked, WorkbookUnreadable) as exc:
+                self._send_json(400, {"error": str(exc)})
+                return
+        self._send_json(200, payload)
+
+    def _excel_mapping_save(self) -> None:
+        """Save the sheet/column mapping (or clear it), then re-test.
+
+        The column names are validated against the chosen sheet's headers
+        first: a mapping the workbook cannot honor is refused with the
+        reason and nothing changes. The re-test is the save's proof: its
+        result is the status the tiles re-read. JSON callers get the
+        status (or the 400 with its error); a form submit gets the same
+        notice redirect its retest sibling uses.
+        """
+        excel = self._require_store(self.server.excel, "excel watch")
+        if excel is None:
+            return
+        body = self._read_json_body()
+        if body is None:
+            self._send_json(400, {"error": 'expected {"mapping": {...}} or {"mapping": null}'})
+            return
+        mapping = body.get("mapping")
+        if mapping is None and self._is_form_submit():
+            # A no-JS form posts the six fields flat; a blank sheet clears.
+            sheet = str(body.get("sheet") or "").strip()
+            mapping = None if not sheet else {
+                "sheet": sheet,
+                "columns": {role: str(body.get(role) or "").strip() for role in ROLE_COLUMNS},
+            }
+        if mapping is not None:
+            problem = excel.validate_mapping(mapping)
+            if problem:
+                self._send_json(400, {"error": problem})
+                return
+        excel.set_mapping(mapping)
+        excel.retest()
+        if self._is_form_submit():
+            self._send_notice_redirect("/", "The sales mapping was saved and the workbook re-tested.")
             return
         self._send_json(200, excel.status())
 

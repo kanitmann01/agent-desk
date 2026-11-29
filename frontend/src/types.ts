@@ -9,6 +9,32 @@ export interface DeltaPayload {
   unchanged?: number;
 }
 
+/** One mapped role's column, by the sheet's own header name. */
+export interface SalesMappingColumns {
+  deal: string;
+  region: string;
+  stage: string;
+  amount: string;
+  close: string;
+}
+
+/**
+ * The saved sheet/column mapping (035-6). Absent from the payload means
+ * the desk reads the first sheet positionally, exactly as before.
+ */
+export interface SalesMapping {
+  sheet: string;
+  columns: SalesMappingColumns;
+}
+
+/** The bounded grid preview the watch already ships with its status. */
+export interface SalesGrid {
+  columns: (string | number)[];
+  rows: (string | number)[][];
+  /** The sheet the rows came from ("" while the first-sheet default holds). */
+  sheet?: string;
+}
+
 export interface SalesStatus {
   configured: boolean;
   state: string; // not_configured | first | healthy | stale | locked | unreadable
@@ -17,6 +43,11 @@ export interface SalesStatus {
   delta?: DeltaPayload | null;
   rowsSeen?: number;
   examples?: unknown[][];
+  /** The saved mapping, absent or null on an unmapped desk. */
+  mapping?: SalesMapping | null;
+  /** The workbook's declared sheet names, from the last good read. */
+  sheets?: string[];
+  grid?: SalesGrid;
   last_ok_ts?: number | null;
 }
 

@@ -10,6 +10,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import type { DashboardData, PluginCard } from '../types';
 import Button from '../components/Button';
+import SalesMappingSheet from '../components/SalesMappingSheet';
 import { postJson } from '../api';
 import { PhaseLine } from '../components/feedback';
 import { useBusy } from '../components/useBusy';
@@ -152,6 +153,9 @@ export default function Brief({
   // The tile whose control started the walk hosts its feedback (the phase
   // line, the note and the typed-path well) while it runs.
   const [connectFrom, setConnectFrom] = useState<'pipeline' | 'moves' | null>(null);
+  // The mapping sheet (035-6): the configured Pipeline head's Change data
+  // control opens it, over the watch's bounded grid preview.
+  const [mappingOpen, setMappingOpen] = useState(false);
 
   const sample = Boolean(data.sample);
   const sales = data.sales;
@@ -627,7 +631,15 @@ export default function Brief({
             label={layoutTitleFor('sales')}
             sample={salesIsSample}
             meta={configured && status?.path ? <span className="mono">{status.path.split(/[\\/]/).pop()}</span> : undefined}
-            action={configured && !showSetup ? workbookButton('pipeline', 'Change workbook') : undefined}
+            action={configured && !showSetup ? (
+              <>
+                {workbookButton('pipeline', 'Change workbook')}
+                {/* 035-6: the sheet and columns feeding the tiles. */}
+                <Button tone="secondary" className="btn-sm" onClick={() => setMappingOpen(true)}>
+                  Change data
+                </Button>
+              </>
+            ) : undefined}
           />
           {configured ? (
             <>
@@ -811,6 +823,14 @@ export default function Brief({
 
   return (
     <div className="brief">
+      {mappingOpen && configured && status ? (
+        <SalesMappingSheet
+          status={status}
+          onClose={() => setMappingOpen(false)}
+          onSaved={onRefetch}
+          onExpired={onExpired}
+        />
+      ) : null}
       {data.update?.banner ? (
         <div className="alert" role="status">{data.update.banner}</div>
       ) : null}
