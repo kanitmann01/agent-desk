@@ -1,8 +1,0 @@
-dark: body text 16.12:1, header text 6.22:1 (floor 4.5:1)
-slide-1.png [dark] PASS  nothing outside the half inch margin: PASS; title text present: PASS; title glyphs reach 40 pt: PASS; title type floor: PASS
-slide-2.png [dark] PASS  nothing outside the half inch margin: PASS; title text present: PASS; title glyphs reach 28 pt: PASS; title type floor: PASS; header row drawn as an accent band: PASS; header text readable inside the band: PASS; title and table do not overlap: PASS; cell text present: PASS; cell band inside the margin: PASS; cell glyphs reach 12 pt: PASS
-slide-3.png [dark] PASS  nothing outside the half inch margin: PASS; title text present: PASS; title glyphs reach 32 pt: PASS; title type floor: PASS
-light: body text 15.28:1, header text 6.18:1 (floor 4.5:1)
-slide-1.png [light] PASS  nothing outside the half inch margin: PASS; title text present: PASS; title glyphs reach 40 pt: PASS; title type floor: PASS
-slide-2.png [light] PASS  nothing outside the half inch margin: PASS; title text present: PASS; title glyphs reach 28 pt: PASS; title type floor: PASS; header row drawn as an accent band: PASS; header text readable inside the band: PASS; title and table do not overlap: PASS; cell text present: PASS; cell band inside the margin: PASS; cell glyphs reach 12 pt: PASS
-slide-3.png [light] PASS  nothing outside the half inch margin: PASS; title text present: PASS; title glyphs reach 32 pt: PASS; title type floor: PASS

@@ -25,6 +25,7 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
         sys.path.insert(0, _p)
 
 import server_harness
+from nexuusbot.memory import profile_review
 from nexuusbot.server import app as server_app
 
 LINE = "Owns the Harborlight Freight and Kestrel Foods accounts."
@@ -160,6 +161,44 @@ def test_ten_asks_and_a_pass_learn_one_line(env, auth):
                                      {"id": removed_entry}, auth)
     assert status == 200
     assert env.server.learned_profile.document()["entries"][0]["text"] == LINE
+
+
+def test_review_prompt_carries_only_asks_after_inbox_decisions(env, auth):
+    _ten_asks(env)
+    env.server.activity_log.record("assistant", "draft the Kestrel Foods follow-up")
+    title = "Harborlight Freight renewal for Kestrel Foods"
+    status, _h, body = env.post_json("/inbox/cards", {
+        "kind": "suggestion", "origin": "origin line", "title": title,
+        "body": "private body", "actionLabel": "Accept"}, auth)
+    assert status == 201
+    card = json.loads(body)
+    status, _h, _b = env.post_json(
+        f"/inbox/cards/{card['id']}/dismiss", {}, auth)
+    assert status == 200
+    for number in range(23):
+        env.server.activity_log.record(
+            "inbox.snoozed", f"Private customer and deal title {number}")
+
+    stub = OpsEndpoint('{"ops":[]}')
+    try:
+        env.server.settings.set("llm_base", stub.base_url)
+        env.server.settings.set("llm_model", "stub-model")
+        outcome = server_app.review_profile(
+            env.server, env.server.ledger, env.server.settings,
+            audit_conn=env.server.audit_conn)
+    finally:
+        stub.close()
+    assert outcome == {"applied": 0, "dropped": 0}
+    assert len(stub.requests) == 1
+    prompt = stub.requests[0]["messages"][0]["content"]
+    payload = json.loads(prompt.split(profile_review.PROMPT, 1)[1])
+    assert [row["kind"] for row in payload["activity"]] == [
+        *(["research"] * 10), "assistant"]
+    assert all(row["text"] == ASK for row in payload["activity"][:10])
+    assert title not in prompt
+    assert "Private customer and deal title" not in prompt
+    assert "inbox.dismissed" not in prompt
+    assert "inbox.snoozed" not in prompt
 
 
 def test_a_hub_connection_serves_the_review_through_its_own_endpoint(env):

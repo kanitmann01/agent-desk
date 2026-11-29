@@ -1,4 +1,4 @@
-"""Unit tests for the pure parts of tools/feedback_walkthrough.py.
+"""Unit tests for the pure parts of tests/browser/feedback_walkthrough.py.
 
 Playwright is not needed and never launched here. The walk itself is the
 browser proof; these tests cover the verdict rules, the six-action plan,
@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tests" / "browser"))
 
 import feedback_walkthrough as walk  # noqa: E402
 

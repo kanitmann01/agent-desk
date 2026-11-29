@@ -139,10 +139,13 @@ export default function Brief({
   skillBusyId = null, onRunSkill = () => {},
 }: BriefProps) {
   const [movesOpen, setMovesOpen] = useState(false);
+  const [retestBusy, setRetestBusy] = useState(false);
+  const [retestNote, setRetestNote] = useState('');
   const [now] = useState(() => new Date());
   // The workbook connect walk lives here because the strip's workbook step
   // and nothing else on this surface uses it.
   const workbook = useWorkbookConnect(onExpired, onRefetch);
+  const retestShown = useBusy(retestBusy, 100, { quiet: true });
 
   const sample = Boolean(data.sample);
   const sales = data.sales;
@@ -222,6 +225,25 @@ export default function Brief({
   /** Focus the command bar so the user can ask a first research question. */
   function askFirst() {
     document.querySelector<HTMLTextAreaElement>('.cmd-field')?.focus();
+  }
+
+  /** Re-read the connected workbook and refresh the pipeline once. */
+  async function retestWorkbook() {
+    setRetestBusy(true);
+    setRetestNote('');
+    try {
+      const res = await postJson('/sources/excel-watch/retest');
+      if (res.status === 401) { onExpired(); return; }
+      if (!res.ok) {
+        setRetestNote('The re-test did not run; try again in a moment.');
+        return;
+      }
+      await onRefetch();
+    } catch {
+      setRetestNote('The dashboard could not reach its own server; the re-test did not run. Try again.');
+    } finally {
+      setRetestBusy(false);
+    }
   }
 
   // ---- decisions ------------------------------------------------------
@@ -566,8 +588,18 @@ export default function Brief({
                     ))}
                   </dl>
                 ) : (
-                  <p className="brief-quiet">First snapshot. The 24-hour change starts at the next read.</p>
+                  <p className="brief-quiet">First snapshot taken. The 24-hour change starts at the next read.</p>
                 )}
+                <Button
+                  tone="secondary"
+                  className="btn-start"
+                  onClick={() => void retestWorkbook()}
+                  disabled={retestBusy}
+                  pending={retestShown}
+                  pendingLabel="Retesting..." quiet
+                >
+                  Retest
+                </Button>
               </div>
               {delta && stages.length > 0 ? <StageChart stages={stages} /> : (
                 <div className="stage-chart">
@@ -589,6 +621,7 @@ export default function Brief({
               </div>
             </div>
           )}
+          {retestNote ? <p className="alert" role="status">{retestNote}</p> : null}
         </article>
         <article className="cell cell-moves" aria-labelledby="cell-moves">
           <CellHead
@@ -683,6 +716,9 @@ export default function Brief({
             ) : (
               <p className="empty">{decisionsEmpty}</p>
             )}
+            <p className="cell-foot">
+              Learned from {data.learned?.interactions ?? 0} interactions.
+            </p>
           </section>
         ) : null}
         <article className={digestItems.length > 0 ? 'cell cell-digest' : 'cell cell-digest is-empty'} aria-labelledby="cell-digest">

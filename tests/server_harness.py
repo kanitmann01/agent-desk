@@ -9,6 +9,7 @@ booted fixture) so no listener outlives a test.
 import http.client
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import threading
@@ -122,9 +123,17 @@ def _inert_keys_store():
 
 
 def _inert_keychain():
-    """The keychain joins the inert defaults as the in-memory fake, so no
+    """The keychain joins the inert defaults: the in-memory fake, so no
     boot in the suite touches a real OS keychain (spec 018)."""
     return KeychainSecrets(MemoryKeychain())
+
+
+def _inert_presentation_runner(argv, timeout):
+    """No Office process in unit tests; render tests replace this runner."""
+    result = subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+    result.renderer = "none"
+    return result
+
 
 
 def _inert_capabilities_cache():
@@ -325,6 +334,7 @@ class Booted:
             self._templates_root = tempfile.TemporaryDirectory(prefix="agentdesk-templates-")
             os.environ["AGENTDESK_TEMPLATES"] = self._templates_root.name
         self.server = server_app.create_server(port=0, **kwargs)
+        self.server.presentation_runner = _inert_presentation_runner
         self.server.presentation_dir = Path(self._decks_root.name)
         # Memory captures run inline under test, so a request's capture
         # has landed by the time its response is read.

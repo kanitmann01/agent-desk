@@ -4,7 +4,7 @@ Honest gaps in the marketplace branch as of 2026-11-24. Each item is verified in
 
 ## Distribution and legal
 
-- No Nuitka artifact ships. Where Nuitka is not installed, `python scripts/build_bundle.py build` prints `SKIP: Nuitka is not installed ...` and exits 3; there is no released `dist/agent-desk`, no `manifest.json` on a release, no signature and no working AppLocker publisher rule, and the rule in `docs/ops/distribution.md` is a template. The build path itself is exercised: the enterprise workflow's `nuitka-probe` and `nuitka-build-smoke` jobs install Nuitka and run the build, the manifest verify and the `/health` smoke when the toolchain allows, and that leg ran locally with keyring present on 2026-11-21 (`docs/evidence/byok-2026-11-21/nuitka-smoke.md`).
+- No Nuitka artifact ships. Where Nuitka is not installed, `python scripts/build_bundle.py build` prints `SKIP: Nuitka is not installed ...` and exits 3; there is no released `dist/agent-desk`, no `manifest.json` on a release, no signature and no working AppLocker publisher rule, and the rule in `docs/ops/distribution.md` is a template. The build path itself is exercised: the enterprise workflow's `nuitka-probe` and `nuitka-build-smoke` jobs install Nuitka and run the build, the manifest verify and the `/health` smoke when the toolchain allows, and that leg ran locally with keyring present on 2026-11-21.
 - There is no installer, no MSI and no per-machine deployment. The app is an on-demand executable launched from a folder.
 - No legal review has happened. `LICENSE` is a draft with `[COUNSEL: ...]` placeholders, the plugin SDK boundary in `docs/licensing.md` is not counsel-approved, and the distribution grant in the draft is not implemented as an acceptance flow. The Apache-2.0 boundary mentions an `sdk/` directory that does not exist; the published boundary is the manifest schema and the files marked Apache-2.0.
 - No SBOM ships yet because no build ships. `scripts/sbom.py` can generate one, and `scripts/license_gate.py` can check it, but there is no artifact to attach it to.
@@ -93,7 +93,7 @@ Honest gaps in the marketplace branch as of 2026-11-24. Each item is verified in
 - No autostart, no Windows service, no scheduled task and no tray helper. The app starts when the user launches it.
 - Updates install only from the share path you set, only when Install updates is on (off by default), and roll back automatically. The launcher stub that switches to a staged version is still pending Security; until it ships, a staged version waits and the shortcut keeps the current one.
 - No telemetry, no crash reporting and no remote diagnostics. Support depends on the local data folder and the audit export.
-- `tools/layout_audit.py` is not part of `tools/ci_local.py`, on purpose: the browser is not pinned, server pages use the operating system's fonts (so Windows and macOS differ), and there is no committed baseline to compare against.
-- `tools/demo_walkthrough.py` is stale: on main it stops at step 4 of 20. `tools/demo_readiness.py` is the current end-to-end net and prints `METRIC ready=27`.
+- `tests/browser/layout_audit.py` is not part of `tools/ci_local.py`, on purpose: the browser is not pinned, server pages use the operating system's fonts (so Windows and macOS differ), and there is no committed baseline to compare against.
+- `tests/browser/demo_readiness.py` is the current end-to-end net and prints `METRIC ready=27`.
 
 The operator procedures that work around several of these gaps are in `docs/ops/marketplace-operator.md`.

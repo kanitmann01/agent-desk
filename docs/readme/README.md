@@ -28,7 +28,7 @@ Then capture:
 
 ```bash
 uv run --no-project --with playwright --with keyring --with cryptography \
-  python tools/layout_audit.py \
+  python tests/browser/layout_audit.py \
   --conditions fresh,data \
   --widths 1280 \
   --themes unkey \

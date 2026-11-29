@@ -1,8 +1,7 @@
-// The workbook connect walk, written once: the brief's decisions cell
-// and the unconfigured sales card both connect through the server's
-// picker, fall back to the typed path when the dialog does not open, and
-// say why nothing changed. A copy fix or a new error code lands here for
-// both callers.
+// The workbook connect walk, written once for the Get started strip:
+// connect through the server's picker, fall back to the typed path when
+// the dialog does not open, and say why nothing changed. A copy fix or a
+// new error code lands here.
 import { useState, type KeyboardEvent } from 'react';
 import { postJson } from '../api';
 

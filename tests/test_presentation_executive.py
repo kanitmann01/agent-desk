@@ -33,7 +33,8 @@ from nexuusbot.presentations.thumbs import thumbnail_from_render
 from nexuusbot.presentations.writer import package_problems, slide_texts, write_deck
 
 PACK = ROOT / "registry" / "plugins" / "presentation-starter"
-EVIDENCE = ROOT / "docs" / "evidence" / "2026-11-28-presentation-templates" / "031-3-executive"
+EVIDENCE = (ROOT / "docs" / "evidence"
+            / "2026-11-28-presentation-templates" / "031-3-executive")
 
 # The fourteen layouts, one per slide role, in shell order.
 EXECUTIVE_LAYOUT_NAMES = [
@@ -49,7 +50,7 @@ STARTER_SHA256 = {
 }
 
 # The Executive review shells, pinned part by part. Regenerate with:
-#   python -c "..." (see docs/evidence/2026-11-28-presentation-templates)
+#   python -c "..."
 EXECUTIVE_PART_SHA256 = {
     "dark": {
         "[Content_Types].xml": "a3579aa2164b343691b8fbe5775a604cd6d2e3aadcf3b474544333cbd93cb49c",

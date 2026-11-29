@@ -288,9 +288,8 @@ def test_exclusions_name_legal_instruments_notices_and_archives():
         "the generated notices are not excluded"
     )
     archives = " ".join(kinds["dated-archive"]["paths"])
-    for tree in ("docs/evidence", "docs/tickets", "docs/plans",
-                 "docs/ideas", "docs/research", "docs/superpowers",
-                 "docs/plugins", "archive"):
+    for tree in ("docs/research.md", "docs/plugins", "archive",
+                 "docs/design/inspirations/Agent-Desk-Design-Inspirations.pdf"):
         assert tree in archives, f"the dated tree {tree} is not excluded"
 
 

@@ -1351,7 +1351,7 @@ above, and drops any preview. Turning alerts on also turns the mail
 digest on, because the alerts land in that same folder. The manual .eml
 folder stays the history source.</p>
 <div class='settings-block'>
-{_toggle_button("mail_feeder", on, label="Fetch Outlook alerts", section="tools")}
+<p class='empty'>Fetching is {'on' if on else 'off'}. The switch lives under Advanced, in the Desk card.</p>
 </div>
 {state}{manual}
 <form method="post" action="/settings/mail/fetch-now" class="cardform"
@@ -1515,7 +1515,9 @@ def render_settings_page(
             "quiet_hours", "daily_cap", "sample_data", "semantic_memory",
             "suggest_headers_only", "plugin_instance_cap",
         )
-    )
+    ) + _toggle_button(
+        "mail_feeder", settings_values.get("mail_feeder", False),
+        label="Fetch Outlook alerts")
     recommendation_toggles = "".join(
         _toggle_button(key, settings_values[key]) for key in (
             "recommendations", "recommend_deadlines", "recommend_meetings",

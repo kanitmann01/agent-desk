@@ -356,6 +356,7 @@ export interface DashboardData {
     lastAnsweredTs: number | null;
   };
   inbox: { waiting: number };
+  learned?: { interactions: number };
   deskCheck?: DeskCheckSummary;
   recommendations?: Recommendation[];
   agentLoop?: AgentLoopSummary;

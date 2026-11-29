@@ -125,6 +125,7 @@ class DashboardState:
     sources: tuple[SourceStatus, ...]
     sources_connected: int
     inbox_waiting: int
+    learned_count: int
     skills: tuple[dict, ...]
     plugin_cards: tuple[dict, ...]
     layout_entries: tuple[dict, ...]
@@ -172,6 +173,7 @@ class DashboardState:
                 "lastAnsweredTs": self.research.last_answered_ts,
             },
             "inbox": {"waiting": self.inbox_waiting},
+            "learned": {"interactions": self.learned_count},
             "deskCheck": dict(self.desk_check),
             "agentLoop": dict(self.agent_loop),
             "recommendations": [dict(item) for item in self.recommendations],
@@ -326,6 +328,8 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
     layout_entries = resolved_layout(server.layout, enabled_plugin_ids(server))
     custom_titles = {entry["key"]: entry["title"] for entry in layout_entries if entry["title"]}
     inbox_waiting = len(server.inbox.waiting()) if server.inbox is not None else 0
+    activity = getattr(server, "activity_log", None)
+    learned_count = activity.count() if activity is not None else 0
 
     # The desk check is one more read of the same collaborators. A crashing
     # check is a fatal finding, not a dashboard error, so the whole run is
@@ -387,6 +391,7 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
         sources=tuple(sources),
         sources_connected=sum(1 for source in sources if source.status == STATUS_CONNECTED),
         inbox_waiting=inbox_waiting,
+        learned_count=learned_count,
         skills=tuple(skills),
         plugin_cards=tuple(plugin_cards),
         layout_entries=tuple(layout_entries),

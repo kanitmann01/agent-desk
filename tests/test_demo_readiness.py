@@ -7,7 +7,7 @@ environment variable, no temporary folder). Which checks pass belongs to
 the product; nothing here requires any of them to, so this test is green
 on a checkout where the product does not yet have the behaviour.
 
-    tools/demo_readiness.py
+    tests/browser/demo_readiness.py
 """
 
 import importlib.util
@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOL = ROOT / "tools" / "demo_readiness.py"
+TOOL = ROOT / "tests" / "browser" / "demo_readiness.py"
 
 
 @pytest.fixture(scope="module")

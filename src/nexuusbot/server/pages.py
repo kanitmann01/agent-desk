@@ -613,6 +613,11 @@ function clearNoticeFromAddress() {
 }
 clearNoticeFromAddress();
 
+// A swapped page runs this same script again. Only its window-level
+// Settings listeners need removing; listeners on the old main region leave
+// with that region.
+if (window.__nexuusUnbindPage) window.__nexuusUnbindPage();
+
 function shouldReloadAfterPost(ok) {
   return ok === true;
 }
@@ -734,7 +739,6 @@ function onControlClick(event) {
   event.preventDefault();
   event.stopPropagation();
 }
-document.addEventListener('click', onControlClick, true);
 
 function noteRegion() {
   return document.getElementById('page-note')
@@ -941,8 +945,14 @@ function restoreAfterBack() {
 }
 
 // S1: one delegated listener covers every form post on every server page.
-document.addEventListener('submit', onSubmit, true);
-window.addEventListener('pageshow', restoreAfterBack);
+// The rail keeps this document alive, so these document/window listeners
+// are installed once, not once per swapped page.
+if (!window.__nexuusAppEventsBound) {
+  window.__nexuusAppEventsBound = true;
+  document.addEventListener('click', onControlClick, true);
+  document.addEventListener('submit', onSubmit, true);
+  window.addEventListener('pageshow', restoreAfterBack);
+}
 
 // Reserve every submit button's busy label at load, so the box is the
 // same before the press and during the wait.
@@ -1315,6 +1325,11 @@ document.querySelectorAll('[data-setting]').forEach(function (btn) {
   // The browser jumps to the fragment once more when the page finishes
   // loading, so the same address is settled again then.
   window.addEventListener('load', sync);
+  window.__nexuusUnbindPage = function () {
+    window.removeEventListener('hashchange', sync);
+    window.removeEventListener('load', sync);
+    window.__nexuusUnbindPage = null;
+  };
   sync();
 })();
 
@@ -1491,6 +1506,120 @@ document.querySelectorAll('[data-check]').forEach(function (el) {
   });
 })();
 
+// The rail stays mounted while the server-rendered main region changes.
+// Dashboard, marketplace, and pages carrying scripts keep their full-document
+// boundary; every other rail link fetches HTML, adopts only main, then runs
+// this same page script again so the existing controls bind to the new region.
+(function () {
+  if (window.__nexuusRailBound) return;
+  window.__nexuusRailBound = true;
+  var requestId = 0;
+
+  function fullLoad(url) {
+    window.location.assign(url.href);
+  }
+
+  function focusPage(hash) {
+    var main = document.getElementById('main');
+    if (!main) return;
+    var target = null;
+    if (hash) {
+      try { target = document.getElementById(decodeURIComponent(hash.slice(1))); }
+      catch (e) { target = null; }
+    }
+    if (!target || !main.contains(target)) target = main.querySelector('h1');
+    if (!target) return;
+    if (target.tagName === 'H1') target.setAttribute('tabindex', '-1');
+    target.focus({preventScroll: true});
+    if (hash && target.scrollIntoView) target.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }
+
+  function markCurrent(nextRail) {
+    var rail = document.getElementById('main-rail');
+    if (!rail || !nextRail) return;
+    var next = nextRail.querySelector('a[aria-current="page"]');
+    var href = next && next.getAttribute('href');
+    Array.prototype.forEach.call(rail.querySelectorAll('a[aria-current]'), function (link) {
+      link.removeAttribute('aria-current');
+    });
+    Array.prototype.forEach.call(rail.querySelectorAll('a[href]'), function (link) {
+      if (href && link.getAttribute('href') === href) link.setAttribute('aria-current', 'page');
+    });
+    var phone = nextRail.querySelector('.phone-current');
+    var current = rail.querySelector('.phone-current');
+    if (phone && current) current.textContent = phone.textContent;
+  }
+
+  function bindPage(url) {
+    var previous = document.querySelector('script[data-rail-page]');
+    if (previous) previous.remove();
+    var script = document.createElement('script');
+    script.src = '/static/app.js';
+    script.setAttribute('data-rail-page', '1');
+    script.onload = function () { script.setAttribute('data-rail-bound', '1'); };
+    script.onerror = function () {
+      if (window.location.href === url.href) fullLoad(url);
+    };
+    document.body.appendChild(script);
+  }
+
+  function load(url, push) {
+    var id = ++requestId;
+    fetch(url.pathname + url.search, {
+      credentials: 'same-origin', headers: {'Accept': 'text/html'}
+    }).then(function (response) {
+      if (!response.ok) throw new Error('page unavailable');
+      return response.text();
+    }).then(function (html) {
+      if (id !== requestId) return;
+      var parsed = new DOMParser().parseFromString(html, 'text/html');
+      var nextMain = parsed.getElementById('main');
+      var nextRail = parsed.getElementById('main-rail')
+        || parsed.getElementById('main-rail-fallback');
+      if (!nextMain || !nextRail) throw new Error('not a desk page');
+      if (nextMain.querySelector('script')) {
+        fullLoad(url);
+        return;
+      }
+      if (push) window.history.pushState({nexuusRail: true}, '',
+        url.pathname + url.search + url.hash);
+      document.title = parsed.title;
+      markCurrent(nextRail);
+      document.getElementById('main').replaceWith(document.importNode(nextMain, true));
+      focusPage(url.hash);
+      bindPage(url);
+      var shellMenu = document.querySelector('.sh-phone-menu');
+      if (shellMenu && shellMenu.getAttribute('aria-expanded') === 'true') {
+        shellMenu.click();
+      }
+      var rail = document.querySelector('.rail');
+      var menu = document.querySelector('.phone-menu');
+      if (rail) rail.classList.remove('rail-open');
+      if (menu) menu.setAttribute('aria-expanded', 'false');
+    }).catch(function () {
+      if (id === requestId) fullLoad(url);
+    });
+  }
+
+  document.addEventListener('click', function (event) {
+    if (event.defaultPrevented || event.button !== 0
+        || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    var link = event.target.closest && event.target.closest('#main-rail a[href]');
+    if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+    var url = new URL(link.href, window.location.href);
+    if (url.origin !== window.location.origin) return;
+    if (url.pathname === '/' || url.pathname === '/marketplace'
+        || url.pathname.indexOf('/marketplace/') === 0) return;
+    if (url.href === window.location.href) return;
+    event.preventDefault();
+    load(url, true);
+  });
+  window.addEventListener('popstate', function () {
+    load(new URL(window.location.href), false);
+  });
+})();
+
 // The rail collapse: one control, persisted, applied as the script
 // loads. The class narrows the column and keeps the marks (icons, the
 // inbox count, the avatar); the label span text stays for the wide rail.
@@ -1500,7 +1629,8 @@ document.querySelectorAll('[data-check]').forEach(function (el) {
   var KEY = 'agentdesk.railCollapsed';
   var app = document.querySelector('.app');
   var btn = document.querySelector('.rail-toggle');
-  if (!app || !btn) return;
+  if (!app || !btn || app.__nexuusRailBound) return;
+  app.__nexuusRailBound = true;
   var apply = function (collapsed) {
     app.classList.toggle('rail-collapsed', collapsed);
     document.documentElement.classList.toggle('rail-collapsed', collapsed);
@@ -1522,7 +1652,8 @@ document.querySelectorAll('[data-check]').forEach(function (el) {
 (function () {
   var rail = document.querySelector('.rail');
   var menu = document.querySelector('.phone-menu');
-  if (!rail || !menu) return;
+  if (!rail || !menu || rail.__nexuusPhoneBound) return;
+  rail.__nexuusPhoneBound = true;
   menu.addEventListener('click', function () {
     var open = rail.classList.toggle('rail-open');
     menu.setAttribute('aria-expanded', open ? 'true' : 'false');
