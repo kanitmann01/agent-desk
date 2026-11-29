@@ -169,11 +169,14 @@ jobs:
           [IO.File]::WriteAllText("$PWD/staging/SHA256SUMS.txt", ($lines -join "`n") + "`n")
           Get-Content staging/SHA256SUMS.txt
       - name: Write release notes
+        # The title is echoed first with the tag substituted by the shell,
+        # so no tag-name characters ever reach a substitution tool.
         shell: bash
         run: |
-          cat > release-notes.md <<'EOF'
-          # Nexuus Bot VERSION-TAG
-
+          {
+            echo "# Nexuus Bot ${GITHUB_REF_NAME}"
+            echo ""
+            cat <<'EOF'
           This release ships two Windows lanes. CI built, manifest-verified
           and smoke tested both, and both carry the CycloneDX SBOM for this
           build.
@@ -217,10 +220,7 @@ jobs:
 
           ## Checksums
           EOF
-          # Substitute the tag into the title, then append the checksum
-          # table read back from SHA256SUMS.txt.
-          sed -i "1s/VERSION-TAG/${GITHUB_REF_NAME}/" release-notes.md
-          {
+            # Append the checksum table read back from SHA256SUMS.txt.
             echo ""
             echo "Verify a download before running it: sha256sum -c SHA256SUMS.txt"
             echo "on Linux and macOS, or Get-FileHash on Windows."
@@ -232,16 +232,19 @@ jobs:
               name="${line#*  }"
               printf '| `%s` | `%s` |\n' "$name" "$hash"
             done < staging/SHA256SUMS.txt
-          } >> release-notes.md
+          } > release-notes.md
           cat release-notes.md
       - name: Create the release and upload the four assets
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            --title "Nexuus Bot $GITHUB_REF_NAME" \
-            --notes-file release-notes.md
+          # Re-run tolerance: a previous attempt may have created the
+          # release but failed while uploading assets.
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" \
+              --title "Nexuus Bot $GITHUB_REF_NAME" \
+              --notes-file release-notes.md
           # Asset names are fixed across releases (no version in the file
           # name), so the releases/latest/download stable URLs keep working.
           # The version lives in the tag and the release title.
