@@ -12,7 +12,7 @@
   left empty on purpose, so the app can never read or store it.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools/export-outlook.ps1 -OutDir demo/outlook-inbox
+  powershell -ExecutionPolicy Bypass -File tools/export-outlook.ps1 -OutDir outlook-export
 #>
 
 param(
