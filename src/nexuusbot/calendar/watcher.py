@@ -41,6 +41,27 @@ STATE_UNREADABLE = "unreadable"  # file exists but is broken
 
 FIRST_DETECTED_FLAG = "calendar_first_detected"
 
+# The reminder feeder's document (ticket 035-7): the file the feeder
+# writes into the desk's own data folder, and the bridge's last
+# candidate, after every OneDrive shape. Same resolution rule as the
+# app's default data dir (AGENTDESK_DATA, else ~/.agent-desk); a test
+# pins the two together so they cannot drift.
+FEEDER_DOCUMENT_NAME = "calendar-feeder.json"
+
+
+def default_data_dir() -> Path:
+    """Where the reminder feeder's document lives, as the app resolves it."""
+    override = os.environ.get("AGENTDESK_DATA")
+    if override:
+        return Path(override)
+    return Path(Path.home(), ".agent-desk")
+
+
+def default_feeder_file() -> Path:
+    """The document the reminder feeder writes, in the data folder only."""
+    return default_data_dir() / FEEDER_DOCUMENT_NAME
+
+
 # The day view is a render payload, so every list it carries is bounded:
 # a card shows a day, a fortnight and a week of load, not the whole file.
 MAX_TODAY_ROWS = 20
@@ -80,8 +101,11 @@ def default_calendar_candidates() -> "list[Path]":
     syncing. Otherwise the Windows shapes come first (the plain OneDrive
     folder, then any 'OneDrive - Company' folder at the home root), then the
     macOS sync roots, which mount as ~/Library/CloudStorage/OneDrive-<tenant>;
-    the glob means the exact tenant suffix never matters. The server's
-    walkthrough hint reuses this list so what it shows is what it reads.
+    the glob means the exact tenant suffix never matters. Last comes the
+    reminder feeder's own document in the data folder (ticket 035-7), so an
+    explicit user choice still wins and a flow-fed file still beats the
+    reminder feed. The server's walkthrough hint reuses this list so what
+    it shows is what it reads.
     """
     env_path = os.environ.get("AGENTDESK_CALENDAR_FILE")
     if env_path is not None:
@@ -91,6 +115,7 @@ def default_calendar_candidates() -> "list[Path]":
     candidates = [home / "OneDrive" / "agent-desk" / "calendar_sync.json"]
     candidates += sorted(home.glob("OneDrive*/agent-desk/calendar_sync.json"))
     candidates += sorted(home.glob("Library/CloudStorage/OneDrive*/agent-desk/calendar_sync.json"))
+    candidates.append(default_feeder_file())
     return candidates
 
 
@@ -142,6 +167,8 @@ class CalendarBridge:
         llm: Callable[[str], str] | None = None,
         stale_s: float = DEFAULT_STALE_S,
         audit_hook: Callable[[str, str, str], None] | None = None,
+        feeder: Callable[[], dict] | None = None,
+        fetch_status: dict | None = None,
     ) -> None:
         """Bind the bridge to a connection, its adapters and the LLM, and create the
         tables it needs.
@@ -149,13 +176,18 @@ class CalendarBridge:
         Whenever adapters or an LLM are omitted, the production ones are built: the
         SwiftBar folder reader, the system clock and the env-configured adapter. The
         lock is re-entrant on purpose, because poll, status and retest call each other
-        while holding it.
+        while holding it. ``feeder`` is the reminder feeder's own pass (ticket
+        035-7); when wired, every poll runs it ahead of the read, exactly the way
+        the mail watcher runs its alert pass, and ``fetch_status`` seeds the last
+        persisted pass so a restart does not read as Not run yet.
         """
         self.conn = conn
         self.adapters = adapters if adapters is not None else default_adapters()
         self.llm = llm if llm is not None else env_llm_adapter()
         self.stale_s = stale_s
         self.audit_hook = audit_hook
+        self.feeder = feeder
+        self._feeder_status = fetch_status if isinstance(fetch_status, dict) else None
         self._source_path: str | None = None
         self._last_read_ts: float | None = None
         self._state = STATE_EMPTY
@@ -168,26 +200,31 @@ class CalendarBridge:
         # holding it.
         self._lock = threading.RLock()
 
-    def poll(self, breakdown: bool = True) -> dict:
-        """One poll: read, parse, pick, attach. Returns the status dict.
+    def poll(self, breakdown: bool = True, run_feeder: bool = True) -> dict:
+        """One poll: run the reminder pass, read, parse, pick, attach.
 
         ``breakdown=False`` skips the breakdown entirely, so the poll
         makes no model call and reads no cache: surfaces that must never
         spend an endpoint request (a plugin card's re-test) poll this
         way. The built-in card keeps the default, breakdown cache first,
-        model second.
+        model second. ``run_feeder=False`` skips the reminder pass, which
+        fetch-now has already run once and must not run twice.
         """
         with self._lock:
-            return self._poll_locked(breakdown=breakdown)
+            return self._poll_locked(breakdown=breakdown, run_feeder=run_feeder)
 
-    def _poll_locked(self, breakdown: bool = True) -> dict:
+    def _poll_locked(self, breakdown: bool = True, run_feeder: bool = True) -> dict:
         """Re-read the calendar file and return the status that re-reading produced.
 
         Every read ends in exactly one of the empty, unreadable, stale, clear or
         healthy states and returns the payload describing it, so a caller never sees a
         half-updated bridge. Callers must hold the lock. Reading on the first healthy
-        poll records when that happened, and each outcome is audited.
+        poll records when that happened, and each outcome is audited. The reminder
+        pass runs first when it is wired, so the document it writes is what this
+        poll reads; a failing pass never stops the read.
         """
+        if run_feeder:
+            self._run_feeder_locked()
         now_dt = _now_from_clock(self.adapters.clock)
         now = self.adapters.clock()
         found = None
@@ -231,6 +268,57 @@ class CalendarBridge:
         """The file the user chose in the app, when one is stored."""
         with self._lock:
             return store.get_calendar_path(self.conn)
+
+    def set_feeder(self, feeder: Callable[[], dict] | None) -> None:
+        """Wire or unwire the reminder pass, under the bridge's own lock.
+
+        The toggle flips this live, so a change in Settings applies
+        without a restart; unwiring keeps the last recorded pass as the
+        card's history, the way the mail card keeps its last fetch.
+        """
+        with self._lock:
+            self.feeder = feeder
+
+    def fetch_now(self) -> dict | None:
+        """Run one reminder pass now, then re-read; None when not wired.
+
+        The pass runs exactly once here (the re-read skips it), so the
+        card the user just pressed shows the result of that one pass. A
+        broken wiring or a broken pass is as harmless as a broken
+        collector: every exception becomes an honest error status, never
+        a failed request.
+        """
+        with self._lock:
+            if self.feeder is None:
+                return None
+            self._run_feeder_locked()
+            return self._poll_locked(run_feeder=False)
+
+    def _run_feeder_locked(self) -> None:
+        """One reminder pass, recorded; callers must hold the lock.
+
+        The pass writes the feeder document the next read will pick up
+        as its last candidate. Nothing it can raise reaches the poll:
+        a failing pass becomes an error status, and the card shows that
+        cause instead of an invented count.
+        """
+        if self.feeder is None:
+            return
+        try:
+            result = self.feeder()
+        except Exception as exc:  # noqa: BLE001 - a failed pass never stops the read
+            LOG.warning("calendar reminder pass failed", exc_info=True)
+            detail = str(exc).strip() or exc.__class__.__name__
+            result = {
+                "lastResult": "error",
+                "lastError": f"The reminder pass failed: {detail}.",
+            }
+        if not isinstance(result, dict):
+            result = {
+                "lastResult": "error",
+                "lastError": "The reminder pass returned no status.",
+            }
+        self._feeder_status = result
 
     def set_explicit_path(self, path: str) -> None:
         """Persist the user's file choice under the bridge's own lock."""
@@ -300,6 +388,11 @@ class CalendarBridge:
             "checks": {},
             "firstDetected": store.get_flag(self.conn, FIRST_DETECTED_FLAG),
         }
+        # The reminder pass's own status rides along whenever there is
+        # one to show (wired, or seeded from disk at construction), so
+        # the Settings card renders it without a second read.
+        if self.feeder is not None or self._feeder_status is not None:
+            payload["fetch"] = self._feeder_status
         if self._state not in (STATE_HEALTHY,) or self._document is None:
             return payload
         payload["generatedAt"] = self._document.generated_at.isoformat()
@@ -333,7 +426,7 @@ class CalendarBridge:
             now_dt = _now_from_clock(self.adapters.clock)
             view = self._status_locked(breakdown=False)
             for key in ("configured", "path", "firstDetected",
-                        "breakdown", "checks"):
+                        "breakdown", "checks", "fetch"):
                 view.pop(key, None)
             events = (list(self._document.events)
                       if self._document is not None else [])
@@ -438,7 +531,10 @@ class CalendarBridge:
             LOG.exception("audit hook failed")
 
     def retest(self) -> dict:
-        """Re-read the calendar on demand and return the resulting status."""
+        """Re-read the calendar on demand and return the resulting status.
+
+        With the reminder feeder wired, its pass runs first, so a
+        re-test refreshes the feed as well as the read."""
         return self.poll()
 
     def start_polling(self, interval_s: float = 1800.0) -> None:

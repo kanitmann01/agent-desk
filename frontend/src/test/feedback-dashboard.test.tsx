@@ -695,7 +695,8 @@ describe('the tracker setup sheet', () => {
     render(<TrackerCard card={SETUP_CARD} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
     fireEvent.click(screen.getByRole('button', { name: 'Set up' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Open a workbook' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+    // The proposal is now a labelled choice button (035-13), not "Accept".
+    fireEvent.click(await screen.findByRole('button', { name: /Booked by Region, summed/ }));
     const confirm = await screen.findByRole('button', { name: 'Confirm' });
     fireEvent.click(confirm);
     const saving = await screen.findByRole('button', { name: 'Saving...' });

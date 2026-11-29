@@ -66,30 +66,49 @@ def _preview_session() -> dict:
     }
 
 
-def test_questions_state_renders_every_question_as_radio_forms():
+def test_questions_state_renders_one_question_per_page():
+    """One question at a time (spec 035-11): the walk asks only the first
+    choice the session has not answered, with the submit labeled for what
+    it does."""
     page = render_wizard_page(QUESTIONS_SESSION, VERSION)
     assert "Which file should it read?" in page
-    assert "How should the numbers be grouped?" in page
-    assert page.count('type="radio"') == 5
-    # The default of each question is pre-selected.
+    assert "How should the numbers be grouped?" not in page
+    assert page.count('type="radio"') == 2
+    # The offered default is pre-selected, so a plain post always carries
+    # an answer.
     assert 'value="The sales workbook" checked' in page
-    assert 'value="By region" checked' in page
-    # One plain form per question, each posting to the answer endpoint.
-    assert page.count('action="/wizard/wiz-42/answer"') == 2
+    # One plain form, posting to the answer endpoint, with a Next button
+    # and the walk's place named.
+    assert page.count('action="/wizard/wiz-42/answer"') == 1
     assert 'method="post"' in page
-    assert page.count("Ask</button>") == 2
+    assert 'name="question" value="0"' in page
+    assert page.count("Next</button>") == 1
+    assert "Ask</button>" not in page
+    assert "Question 1 of 2" in page
+
+
+def test_the_walk_advances_one_question_at_a_time():
+    """After the source is answered the page names the open question:
+    the detail form is the only one, at its place in the walk."""
+    session = _csv_walk({"source": "A CSV file"})
+    page = render_wizard_page(session, VERSION)
+    assert "Which file should it read?" in page
+    assert "What should this tile watch?" not in page
+    detail_index = next(i for i, q in enumerate(session["questions"])
+                        if q["id"] == "detail")
+    assert f'name="question" value="{detail_index}"' in page
+    assert "Question 2 of" in page
 
 
 def test_an_autofilled_session_names_the_fill_and_shows_the_choices():
     """The walk page for a description-filled session (with or without an
-    AI connection): the fill note renders, and the filled choices are the
-    pre-selected radios, changeable in place."""
+    AI connection): the fill note renders, and the filled choice of the
+    open question is the pre-selected radio, changeable in place."""
     session = dict(QUESTIONS_SESSION, autofilled=True,
                    reasons={"detail": "matched the words in your description"})
     page = render_wizard_page(session, VERSION)
     assert "Filled in from your description" in page
     assert 'value="The sales workbook" checked' in page
-    assert 'value="By region" checked' in page
 
 
 def test_a_question_without_options_names_its_free_text_input():
@@ -306,82 +325,133 @@ def test_dynamic_values_are_escaped():
 
 
 # ---- custom answers (the typed "Something else", spec 034-3) ---------------
+# The walk renders one question per page (spec 035-11), so each session
+# here carries the answers that put the question under test in front.
 
-WALK_SESSION = {
-    "id": "wiz-8",
-    "state": "questions",
-    "description": "Sales totals from my csv exports every morning.",
-    "questions": [
-        {"id": "source", "question": "What should this tile watch?",
-         "options": ["A CSV file", "My mail"], "default": "A CSV file"},
-        {"id": "detail", "question": "Which file should it read?",
-         "options": ["reports/*.csv", "data/*.csv", "exports/*.csv"],
-         "default": "reports/*.csv"},
-        {"id": "show", "question": "What should the tile show?",
-         "options": ["The latest figure", "The rows behind it"],
-         "default": "The latest figure"},
-        {"id": "look", "question": "How should it look?",
-         "options": ["A table", "A list"], "default": "A table"},
-        {"id": "update", "question": "When should it update?",
-         "options": ["When I open the desk", "Each morning at 8"],
-         "default": "When I open the desk"},
-    ],
-}
+CSV_WORDS = "Sales totals from my csv exports every morning."
 
 
-def test_the_file_web_and_update_questions_offer_a_something_else_input():
+def _csv_walk(answers: dict) -> dict:
+    """A csv walk session standing at the first unanswered question, the
+    way the server hands one over: the questions are the real ones the
+    answers leave open."""
+    from nexuusbot.wizard.core import questions_for_answers
+
+    return {
+        "id": "wiz-8",
+        "state": "questions",
+        "description": CSV_WORDS,
+        "answers": dict(answers),
+        "questions": questions_for_answers(answers),
+    }
+
+
+def _question_at(session: dict, field: str) -> int:
+    return next(i for i, q in enumerate(session["questions"])
+                if q["id"] == field)
+
+
+def _with_refusal(session: dict, field: str, reason: str,
+                  typed: str = "") -> dict:
+    """The session with a refusal recorded on one question, as the server
+    leaves it after refusing a typed answer."""
+    session["questions"] = [dict(q) for q in session["questions"]]
+    target = session["questions"][_question_at(session, field)]
+    target["custom_refusal"] = reason
+    if typed:
+        target["custom_typed"] = typed
+    return session
+
+
+def test_the_detail_question_offers_a_something_else_input():
     """The questions whose composer can honor a typed answer carry the
     "Something else" field beside their choices; source, show and look
     never do, because their answers stay members of the closed tables."""
-    page = render_wizard_page(WALK_SESSION, VERSION)
-    assert page.count('name="answer_custom"') == 2
+    page = render_wizard_page(_csv_walk({"source": "A CSV file"}), VERSION)
+    assert page.count('name="answer_custom"') == 1
     assert "Something else" in page
     # The typed field never replaces the offered choices: they stay radios.
-    assert page.count('type="radio"') == 11
+    assert page.count('type="radio"') == 3
+    assert page.count('aria-invalid') == 0
+
+
+def test_the_update_question_offers_a_something_else_input():
+    detail_and_show = {"source": "A CSV file", "detail": "reports/*.csv",
+                       "show": "The latest figure"}
+    page = render_wizard_page(_csv_walk(detail_and_show), VERSION)
+    assert "When should it update?" in page
+    assert page.count('name="answer_custom"') == 1
+    assert "Something else" in page
 
 
 def test_the_web_address_question_types_into_the_custom_field():
     """A web source's detail has no options at all: its whole answer is the
-    typed custom field, named by the question for screen readers."""
+    typed custom field, named by the question for screen readers, with the
+    full-URL hint as its placeholder."""
+    answers = {"source": "A web page"}
+    from nexuusbot.wizard.core import questions_for_answers
+
     session = {
         "id": "wiz-6",
         "state": "questions",
         "description": "A tile that reads a web page.",
-        "questions": [
-            {"id": "source", "question": "What should this tile watch?",
-             "options": ["A web page", "My mail"], "default": "A web page"},
-            {"id": "detail", "question": "Which web address should it read?",
-             "options": [], "default": ""},
-        ],
+        "answers": answers,
+        "questions": questions_for_answers(answers),
     }
     page = render_wizard_page(session, VERSION)
     assert page.count('name="answer_custom"') == 1
     assert 'aria-label="Which web address should it read?"' in page
-    # Only the source question above it offers choices; the address form
-    # has no radios of its own.
-    assert page.count('type="radio"') == 2
+    assert 'placeholder="https://example.com/data.json"' in page
+    # The address form offers no radios of its own.
+    assert page.count('type="radio"') == 0
 
 
-def test_a_refused_custom_answer_keeps_the_typed_text_and_names_the_reason():
-    """The honest refusal: the reason renders on the question's own form,
-    and the typed text stays in the field so it can be corrected."""
-    session = dict(WALK_SESSION)
-    session["questions"] = [dict(q) for q in WALK_SESSION["questions"]]
-    session["questions"][1]["custom_refusal"] = (
+def test_a_refused_custom_answer_keeps_the_typed_text_and_marks_the_input():
+    """The honest refusal sits beside the typed input it corrects, the
+    field is marked invalid for a screen reader, and the typed text stays
+    so it can be corrected."""
+    session = _csv_walk({"source": "A CSV file"})
+    session = _with_refusal(
+        session, "detail",
         "A file pattern must sit inside the workspace: relative, no .. and "
-        "no spaces, like reports/*.csv.")
-    session["questions"][1]["custom_typed"] = "C:/data/secret.csv"
+        "no spaces, like reports/*.csv.",
+        typed="C:/data/secret.csv")
     page = render_wizard_page(session, VERSION)
     assert "must sit inside the workspace" in page
     assert 'value="C:/data/secret.csv"' in page
     assert 'name="answer_custom"' in page
+    assert 'aria-invalid="true"' in page
+    # Beside the input: the alert renders inside the same form, directly
+    # after the field it corrects.
+    field_at = page.index('name="answer_custom"')
+    alert_at = page.index('role="alert"')
+    assert field_at < alert_at < page.index("</form>", field_at)
+
+
+def test_the_schedule_refusal_lists_its_legal_choices():
+    """A refused schedule names the schedules the desk can build, beside
+    the field that needs correcting."""
+    from nexuusbot.wizard.core import SCHEDULE_REFUSAL
+
+    detail_and_show = {"source": "A CSV file", "detail": "reports/*.csv",
+                       "show": "The latest figure"}
+    session = _with_refusal(
+        _csv_walk(detail_and_show), "update", SCHEDULE_REFUSAL,
+        typed="every 30 minutes")
+    page = render_wizard_page(session, VERSION)
+    assert "Type a refresh schedule the desk can build" in page
+    # The refusal carries the legal choices with it.
+    assert "Each morning at 8" in page
+    assert 'value="every 30 minutes"' in page
+    assert 'aria-invalid="true"' in page
 
 
 def test_refusal_copy_is_escaped():
-    session = dict(WALK_SESSION)
-    session["questions"] = [dict(q) for q in WALK_SESSION["questions"]]
-    session["questions"][4]["custom_refusal"] = '<script>bad()</script>'
-    session["questions"][4]["custom_typed"] = '"><script>'
+    detail_and_show = {"source": "A CSV file", "detail": "reports/*.csv",
+                       "show": "The latest figure"}
+    session = _with_refusal(
+        _csv_walk(detail_and_show), "update", '<script>bad()</script>',
+        typed='"><script>')
     page = render_wizard_page(session, VERSION)
     assert "<script>" not in page
     assert "&lt;script&gt;" in page

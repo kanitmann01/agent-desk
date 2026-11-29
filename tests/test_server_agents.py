@@ -12,7 +12,7 @@ import sqlite3
 import sys
 import time
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 import pytest
 
@@ -425,6 +425,74 @@ def test_an_oversize_brief_is_refused(env, auth):
     )
     assert status == 400
     assert "400" in json.loads(body)["error"]
+
+
+# -- the deck form: the picker refusal answers like its siblings -----------
+
+def _presentation_form(env, auth, **fields):
+    """A browser-shaped deck post: urlencoded, no JavaScript."""
+    body = urlencode(
+        {"agent": "presentation", "brief": "the Q3 review", **fields}
+    ).encode("utf-8")
+    headers = {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Content-Length": str(len(body)),
+        **auth,
+    }
+    return env.request("POST", "/agents/run", headers, body)
+
+
+def test_a_form_post_with_an_unknown_template_lands_back_with_a_notice(env, auth):
+    env.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    status, headers_out, body = _presentation_form(
+        env, auth, template="nope", variant="dark", recipe="briefing")
+    assert status == 200
+    assert "text/html" in headers_out.get("Content-Type", "")
+    page = body.decode("utf-8")
+    assert "Choose a template, a variant and a recipe" in page
+    assert "the Q3 review" in page  # the typed topic survives
+    assert _runs(env) == []
+
+
+def test_a_json_post_with_an_unknown_template_names_the_valid_ids(env, auth):
+    env.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    status, _h, body = env.post_json(
+        "/agents/run",
+        {"agent": "presentation", "brief": "the Q3 review",
+         "template": "nope", "variant": "dark", "recipe": "briefing"},
+        auth,
+    )
+    assert status == 400
+    payload = json.loads(body)
+    assert "starter" in payload["templates"]
+    assert {"briefing", "qbr", "competitor-brief"} <= set(payload["recipes"])
+    assert _runs(env) == []
+
+
+def test_a_refusal_round_trips_the_typed_ideas_beside_the_brief(env, auth):
+    env.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    status, _h, body = _presentation_form(
+        env, auth, template="nope", variant="dark", recipe="briefing",
+        ideas="keep it to five slides")
+    assert status == 200
+    page = body.decode("utf-8")
+    assert "the Q3 review" in page
+    assert "keep it to five slides" in page
+    assert 'name="ideas"' in page
+
+
+def test_oversize_ideas_are_refused_like_the_brief(env, auth):
+    env.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    status, _h, body = env.post_json(
+        "/agents/run",
+        {"agent": "presentation", "brief": "the Q3 review",
+         "template": "starter", "variant": "dark", "recipe": "briefing",
+         "ideas": "x" * 401},
+        auth,
+    )
+    assert status == 400
+    assert "ideas" in json.loads(body)["error"]
+    assert _runs(env) == []
 
 
 def test_the_agents_routes_require_a_session(env):
