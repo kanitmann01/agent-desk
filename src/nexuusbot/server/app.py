@@ -202,6 +202,7 @@ from nexuusbot.repetition.cluster import cluster_requests, pattern_hash
 from nexuusbot.repetition.service import Consolidator, PROPOSAL_THRESHOLD
 from nexuusbot.recommend.builder import RecommendationBuilder
 from nexuusbot.repetition.skills import SkillError, SkillStore
+from nexuusbot.repetition.wake import LearnerWake
 from nexuusbot.server.audit_view import render_audit_page
 from nexuusbot.server.agents_view import render_agents_page
 from nexuusbot.server import pages
@@ -1202,6 +1203,11 @@ class NexuusBotServer(ThreadingHTTPServer):
     def server_close(self) -> None:
         """Stop announcing before the sockets close, so a test process
         never leaves a UDP listener behind on Windows."""
+        wake = getattr(self, "learner_wake", None)
+        if wake is not None:
+            # The wake writes the learned profile, inbox, ledger and audit,
+            # so it stops before the loop's stores close behind it.
+            wake.stop()
         loop = getattr(self, "agent_loop", None)
         if loop is not None:
             # The loop's threads write to the ledger and the audit store, so
@@ -4126,9 +4132,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         )
 
     def _log_activity(self, kind: str, text: str) -> None:
-        """Record one app-mediated interaction for the learning loop."""
-        if self.server.activity_log is not None:  # type: ignore[attr-defined]
-            self.server.activity_log.record(kind, text)  # type: ignore[attr-defined]
+        """Record one app-mediated interaction and wake the local learners."""
+        record_activity(self.server, kind, text)  # type: ignore[attr-defined]
 
     def _preference_notice(self) -> str:
         """The store's own words after a save, or its confirmation.
@@ -7763,6 +7768,67 @@ def _background_runner(job) -> None:
     """Run a memory capture off the request thread."""
     threading.Thread(target=job, name="memory-capture", daemon=True).start()
 
+
+# Ticket H4 (#442): one interaction asks the local learners to run soon;
+# this delay groups a burst into one pass. The hourly agent loop stays the
+# floor, so the wake adds promptness and is never a second schedule.
+LOCAL_WAKE_SECONDS = 2.0
+
+
+def record_activity(server, kind: str, text: str) -> None:
+    """Write one activity row and ask the debounced local learners to wake.
+
+    The one write seam every surface shares: the row is what the learning
+    readers see, and a successful write moves the wake's deadline. A
+    missing activity store keeps the old no-log behavior; a bare server
+    without a wake still records.
+    """
+    activity = getattr(server, "activity_log", None)
+    if activity is None:
+        return
+    activity.record(kind, text)
+    wake = getattr(server, "learner_wake", None)
+    if wake is not None:
+        wake.notify()
+
+
+def run_local_learners(server) -> dict:
+    """One woke pass over local learners only: no model call, ever.
+
+    The repetition consolidator turns a repeated pattern into one
+    proposal (or the desk-made skill or plugin its own switches allow,
+    all local) and the learn-topics step turns five similar asks naming
+    a memory entity into a focus topic. Neither resolves a model client,
+    which is what lets an interaction wake learning without spending
+    budget. Each half is isolated, so one failed learner never kills the
+    wake's thread, and the returned counts say what the pass did.
+    """
+    outcome: dict = {"proposed": False, "created": False,
+                     "createdPlugin": False, "topics": 0}
+    consolidator = getattr(server, "consolidator", None)
+    if consolidator is not None:
+        try:
+            result = consolidator.consolidate()
+            outcome["proposed"] = bool(result.get("proposed", False))
+            outcome["created"] = bool(result.get("created", False))
+            outcome["createdPlugin"] = bool(result.get("createdPlugin", False))
+        except Exception:  # noqa: BLE001 - a wake never dies of one learner
+            LOG.exception("the local consolidation pass failed")
+    settings = getattr(server, "settings", None)
+    if _learn_topics_enabled(settings):
+        try:
+            learned = learn_focus_topics(
+                server,
+                getattr(server, "ledger", None),
+                settings,
+                audit_conn=getattr(server, "audit_conn", None),
+            )
+            outcome["topics"] = int(learned.get("topics", 0))
+        except Exception:  # noqa: BLE001 - one failed learner skips the rest
+            LOG.exception("the local learn-topics pass failed")
+    return outcome
+
+
 def create_server(
     host: str = "127.0.0.1",
     port: int | None = None,
@@ -7803,6 +7869,7 @@ def create_server(
     announce_port: int | None = None,
     skills_snapshots_dir: Path | str | None = None,
     engine_runner=None,
+    learner_wake_delay: float = LOCAL_WAKE_SECONDS,
 ) -> NexuusBotServer:
     """Bind the app to the loopback and nothing else.
 
@@ -7814,6 +7881,8 @@ def create_server(
     default to real ones over the user data directory; tests pass their
     own. The mail watcher is constructed only when the (default-off)
     toggle is on: off means the watcher does not exist.
+    learner_wake_delay is the debounce window the server's local learner
+    wake starts with; tests shorten it, production keeps the 2 s default.
     """
     resolved = "127.0.0.1" if host == "localhost" else host
     if resolved != "127.0.0.1":
@@ -7898,11 +7967,8 @@ def create_server(
             mail=mail if bool(settings_store.get("mail_enabled")) else None,
             research=research_store,
         )
-    # A retest runs the plugin's data source, so the runtime tells the
-    # activity log; the runtime stays free of the server's stores. An
-    # injected runtime joins the same seam when it exposes on_run.
-    if plugins is not None and activity_log is not None and hasattr(plugins, "on_run"):
-        plugins.on_run = lambda plugin_id: activity_log.record("plugin.run", plugin_id)
+    # A retest runs the plugin's data source, and its on_run observer is
+    # wired after construct, where the server's write seam exists.
 
     if peer_store is None:
         peer_store = _default_peer_store()
@@ -8001,6 +8067,18 @@ def create_server(
     # start_background_polls, so it lives and dies with the server process
     # (spec 016 section 6.2). Its run claim lives in the data folder.
     server.agent_loop = AgentLoop(server, data_dir=default_data_dir())
+    # The debounced local learner wake (ticket H4, #442): one write, one
+    # promptness pass over the local learners; the hourly loop above stays
+    # the floor. The thread opens on the first write, so a quiet desk owns
+    # none.
+    server.learner_wake = LearnerWake(
+        lambda: run_local_learners(server), delay=learner_wake_delay)
+    # A retest runs the plugin's data source, so the runtime tells the
+    # activity log; this lands after construct so a run joins the one write
+    # seam and wakes the local learners like a route does.
+    if server.plugins is not None and hasattr(server.plugins, "on_run"):
+        server.plugins.on_run = lambda plugin_id: record_activity(
+            server, "plugin.run", plugin_id)
     return server
 
 
