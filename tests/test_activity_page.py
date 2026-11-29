@@ -8,6 +8,7 @@ the new vocabulary and the plugin lifecycle rows.
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -167,3 +168,82 @@ def test_an_unknown_kind_falls_back_to_the_whole_trail(env, auth):
     page = env.request("GET", "/settings/activity?kind=Nonsense", auth)[2].decode("utf-8")
     assert "<b>denied</b>" in page
     assert "1 entries" in page
+
+
+# -- 035-8: the sub-tab reads as part of the Settings page ----------------
+
+def test_the_activity_page_shows_the_settings_bar_with_activity_current(env, auth):
+    page = env.request("GET", "/settings/activity", auth)[2].decode("utf-8")
+    assert "data-settings-bar" in page
+    bar = page[page.index("data-settings-bar"):]
+    bar = bar[:bar.index("</nav>")]
+    assert "<a href='/settings/activity' aria-current='page'>Activity</a>" in bar
+    # The other five entries are plain links to their sections.
+    assert "<a href='#ai'>Your AI</a>" in bar
+    assert "<a href='#advanced'>Advanced</a>" in bar
+    assert bar.count("aria-current") == 1
+    # The shell crumb and rail own navigation: no dangling back link.
+    assert "Back to settings" not in page
+
+
+def test_the_activity_sections_are_stamped_cards(env, auth):
+    _add_and_decide(env, auth)
+    audit_store.record(env.server.audit_conn, "llm.research",
+                       target="https://llm.example", detail="a question")
+    env.server.activity_log.record("research", "what changed in the margin?")
+    page = env.request("GET", "/settings/activity", auth)[2].decode("utf-8")
+    # Three stamped cards: the desk's changes, the trail, the questions.
+    assert page.count("<section class='card settings-card'") == 3
+    assert "id='changes'" in page and "id='trail'" in page and "id='questions'" in page
+    for heading in ("Changes the desk made by itself", "The trail",
+                    "Questions you asked"):
+        assert f"<h2>{heading}</h2>" in page, heading
+    assert "<span class='stamp'>" in page
+    assert "ENTRIES</span>" in page
+    assert "ASKED</span>" in page
+    # The live-state stamps read the store counts, never decoration: the
+    # trail stamp names the same count the summary line does.
+    stamp_count = int(re.search(r">(\d+) ENTRIES<", page).group(1))
+    summary_count = int(re.search(r">(\d+) entries", page).group(1))
+    assert stamp_count == summary_count
+    assert "1 ASKED</span>" in page
+
+
+def test_the_undo_failure_renders_through_the_shared_status_line(env, auth):
+    from urllib.parse import quote
+    sentence = "That change is not in the ledger."
+    page = env.request(
+        "GET", f"/settings/activity?notice={quote(sentence)}", auth
+    )[2].decode("utf-8")
+    assert f'<p class="page-status" role="alert">{sentence}</p>' in page
+    # The shared line's length cap holds: a URL cannot paste a wall of text.
+    wall = "x" * 400
+    page = env.request(
+        "GET", f"/settings/activity?notice={quote(wall)}", auth
+    )[2].decode("utf-8")
+    assert "x" * 300 in page
+    assert "x" * 301 not in page
+
+
+def test_a_form_undo_failure_redirects_to_the_alert_notice(env, auth):
+    from urllib.parse import quote, urlencode
+    form = urlencode({"id": "missing", "return_to": "/settings/activity"}).encode()
+    headers = dict(auth)
+    headers["Content-Type"] = "application/x-www-form-urlencoded"
+    status, resp_headers, _body = env.request("POST", "/api/ledger/undo",
+                                              headers=headers, body=form)
+    assert status == 303
+    location = resp_headers["Location"]
+    assert location.startswith("/settings/activity?notice=")
+    status, _h, body = env.request("GET", location, auth)
+    assert status == 200
+    assert '<p class="page-status" role="alert">' in body.decode("utf-8")
+
+
+def test_the_filter_chips_sit_in_a_link_group(env, auth):
+    audit_store.record(env.server.audit_conn, "llm.research",
+                       target="https://llm.example", detail="a question")
+    page = env.request("GET", "/settings/activity", auth)[2].decode("utf-8")
+    assert "<div class='settings-links'>" in page
+    assert "<p class='settings-links'>" not in page
+    assert "<a class='btn' href='/settings/activity'>All 1</a>" in page
