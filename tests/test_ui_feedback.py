@@ -337,23 +337,31 @@ def test_the_wizard_model_steps_wait_on_its_progress(booted):
 
 
 def test_a_wizard_answer_that_builds_the_card_draws_the_widget_sketch():
+    """The walk renders one question per page (spec 035-11): the
+    question whose answer completes the choice draws the card sketch;
+    one step earlier, the show question keeps the plain panel."""
     from nexuusbot.wizard.core import questions_for_answers
 
-    answers = {
+    def one_form(answers):
+        page = wizard_view._questions_html({
+            "id": "wiz-demo",
+            "answers": answers,
+            "questions": questions_for_answers(answers),
+        })
+        forms = re.findall(r"<form[^>]*>.*?</form>", page, flags=re.S)
+        assert len(forms) == 1
+        return forms[0]
+
+    update = one_form({
         "source": "An Excel workbook",
         "show": "The rows behind it",
         "look": "A table",
-    }
-    page = wizard_view._questions_html({
-        "id": "wiz-demo",
-        "answers": answers,
-        "questions": questions_for_answers(answers),
     })
-    forms = re.findall(r"<form[^>]*>.*?</form>", page, flags=re.S)
-    update = next(f for f in forms if "When should it update?" in f)
+    assert "When should it update?" in update
     assert _attr(update, "data-wait-shape", wizard_view.CARD_WAIT_SHAPE)
     assert _attr(update, "data-wait-label", wizard_view.CARD_WAIT_LABEL)
-    show = next(f for f in forms if "What should the tile show?" in f)
+    show = one_form({"source": "An Excel workbook"})
+    assert "What should the tile show?" in show
     assert _attr(show, "data-wait-shape", "panel")
     assert _attr(show, "data-wait-label", wizard_view.QUESTION_WAIT_LABEL)
 

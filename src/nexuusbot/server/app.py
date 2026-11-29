@@ -7280,8 +7280,10 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             return None
 
     def _wizard_answer(self, session_id: str) -> None:
-        """Answers in, then build with capped self-repair. Redirects to the
-        page so a plain form works without JavaScript."""
+        """Answers in, then build with capped self-repair. A form post
+        (the no-JS browser) answers with a redirect to the session page,
+        exactly as always; a JSON client (the walk sheet on the SPA
+        surface) reads the session document back and renders from it."""
         wizard = self.server.wizard_store  # type: ignore[attr-defined]
         if session_id == "new":
             # The describe screen before any session exists: the words make
@@ -7292,7 +7294,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                 return
             session = wizard.create(description)
             self._advance_describe(session, description)
-            self._send_redirect(f"/wizard/{session.id}")
+            self._respond_form_or_json(f"/wizard/{session.id}",
+                                       self._wizard_session_document(session))
             return
         session = self._wizard_session_or_404(session_id)
         if session is None:
@@ -7302,7 +7305,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             description = str(body["description"]).strip()
             session.description = description
             self._advance_describe(session, description)
-            self._send_redirect(f"/wizard/{session_id}")
+            self._respond_form_or_json(f"/wizard/{session_id}",
+                                       self._wizard_session_document(session))
             return
         answers = body.get("answers")
         refusal = None
@@ -7323,7 +7327,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                 target["custom_refusal"] = refusal["reason"]
                 target["custom_typed"] = refusal["typed"]
             wizard.save(session)
-            self._send_redirect(f"/wizard/{session_id}")
+            self._respond_form_or_json(f"/wizard/{session_id}",
+                                       self._wizard_session_document(session))
             return
         if not answers:
             # A post with no answer at all is the manager opening the walk,
@@ -7338,7 +7343,8 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
         session.questions = questions_for_answers(answers)
         if resolve_choice(answers) is None:
             wizard.save(session)
-            self._send_redirect(f"/wizard/{session_id}")
+            self._respond_form_or_json(f"/wizard/{session_id}",
+                                       self._wizard_session_document(session))
             return
         compiler = self._require_store(self._wizard_compiler(), "wizard")
         if compiler is None:
@@ -7347,12 +7353,14 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             draft = compiler.build(session, answers)
         except WizardError as exc:
             self._escalate(session, exc)
-            self._send_redirect(f"/wizard/{session_id}")
+            self._respond_form_or_json(f"/wizard/{session_id}",
+                                       self._wizard_session_document(session))
             return
         session.draft = draft
         session.state = "preview"
         wizard.save(session)
-        self._send_redirect(f"/wizard/{session_id}")
+        self._respond_form_or_json(f"/wizard/{session_id}",
+                                   self._wizard_session_document(session))
 
     def _wizard_approve(self, session_id: str) -> None:
         """The one consolidated approval: zip the validated draft and hand
@@ -7441,26 +7449,20 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
                       "featureRequest": session.feature_request},
             )
 
-    def _send_wizard_page(self, session_id: str) -> None:
-        """Render one wizard session.
+    def _wizard_session_document(self, session) -> dict:
+        """The session document the walk is driven by.
 
-        404 when the store cannot load it. The payload is the session's JSON with the
-        draft reshaped for the view: the draft itself is the manifest, because the
-        approval summary reads permissions from it, while the ui schema and a fixed
-        sample ride top-level so the view can show a shape before real data exists. The
-        installed record is passed through, since the approved screen's publish step
-        needs the plugin id.
+        The draft is reshaped for rendering: the draft itself is the
+        manifest, because the approval summary reads permissions from it,
+        while the ui schema and a fixed sample ride top-level so a shape
+        can show before real data exists. The installed record is passed
+        through, since the added step and the approved screen's publish
+        step need the plugin id. The JSON answer endpoint and the no-JS
+        page render from this one document, so the modal walk and the
+        server pages cannot drift apart.
         """
-        wizard = self.server.wizard_store  # type: ignore[attr-defined]
-        try:
-            session = wizard.get(session_id)
-        except WizardError as exc:
-            self._send_error_page(404, "Nothing here", str(exc))
-            return
         payload = session.to_json()
         draft = session.draft or {}
-        # The view's draft is the manifest (its approval summary reads
-        # permissions); the ui schema and sample rows ride top-level.
         payload["draft"] = draft.get("manifest", {}) if isinstance(draft, dict) else {}
         payload["ui_schema"] = (draft.get("ui_schema")
                                 if isinstance(draft, dict) else None)
@@ -7470,12 +7472,24 @@ class DashboardHandler(MemoryApiMixin, PeersApiMixin, BaseHTTPRequestHandler):
             {"Product line": "Field services", "Change": "-2.8%"},
         ]
         payload["sample_rows"] = sample
-        # The approved screen's publish step needs the install record
-        # (the plugin id); the draft keeps it after approval.
         payload["installed"] = (draft.get("installed")
                                 if isinstance(draft, dict) else None)
         payload["approval"] = approval_summary(payload["draft"]) if payload["draft"] else {}
         payload["degradedNote"] = self._wizard_endpoint_note()
+        return payload
+
+    def _send_wizard_page(self, session_id: str) -> None:
+        """Render one wizard session.
+
+        404 when the store cannot load it. The page renders from the same
+        session document the JSON answer endpoint returns."""
+        wizard = self.server.wizard_store  # type: ignore[attr-defined]
+        try:
+            session = wizard.get(session_id)
+        except WizardError as exc:
+            self._send_error_page(404, "Nothing here", str(exc))
+            return
+        payload = self._wizard_session_document(session)
         page = render_wizard_page(payload, nexuusbot.__version__)
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 

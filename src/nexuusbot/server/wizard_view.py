@@ -32,7 +32,11 @@ import html
 from nexuusbot import PRODUCT_NAME
 from nexuusbot.server.pages import document_head, page_footer, status_line
 from nexuusbot.wizard.core import resolve_choice
-from nexuusbot.wizard.vocabulary import QUESTION_DETAIL, QUESTION_UPDATE
+from nexuusbot.wizard.vocabulary import (
+    QUESTION_DETAIL,
+    QUESTION_UPDATE,
+    WEB_DETAIL_DEFAULT,
+)
 
 # The two waits the wizard shows. The describe step and the answer that
 # completes the choice are when the card and its chart are decided, so
@@ -272,82 +276,117 @@ def _summary_html(summary: dict) -> str:
     )
 
 
-def _questions_html(session_json: dict) -> str:
-    """One plain form per open question: radios, or a text field.
+def _open_question(session_json: dict) -> tuple[int, dict] | tuple[None, None]:
+    """The first question the session has not answered, with its index.
 
-    The form whose answer completes the choice draws the card sketch; a
-    form that only opens the next question keeps the plain panel. The
-    questions whose composer can legally honor a typed answer (a file
-    pattern, a web address, an update schedule) also carry a "Something
-    else" field: filled, it is the answer, checked by the engine. A refused
-    typed answer re-renders its reason on the form with the typed text
-    kept, so the walk never substitutes a default behind the manager.
+    The walk asks one question at a time: the page's only form is the
+    first choice the session has not recorded, and the questions before
+    it stay off the page. A question with no id cannot be recorded in the
+    answers, so it counts as open."""
+    answers = session_json.get("answers")
+    answers = answers if isinstance(answers, dict) else {}
+    for idx, question in enumerate(_questions_of(session_json)):
+        field = str(question.get("id") or "")
+        if not field or field not in answers:
+            return idx, question
+    return None, None
+
+
+def _questions_html(session_json: dict) -> str:
+    """The one open question as a single plain form: radios, or a text
+    field.
+
+    The walk is a sequence of pages, not a wall of forms: the first
+    choice the session has not answered is all the page asks, its submit
+    says what it does (Next), and a place line names how far the walk has
+    come, so a post that leaves the choice incomplete names the open
+    question instead of silently re-rendering. The form whose answer
+    completes the choice draws the card sketch; a form that only opens
+    the next question keeps the plain panel. The questions whose composer
+    can legally honor a typed answer (a file pattern, a web address, an
+    update schedule) also carry a "Something else" field: filled, it is
+    the answer, checked by the engine. A refused typed answer re-renders
+    beside that input, which is marked invalid, with the typed text kept,
+    so the walk never substitutes a default behind the manager.
     """
     sid = _esc(session_json.get("id"))
     answers = session_json.get("answers")
     answers = answers if isinstance(answers, dict) else {}
-    blocks: list[str] = []
-    for idx, question in enumerate(_questions_of(session_json)):
-        reaches = _answer_reaches_card(question, answers)
-        shape = CARD_WAIT_SHAPE if reaches else "panel"
-        label = CARD_WAIT_LABEL if reaches else QUESTION_WAIT_LABEL
-        options = _string_list(question.get("options"))
-        default = question.get("default")
-        if options and default not in options:
-            default = options[0]
-        field = question.get("id")
-        custom = field in (QUESTION_DETAIL, QUESTION_UPDATE)
-        typed_attr = ""
-        if custom and isinstance(question.get("custom_typed"), str) \
-                and question["custom_typed"].strip():
-            typed_attr = f' value="{_esc(question["custom_typed"])}"'
-        inputs: list[str] = []
-        for option in options:
-            checked = " checked" if option == default else ""
-            inputs.append(
-                '<label class="check"><input type="radio" name="answer" '
-                f'value="{_esc(option)}"{checked}>{_esc(option)}</label>'
-            )
+    opened = _open_question(session_json)
+    if opened[0] is None:
+        # Nothing is left to ask; the state above the walk says where
+        # the session really stands.
+        return ""
+    idx, question = opened
+    total = len(_questions_of(session_json))
+    reaches = _answer_reaches_card(question, answers)
+    shape = CARD_WAIT_SHAPE if reaches else "panel"
+    label = CARD_WAIT_LABEL if reaches else QUESTION_WAIT_LABEL
+    options = _string_list(question.get("options"))
+    default = question.get("default")
+    if options and default not in options:
+        default = options[0]
+    field = question.get("id")
+    custom = field in (QUESTION_DETAIL, QUESTION_UPDATE)
+    # A web address has no offered options: the typed field is the whole
+    # answer, and the full-URL hint is its placeholder.
+    web = custom and not options
+    refusal = question.get("custom_refusal")
+    refused = isinstance(refusal, str) and bool(refusal.strip())
+    typed_attr = ""
+    if custom and isinstance(question.get("custom_typed"), str) \
+            and question["custom_typed"].strip():
+        typed_attr = f' value="{_esc(question["custom_typed"])}"'
+    invalid_attr = ' aria-invalid="true"' if refused and custom else ""
+    inputs: list[str] = []
+    for option in options:
+        checked = " checked" if option == default else ""
+        inputs.append(
+            '<label class="check"><input type="radio" name="answer" '
+            f'value="{_esc(option)}"{checked}>{_esc(option)}</label>'
+        )
+    inputs_html = "".join(inputs)
+    if custom:
         if inputs:
-            inputs_html = "".join(inputs)
-            if custom:
-                inputs_html += (
-                    '<label class="check"><input type="text" '
-                    'name="answer_custom" class="well-input" '
-                    'placeholder="Something else" '
-                    f'aria-label="Something else: '
-                    f'{_esc(question.get("question"))}"{typed_attr}></label>'
-                )
-        elif custom:
-            # A web address has no offered options: the typed field is the
-            # whole answer, and the question is its accessible name.
-            inputs_html = (
-                '<input type="text" name="answer_custom" class="well-input" '
-                f'aria-label="{_esc(question.get("question"))}"{typed_attr}>'
+            inputs_html += (
+                '<label class="check"><input type="text" '
+                'name="answer_custom" class="well-input" '
+                'placeholder="Something else" '
+                f'aria-label="Something else: '
+                f'{_esc(question.get("question"))}"{invalid_attr}{typed_attr}></label>'
             )
         else:
-            # No options means a free-text answer: the question it sits
-            # under is the accessible name, so a screen reader never
-            # announces an unnamed field.
+            placeholder = WEB_DETAIL_DEFAULT if web else "Something else"
             inputs_html = (
-                '<input type="text" name="answer" class="well-input" '
-                f'aria-label="{_esc(question.get("question"))}">'
+                '<input type="text" name="answer_custom" class="well-input" '
+                f'placeholder="{_esc(placeholder)}" '
+                f'aria-label="{_esc(question.get("question"))}"'
+                f"{invalid_attr}{typed_attr}>"
             )
-        refusal_html = ""
-        refusal = question.get("custom_refusal")
-        if isinstance(refusal, str) and refusal.strip():
-            refusal_html = f'<p class="w-note" role="alert">{_esc(refusal)}</p>'
-        blocks.append(
-            f'<form class="answer" method="post" action="/wizard/{sid}/answer" '
-            f'data-wait="#wizard-progress" data-wait-shape="{shape}" '
-            f'data-wait-label="{label}" data-busy="Working...">'
-            f'<input type="hidden" name="question" value="{idx}">'
-            f'<p class="aq">{_esc(question.get("question"))}</p>'
-            f"{inputs_html}{refusal_html}"
-            '<div class="cardrow"><button type="submit" class="btn btn-primary">'
-            "Ask</button></div></form>"
+    elif not inputs:
+        # No options means a free-text answer: the question it sits
+        # under is the accessible name, so a screen reader never
+        # announces an unnamed field.
+        inputs_html = (
+            '<input type="text" name="answer" class="well-input" '
+            f'aria-label="{_esc(question.get("question"))}">'
         )
-    return "".join(blocks)
+    # The refusal belongs beside the typed input it corrects, never at
+    # the foot of the page where it reads as a fresh failure.
+    refusal_html = ""
+    if refused:
+        refusal_html = f'<p class="w-note" role="alert">{_esc(refusal)}</p>'
+    return (
+        f'<form class="answer" method="post" action="/wizard/{sid}/answer" '
+        f'data-wait="#wizard-progress" data-wait-shape="{shape}" '
+        f'data-wait-label="{label}" data-busy="Working...">'
+        f'<input type="hidden" name="question" value="{idx}">'
+        f'<p class="w-step">Question {idx + 1} of {total}</p>'
+        f'<p class="aq">{_esc(question.get("question"))}</p>'
+        f"{inputs_html}{refusal_html}"
+        '<div class="cardrow"><button type="submit" class="btn btn-primary">'
+        "Next</button></div></form>"
+    )
 
 
 def _conversation_html(session_json: dict) -> str:
@@ -393,7 +432,7 @@ def _conversation_html(session_json: dict) -> str:
             '<textarea id="wizard-description" name="description" '
             'class="well-input" rows="3"></textarea>'
             '<div class="cardrow"><button type="submit" class="btn btn-primary">'
-            "Ask</button></div></form>"
+            "Start the walk</button></div></form>"
         )
     return "".join(parts)
 
@@ -558,8 +597,8 @@ def render_wizard_page(session_json: dict, version: str) -> str:
     """The wizard screen for one session, rendered by state.
 
     describing and questions share the conversation screen: the user's
-    description echoed back, then one multiple-choice form per question
-    (radio options, the default pre-selected, one Ask button per form,
+    description echoed back, then the walk's one open question as a
+    single form (radio options, the default pre-selected, a Next button,
     because a form posts to /wizard/<id>/answer and must work without
     JavaScript). preview shows the dry-run widget from preview_lines,
     labeled as preview, the consolidated approval block, the Approve
