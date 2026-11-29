@@ -52,6 +52,7 @@ function useInboxWaiting(hostCount: number | undefined): number {
     if (hosted) return undefined;
     let latest = 0;
     let alive = true;
+    /** One quiet read; a tick that cannot reach the server keeps the last reading. */
     async function read() {
       if (document.visibilityState !== 'visible') return;
       const readNumber = ++latest;
