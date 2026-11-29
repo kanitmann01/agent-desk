@@ -11,10 +11,13 @@ Import direction: the kit imports from pages only, never from a view.
 settings_view imports audit_view (an existing one-way cycle), so a view
 importing the kit and the kit importing a view would close a loop.
 
-The toggle row moved here from settings_view with its label registry, so
-the tooltip ticket (035-9) has one place to add hints.
+The toggle row moved here from settings_view with its label registry,
+and the hint registry lives beside it (035-9): every accepted toggle
+key explains itself in one plain sentence, hovered as the native title
+(no script anywhere) and named for a reader by the label's aria-label.
 """
 
+import html
 from typing import Sequence
 
 # The six Settings sections in bar order (spec 022). The key is the
@@ -32,8 +35,9 @@ SETTINGS_SECTIONS = (
 )
 
 # The plain words of the on/off rows, keyed by the setting they name. The
-# button text is rendered by toggle_row from the value; this dict is the
-# row's label when its caller does not name one.
+# dict covers every key the toggle endpoint accepts, so a row never needs
+# a label of its own; a caller may still name one. The button text is
+# rendered by toggle_row from the value.
 TOGGLE_LABELS = {
     "excel_enabled": "Sales workbook watching",
     "calendar_enabled": "Calendar reading",
@@ -41,6 +45,8 @@ TOGGLE_LABELS = {
     "quiet_hours": "Quiet hours (18:00-08:00)",
     "daily_cap": "Notifications per day",
     "mail_enabled": "Mail digest (headers only)",
+    "mail_feeder": "Fetch Outlook alerts",
+    "calendar_feeder": "Read Outlook reminders",
     "sample_data": "Sample data",
     "semantic_memory": "Semantic memory (embeddings)",
     "suggest_headers_only": "Suggest columns from headers only",
@@ -51,7 +57,71 @@ TOGGLE_LABELS = {
     "recommend_horizon_days": "Look ahead",
     "recommend_model_rank": "Rank with my AI",
     "recommend_threshold": "Rank at or above",
+    "autonomy": "Act on its own",
+    "agent_loop_minutes": "Check every",
+    "auto_update": "Install updates",
+    "auto_update_plugins": "Update plugins too",
+    "learn_topics": "Learn focus topics from repeated asks",
+    "learn_profile": "Learn lines about you from your recent asks",
+    "memory_capture": "Learn facts as you work",
+    "memory_auto_approve": "Learn automatically",
+    "memory_capture_assistant": "Learn from Assistant conversations",
+    "memory_capture_research": "Learn from Research questions",
+    "memory_capture_workbook": "Learn from the sales workbook",
+    "memory_capture_agents": "Learn from the runs on the agents page",
+    "skills_auto_create": "Skills: create from repeated asks",
+    "skills_auto_refine": "Skills: improve from feedback",
+    "skills_curator": "Skills: weekly curator",
+    "plugins_auto_create": "Plugins: create from repeated asks",
 }
+
+# The one-sentence hint of each toggle row (035-9), keyed by the same
+# setting as the labels. Copy comes from the settings registry's inline
+# comments, the audit vocabulary and the cards' own explanation
+# paragraphs, in glossary words (Learn automatically, Your AI, facts,
+# tiles; never capture, endpoint, watch). toggle_row renders the hint as
+# the label's native title (hover and focus explain the row with no
+# script) and as the label's aria-label ("label. hint"), so a screen
+# reader hears both the row's name and why it exists.
+HINTS = {
+    "excel_enabled": "Reads the sales workbook so tiles show current numbers.",
+    "calendar_enabled": "Reads your calendar so meetings and deadlines reach the desk.",
+    "endpoint_enabled": "Turns the calls to your AI on or off, for the assistant and for research.",
+    "quiet_hours": "Holds notifications back between 18:00 and 08:00.",
+    "daily_cap": "Caps the notifications of one day: three, one, or inbox only.",
+    "mail_enabled": "Builds the mail digest from the headers of your exported mail files.",
+    "mail_feeder": "Reads Outlook alerts from the notification store on this computer into the mail folder.",
+    "calendar_feeder": "Reads Outlook reminders from the OS notification store into a calendar file.",
+    "sample_data": "Fills a fresh desk with labelled example content, all tagged Sample; off removes exactly what it added.",
+    "semantic_memory": "Finds facts by meaning as well as by their words.",
+    "suggest_headers_only": "Suggestions see only your column names; off, up to five rows go too.",
+    "plugin_instance_cap": "Caps how many copies of one plugin the desk can install.",
+    "recommendations": "Turns suggestion cards on or off as a whole; off stops new ones and keeps the old.",
+    "recommend_deadlines": "Turns a deadline saved in memory into a waiting card in Decisions.",
+    "recommend_meetings": "Turns an upcoming meeting into a meeting prep card.",
+    "recommend_horizon_days": "Sets how far ahead a saved deadline becomes a card.",
+    "recommend_model_rank": "Asks your AI for a short reason and keeps only cards at or above the chosen score.",
+    "recommend_threshold": "The score a card needs before it is shown; lower scores rest until the next morning.",
+    "autonomy": "The desk acts on its own, and every change it makes is recorded on the Activity page with an Undo.",
+    "agent_loop_minutes": "Sets how often the desk runs its own pass; off stops the automatic checks.",
+    "auto_update": "Installs a newer version of the desk by itself when IT publishes one; off, it only tells you one exists.",
+    "auto_update_plugins": "Includes your installed plugins when an update runs.",
+    "learn_topics": "Learns your focus topics from asks you repeat.",
+    "learn_profile": "Learns short lines about you from your recent asks; it needs your AI on too.",
+    "memory_capture": "Lets the desk learn facts as you work.",
+    "memory_auto_approve": "Saves a fact as soon as the desk notices it; off, it waits for you in the inbox.",
+    "memory_capture_assistant": "Learns facts from what you tell the Assistant.",
+    "memory_capture_research": "Learns facts from what you ask in Research.",
+    "memory_capture_workbook": "Learns facts from the sales workbook you connected.",
+    "memory_capture_agents": "Learns facts from the runs on the agents page.",
+    "skills_auto_create": "Turns an ask you repeat into a saved skill, by itself.",
+    "skills_auto_refine": "Improves desk-made skills from the feedback you queue.",
+    "skills_curator": "Moves unused, unpinned desk-made skills toward archived once a week.",
+    "plugins_auto_create": "Builds and installs a plugin from a repeated tile ask; every install lands in the ledger with an undo.",
+}
+
+# The Check every cycle's button words, keyed by the setting's minutes.
+_INTERVAL_WORDS = {60: "1 hour", 30: "30 min", 240: "4 hours", 0: "Off"}
 
 
 def settings_card(card_id: str, title: str, stamp_html: str = "",
@@ -112,20 +182,28 @@ def settings_links(items_html: str) -> str:
 
 
 def toggle_row(key: str, value, label: str | None = None,
-               section: str = "advanced") -> str:
+               section: str = "advanced", hint: str | None = None) -> str:
     """One settings row: its label and a switch showing the current value.
 
-    daily_cap is shown as a named level, plugin_instance_cap as a plain count, and every
-    other key as On or Off, so the button text reads as the state the next click
-    changes. The switch is a plain form post, so it works with no script; with the
-    script the same form keeps the page and shows its busy state. data-setting names
-    the key the client posts back, and return_to lands the no-script post on the
-    section that holds it.
+    daily_cap is shown as a named level, agent_loop_minutes as the cycle's words,
+    plugin_instance_cap as a plain count, and every other key as On or Off, so the
+    button text reads as the state the next click changes. The switch is a plain
+    form post, so it works with no script; with the script the same form keeps the
+    page and shows its busy state. data-setting names the key the client posts
+    back, and return_to lands the no-script post on the section that holds it.
+
+    The hint defaults to the row's HINTS sentence; an explicit hint replaces it
+    and hint="" drops it. A hinted row's label carries the sentence as its
+    native title (hovering explains the row with no script) and as its
+    aria-label ("label. hint"), with a quiet mark saying a hint is there.
     """
     label = label or TOGGLE_LABELS.get(key, key)
+    hint = HINTS.get(key, "") if hint is None else hint
     if key == "daily_cap":
         shown = {3: "3 (normal)", 1: "1 (quiet)", 0: "0 (inbox only)"}[value]
         state = shown
+    elif key == "agent_loop_minutes":
+        state = _INTERVAL_WORDS.get(value, str(value))
     elif key == "plugin_instance_cap":
         state = str(value)
     elif key == "recommend_horizon_days":
@@ -134,8 +212,15 @@ def toggle_row(key: str, value, label: str | None = None,
         state = f"{value} or higher"
     else:
         state = "On" if value else "Off"
+    if hint:
+        title = html.escape(hint, quote=True)
+        spoken = html.escape(f"{label}. {hint}", quote=True)
+        label_html = (f"<span title='{title}' aria-label='{spoken}'>{label}"
+                      "<span class='setting-hint' aria-hidden='true'>i</span></span>")
+    else:
+        label_html = f"<span>{label}</span>"
     return (
-        f"<div class='setting-row'><span>{label}</span>"
+        f"<div class='setting-row'>{label_html}"
         "<form method='post' action='/settings/toggle' class='setting-form'>"
         f"<input type='hidden' name='key' value='{key}'>"
         f"<input type='hidden' name='return_to' value='/settings#{section}'>"

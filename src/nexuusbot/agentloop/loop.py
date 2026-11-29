@@ -74,6 +74,10 @@ class Step:
 STEP_ORDER_DESKCHECK = 100
 STEP_ORDER_RECOMMEND = 200
 STEP_ORDER_RANK = 300
+# The digest step (ticket 035-16) slots into the declared gap between
+# rank and the learning steps: a pass heals, recommends, ranks, and then
+# summarizes what all of that found before anything learns from it.
+STEP_ORDER_DIGEST = 350
 STEP_ORDER_LEARN_TOPICS = 400
 STEP_ORDER_PROFILE_REVIEW = 500
 STEP_ORDER_SKILLS = 600

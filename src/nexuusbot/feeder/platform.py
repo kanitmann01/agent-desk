@@ -11,8 +11,10 @@ reader gets the manual fallback.
 
 import sys
 
+from nexuusbot.feeder.calendar_contract import ReminderCollector
 from nexuusbot.feeder.collectors.mac_notifications import MacNotificationCollector
 from nexuusbot.feeder.collectors.wpn import WpnCollector
+from nexuusbot.feeder.collectors.wpn_reminders import WpnReminderCollector
 from nexuusbot.feeder.contract import MailCollector, UnavailableCollector
 
 
@@ -37,3 +39,18 @@ def default_collectors(platform: str | None = None) -> tuple[MailCollector, ...]
     if label == "darwin":
         return (MacNotificationCollector(),)
     return (UnavailableCollector(),)
+
+
+def default_reminder_collectors(platform: str | None = None) -> tuple[ReminderCollector, ...]:
+    """The reminder collectors to try, in trust order, on this host.
+
+    The reminder feed ships Windows only for now: the macOS reader maps
+    title and subtitle for alerts, and no macOS reminder shape has been
+    proven on a real Mac, so an empty list is the honest answer there
+    and the runner names the cloud flow as the remaining source. The
+    platform parameter is the seam tests use; None means this host.
+    """
+    label = current_platform() if platform is None else platform
+    if label == "win32":
+        return (WpnReminderCollector(),)
+    return ()

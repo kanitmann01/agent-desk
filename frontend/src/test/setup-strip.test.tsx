@@ -135,7 +135,12 @@ describe('the Get started strip (R24)', () => {
     render(<Dashboard data={desk(setupData([false, false, false]))} onRefetch={onRefetch} onExpired={NOOP_EXPIRED} />);
     const strip = screen.getByRole('region', { name: STRIP_NAME });
     await user.click(within(strip).getByRole('button', { name: 'Open' }));
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+    // The What changed card's own ledger read rides the stub; the
+    // workbook calls are what this test pins.
+    const workbookCalls = fetchMock.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url !== '/api/ledger?limit=10');
+    expect(workbookCalls).toEqual([
       '/sources/excel-watch/pick', '/sources/excel-watch',
     ]);
     expect(onRefetch).toHaveBeenCalled();
@@ -159,8 +164,11 @@ describe('the Get started strip (R24)', () => {
     render(<Dashboard data={desk(setupData([false, false, false]))} onRefetch={onRefetch} onExpired={NOOP_EXPIRED} />);
     expect(screen.queryByRole('button', { name: 'Hide sample data' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Try it with sample data' }));
-    expect(first.mock.calls[0][0]).toBe('/settings/toggle');
-    expect(JSON.parse(String(first.mock.calls[0][1]?.body))).toEqual({ key: 'sample_data' });
+    // The What changed card's own ledger read rides the stub; the
+    // toggle call is what this test pins.
+    const toggleCall = first.mock.calls.find(([url]) => String(url) === '/settings/toggle');
+    expect(toggleCall).toBeDefined();
+    expect(JSON.parse(String(toggleCall?.[1]?.body))).toEqual({ key: 'sample_data' });
     expect(onRefetch).toHaveBeenCalledTimes(1);
 
     // The switch answered and the desk now reports the sample set in use.
@@ -170,7 +178,11 @@ describe('the Get started strip (R24)', () => {
     expect(screen.getByText('You are looking at sample data.'));
     expect(screen.queryByRole('button', { name: 'Try it with sample data' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Hide sample data' }));
-    expect(second.mock.calls[0][0]).toBe('/settings/toggle');
+    // The What changed card's own ledger read rides the stub; the
+    // toggle call is what this test pins.
+    const hideToggle = second.mock.calls.find(([url]) => String(url) === '/settings/toggle');
+    expect(hideToggle).toBeDefined();
+    expect(JSON.parse(String(hideToggle?.[1]?.body))).toEqual({ key: 'sample_data' });
 
     // The offer waits for a real source, not for the AI step: with the
     // key saved and no workbook or calendar it still shows.
@@ -254,7 +266,10 @@ describe('the question bar without an AI (spec 022)', () => {
     const field = screen.getByRole('textbox', { name: 'Research question' });
     fireEvent.change(field, { target: { value: 'What moved today?' } });
     fireEvent.keyDown(field, { key: 'Enter' });
-    expect(fetchMock).not.toHaveBeenCalled();
+    // Nothing was sent anywhere: the What changed card's own ledger read
+    // rides the stub, but no ask went out.
+    expect(fetchMock.mock.calls.filter(([url]) => String(url) === '/research'))
+      .toHaveLength(0);
     // The question is kept, not thrown away.
     expect(field).toHaveValue('What moved today?');
   });

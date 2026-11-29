@@ -9,6 +9,32 @@ export interface DeltaPayload {
   unchanged?: number;
 }
 
+/** One mapped role's column, by the sheet's own header name. */
+export interface SalesMappingColumns {
+  deal: string;
+  region: string;
+  stage: string;
+  amount: string;
+  close: string;
+}
+
+/**
+ * The saved sheet/column mapping (035-6). Absent from the payload means
+ * the desk reads the first sheet positionally, exactly as before.
+ */
+export interface SalesMapping {
+  sheet: string;
+  columns: SalesMappingColumns;
+}
+
+/** The bounded grid preview the watch already ships with its status. */
+export interface SalesGrid {
+  columns: (string | number)[];
+  rows: (string | number)[][];
+  /** The sheet the rows came from ("" while the first-sheet default holds). */
+  sheet?: string;
+}
+
 export interface SalesStatus {
   configured: boolean;
   state: string; // not_configured | first | healthy | stale | locked | unreadable
@@ -17,6 +43,11 @@ export interface SalesStatus {
   delta?: DeltaPayload | null;
   rowsSeen?: number;
   examples?: unknown[][];
+  /** The saved mapping, absent or null on an unmapped desk. */
+  mapping?: SalesMapping | null;
+  /** The workbook's declared sheet names, from the last good read. */
+  sheets?: string[];
+  grid?: SalesGrid;
   last_ok_ts?: number | null;
 }
 
@@ -286,6 +317,41 @@ export interface AgentLoopSummary {
   lastRunTs: number | null;
   nextRunTs: number | null;
   enabled: boolean;
+  /** True while a pass holds the run slot right now (035-16): the face's
+   *  background-pass activity reads this flag. Absent on servers older
+   *  than the key. */
+  running?: boolean;
+}
+
+// One action-ledger row as GET /api/ledger serves it (035-16): what the
+// desk changed, when, why, and whether Undo can still reverse it. A row
+// with undoneBy set has already been undone by the row undoes names.
+export interface LedgerEntry {
+  id: string;
+  ts: number;
+  actor: string;
+  action: string;
+  subject: string;
+  why: string;
+  undoable: boolean;
+  undoneBy: string | null;
+  undoes: string | null;
+}
+
+// The digest's freshness (035-16, additive): when the pass last wrote
+// its daily summary, and for which day. Both null on a desk that has
+// not digested yet.
+export interface DigestFreshness {
+  ts: number | null;
+  day: string | null;
+}
+
+// The action ledger's summary (035-16, additive): how many recorded
+// desk changes the ledger holds (capped read) and the newest entry's
+// time, so a surface can say what changed since a last look.
+export interface LedgerSummary {
+  count: number;
+  latestTs: number | null;
 }
 
 // The update summary (spec 016 #201): the staged-version banner, whether a
@@ -377,6 +443,10 @@ export interface DashboardData {
   decks?: DeckRun[];
   recommendations?: Recommendation[];
   agentLoop?: AgentLoopSummary;
+  /** The pass digest's freshness. Absent on servers older than the key. */
+  digest?: DigestFreshness;
+  /** The action ledger's change count. Absent on servers older than the key. */
+  ledger?: LedgerSummary;
   update?: UpdateSummary;
   skills: { id: number; name: string; description: string }[];
   layout: { cards: LayoutCard[] };

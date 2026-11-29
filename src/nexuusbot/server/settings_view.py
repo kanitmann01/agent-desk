@@ -379,7 +379,6 @@ def _agent_section(settings_values: dict, agent_loop: dict | None) -> str:
     stamp = "AUTONOMY ON" if on else "AUTONOMY OFF"
     loop = agent_loop or {}
     minutes = int(settings_values.get("agent_loop_minutes", 60) or 0)
-    interval = _INTERVAL_LABELS.get(minutes, str(minutes))
     if minutes == 0:
         cadence = "<p class='empty'>Automatic checks are off.</p>"
     else:
@@ -399,13 +398,8 @@ def _agent_section(settings_values: dict, agent_loop: dict | None) -> str:
     steps = loop.get("lastSteps") or []
     steps_html = _agent_steps_table(steps) if steps else ""
     body = f"""<div class='settings-block'>
-{toggle_row("autonomy", on, label="Act on its own")}
-<div class='setting-row'><span>Check every</span>
-<form method='post' action='/settings/toggle' class='setting-form'>
-<input type='hidden' name='key' value='agent_loop_minutes'>
-<input type='hidden' name='return_to' value='/settings#agent'>
-<button class='btn btn-secondary' type='submit' data-setting='agent_loop_minutes'>{interval}</button>
-</form></div>
+{toggle_row("autonomy", on)}
+{toggle_row("agent_loop_minutes", minutes, section="agent")}
 </div>
 {cadence}
 <form method="post" action="/api/agent-loop/run" class="cardform">
@@ -418,10 +412,6 @@ makes by itself is recorded on <a href="/settings/activity">Activity</a> with
 an Undo button. It still asks first before sending email or messages,
 deleting your data, uninstalling a plugin, or installing a new plugin.</p>"""
     return settings_card("agent", "Agent", stamp, body)
-
-
-# The Check every cycle's button words, keyed by the setting's minutes.
-_INTERVAL_LABELS = {60: "1 hour", 30: "30 min", 240: "4 hours", 0: "Off"}
 
 
 def _agent_clock(ts) -> str:
@@ -1003,8 +993,8 @@ version that fails its own check. It never restarts by itself.</p>
 <button class='btn btn-secondary' type='submit'>Save folder</button>
 </form>
 <div class='settings-block'>
-{toggle_row("auto_update", auto, "Install updates")}
-{toggle_row("auto_update_plugins", bool(values.get("auto_update_plugins")), "Update plugins too")}
+{toggle_row("auto_update", auto)}
+{toggle_row("auto_update_plugins", bool(values.get("auto_update_plugins")))}
 </div>
 <p class='empty'>Off until IT approves. When on, the desk installs only
 versions that pass their check, and keeps the previous version. Plugin
@@ -1082,7 +1072,8 @@ def _settings_section(key: str, cards_html: str) -> str:
 def _tools_section(excel_status: dict | None, calendar_status: dict | None,
                    settings_values: dict, mail_folder: str,
                    mail_self_address: str,
-                   mail_fetch: dict | None = None) -> str:
+                   mail_fetch: dict | None = None,
+                   calendar_fetch: dict | None = None) -> str:
     """Your tools: the workbook, the calendar and the mail folder, each
     with its live state and one action (spec 022).
 
@@ -1093,7 +1084,10 @@ def _tools_section(excel_status: dict | None, calendar_status: dict | None,
     folder and address forms fold into a disclosure. Under the mail
     source sits the Outlook alerts block (spec 028, numbered 024 in the agent-desk-core sandbox), which feeds its
     alerts into the same folder; `mail_fetch` is the feeder's own last
-    status, read when the page rendered.
+    status, read when the page rendered. Under the alerts block sits the
+    calendar reminders block (spec 035, ticket 7), which feeds the
+    bridge from the local OS notification store; `calendar_fetch` is
+    that feeder's own last status, read when the page rendered.
     """
     excel_status = excel_status or {}
     calendar_status = calendar_status or {}
@@ -1150,7 +1144,8 @@ address inside the From header), so threads you already answered stop
 producing follow-up cards. With no address set, self-detection is simply
 off: the digest works, follow-up cards are not filed.</p>
 </details>
-{_outlook_alerts_section(values, mail_fetch)}"""
+{_outlook_alerts_section(values, mail_fetch)}
+{_calendar_feeder_section(values, calendar_fetch)}"""
     return settings_card("sources", "Workbook, calendar and mail", "", body)
 
 
@@ -1164,12 +1159,9 @@ def _memory_card(settings_values: dict) -> str:
     """
     values = settings_values or {}
     switches = "".join(
-        toggle_row(key, values.get(key), label, section="memory")
-        for key, label in (
-            ("memory_auto_approve", "Learn automatically"),
-            ("memory_capture_assistant", "Learn from Assistant conversations"),
-            ("memory_capture_research", "Learn from Research questions"),
-        )
+        toggle_row(key, values.get(key), section="memory")
+        for key in ("memory_auto_approve", "memory_capture_assistant",
+                    "memory_capture_research")
     )
     links = settings_links(
         "<a class='btn btn-secondary' href='/memory'>Open the Memory page</a>")
@@ -1261,7 +1253,7 @@ above, and drops any preview. Turning alerts on also turns the mail
 digest on, because the alerts land in that same folder. The manual .eml
 folder stays the history source.</p>
 <div class='settings-block'>
-{toggle_row("mail_feeder", on, label="Fetch Outlook alerts", section="tools")}
+{toggle_row("mail_feeder", on, section="tools")}
 </div>
 {state}{manual}
 <form method="post" action="/settings/mail/fetch-now" class="cardform"
@@ -1275,6 +1267,87 @@ Windows keeps about 20 per app and macOS keeps a short history; it is a
 live signal, not mailbox history. The manual .eml folder is the history source.</p>"""
 
 
+def _calendar_feeder_section(settings_values: dict, calendar_fetch: dict | None) -> str:
+    """The calendar reminders block under the Outlook alerts block.
+
+    Reminders only, not a calendar: the block names the collector, its
+    last run, the honest counts (reminders written, reminders skipped
+    because their time could not be read) and any honest cause, in the
+    same voice as the alerts block above it. A cloud-flow file still
+    wins over this feed, because it is the full-fidelity source.
+    """
+    on = bool(settings_values.get("calendar_feeder", False))
+    fetch = calendar_fetch or {}
+    result = str(fetch.get("lastResult", "") or "")
+    collector = str(fetch.get("collector", "") or "")
+    platform = str(fetch.get("platform", "") or "")
+    error = html.escape(str(fetch.get("lastError", "") or ""))
+    written = fetch.get("written")
+    skipped = fetch.get("skipped")
+    attention = (result in ("error", "unavailable", "busy", "running")
+                 or collector == "manual")
+    if not fetch:
+        state = ("<p class='empty'>Not run yet. The first pass runs with the "
+                 "next calendar read, or press Fetch now.</p>")
+    else:
+        parts = []
+        if collector:
+            parts.append(f"Collector <b class='mono'>{html.escape(collector)}</b>")
+        if fetch.get("lastRunTs"):
+            parts.append(f"last run <span class='mono'>"
+                         f"{_agent_clock(fetch['lastRunTs'])}</span>")
+        parts.append(f"result <b class='mono'>{html.escape(result or 'unknown')}</b>")
+        state = "<p class='empty'>" + " · ".join(parts) + ".</p>"
+        if result in ("busy", "running"):
+            state += ("<p class='empty'>Another pass is already running; "
+                      "nothing new ran.</p>")
+        if not attention and result == "ok" and isinstance(written, int):
+            event_word = "reminder" if written == 1 else "reminders"
+            state += (f"<p>{written} {event_word} written to the reminders "
+                      f"file in this fetch.</p>")
+            if isinstance(skipped, int) and skipped:
+                skip_word = "reminder carries" if skipped == 1 else "reminders carry"
+                state += (f"<p class='empty'>{skipped} {skip_word} no readable "
+                          "time, so it was skipped, not invented.</p>")
+        coverage_from = fetch.get("coverageFromTs")
+        coverage_to = fetch.get("coverageToTs")
+        if coverage_from and coverage_to:
+            state += (f"<p class='empty'>Coverage <span class='mono'>"
+                      f"{_agent_clock(coverage_from)}</span> to "
+                      f"<span class='mono'>{_agent_clock(coverage_to)}</span>, "
+                      "the earliest and latest reminder in this fetch.</p>")
+        if error:
+            state += f"<div class='alert'><p>{error}</p></div>"
+        if attention:
+            state += ("<p class='empty'>No reminder count is shown while the "
+                      "fetch is not working.</p>")
+    # Both forms carry the tools section, so a no-JS submit lands the
+    # person back here (the section the sources card lives in), the same
+    # return_to the block's other toggles post.
+    return f"""<h3>Calendar reminders</h3>
+<p class='empty'>Reminders only, not a calendar: while the desk is open it
+reads the Outlook reminders the OS notification store kept, takes each
+reminder's subject and start time, and writes them to a small calendar
+file in the desk's own data folder. A reminder whose time cannot be read
+is skipped, never invented. A cloud-flow calendar file, when you set one
+up, still wins: it is the full source, with attendees, locations and end
+times.</p>
+<div class='settings-block'>
+{toggle_row("calendar_feeder", on, section="tools")}
+</div>
+{state}
+<form method="post" action="/settings/calendar/fetch-now" class="cardform"
+ data-wait="#sources" data-wait-shape="panel"
+ data-wait-label="Running one reminder pass..." data-busy="Fetching...">
+<input type="hidden" name="return_to" value="/settings#tools">
+<button class="btn btn-secondary" type="submit">Fetch now</button>
+</form>
+<p class='empty'>Coverage: only the events Outlook raised a reminder for,
+and only the reminders the OS notification store still keeps (about 20
+per app on Windows). macOS has no reminder reader yet. The cloud flow
+stays the way to see a whole calendar.</p>"""
+
+
 def render_settings_page(
     activity_entries: list[dict],
     skills: list[dict],
@@ -1285,6 +1358,7 @@ def render_settings_page(
     mail_folder: str = "",
     mail_self_address: str = "",
     mail_fetch: dict | None = None,
+    calendar_fetch: dict | None = None,
     registry_status: dict | None = None,
     extra_hosts: str = "",
     server_port: int = 8765,
@@ -1434,11 +1508,8 @@ def render_settings_page(
         )
     )
     learning_toggles = "".join(
-        toggle_row(key, settings_values.get(key), label)
-        for key, label in (
-            ("learn_topics", "Learn focus topics from repeated asks"),
-            ("learn_profile", "Learn lines about you from your recent asks"),
-        )
+        toggle_row(key, settings_values.get(key))
+        for key in ("learn_topics", "learn_profile")
     )
     ai_html = (
         f"<p class='settings-status' id='ai-status'>{ai_status}</p>"
@@ -1446,7 +1517,8 @@ def render_settings_page(
                                connections_notice)
         + _jobs_section(bindings, connections, ai))
     tools_html = _tools_section(excel_status, calendar_status, settings_values,
-                                mail_folder, mail_self_address, mail_fetch)
+                                mail_folder, mail_self_address, mail_fetch,
+                                calendar_fetch)
     memory_html = _memory_card(settings_values) + _learned_section(learned, settings_values)
     preferences_html = _preferences_section(preferences, preference_notice) + settings_card(
         "appearance", "Appearance", "THIS BROWSER",
@@ -1494,10 +1566,10 @@ environment variable, then the app's own checkout.</p>
 itself can be improved from feedback and are curated weekly; pinning one
 keeps it out of both. Skills you made are never touched by either.</p>
 <div class='settings-block'>
-{toggle_row("skills_auto_create", settings_values.get("skills_auto_create", True), label="Skills: create from repeated asks")}
-{toggle_row("skills_auto_refine", settings_values.get("skills_auto_refine", True), label="Skills: improve from feedback")}
-{toggle_row("skills_curator", settings_values.get("skills_curator", True), label="Skills: weekly curator")}
-{toggle_row("plugins_auto_create", settings_values.get("plugins_auto_create", True), label="Plugins: create from repeated asks")}
+{toggle_row("skills_auto_create", settings_values.get("skills_auto_create", True))}
+{toggle_row("skills_auto_refine", settings_values.get("skills_auto_refine", True))}
+{toggle_row("skills_curator", settings_values.get("skills_curator", True))}
+{toggle_row("plugins_auto_create", settings_values.get("plugins_auto_create", True))}
 </div>
 <p class='empty'>{curator_line}</p>
 {skills_html}"""

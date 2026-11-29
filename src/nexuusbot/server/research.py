@@ -86,6 +86,69 @@ NO_AI_NOTICE = (
     "this computer's keychain."
 )
 
+# The plain sentence a desk without the learning engine shows (ticket
+# 035-16): what "autonomous" means on this desk today, said once, where
+# the owner is looking, instead of buried in a settings table.
+ENGINE_ABSENT_SENTENCE = (
+    "The desk runs its fixed checks; the learning engine is not installed."
+)
+
+
+def render_suggestions_block(suggestions: list) -> str:
+    """The waiting suggestion cards (ticket 035-16): up to three, each a
+    link into the inbox, where accept and dismiss live so one action
+    owns one route. Empty means no block at all, not an empty box.
+
+    Each item is a dict with `title` and `origin`, the card's own reason
+    line shown beside it.
+    """
+    if not suggestions:
+        return ""
+    items = []
+    for suggestion in suggestions:
+        title = html.escape(str(suggestion.get("title") or ""))
+        origin = html.escape(str(suggestion.get("origin") or ""))
+        items.append(
+            '<li><a href="/inbox">'
+            f'<span class="suggestion-title">{title}</span>'
+            f'<span class="suggestion-origin">{origin}</span>'
+            "</a></li>"
+        )
+    return (
+        '<div id="assistant-suggestions" aria-label="Waiting suggestions">'
+        '<p class="q">Waiting in your inbox</p>'
+        f'<ul class="suggestionlist">{"".join(items)}</ul>'
+        "</div>"
+    )
+
+
+def render_digest_line(digest: dict | None) -> str:
+    """The latest digest as the one line above the thread (ticket
+    035-16). The stored text is the deterministic summary the pass
+    wrote; the stamp is when it was written."""
+    if not digest:
+        return ""
+    text = html.escape(str(digest.get("text") or ""))
+    stamp = ""
+    ts = digest.get("ts")
+    if isinstance(ts, (int, float)):
+        stamp = (f'<span class="digest-stamp mono">'
+                 f'{datetime.fromtimestamp(ts).strftime("%H:%M")}</span>')
+    return (
+        f'<p class="digest-line" id="assistant-digest">{stamp}{text}</p>'
+    )
+
+
+def render_engine_note(engine_installed: bool) -> str:
+    """The one plain sentence about the learning engine, shown only when
+    it is absent (ticket 035-16)."""
+    if engine_installed:
+        return ""
+    return (
+        '<p class="empty" id="assistant-engine-note">'
+        f"{html.escape(ENGINE_ABSENT_SENTENCE)}</p>"
+    )
+
 
 def chat_title(chat: dict) -> str:
     """One chat's display title: what it was named, or the honest
@@ -148,6 +211,8 @@ def render_assistant_page(
     turns: list, version: str, inbox_count: int = 0, retain_error: str = "",
     ai_connected: bool = True, notice: str = "", notice_kind: str = "status",
     question: str = "", chats: list | None = None, active_chat: int | None = None,
+    suggestions: list | None = None, digest: dict | None = None,
+    engine_installed: bool = True,
 ) -> str:
     """The assistant page: the chat list above one chat's thread, one
     input, one button, and the save-to-memory action (ticket #91, chats
@@ -160,6 +225,11 @@ def render_assistant_page(
     one sentence and the one button that fix it (spec 022). `notice` is
     the outcome line the page that arrives after a form post says, and
     `question` pre-fills the ask box when a refusal kept the typed words.
+    The desk's own activity sits above the thread (ticket 035-16): the
+    waiting suggestion cards (`suggestions`, already capped by the
+    caller), the latest digest line (`digest`), and, when the learning
+    engine is absent (`engine_installed` False), the one plain sentence
+    saying what runs instead.
     """
     # No scripting is needed for the one action that matters here.
     ai_notice = "" if ai_connected else (
@@ -222,6 +292,9 @@ def render_assistant_page(
 context. Every call is logged.</p>
 {ai_notice}
 {chat_block}
+{render_suggestions_block(suggestions or [])}
+{render_digest_line(digest)}
+{render_engine_note(engine_installed)}
 <div class="thread" id="assistant-thread" aria-label="Conversation">
 {thread}
 </div>

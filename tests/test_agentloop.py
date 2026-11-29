@@ -228,11 +228,25 @@ def test_release_never_deletes_a_successors_claim(tmp_path):
 def test_the_built_in_steps_are_registered():
     # The pass order is the declared orders composed (spec §6.2), whatever
     # order the modules import in: recommendations and ranking come before
-    # the learning steps, and the update check runs last as the only step
-    # that can replace the program.
+    # the digest (ticket 035-16, the summary of what the pass found), the
+    # digest before the learning steps, and the update check runs last as
+    # the only step that can replace the program.
     assert [step.name for step in ordered_steps()] == [
-        "deskcheck", "recommend", "rank", "learn-topics", "profile-review",
-        "skills", "curator", "update", "engine"]
+        "deskcheck", "recommend", "rank", "digest", "learn-topics",
+        "profile-review", "skills", "curator", "update", "engine"]
+
+
+def test_the_digest_order_sits_in_the_declared_gap():
+    """The digest step declares its own order inside the gap the registry
+    leaves between rank and the learning steps, so later steps slot in
+    without renumbering (ticket 035-16)."""
+    from nexuusbot.agentloop.loop import (
+        STEP_ORDER_DIGEST,
+        STEP_ORDER_LEARN_TOPICS,
+        STEP_ORDER_RANK,
+    )
+
+    assert STEP_ORDER_RANK < STEP_ORDER_DIGEST < STEP_ORDER_LEARN_TOPICS
 
 
 # ---- the skills step carries the desk-made plugin branch (spec 034) ------
@@ -278,8 +292,8 @@ def test_the_skills_step_makes_the_desks_plugin_without_a_new_step(tmp_path):
         assert entry.undoable is True
         # The registry is exactly the pinned one: the branch added no step.
         assert [step.name for step in ordered_steps()] == [
-            "deskcheck", "recommend", "rank", "learn-topics", "profile-review",
-            "skills", "curator", "update", "engine"]
+            "deskcheck", "recommend", "rank", "digest", "learn-topics",
+            "profile-review", "skills", "curator", "update", "engine"]
     finally:
         booted.close()
 

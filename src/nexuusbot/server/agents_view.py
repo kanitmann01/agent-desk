@@ -58,13 +58,13 @@ def _receipt_html(run: dict) -> str:
 
 def _presentation_card(packs, endpoint_ready: bool, sentence: str,
                        research_ready: bool = False, research_sentence: str = "",
-                       brief: str = "") -> str:
+                       brief: str = "", ideas: str = "") -> str:
     """The template picker under the topic box.
 
     A plain form: one radio per pack, dark or light, one recipe. When
     the endpoint is off or unconfigured the controls are disabled and
     the page shows the same sentence the rest of the desk uses. `brief`
-    keeps the typed topic after a refusal.
+    keeps the typed topic after a refusal, `ideas` the typed direction.
     """
     if not packs:
         return ""
@@ -144,6 +144,13 @@ def _presentation_card(packs, endpoint_ready: bool, sentence: str,
         f'<label><input type="checkbox" name="use_watch" value="1" checked{disabled}> Page watch</label>'
         '</fieldset>'
         f"{research_html}"
+        '<details class="deck-tools">'
+        "<summary>Give the agent more direction (optional)</summary>"
+        '<label class="empty" for="ideas-presentation">Ideas</label>'
+        f'<textarea id="ideas-presentation" name="ideas" rows="4"{disabled} '
+        'placeholder="e.g. keep it to five slides, end with the hiring ask, '
+        f'audience is the board">{_esc(ideas)}</textarea>'
+        "</details>"
         f'<button class="btn btn-primary" type="submit"{disabled}>Run Presentation</button>'
         "</form>"
         '<details class="deck-tools"><summary>Deck tools (for agents and scripts)</summary>'
@@ -323,7 +330,8 @@ def render_agents_page(agents, runs, version: str, inbox_count: int = 0,
                        endpoint_ready: bool = False, endpoint_sentence: str = "",
                        research_ready: bool = False, research_sentence: str = "",
                        notice: str = "", notice_kind: str = "status",
-                       typed_agent: str = "", typed_brief: str = "") -> str:
+                       typed_agent: str = "", typed_brief: str = "",
+                       typed_ideas: str = "") -> str:
     """The full agents document: the roster with a run form per agent,
     then the run history newest first with receipts and artifacts.
 
@@ -331,11 +339,12 @@ def render_agents_page(agents, runs, version: str, inbox_count: int = 0,
     the honest state of a store that could not open (the roster still
     renders, the history says why it is absent). `notice` is the outcome
     line a form post lands on, and `typed_agent`/`typed_brief` keep the
-    typed words after a refusal.
+    typed words after a refusal; `typed_ideas` keeps the deck direction.
     """
     roster = _presentation_card(
         packs, endpoint_ready, endpoint_sentence, research_ready, research_sentence,
         brief=typed_brief if typed_agent == "presentation" else "",
+        ideas=typed_ideas if typed_agent == "presentation" else "",
     )
     roster += "".join(
         _brief_form(agent, typed_brief if typed_agent == agent.id else "")

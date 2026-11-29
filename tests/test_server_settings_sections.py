@@ -112,11 +112,13 @@ def test_four_switches_come_before_advanced_and_the_computer_check_after_it(env,
     page = _page(env, auth)
     marker = page.index("id='settings-advanced'")
     before = _switches(page[:marker])
-    # Five: the mail digest's switch, the Outlook alerts switch under it
-    # in the sources card (spec 028), and the memory card's three.
-    assert len(before) <= 5
-    assert sorted(before) == ["mail_enabled", "mail_feeder", "memory_auto_approve",
-                              "memory_capture_assistant", "memory_capture_research"]
+    # Six: the mail digest's switch, the Outlook alerts switch under it
+    # in the sources card (spec 028), the calendar reminders switch
+    # under that (spec 035), and the memory card's three.
+    assert len(before) <= 6
+    assert sorted(before) == ["calendar_feeder", "mail_enabled", "mail_feeder",
+                              "memory_auto_approve", "memory_capture_assistant",
+                              "memory_capture_research"]
     # The computer check is for IT and is offered from Advanced only.
     check = page.index('href="/capabilities"')
     assert marker < check
@@ -150,9 +152,10 @@ def test_your_tools_shows_each_tools_live_state_and_one_action(env, auth):
     assert "No calendar is connected." in tools
     assert "<a class='btn btn-secondary' href='/walkthrough/calendar'>Set up</a>" in tools
     assert "Off. Nothing is read." in tools
-    # The mail digest's switch, then the Outlook alerts switch under it
-    # in the same card (spec 028 re-homed).
-    assert _switches(tools) == ["mail_enabled", "mail_feeder"]
+    # The mail digest's switch, the Outlook alerts switch under it in
+    # the same card (spec 028 re-homed), then the calendar reminders
+    # switch under that (spec 035).
+    assert _switches(tools) == ["mail_enabled", "mail_feeder", "calendar_feeder"]
     assert 'action="/settings/mail/folder"' in tools
 
 
@@ -204,6 +207,85 @@ def test_what_a_person_reads_never_says_job_binding_or_bound(env, auth):
     said = _visible(_page(env, auth))
     for banned in ("none bound", "unbound", "not bound", " job ", "binding"):
         assert banned not in said, banned
+
+
+TOGGLE_FORM = "<form method='post' action='/settings/toggle'"
+
+
+def _toggle_rows(page: str) -> list:
+    """Each switch row as (key, its label span markup), in page order.
+
+    The mail digest's row sits nested inside the outer Mail row's span,
+    so the row's own label is the last hinted span before its form.
+    """
+    parts = page.split(TOGGLE_FORM)
+    keys = _switches(page)
+    assert len(parts) == len(keys) + 1
+    rows = []
+    for key, before, form in zip(keys, parts[:-1], parts[1:]):
+        assert f"name='key' value='{key}'" in form, key
+        start = before.rfind("<span title=")
+        label = before[start:] if start >= 0 else "(no hinted label span)"
+        rows.append((key, label))
+    return rows
+
+
+def test_every_switch_row_explains_itself_without_script(env, auth):
+    """Every toggle row (035-9): the hint rides in the label's native
+    title for hover, is named for a reader by the label's aria-label,
+    and a quiet mark says a hint is there. No popover, no script."""
+    rows = _toggle_rows(_page(env, auth))
+    assert len(rows) == 31  # the page's whole switch inventory, hinted
+    for key, label in rows:
+        assert "title='" in label, key
+        assert "aria-label='" in label, key
+        assert "<span class='setting-hint' aria-hidden='true'>i</span>" in label, key
+        sentence = re.search(r"title='([^']+)'", label).group(1)
+        assert re.search(rf"aria-label='[^']+\.\s*{re.escape(sentence)}'", label), key
+
+
+def test_specific_rows_render_their_own_hint_sentence(env, auth):
+    page = _page(env, auth)
+    sections = _sections(page)
+    expected = {
+        "advanced": {
+            "sample_data": ("Sample data",
+                            "Fills a fresh desk with labelled example content, "
+                            "all tagged Sample; off removes exactly what it added."),
+            "recommend_deadlines": ("Deadline recommendations",
+                                    "Turns a deadline saved in memory into a waiting "
+                                    "card in Decisions."),
+            "learn_profile": ("Learn lines about you from your recent asks",
+                              "Learns short lines about you from your recent asks; "
+                              "it needs your AI on too."),
+            "skills_auto_create": ("Skills: create from repeated asks",
+                                   "Turns an ask you repeat into a saved skill, by itself."),
+            "agent_loop_minutes": ("Check every",
+                                   "Sets how often the desk runs its own pass; off "
+                                   "stops the automatic checks."),
+        },
+        "tools": {
+            "mail_enabled": ("Mail digest (headers only)",
+                             "Builds the mail digest from the headers of your "
+                             "exported mail files."),
+            "mail_feeder": ("Fetch Outlook alerts",
+                            "Reads Outlook alerts from the notification store on "
+                            "this computer into the mail folder."),
+            "calendar_feeder": ("Read Outlook reminders",
+                                "Reads Outlook reminders from the OS notification "
+                                "store into a calendar file."),
+        },
+        "memory": {
+            "memory_auto_approve": ("Learn automatically",
+                                    "Saves a fact as soon as the desk notices it; "
+                                    "off, it waits for you in the inbox."),
+        },
+    }
+    for section, rows in expected.items():
+        for key, (label, sentence) in rows.items():
+            row = dict(_toggle_rows(sections[section]))[key]
+            assert f"title='{sentence}'" in row, key
+            assert f"aria-label='{label}. {sentence}'" in row, key
 
 
 def test_an_address_that_names_a_card_opens_the_section_that_holds_it(env, auth):

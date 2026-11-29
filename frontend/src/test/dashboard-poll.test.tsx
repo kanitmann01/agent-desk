@@ -18,8 +18,12 @@ const DATA: DashboardData = {
   commitments: { enabled: true, mode: 'unavailable', status: null },
   research: { enabled: true, lastAnsweredTs: null },
   inbox: { waiting: 0 },
-  agentLoop: { lastRunTs: null, nextRunTs: null, enabled: true },
+  agentLoop: { lastRunTs: null, nextRunTs: null, enabled: true, running: false },
   decks: [],
+  // The 035-16 keys: the pass digest's freshness and the ledger's
+  // change count ride the payload beside agentLoop.
+  digest: { ts: null, day: null },
+  ledger: { count: 0, latestTs: null },
   skills: [],
   layout: {
     cards: [
