@@ -351,6 +351,7 @@ tests/test_plugins_render.py
 tests/test_plugins_research.py
 tests/test_plugins_runtime.py
 tests/test_presentation_cli.py
+tests/test_presentation_executive.py
 tests/test_presentation_fit.py
 tests/test_presentation_packs.py
 tests/test_presentation_pipeline.py
@@ -400,6 +401,7 @@ tests/test_server_excel_api.py
 tests/test_server_guard.py
 tests/test_server_health.py
 tests/test_server_inbox_api.py
+tests/test_server_inbox_draft_reply.py
 tests/test_server_insight_html.py
 tests/test_server_insight_press_page.py
 tests/test_server_instances_list.py

@@ -25,8 +25,6 @@ import Button from '../components/Button';
 import { PhaseLine, usePhase } from '../components/feedback';
 import { useBusy } from '../components/useBusy';
 import { staleSince } from '../fmt';
-import { useFaceActions } from '../face/FaceProvider';
-import { useFaceActivity } from '../face/useFaceActivity';
 import { WireState } from './cells';
 import { PendingBody } from './pending';
 
@@ -296,21 +294,21 @@ export function PressOffer({ press, onRefetch, onExpired }: PressOfferProps) {
         ? 'Checking the counter-evidence'
         : 'Explaining this range';
   // Nothing shows under 100 ms on either the control or its placeholder,
-  // and the answer replaces the placeholder in place.
-  const busyShown = useBusy(busy);
-  const placeholder = usePhase(busy && action === 'press', pressPhase);
-  const faceActions = useFaceActions();
-
-  useFaceActivity({
+  // and the answer replaces the placeholder in place. The press and the
+  // stage are model calls: their phase (and the stage button while staging)
+  // carries the face (spec 030), the refusal holds it blocked, and the
+  // dim gate stays quiet so one wait is one activity.
+  const busyShown = useBusy(busy, 100, { quiet: true });
+  const placeholder = usePhase(busy && action === 'press', pressPhase, 100, 10000, {
     mood: 'thinking',
-    source: 'request',
-    label: action === 'stage' ? 'Staging reply card' : pressPhase,
-    active: busy,
+    failed: refusal,
   });
-  useFaceActivity({
-    mood: 'blocked',
-    label: refusal || undefined,
-    active: Boolean(refusal),
+  // The stage button leaves the tree the moment its answer lands, so its
+  // wait is held by this phase hook instead (the label keeps the face's
+  // old stage wording; the page copy is the button's own).
+  usePhase(busy && action === 'stage', 'Staging reply card', 100, 10000, {
+    mood: 'thinking',
+    failed: refusal,
   });
 
   /**
@@ -355,18 +353,10 @@ export function PressOffer({ press, onRefetch, onExpired }: PressOfferProps) {
       setStaged(result.data.staged === false ? 'existing' : 'staged');
       setStagedCard(result.data.cardId ?? '');
       await onRefetch();
-      faceActions?.notifyDone(result.data.staged === false ? 'Already staged' : 'Reply staged');
       return;
     }
     setStaged('');
     setAnswer(result.data);
-    faceActions?.notifyDone(
-      press.kind === 'reply-draft'
-        ? 'Reply drafted'
-        : press.kind === 'check-counter'
-          ? 'Counter-evidence checked'
-          : 'Range explained',
-    );
   }
 
   const disclosure = answer?.disclosure ?? [];
@@ -386,6 +376,7 @@ export function PressOffer({ press, onRefetch, onExpired }: PressOfferProps) {
               ? 'Checking the counter-evidence...'
               : 'Explaining this range...'
         }
+        quiet
         onClick={() => send(false)}
       >
         {press.label}
@@ -397,6 +388,7 @@ export function PressOffer({ press, onRefetch, onExpired }: PressOfferProps) {
           slow={placeholder.slow}
           lines={press.kind === 'reply-draft' ? 5 : 3}
           className="w-note press-placeholder"
+          quiet
         />
       ) : null}
       {disclosure.length ? (
@@ -427,6 +419,7 @@ export function PressOffer({ press, onRefetch, onExpired }: PressOfferProps) {
           disabled={busy}
           pending={busyShown && action === 'stage'}
           pendingLabel="Staging..."
+          quiet
           onClick={() => send(true)}
         >
           Stage as a reply card
@@ -452,19 +445,6 @@ export function PressOffer({ press, onRefetch, onExpired }: PressOfferProps) {
 export default function PluginCardView({ card, onRefetch, onExpired }: PluginCardViewProps) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
-  const faceActions = useFaceActions();
-
-  useFaceActivity({
-    mood: 'reading',
-    source: 'request',
-    label: 'Re-testing the data source',
-    active: busy,
-  });
-  useFaceActivity({
-    mood: 'blocked',
-    label: note || undefined,
-    active: Boolean(note),
-  });
   // The wizard asks what a tile should show, so a workbook tile may carry a
   // face other than the classic one. It draws those elements like any other
   // card; the classic tracker card is what a tile without a chosen face gets.
@@ -527,7 +507,6 @@ export default function PluginCardView({ card, onRefetch, onExpired }: PluginCar
     // the reader never sees the old card as if the re-test had finished.
     await onRefetch();
     setBusy(false);
-    faceActions?.notifyDone('Re-test complete');
   }
 
   const menuItems: CardMenuItem[] = fresh
@@ -547,7 +526,7 @@ export default function PluginCardView({ card, onRefetch, onExpired }: PluginCar
       menuItems={menuItems}
       foot={`plugin v${card.version}`}
     >
-      {busy ? <PhaseLine active text="Re-testing the data source" /> : null}
+      <PhaseLine active={busy} text="Re-testing the data source" mood="reading" failed={note} />
       <div className={busy ? 'w-body-stack region-busy' : 'w-body-stack'} aria-busy={busy ? 'true' : undefined}>
         <DeltaBanner block={deltaBlock} />
         {fresh && elements.length > 0 ? (
@@ -599,7 +578,9 @@ function ManualValueForm({ pluginId, onRefetch, onExpired }: {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [failed, setFailed] = useState(false);
-  const busyShown = useBusy(busy);
+  // The save's phase line carries the face (its failure holds blocked);
+  // the dim gate and the button stay quiet (spec 030).
+  const busyShown = useBusy(busy, 100, { quiet: true });
 
   /** Save the typed value, then refresh so the tile shows it. */
   async function save() {
@@ -641,8 +622,13 @@ function ManualValueForm({ pluginId, onRefetch, onExpired }: {
              onChange={(event) => setUnit(event.target.value)} />
       <input type="number" inputMode="decimal" value={target} placeholder="Target"
              aria-label="Target" onChange={(event) => setTarget(event.target.value)} />
-      <Button tone="secondary" type="submit" disabled={busy} pending={busyShown} pendingLabel="Saving...">Save</Button>
-      <PhaseLine active={busy} text="Saving the value" className="w-note" />
+      <Button tone="secondary" type="submit" disabled={busy} pending={busyShown} pendingLabel="Saving..." quiet>Save</Button>
+      <PhaseLine
+        active={busy}
+        text="Saving the value"
+        className="w-note"
+        failed={failed ? (note || 'The value was not saved') : false}
+      />
       {note ? <p className={failed ? 'w-note alert' : 'w-note'} role={failed ? 'alert' : 'status'}>{note}</p> : null}
     </form>
   );

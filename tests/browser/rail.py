@@ -1,0 +1,296 @@
+"""The rail stays mounted while server-rendered pages move beneath it.
+
+Run with:
+    uv run --no-project --with playwright --with openpyxl --with keyring \
+        --with cryptography python tests/browser/rail.py
+
+The focused W5 check boots the server-rendered desk, not the SPA dashboard.
+It proves rail identity, document-load count, state, history, focus, form
+binding, full-load boundaries and the no-script fallback. Proof lives under
+.scratch/defluff-hermes-2026-11-28/proof/W5-427/.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+TOOLS = ROOT / "tools"
+sys.path.insert(0, str(TOOLS))
+
+for _name in (
+    "AGENTDESK_LLM_BASE", "AGENTDESK_LLM_KEY", "AGENTDESK_LLM_MODEL",
+    "AGENTDESK_CALENDAR_FILE", "AGENTDESK_MAIL_FOLDER", "AGENTDESK_REGISTRY",
+    "AGENTDESK_MARKETPLACE_ADMIN", "AGENTDESK_TEMPLATES",
+):
+    os.environ[_name] = ""
+
+import demo_readiness as readiness  # noqa: E402
+from nexuusbot.server import app as server_app  # noqa: E402
+from playwright.sync_api import sync_playwright  # noqa: E402
+
+OUT = Path(r"D:\20-projects\Personal Agents\.scratch\defluff-hermes-2026-11-28\proof\W5-427")
+
+
+def _shot(page, label: str) -> str:
+    path = OUT / f"{label}.png"
+    page.screenshot(path=str(path), full_page=True)
+    return str(path)
+
+
+def _check(assertions: list[str], condition: bool, message: str) -> None:
+    assertions.append(message)
+    if not condition:
+        raise AssertionError(message)
+
+
+def _state(page) -> dict:
+    return page.evaluate("""() => {
+      const rail = document.getElementById('main-rail');
+      const main = document.getElementById('main');
+      const current = rail && rail.querySelector('a[aria-current="page"]');
+      const waiting = rail && rail.querySelector('.count');
+      const heading = main && main.querySelector('h1');
+      return {
+        path: location.pathname,
+        title: document.title,
+        loads: window.__documentLoads,
+        railSame: rail === window.__rail,
+        waitingSame: waiting === window.__waiting,
+        waitingCount: waiting ? waiting.textContent : null,
+        current: current ? current.getAttribute('href') : null,
+        collapsed: !!document.querySelector('.app.rail-collapsed'),
+        theme: document.documentElement.getAttribute('data-theme'),
+        focusIsHeading: !!heading && document.activeElement === heading
+      };
+    }""")
+
+
+def _wait_page(page, path: str, heading: str) -> None:
+    page.wait_for_function(
+        "expected => location.pathname === expected.path"
+        + " && document.querySelector('#main h1')"
+        + " && document.querySelector('#main h1').textContent.includes(expected.heading)",
+        arg={"path": path, "heading": heading},
+        timeout=30000,
+    )
+    page.wait_for_selector("script[data-rail-page][data-rail-bound='1']",
+                           state="attached", timeout=30000)
+
+
+def _assert_persistent(assertions: list[str], state: dict, loads: int,
+                       path: str, count: int) -> None:
+    _check(assertions, state["railSame"], f"{path}: the original rail node stays mounted")
+    _check(assertions, state["waitingSame"], f"{path}: the waiting-count node stays mounted")
+    _check(assertions, state["loads"] == loads,
+           f"{path}: document loads stay at {loads} (observed {state['loads']})")
+    _check(assertions, state["waitingCount"] == str(count),
+           f"{path}: waiting count stays {count}")
+    _check(assertions, state["collapsed"], f"{path}: collapsed rail state persists")
+    _check(assertions, state["theme"] == "coforge", f"{path}: theme persists")
+    _check(assertions, state["current"] == path, f"{path}: current-page marker updates")
+    _check(assertions, state["title"] == f"{path_label(path)}, Nexuus Bot",
+           f"{path}: document title updates")
+    _check(assertions, state["focusIsHeading"], f"{path}: focus moves to the new heading")
+
+
+def path_label(path: str) -> str:
+    return {"/inbox": "Inbox", "/memory": "Memory", "/settings": "Settings"}[path]
+
+
+def _navigate(assertions: list[str], page, artifacts: list[str], label: str,
+              path: str, heading: str, loads: int, count: int) -> dict:
+    page.locator(f"#main-rail a[href='{path}']").click()
+    _wait_page(page, path, heading)
+    state = _state(page)
+    _assert_persistent(assertions, state, loads, path, count)
+    artifacts.append(_shot(page, label))
+    print(f"[pass] {label}", flush=True)
+    return state
+
+
+def _run(page, desk, artifacts: list[str], assertions: list[str], spa_dir: Path) -> None:
+    page.goto(desk.base + "/settings", wait_until="domcontentloaded")
+    page.locator("[data-settings-bar] a[href='#preferences']").click()
+    page.wait_for_selector("[data-theme-option='coforge']", timeout=30000)
+    page.locator("[data-theme-option='coforge']").click()
+    page.locator("#main-rail a[href='/']").click()
+    page.wait_for_url(desk.base + "/")
+    page.wait_for_selector("#main-rail", timeout=30000)
+
+    status, _headers, _body = desk.post_form(
+        "/settings/toggle", {"key": "sample_data", "value": "1", "return_to": "/"})
+    _check(assertions, status == 303, "sample data seeds through the real form route")
+    page.goto(desk.base + "/", wait_until="domcontentloaded")
+    page.wait_for_selector("#main-rail .count", timeout=30000)
+    page.locator(".rail-toggle").click()
+    page.evaluate("""() => {
+      window.__rail = document.getElementById('main-rail');
+      window.__waiting = document.querySelector('#main-rail .count');
+    }""")
+    baseline = _state(page)
+    count = int(baseline["waitingCount"])
+    _check(assertions, count > 0, "the dashboard exposes a nonzero waiting count")
+    artifacts.append(_shot(page, "01-dashboard-before"))
+
+    _navigate(assertions, page, artifacts, "02-inbox", "/inbox", "Inbox",
+              baseline["loads"], count)
+    _navigate(assertions, page, artifacts, "03-memory", "/memory", "Memory",
+              baseline["loads"], count)
+    _navigate(assertions, page, artifacts, "04-settings", "/settings", "Settings",
+              baseline["loads"], count)
+
+    page.locator("#conn-key-show").check()
+    _check(assertions, page.locator("#conn-key").get_attribute("type") == "text",
+           "the swapped Settings form keeps its existing key-reveal binding")
+    artifacts.append(_shot(page, "05-settings-form-bound"))
+
+    page.go_back()
+    _wait_page(page, "/memory", "Memory")
+    state = _state(page)
+    _assert_persistent(assertions, state, baseline["loads"], "/memory", count)
+    artifacts.append(_shot(page, "06-back-to-memory"))
+    print("[pass] Back restores Memory without a document load", flush=True)
+
+    page.go_forward()
+    _wait_page(page, "/settings", "Settings")
+    state = _state(page)
+    _assert_persistent(assertions, state, baseline["loads"], "/settings", count)
+    artifacts.append(_shot(page, "07-forward-to-settings"))
+    print("[pass] Forward restores Settings without a document load", flush=True)
+
+    loads = state["loads"]
+    page.locator("#main-rail a[href='/']").click()
+    page.wait_for_url(desk.base + "/")
+    page.wait_for_function("before => window.__documentLoads > before", arg=loads)
+    _check(assertions, _state(page)["loads"] == loads + 1,
+           "the Dashboard boundary remains a full document load")
+    artifacts.append(_shot(page, "08-dashboard-full-load"))
+    print("[pass] Dashboard remains a full load", flush=True)
+
+    loads = _state(page)["loads"]
+    server_app.SPA_DIR = spa_dir
+    page.locator("#main-rail a[href='/marketplace']").click()
+    page.wait_for_url(desk.base + "/marketplace")
+    page.wait_for_function("before => window.__documentLoads > before", arg=loads)
+    page.wait_for_selector("#main-rail", timeout=30000)
+    _check(assertions, _state(page)["loads"] == loads + 1,
+           "the marketplace boundary remains a full document load")
+    artifacts.append(_shot(page, "09-marketplace-full-load"))
+    print("[pass] Marketplace remains a full load", flush=True)
+
+
+def _no_script(browser, desk, artifacts: list[str], assertions: list[str]) -> None:
+    context = browser.new_context(
+        viewport={"width": 1280, "height": 900}, java_script_enabled=False)
+    try:
+        page = context.new_page()
+        token = desk.server.sessions.bootstrap_token()
+        page.goto(f"{desk.base}/auth/{token}", wait_until="domcontentloaded")
+        page.goto(desk.base + "/inbox", wait_until="domcontentloaded")
+        page.wait_for_selector("#main-rail", timeout=30000)
+        links = page.locator("#main-rail a")
+        _check(assertions, links.count() == 8,
+               "scripting off still renders all eight server-rendered rail links")
+        _check(assertions, page.locator(
+            "#main-rail a[href='/inbox'][aria-current='page']").count() == 1,
+            "scripting off still renders the current-page marker")
+        _check(assertions, page.locator("#main-rail a[href='/settings']").count() == 1,
+               "scripting off keeps a working Settings link")
+        artifacts.append(_shot(page, "10-no-script-rail"))
+        print("[pass] no-script rail fallback", flush=True)
+    finally:
+        context.close()
+
+
+def main() -> int:
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "failure.png").unlink(missing_ok=True)
+    for stale_video in OUT.glob("page@*.webm"):
+        stale_video.unlink()
+    folder = Path(tempfile.mkdtemp(prefix="defluff-rail-"))
+    data_dir = folder / "data"
+    data_dir.mkdir()
+    keychain = folder / "rail-keychain.json"
+    original_spa = server_app.SPA_DIR
+    server_app.SPA_DIR = folder / "no-spa"
+    desk = readiness.Desk(data_dir, keychain, readiness._free_udp_port())
+    desk.login()
+    artifacts: list[str] = []
+    assertions: list[str] = []
+    video_source = None
+    browser = None
+    context = None
+    page = None
+    playwright = sync_playwright().start()
+    try:
+        browser = playwright.chromium.launch(headless=True)
+        context = browser.new_context(
+            viewport={"width": 1280, "height": 900},
+            record_video_dir=str(OUT),
+            record_video_size={"width": 1280, "height": 900},
+        )
+        context.add_init_script(
+            "window.__documentLoads = Number(sessionStorage.getItem('railDocumentLoads') || 0) + 1;"
+            " sessionStorage.setItem('railDocumentLoads', String(window.__documentLoads));")
+        page = context.new_page()
+        token = desk.server.sessions.bootstrap_token()
+        page.goto(f"{desk.base}/auth/{token}", wait_until="domcontentloaded")
+        _run(page, desk, artifacts, assertions, original_spa)
+        _no_script(browser, desk, artifacts, assertions)
+        video = page.video
+        context.close()
+        context = None
+        if video:
+            video_source = Path(video.path())
+        browser.close()
+        browser = None
+        if video_source and video_source.is_file():
+            video_path = OUT / "rail-navigation.webm"
+            shutil.move(str(video_source), str(video_path))
+            artifacts.append(str(video_path))
+        result = {"status": "passed", "assertions": assertions,
+                  "artifacts": artifacts, "error": ""}
+        (OUT / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+        print(f"METRIC rail={len(assertions)} assertions", flush=True)
+        return 0
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"
+        if context:
+            if page and not page.is_closed():
+                try:
+                    artifacts.append(_shot(page, "failure"))
+                except Exception:
+                    pass
+            video = page.video if page else None
+            context.close()
+            context = None
+            if video:
+                video_source = Path(video.path())
+        if browser:
+            browser.close()
+            browser = None
+        if video_source and video_source.is_file():
+            video_path = OUT / "rail-navigation.webm"
+            if video_path.exists():
+                video_path.unlink()
+            shutil.move(str(video_source), str(video_path))
+            artifacts.append(str(video_path))
+        result = {"status": "failed", "assertions": assertions,
+                  "artifacts": artifacts, "error": error}
+        (OUT / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+        print(f"RAIL FAILED: {error}", flush=True)
+        return 1
+    finally:
+        playwright.stop()
+        server_app.SPA_DIR = original_spa
+        desk.close()
+        readiness._remove(folder)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

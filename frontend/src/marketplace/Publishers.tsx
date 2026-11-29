@@ -53,7 +53,7 @@ export function PublishersPage() {
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [retrying, setRetrying] = useState(false);
-  const retryBusy = useBusy(retrying);
+  const retryBusy = useBusy(retrying, 100, { quiet: true });
 
   useEffect(() => {
     let cancelled = false;
@@ -79,7 +79,7 @@ export function PublishersPage() {
         <div className="mkt-error-panel" role="alert">
           <p>{error}</p>
           <Button tone="secondary" disabled={retrying}
-                  pending={retryBusy} pendingLabel="Trying again…"
+                  pending={retryBusy} pendingLabel="Trying again…" failed={error}
                   onClick={() => { setRetrying(true); setAttempt((n) => n + 1); }}>
             Try again
           </Button>

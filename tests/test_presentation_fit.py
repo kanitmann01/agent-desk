@@ -198,3 +198,88 @@ def test_the_run_page_lists_a_continuation_and_the_type_stays_14_pt():
         assert b'sz="1400"' in xml
     finally:
         booted.close()
+
+
+# ---------------------------------------------------------------------------
+# Fit for the roles the Executive review template adds (ticket 031-3).
+
+
+def _executive_recipe():
+    from nexuusbot.presentations.ooxml import executive_recipe
+
+    return executive_recipe("dark")
+
+
+def test_a_table_one_row_too_long_continues_with_the_same_header():
+    """Eight rows: six stay, the last two move to a continuation with the header."""
+    outline = {
+        "title": "Q3",
+        "slides": [{
+            "role": "table", "title": "The quarter against its targets",
+            "table": {
+                "header": ["Measure", "This quarter"],
+                "rows": [[f"Row {index}", str(index)] for index in range(1, 9)],
+            },
+        }],
+    }
+    fitted, notes = fit_outline(outline, _executive_recipe(), lambda t, l, s: t, 30, [])
+    tables = [slide for slide in fitted["slides"] if slide.get("role") == "table"]
+    assert len(tables) == 2
+    assert len(tables[0]["table"]["rows"]) == 6
+    assert tables[0]["title"] == "The quarter against its targets"
+    assert len(tables[1]["table"]["rows"]) == 2
+    assert tables[1]["table"]["header"] == tables[0]["table"]["header"]
+    assert tables[1]["title"].endswith("(cont.)")
+    assert notes == [
+        "The quarter against its targets: 8 rows is over the cap of 6; "
+        "the last 2 rows moved to a continuation slide."
+    ]
+
+
+def test_a_text_role_shortens_once_then_continues():
+    """An agenda that does not fit is shortened once, then continued."""
+    calls = []
+
+    def shorten(text, limit, timeout):
+        calls.append((limit, timeout))
+        return text  # still too long, so the agenda continues
+
+    outline = {
+        "title": "Q3",
+        "slides": [{
+            "role": "agenda", "title": "What the quarter covers",
+            "bullets": [f"Agenda item {index} with a line of prose" for index in range(1, 25)],
+        }],
+    }
+    fitted, notes = fit_outline(outline, _executive_recipe(), shorten, 30, [])
+    agendas = [slide for slide in fitted["slides"] if slide.get("role") == "agenda"]
+    assert len(agendas) >= 2
+    assert agendas[1]["title"].endswith("(cont.)")
+    assert sum(len(slide["bullets"]) for slide in agendas) == 24
+    assert len(calls) == 1
+    assert any("What the quarter covers (shortened)" in note for note in notes)
+    assert any(note.startswith("What the quarter covers (cont.)") for note in notes)
+
+
+def test_an_exhibit_over_its_cap_drops_its_last_item():
+    """Ten bar values: eight stay, the last two are dropped and the note says so."""
+    outline = {
+        "title": "Q3",
+        "slides": [{
+            "role": "bars", "title": "Revenue climbed all year",
+            "bars": {"label": "Revenue by month",
+                     "values": [{"label": f"M{index}", "value": index}
+                                for index in range(1, 11)]},
+        }],
+    }
+    fitted, notes = fit_outline(outline, _executive_recipe(), lambda t, l, s: t, 30, [])
+    bars = [slide for slide in fitted["slides"] if slide.get("role") == "bars"]
+    assert len(bars) == 1
+    assert len(bars[0]["bars"]["values"]) == 8
+    assert [item["label"] for item in bars[0]["bars"]["values"]] == [
+        f"M{index}" for index in range(1, 9)
+    ]
+    assert notes == [
+        "Revenue climbed all year: 10 values is over the cap of 8; "
+        "the last 2 were dropped."
+    ]

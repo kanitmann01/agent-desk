@@ -39,13 +39,22 @@ MAX_TITLE = 120
 MAX_BULLETS = 8
 MAX_BULLET = 300
 MAX_NOTES = 4000
-ROLES = {"title", "section", "content", "table", "closing"}
+# The slide roles the outline can carry: the twelve the templates share,
+# the per-template extras, and the starter's prose role, kept so the
+# starter's recipes keep working.
+ROLES = {
+    "title", "agenda", "section", "bullets", "columns", "comparison", "table",
+    "metrics", "bignum", "bars", "timeline", "matrix", "pillars", "closing",
+    "content",
+}
 # A table slide carries three to six data rows of two to five cells; the
 # header row obeys the same cell cap (spec 031's caps for the role).
 TABLE_MIN_ROWS = 3
 TABLE_MAX_ROWS = 6
 TABLE_MIN_CELLS = 2
 TABLE_MAX_CELLS = 5
+
+_WORDS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 8: "eight"}
 
 
 class ToolError(Exception):
@@ -214,7 +223,12 @@ def build_deck(outline: dict, pack: TemplatePack, recipe_id: str, variant: str,
     cleaned = _clean_outline(outline, outline.get("title") or "Untitled")
     _refuse_roles_without_rules(cleaned, pack, recipe_id, recipe)
     fitted, notes = fit_outline(cleaned, recipe, _shorten, 0, sources=[], min_pt=14)
-    blob = write_deck(shell.read_bytes(), recipe, fitted)
+    try:
+        blob = write_deck(shell.read_bytes(), recipe, fitted)
+    except ValueError as exc:
+        # A role the recipe (so the template) does not carry: a named
+        # refusal, never a silently re-layouted slide.
+        raise ToolError(422, f"Template {pack.id!r} refused the outline: {exc}") from exc
     problems = package_problems(blob)
     if problems:
         raise ToolError(422, "The deck did not validate: " + "; ".join(problems[:4]))
@@ -403,6 +417,8 @@ def _clean_outline(raw: dict, title: str) -> dict:
             slide["title"] = _short(str(row["title"]), 200)
         if role == "table":
             slide = _clean_table_body(index, row, slide)
+        elif role in _BODY_ROLES:
+            slide = _clean_role_body(index, row, slide)
         bullets = row.get("bullets")
         if bullets is not None:
             if isinstance(bullets, str):
@@ -487,6 +503,226 @@ def _clean_table_body(index: int, row: dict, slide: dict) -> dict:
         "rows": [[_short(str(cell), MAX_BULLET) for cell in item] for item in rows],
     }
     return slide
+
+
+# The roles whose bodies the dispatcher below cleans, caps included.
+_BODY_ROLES = ("title", "agenda", "bullets", "columns", "comparison", "metrics",
+               "bignum", "bars", "timeline", "matrix", "pillars", "closing")
+
+
+def _clean_role_body(index: int, row: dict, slide: dict) -> dict:
+    """A role's body, refused with a named reason when it misses the role's shape.
+
+    The caps are the spec's, as the table role's are: a body in the wrong
+    shape or over a cap is a 422 the caller can fix and send again.
+    """
+    role = slide["role"]
+    if role in ("agenda", "bullets"):
+        lo, hi, noun = (3, 8, "items") if role == "agenda" else (2, 5, "points")
+        count = len([item for item in row.get("bullets") or [] if str(item).strip()])
+        _cap_error(index, role, count, lo, hi, noun)
+        return slide
+    if role == "title":
+        if row.get("subtitle") is not None:
+            slide["subtitle"] = _short(str(row["subtitle"]), MAX_BULLET)
+        return slide
+    if role == "closing":
+        asks = row.get("asks")
+        if asks is None:
+            return slide
+        if not isinstance(asks, list) or len(asks) > 3:
+            raise ToolError(422, f"Slide {index}: the closing carries up to three asks.")
+        slide["asks"] = [_short(str(item), MAX_BULLET) for item in asks]
+        return slide
+    if role == "columns":
+        columns = row.get("columns")
+        if not isinstance(columns, list) or not 2 <= len(columns) <= 3:
+            raise ToolError(422, (
+                f"Slide {index}: role columns needs two or three columns, each a "
+                f"heading and two to four points."
+            ))
+        cleaned = []
+        for position, column in enumerate(columns, start=1):
+            if not isinstance(column, dict):
+                raise ToolError(422, f"Slide {index}: column {position} must be an object.")
+            points = column.get("bullets")
+            if not isinstance(points, list) or not 2 <= len(points) <= 4:
+                raise ToolError(422, (
+                    f"Slide {index}: column {position} needs a heading and two to four points."
+                ))
+            cleaned.append({"heading": _short(str(column.get("heading") or ""), MAX_BULLET),
+                            "bullets": [_short(str(item), MAX_BULLET) for item in points]})
+        slide["columns"] = cleaned
+        return slide
+    if role == "comparison":
+        body = row.get("comparison")
+        if not isinstance(body, dict):
+            raise ToolError(422, (
+                f"Slide {index}: role comparison needs criteria and options."
+            ))
+        criteria = body.get("criteria")
+        options = body.get("options")
+        if not isinstance(criteria, list) or not 3 <= len(criteria) <= 5:
+            raise ToolError(422, (
+                f"Slide {index}: a comparison carries three to five criteria."
+            ))
+        if not isinstance(options, list) or not 2 <= len(options) <= 3:
+            raise ToolError(422, (
+                f"Slide {index}: a comparison carries two or three options."
+            ))
+        cleaned_options = []
+        for position, option in enumerate(options, start=1):
+            if not isinstance(option, dict):
+                raise ToolError(422, f"Slide {index}: option {position} must be an object.")
+            values = option.get("values")
+            if not isinstance(values, list) or len(values) != len(criteria):
+                raise ToolError(422, (
+                    f"Slide {index}: option {position} needs one value per criterion "
+                    f"({len(criteria)})."
+                ))
+            cleaned_options.append({
+                "name": _short(str(option.get("name") or ""), MAX_BULLET),
+                "values": [_short(str(item), MAX_BULLET) for item in values],
+            })
+        slide["comparison"] = {
+            "criteria": [_short(str(item), MAX_BULLET) for item in criteria],
+            "options": cleaned_options,
+        }
+        return slide
+    if role == "metrics":
+        figures = row.get("metrics")
+        if not isinstance(figures, list) or not 2 <= len(figures) <= 4:
+            raise ToolError(422, f"Slide {index}: role metrics needs two to four figures.")
+        cleaned = []
+        for position, figure in enumerate(figures, start=1):
+            if not isinstance(figure, dict) or not str(figure.get("value") or "").strip():
+                raise ToolError(422, (
+                    f"Slide {index}: figure {position} needs a label and a value."
+                ))
+            entry = {"label": _short(str(figure.get("label") or ""), MAX_BULLET),
+                     "value": _short(str(figure.get("value")), MAX_BULLET)}
+            for field in ("unit", "change"):
+                if str(figure.get(field) or "").strip():
+                    entry[field] = _short(str(figure[field]), MAX_BULLET)
+            cleaned.append(entry)
+        slide["metrics"] = cleaned
+        return slide
+    if role == "bignum":
+        body = row.get("bignum")
+        if not isinstance(body, dict) or not str(body.get("value") or "").strip():
+            raise ToolError(422, (
+                f"Slide {index}: role bignum needs a figure, a label and a sentence."
+            ))
+        slide["bignum"] = {
+            "value": _short(str(body.get("value")), MAX_BULLET),
+            "label": _short(str(body.get("label") or ""), MAX_BULLET),
+            "sentence": _short(str(body.get("sentence") or ""), MAX_BULLET),
+        }
+        return slide
+    if role == "bars":
+        body = row.get("bars")
+        values = body.get("values") if isinstance(body, dict) else None
+        if not isinstance(body, dict) or not str(body.get("label") or "").strip():
+            raise ToolError(422, f"Slide {index}: role bars needs the measure's name.")
+        if not isinstance(values, list) or not 3 <= len(values) <= 8:
+            raise ToolError(422, (
+                f"Slide {index}: role bars needs three to eight labelled values, "
+                f"the cap is 8."
+            ))
+        cleaned = []
+        for position, item in enumerate(values, start=1):
+            number = _as_number(item.get("value") if isinstance(item, dict) else None)
+            if number is None:
+                raise ToolError(422, (
+                    f"Slide {index}: bar {position} needs a label and a number."
+                ))
+            cleaned.append({"label": _short(str(item.get("label") or ""), MAX_BULLET),
+                            "value": number})
+        slide["bars"] = {"label": _short(str(body["label"]), MAX_BULLET), "values": cleaned}
+        return slide
+    if role == "timeline":
+        milestones = row.get("timeline")
+        if not isinstance(milestones, list) or not 3 <= len(milestones) <= 6:
+            raise ToolError(422, f"Slide {index}: role timeline needs three to six milestones.")
+        cleaned = []
+        for position, milestone in enumerate(milestones, start=1):
+            if not isinstance(milestone, dict):
+                raise ToolError(422, f"Slide {index}: milestone {position} must be an object.")
+            cleaned.append({"date": _short(str(milestone.get("date") or ""), MAX_BULLET),
+                            "text": _short(str(milestone.get("text") or ""), MAX_BULLET)})
+        slide["timeline"] = cleaned
+        return slide
+    if role == "matrix":
+        body = row.get("matrix")
+        if not isinstance(body, dict):
+            raise ToolError(422, f"Slide {index}: role matrix needs two named axes and items.")
+        axes = body.get("axes")
+        items = body.get("items")
+        if (not isinstance(axes, dict) or not str(axes.get("x") or "").strip()
+                or not str(axes.get("y") or "").strip()):
+            raise ToolError(422, f"Slide {index}: the matrix must name both axes.")
+        if not isinstance(items, list) or not 3 <= len(items) <= 6:
+            raise ToolError(422, (
+                f"Slide {index}: the matrix carries three to six items, the cap is 6."
+            ))
+        cleaned = []
+        for position, item in enumerate(items, start=1):
+            if not isinstance(item, dict) or not str(item.get("label") or "").strip():
+                raise ToolError(422, f"Slide {index}: matrix item {position} needs a label.")
+            across = _as_number(item.get("x"))
+            up = _as_number(item.get("y"))
+            if (across is None or up is None
+                    or not 0 <= across <= 1 or not 0 <= up <= 1):
+                raise ToolError(422, (
+                    f"Slide {index}: matrix item {position} needs a position of two "
+                    f"numbers between 0 and 1."
+                ))
+            cleaned.append({"label": _short(str(item["label"]), MAX_BULLET),
+                            "x": across, "y": up})
+        slide["matrix"] = {
+            "axes": {"x": _short(str(axes["x"]), MAX_BULLET),
+                     "y": _short(str(axes["y"]), MAX_BULLET)},
+            "items": cleaned,
+        }
+        return slide
+    if role == "pillars":
+        pillars = row.get("pillars")
+        if not isinstance(pillars, list) or not 3 <= len(pillars) <= 4:
+            raise ToolError(422, f"Slide {index}: role pillars needs three or four pillars.")
+        cleaned = []
+        for position, pillar in enumerate(pillars, start=1):
+            if not isinstance(pillar, dict):
+                raise ToolError(422, f"Slide {index}: pillar {position} must be an object.")
+            lines = pillar.get("bullets")
+            if not isinstance(lines, list) or not 2 <= len(lines) <= 3:
+                raise ToolError(422, (
+                    f"Slide {index}: pillar {position} needs a heading and two or three lines."
+                ))
+            cleaned.append({"heading": _short(str(pillar.get("heading") or ""), MAX_BULLET),
+                            "bullets": [_short(str(item), MAX_BULLET) for item in lines]})
+        slide["pillars"] = cleaned
+        return slide
+    return slide
+
+
+def _cap_error(index: int, role: str, count: int, lo: int, hi: int, noun: str) -> None:
+    """Refuse a count outside the role's shape, naming the cap."""
+    if lo <= count <= hi:
+        return
+    raise ToolError(422, (
+        f"Slide {index}: role {role} carries {count} {noun}; {role} carries "
+        f"{_WORDS[lo]} to {_WORDS[hi]} {noun}, the cap is {hi}."
+    ))
+
+
+def _as_number(value) -> float | None:
+    """One outline number, or None. A bool or a word is not a number."""
+    if isinstance(value, bool) or value is None or str(value).strip() == "":
+        return None
+    try:
+        return float(str(value).replace(",", ""))
+    except ValueError:
+        return None
 
 
 def _text(payload: dict, key: str, required: bool = False, limit: int = 200) -> str:

@@ -102,7 +102,9 @@ export default function CommitmentsCard({ commitments, title, onRefetch, onExpir
   const [flips, setFlips] = useState<Record<string, boolean>>({});
   const [pendingNote, setPendingNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const retestShown = useBusy(busy);
+  // The re-test is a read: its phase line carries the face (reading, the
+  // failure note holds blocked); the dim gate and the button stay quiet (spec 030).
+  const retestShown = useBusy(busy, 100, { quiet: true });
 
   /** Re-test the calendar bridge and reload the dashboard. */
   async function retest() {
@@ -218,7 +220,7 @@ export default function CommitmentsCard({ commitments, title, onRefetch, onExpir
         ]}
         foot={`From your calendar via the OneDrive sync. Nothing leaves the machine but the meeting's name.${first ? ` Connected ${first}.` : ''}`}
       >
-        {busy ? <PhaseLine active text="Re-testing the calendar" /> : null}
+        {busy ? <PhaseLine active text="Re-testing the calendar" mood="reading" failed={pendingNote} /> : null}
         <div className={busy ? 'w-body-stack region-busy' : 'w-body-stack'} aria-busy={busy ? 'true' : undefined}>
           <KeyEventBlock event={status.keyEvent} />
           <div>
@@ -260,7 +262,7 @@ export default function CommitmentsCard({ commitments, title, onRefetch, onExpir
         ]}
         foot="From your calendar via the OneDrive sync."
       >
-        {busy ? <PhaseLine active text="Re-testing the calendar" /> : null}
+        {busy ? <PhaseLine active text="Re-testing the calendar" mood="reading" failed={pendingNote} /> : null}
         <div className={busy ? 'w-body-stack region-busy' : 'w-body-stack'} aria-busy={busy ? 'true' : undefined}>
           <EmptyState icon={ICON_CALENDAR}>
             Your calendar is clear for the rest of today. Nothing needs
@@ -314,7 +316,7 @@ export default function CommitmentsCard({ commitments, title, onRefetch, onExpir
         ]}
         foot="Stale data is labeled, never shown as current."
       >
-        {busy ? <PhaseLine active text="Re-testing the calendar" /> : null}
+        {busy ? <PhaseLine active text="Re-testing the calendar" mood="reading" failed={pendingNote} /> : null}
         <div className={busy ? 'w-body-stack region-busy' : 'w-body-stack'} aria-busy={busy ? 'true' : undefined}>
           <div className="alert" role="status"><span>{status.cause}</span></div>
           <Button
@@ -322,7 +324,7 @@ export default function CommitmentsCard({ commitments, title, onRefetch, onExpir
             onClick={retest}
             disabled={busy}
             pending={retestShown}
-            pendingLabel="Re-testing..."
+            pendingLabel="Re-testing..." quiet
           >
             Re-test now
           </Button>
@@ -348,7 +350,7 @@ export default function CommitmentsCard({ commitments, title, onRefetch, onExpir
       ]}
       foot="The file is there but not readable as calendar data."
     >
-      {busy ? <PhaseLine active text="Re-testing the calendar" /> : null}
+      {busy ? <PhaseLine active text="Re-testing the calendar" mood="reading" failed={pendingNote} /> : null}
       <div className={busy ? 'w-body-stack region-busy' : 'w-body-stack'} aria-busy={busy ? 'true' : undefined}>
         <div className="alert" role="status"><span>{status.cause}</span></div>
         <Button
@@ -356,7 +358,7 @@ export default function CommitmentsCard({ commitments, title, onRefetch, onExpir
           onClick={retest}
           disabled={busy}
           pending={retestShown}
-          pendingLabel="Re-testing..."
+          pendingLabel="Re-testing..." quiet
         >
           Re-test now
         </Button>
