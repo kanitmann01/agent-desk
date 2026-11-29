@@ -212,7 +212,9 @@ function jsonResponse(body: unknown, status = 200) {
 /** A fetch answer that never answers; the test resolves its gate. */
 function heldFetch() {
   const gate = deferred<Response>();
-  const fetchMock = vi.fn(() => gate.promise);
+  // The url rides the signature so tests can tell the research ask from
+  // the What changed card's own ledger read.
+  const fetchMock = vi.fn((_url: RequestInfo | URL) => gate.promise);
   vi.stubGlobal('fetch', fetchMock);
   return { gate, fetchMock };
 }
@@ -251,9 +253,11 @@ describe('the research command bar and the answer region', () => {
     expect(section.querySelector('.brief-answer-copy')).not.toBeNull();
     expect(section.querySelector('.wire-lines')).not.toBeNull();
     expect(within(section).getByRole('status')).toHaveTextContent('Asking your AI for a sourced summary');
-    // A second press during the wait starts nothing.
+    // A second press during the wait starts nothing. (The What changed
+    // card's own ledger read also rides this stub; only asks count.)
     fireEvent.click(send);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.filter(([url]) => String(url) === '/research'))
+      .toHaveLength(1);
 
     await act(async () => {
       gate.resolve(jsonResponse({
