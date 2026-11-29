@@ -455,8 +455,8 @@
     {
       "category": "browser-and-secrets",
       "identifier": "agentdesk.railCollapsed",
-      "context_paths": ["frontend/src/*", "src/*", "tools/*", "docs/ops/compatibility.md"],
-      "context": "Browser storage key for the rail collapsed state, in the SPA source, the committed bundle, the server-rendered fallback script and the walkthrough tools.",
+      "context_paths": ["frontend/src/*", "frontend/public/*", "src/*", "tools/*", "docs/ops/compatibility.md"],
+      "context": "Browser storage key for the rail collapsed state, in the SPA source, the theme boot script, the committed bundle, the server-rendered fallback script and the walkthrough tools.",
       "purpose": "Browser preferences survive the rename.",
       "owner": "Spec 032 story 38, out-of-scope item 3",
       "review_trigger": "A founder-approved migration spec."

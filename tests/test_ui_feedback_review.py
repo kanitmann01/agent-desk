@@ -458,7 +458,7 @@ def test_every_rail_label_carries_its_full_text_as_a_title(booted):
     entries = re.findall(r"<a\b([^>]*)>(.*?)</a>", rail, flags=re.S)
     assert entries
     for attrs, inner in entries:
-        label = re.search(r'<span class="rail-label">([^<]+)</span>', inner)
+        label = re.search(r'<span class="sh-rail-label">([^<]+)</span>', inner)
         assert label is not None, inner
         assert re.search(
             r'\btitle="' + re.escape(label.group(1)) + r'"', attrs), attrs

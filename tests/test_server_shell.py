@@ -49,8 +49,11 @@ def _get(booted, path):
 
 
 @pytest.mark.parametrize("path,label,active", SHELL_PAGES)
-def test_every_page_carries_the_rail_marking_the_active_entry(booted, path, label, active):
+@pytest.mark.parametrize("scripted", [False, True], ids=["no-script", "scripted"])
+def test_every_page_carries_the_rail_marking_the_active_entry(booted, path, label, active, scripted):
     page = _get(booted, path)
+    if scripted:
+        page = page.replace('<html lang="en">', '<html lang="en" data-scripted>', 1)
     assert '<nav class="rail"' in page and 'aria-label="Main"' in page, path
     # The rail reaches every surface: all real entries present.
     for href in ("/inbox", "/assistant", "/memory", "/mail", "/settings"):

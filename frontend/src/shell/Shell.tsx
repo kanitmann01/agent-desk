@@ -23,6 +23,35 @@ interface ShellProps {
   active?: string;
 }
 
+interface RailEntriesProps {
+  active: string;
+  inboxWaiting: number;
+  /** Collapse changes CSS only; the static entries stay identical. */
+  collapsed?: boolean;
+}
+
+/** The entry markup shared with the server's no-script fallback. */
+export function RailEntries({ active, inboxWaiting }: RailEntriesProps) {
+  const badge = inboxWaiting > 0 ? <span className="sh-count">{inboxWaiting}</span> : null;
+  const inboxName = inboxWaiting > 0 ? `Inbox, ${inboxWaiting} waiting` : 'Inbox';
+  return <>{RAIL_ENTRIES.map((entry) => {
+    const name = entry.href === '/inbox' ? inboxName : entry.label;
+    return (
+      <a
+        key={entry.href}
+        href={entry.href}
+        aria-current={isCurrentPath(entry.href, active) ? 'page' : undefined}
+        aria-label={name}
+        title={entry.label}
+      >
+        <span className="sh-rail-mark" aria-hidden="true">{entry.mark}</span>
+        <span className="sh-rail-label">{entry.label}</span>
+        {entry.href === '/inbox' ? badge : null}
+      </a>
+    );
+  })}</>;
+}
+
 const RAIL_KEY = 'agentdesk.railCollapsed';
 
 // The shell reads the dashboard payload at the app's own cadence: every
@@ -90,21 +119,16 @@ function useInboxWaiting(hostCount: number | undefined): number {
   */
 export default function Shell({ inboxWaiting, active = '/' }: ShellProps) {
   const waiting = useInboxWaiting(inboxWaiting);
-  const badge = waiting > 0 ? <span className="sh-count">{waiting}</span> : null;
   const [collapsed, setCollapsed] = useState(storedCollapsed);
   const [menuOpen, setMenuOpen] = useState(false);
   const current = RAIL_ENTRIES.find((entry) => isCurrentPath(entry.href, active));
-  const sectionName = current?.label ?? 'Dashboard';
-  // The accessible name survives collapse: the visible label hides with
-  // the wide rail, so every link carries its own aria-label, and the
-  // Inbox link names its waiting count.
-  const inboxName = waiting > 0 ? `Inbox, ${waiting} waiting` : 'Inbox';
-
+  const sectionName = current?.label ?? AGENT_NAME;
   // The class lands on the .app shell, exactly where the stylesheet's
   // collapsed rules read it; the server pages do the same in app.js.
   useEffect(() => {
     const app = document.querySelector('.app');
     if (app) app.classList.toggle('rail-collapsed', collapsed);
+    document.documentElement.classList.toggle('rail-collapsed', collapsed);
   }, [collapsed]);
 
   /**
@@ -143,22 +167,7 @@ export default function Shell({ inboxWaiting, active = '/' }: ShellProps) {
         <FaceSlot slot="rail" />
         <span className="sh-brand-name">{AGENT_NAME}</span>
       </div>
-      {RAIL_ENTRIES.map((entry) => {
-        const name = entry.href === '/inbox' ? inboxName : entry.label;
-        return (
-          <a
-            key={entry.href}
-            href={entry.href}
-            title={name}
-            aria-current={isCurrentPath(entry.href, active) ? 'page' : undefined}
-            aria-label={name}
-          >
-            <span className="sh-rail-mark" aria-hidden="true">{entry.mark}</span>
-            <span className="sh-rail-label">{entry.label}</span>
-            {entry.href === '/inbox' ? badge : null}
-          </a>
-        );
-      })}
+      <RailEntries active={active} inboxWaiting={waiting} collapsed={collapsed} />
       <button
         type="button"
         className="sh-rail-toggle"

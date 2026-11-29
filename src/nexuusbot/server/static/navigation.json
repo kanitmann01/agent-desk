@@ -1,0 +1,10 @@
+[
+  {"href": "/", "label": "Dashboard", "mark": "D"},
+  {"href": "/inbox", "label": "Inbox", "mark": "I"},
+  {"href": "/assistant", "label": "Assistant", "mark": "A"},
+  {"href": "/agents", "label": "Agents", "mark": "A"},
+  {"href": "/memory", "label": "Memory", "mark": "M"},
+  {"href": "/mail", "label": "Mail", "mark": "M"},
+  {"href": "/marketplace", "label": "Plugins", "mark": "P"},
+  {"href": "/settings", "label": "Settings", "mark": "S"}
+]
