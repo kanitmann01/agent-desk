@@ -1,0 +1,78 @@
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:36908:7c1a6717ab304f84872b476c56a78947; waiting 30 seconds
+render lock held by 030-4-declared-waits:29156:e2385317354d402b818ea8443a857354; waiting 30 seconds
+render lock held by 030-4-declared-waits:29156:e2385317354d402b818ea8443a857354; waiting 30 seconds
+render lock held by 030-4-declared-waits:29156:e2385317354d402b818ea8443a857354; waiting 30 seconds
+render lock held by 030-4-declared-waits:29156:e2385317354d402b818ea8443a857354; waiting 30 seconds
+render lock held by 030-4-declared-waits:29156:e2385317354d402b818ea8443a857354; waiting 30 seconds
+render lock held by 030-4-declared-waits:29156:e2385317354d402b818ea8443a857354; waiting 30 seconds
+render lock held by 030-4-declared-waits:29156:e2385317354d402b818ea8443a857354; waiting 30 seconds
+render lock held by 030-4-declared-waits:20872:27e8026bdee34a20b5ed0099c8b0c966; waiting 30 seconds
+render lock held by 030-4-declared-waits:20872:27e8026bdee34a20b5ed0099c8b0c966; waiting 30 seconds
+render lock held by 030-4-declared-waits:20872:27e8026bdee34a20b5ed0099c8b0c966; waiting 30 seconds
+render lock held by 030-4-declared-waits:20872:27e8026bdee34a20b5ed0099c8b0c966; waiting 30 seconds
+render lock held by 030-4-declared-waits:20872:27e8026bdee34a20b5ed0099c8b0c966; waiting 30 seconds
+render lock held by 030-4-declared-waits:20872:27e8026bdee34a20b5ed0099c8b0c966; waiting 30 seconds
+render lock held by 030-4-declared-waits:20872:27e8026bdee34a20b5ed0099c8b0c966; waiting 30 seconds
+render lock held by 030-4-declared-waits:5920:664298fd104f438f8f3b99dfcff87baf; waiting 30 seconds
+render lock held by 030-4-declared-waits:5920:664298fd104f438f8f3b99dfcff87baf; waiting 30 seconds
+render lock held by 030-4-declared-waits:5920:664298fd104f438f8f3b99dfcff87baf; waiting 30 seconds
+render lock held by 030-4-declared-waits:5920:664298fd104f438f8f3b99dfcff87baf; waiting 30 seconds
+render lock held by 030-4-declared-waits:5920:664298fd104f438f8f3b99dfcff87baf; waiting 30 seconds
+render lock held by 030-4-declared-waits:5920:664298fd104f438f8f3b99dfcff87baf; waiting 30 seconds
+render lock held by 030-4-declared-waits:5920:664298fd104f438f8f3b99dfcff87baf; waiting 30 seconds
+[
+  {
+    "variant": "dark",
+    "recipe": "briefing",
+    "content_slide": 3,
+    "renderer": "powerpoint",
+    "render": "docs\\evidence\\2026-11-28-presentation-templates\\starter-thumbnails\\renders\\dark.png",
+    "render_size": [
+      2000,
+      1125
+    ],
+    "thumb": "registry\\plugins\\presentation-starter\\thumbs\\dark.png",
+    "thumb_size": [
+      320,
+      180
+    ],
+    "thumb_sha256": "d509c358ec57e8523cf739420b17d4c41a7637f138bd951fc7c26e719562f5fc",
+    "deck_sha256": "893e3914526e66b0413c727b68d3d7c39be9dd16c12773eb123a558d4103893c"
+  },
+  {
+    "variant": "light",
+    "recipe": "briefing",
+    "content_slide": 3,
+    "renderer": "powerpoint",
+    "render": "docs\\evidence\\2026-11-28-presentation-templates\\starter-thumbnails\\renders\\light.png",
+    "render_size": [
+      2000,
+      1125
+    ],
+    "thumb": "registry\\plugins\\presentation-starter\\thumbs\\light.png",
+    "thumb_size": [
+      320,
+      180
+    ],
+    "thumb_sha256": "534f49906a2be58aabb02eecc47a0cadedf108914266e74fb258bf9d15cd7f0d",
+    "deck_sha256": "8d8d55bef9345329a36dd07486e9f748e2665ba60a6a48964a191db87ba4314e"
+  }
+]
