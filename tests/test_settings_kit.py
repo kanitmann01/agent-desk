@@ -5,9 +5,13 @@ card, bar, table and link-group markup. Pinned here at the kit's own
 seam (no server boot): what each helper emits, that the bar marks the
 active entry for a no-script reader, and that the settings stylesheet
 already styles every class the kit names. The toggle row lives here too,
-so the tooltip ticket has one home.
+with its labels and its hints (035-9): one sentence per accepted key,
+hovered as the native title, named for a reader by the label's
+aria-label, and completeness-pinned against the endpoint's own
+acceptance list.
 """
 
+import inspect
 import re
 import sys
 from pathlib import Path
@@ -19,9 +23,13 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from nexuusbot.server import app as server_app
 from nexuusbot.server.pages import STYLES
+from nexuusbot.settings import CHOICES, TOGGLES
 from nexuusbot.server.settings_kit import (
+    HINTS,
     SETTINGS_SECTIONS,
+    TOGGLE_LABELS,
     settings_bar,
     settings_card,
     settings_links,
@@ -81,7 +89,12 @@ def test_the_link_group_is_one_div():
 def test_the_toggle_row_posts_the_key_and_returns_to_its_section():
     row = toggle_row("mail_enabled", False, section="tools")
     assert row == (
-        "<div class='setting-row'><span>Mail digest (headers only)</span>"
+        "<div class='setting-row'>"
+        "<span title='Builds the mail digest from the headers of your exported"
+        " mail files.' aria-label='Mail digest (headers only). Builds the mail"
+        " digest from the headers of your exported mail files.'>"
+        "Mail digest (headers only)"
+        "<span class='setting-hint' aria-hidden='true'>i</span></span>"
         "<form method='post' action='/settings/toggle' class='setting-form'>"
         "<input type='hidden' name='key' value='mail_enabled'>"
         "<input type='hidden' name='return_to' value='/settings#tools'>"
@@ -91,8 +104,57 @@ def test_the_toggle_row_posts_the_key_and_returns_to_its_section():
     assert "Act on its own" in toggle_row("autonomy", True, label="Act on its own")
 
 
+def test_a_hinted_row_hovers_and_names_its_sentence_without_script():
+    # The choice rows hint like the on/off ones: the cadence row is a
+    # plain kit row whose button reads the current interval.
+    row = toggle_row("agent_loop_minutes", 60, section="agent")
+    assert "<span title='Sets how often the desk runs its own pass; off stops" \
+           " the automatic checks.' aria-label='Check every. Sets how often" in row
+    assert "data-setting='agent_loop_minutes'>1 hour</button>" in row
+    assert "value='/settings#agent'" in row
+
+
+def test_a_row_can_suppress_or_replace_its_hint():
+    plain = toggle_row("excel_enabled", True, hint="")
+    assert "title=" not in plain
+    assert "setting-hint" not in plain
+    assert "<span>Sales workbook watching</span>" in plain
+    assert ("title='Make up your own mind.'"
+            in toggle_row("excel_enabled", True, hint="Make up your own mind."))
+
+
+def _accepted_keys() -> set:
+    """The keys the toggle endpoint accepts, read from its own list."""
+    source = inspect.getsource(server_app.DashboardHandler._settings_toggle)
+    start = source.index("key not in (")
+    block = source[start:source.index("):", start)]
+    return set(re.findall(r"['\"]([a-z_]+)['\"]", block))
+
+
+def test_every_accepted_toggle_key_has_a_label_and_a_hint():
+    accepted = _accepted_keys()
+    assert accepted, "the acceptance list must be readable where it lives"
+    assert set(HINTS) == accepted
+    assert accepted <= set(TOGGLE_LABELS)
+    # The registry and the endpoint stay the same set: a key on one side
+    # and not the other is a toggle that renders unlabelled or a label
+    # nothing accepts.
+    assert accepted == set(TOGGLES) | set(CHOICES)
+
+
+def test_hints_are_one_plain_sentence_and_avoid_the_banned_words():
+    banned = {"capture", "auto-approve", "endpoint", "widget", "job", "binding",
+              "bound", "hermes", "watch", "connector", "bridge", "retain",
+              "extraction", "reflect", "observation", "data-source"}
+    for key, hint in HINTS.items():
+        assert hint.endswith("."), key
+        assert hint.count(".") == 1, key
+        words = set(re.findall(r"[a-z-]+", hint.lower()))
+        assert not words & banned, (key, words & banned)
+
+
 def test_the_stylesheet_already_styles_every_class_the_kit_names():
     for selector in (".doc .settings-card", ".settings-bar a[aria-current=\"page\"]",
                      ".table-scroll", ".settings-links", ".setting-row",
-                     ".settings-stack"):
+                     ".setting-hint", ".settings-stack"):
         assert selector in STYLES, selector

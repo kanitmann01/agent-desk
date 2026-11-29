@@ -379,7 +379,6 @@ def _agent_section(settings_values: dict, agent_loop: dict | None) -> str:
     stamp = "AUTONOMY ON" if on else "AUTONOMY OFF"
     loop = agent_loop or {}
     minutes = int(settings_values.get("agent_loop_minutes", 60) or 0)
-    interval = _INTERVAL_LABELS.get(minutes, str(minutes))
     if minutes == 0:
         cadence = "<p class='empty'>Automatic checks are off.</p>"
     else:
@@ -399,13 +398,8 @@ def _agent_section(settings_values: dict, agent_loop: dict | None) -> str:
     steps = loop.get("lastSteps") or []
     steps_html = _agent_steps_table(steps) if steps else ""
     body = f"""<div class='settings-block'>
-{toggle_row("autonomy", on, label="Act on its own")}
-<div class='setting-row'><span>Check every</span>
-<form method='post' action='/settings/toggle' class='setting-form'>
-<input type='hidden' name='key' value='agent_loop_minutes'>
-<input type='hidden' name='return_to' value='/settings#agent'>
-<button class='btn btn-secondary' type='submit' data-setting='agent_loop_minutes'>{interval}</button>
-</form></div>
+{toggle_row("autonomy", on)}
+{toggle_row("agent_loop_minutes", minutes, section="agent")}
 </div>
 {cadence}
 <form method="post" action="/api/agent-loop/run" class="cardform">
@@ -418,10 +412,6 @@ makes by itself is recorded on <a href="/settings/activity">Activity</a> with
 an Undo button. It still asks first before sending email or messages,
 deleting your data, uninstalling a plugin, or installing a new plugin.</p>"""
     return settings_card("agent", "Agent", stamp, body)
-
-
-# The Check every cycle's button words, keyed by the setting's minutes.
-_INTERVAL_LABELS = {60: "1 hour", 30: "30 min", 240: "4 hours", 0: "Off"}
 
 
 def _agent_clock(ts) -> str:
@@ -1003,8 +993,8 @@ version that fails its own check. It never restarts by itself.</p>
 <button class='btn btn-secondary' type='submit'>Save folder</button>
 </form>
 <div class='settings-block'>
-{toggle_row("auto_update", auto, "Install updates")}
-{toggle_row("auto_update_plugins", bool(values.get("auto_update_plugins")), "Update plugins too")}
+{toggle_row("auto_update", auto)}
+{toggle_row("auto_update_plugins", bool(values.get("auto_update_plugins")))}
 </div>
 <p class='empty'>Off until IT approves. When on, the desk installs only
 versions that pass their check, and keeps the previous version. Plugin
@@ -1164,12 +1154,9 @@ def _memory_card(settings_values: dict) -> str:
     """
     values = settings_values or {}
     switches = "".join(
-        toggle_row(key, values.get(key), label, section="memory")
-        for key, label in (
-            ("memory_auto_approve", "Learn automatically"),
-            ("memory_capture_assistant", "Learn from Assistant conversations"),
-            ("memory_capture_research", "Learn from Research questions"),
-        )
+        toggle_row(key, values.get(key), section="memory")
+        for key in ("memory_auto_approve", "memory_capture_assistant",
+                    "memory_capture_research")
     )
     links = settings_links(
         "<a class='btn btn-secondary' href='/memory'>Open the Memory page</a>")
@@ -1261,7 +1248,7 @@ above, and drops any preview. Turning alerts on also turns the mail
 digest on, because the alerts land in that same folder. The manual .eml
 folder stays the history source.</p>
 <div class='settings-block'>
-{toggle_row("mail_feeder", on, label="Fetch Outlook alerts", section="tools")}
+{toggle_row("mail_feeder", on, section="tools")}
 </div>
 {state}{manual}
 <form method="post" action="/settings/mail/fetch-now" class="cardform"
@@ -1434,11 +1421,8 @@ def render_settings_page(
         )
     )
     learning_toggles = "".join(
-        toggle_row(key, settings_values.get(key), label)
-        for key, label in (
-            ("learn_topics", "Learn focus topics from repeated asks"),
-            ("learn_profile", "Learn lines about you from your recent asks"),
-        )
+        toggle_row(key, settings_values.get(key))
+        for key in ("learn_topics", "learn_profile")
     )
     ai_html = (
         f"<p class='settings-status' id='ai-status'>{ai_status}</p>"
@@ -1494,10 +1478,10 @@ environment variable, then the app's own checkout.</p>
 itself can be improved from feedback and are curated weekly; pinning one
 keeps it out of both. Skills you made are never touched by either.</p>
 <div class='settings-block'>
-{toggle_row("skills_auto_create", settings_values.get("skills_auto_create", True), label="Skills: create from repeated asks")}
-{toggle_row("skills_auto_refine", settings_values.get("skills_auto_refine", True), label="Skills: improve from feedback")}
-{toggle_row("skills_curator", settings_values.get("skills_curator", True), label="Skills: weekly curator")}
-{toggle_row("plugins_auto_create", settings_values.get("plugins_auto_create", True), label="Plugins: create from repeated asks")}
+{toggle_row("skills_auto_create", settings_values.get("skills_auto_create", True))}
+{toggle_row("skills_auto_refine", settings_values.get("skills_auto_refine", True))}
+{toggle_row("skills_curator", settings_values.get("skills_curator", True))}
+{toggle_row("plugins_auto_create", settings_values.get("plugins_auto_create", True))}
 </div>
 <p class='empty'>{curator_line}</p>
 {skills_html}"""
