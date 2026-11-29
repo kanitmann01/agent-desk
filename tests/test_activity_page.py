@@ -70,6 +70,7 @@ def test_the_activity_page_is_one_trail_under_settings(env, auth):
     # paragraph names the words too, so bare words would be vacuous):
     # the dismissal (last action) precedes the edit (first action).
     assert page.index("<b>dismissed</b>") < page.index("<b>edited</b>")
+    assert "Second card" in page
     assert "add the margin column" in page
 
 

@@ -254,8 +254,12 @@ def step_research(page, desk):
 def step_dismiss(page, desk, data_dir: Path, keychain: Path):
     """8. Dismiss a card, restart, and see the trace and the learned state."""
     def run(assertions: list[str]) -> None:
+        page.goto(desk.base + "/settings/activity", wait_until="domcontentloaded")
+        page.wait_for_selector(".app", timeout=30000)
+        _shot(page, "08-dismiss-and-learn", "activity-before")
         page.goto(desk.base + "/inbox", wait_until="domcontentloaded")
         page.wait_for_selector("button[data-dismiss]", timeout=30000)
+        _shot(page, "08-dismiss-and-learn", "inbox-before")
         button = page.locator("button[data-dismiss]").first
         card_id = button.get_attribute("data-dismiss")
         assert card_id
@@ -263,6 +267,7 @@ def step_dismiss(page, desk, data_dir: Path, keychain: Path):
         page.wait_for_function(
             "id => !document.querySelector(`button[data-dismiss='${id}']`)",
             arg=card_id, timeout=30000)
+        _shot(page, "08-dismiss-and-learn", "inbox-after")
         assertions.append(f"dismissed card {card_id}")
         desk.close()
         restarted = readiness.Desk(data_dir, keychain, readiness._free_udp_port())
@@ -273,13 +278,16 @@ def step_dismiss(page, desk, data_dir: Path, keychain: Path):
             page.goto(restarted.base + "/inbox", wait_until="domcontentloaded")
             page.wait_for_selector("article.widget", timeout=30000)
             assert page.locator(f"button[data-dismiss='{card_id}']").count() == 0
+            _shot(page, "08-dismiss-and-learn", "inbox-after-restart")
             page.goto(restarted.base + "/settings/activity", wait_until="domcontentloaded")
             page.wait_for_selector(".app", timeout=30000)
+            _shot(page, "08-dismiss-and-learn", "activity-after")
             activity = _text(page).lower()
             assertions.append(f"activity mentions dismiss: {'dismiss' in activity}")
             assert "dismiss" in activity
             page.goto(restarted.base + "/", wait_until="domcontentloaded")
             page.wait_for_selector(".app", timeout=30000)
+            _shot(page, "08-dismiss-and-learn", "learned-line")
             body = _text(page).lower()
             assertions.append(f"dashboard mentions learned: {'learned' in body}")
             assert "learned" in body

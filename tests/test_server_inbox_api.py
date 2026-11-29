@@ -199,6 +199,33 @@ def test_cards_list_accept_dismiss_and_dismissal_is_immediate(env, auth):
     assert json.loads(body)["status"] == "accepted"
 
 
+def test_dismissal_writes_one_activity_and_teaches_the_next_dashboard(env, auth):
+    before = json.loads(env.request("GET", "/api/dashboard", auth)[2])
+    card = _add(env, auth, body="private margin note")
+    status, _h, _b = env.post_json(
+        f"/inbox/cards/{card['id']}/dismiss", {}, auth)
+    assert status == 200
+    entries = env.server.activity_log.entries()
+    assert [(entry["kind"], entry["text"]) for entry in entries] == [
+        ("inbox.dismissed", "Turn the channel report into one click?"),
+    ]
+    assert "private margin note" not in json.dumps(entries)
+    after = json.loads(env.request("GET", "/api/dashboard", auth)[2])
+    assert after["learned"]["interactions"] == before["learned"]["interactions"] + 1
+
+
+def test_snoozing_a_card_records_its_title_not_its_private_body(env, auth):
+    card = _add(env, auth, body="private margin note")
+    status, _h, _b = env.post_json(
+        f"/inbox/cards/{card['id']}/snooze", {"choice": "1h"}, auth)
+    assert status == 200
+    entries = env.server.activity_log.entries()
+    assert [(entry["kind"], entry["text"]) for entry in entries] == [
+        ("inbox.snoozed", "Turn the channel report into one click?"),
+    ]
+    assert "private margin note" not in json.dumps(entries)
+
+
 def test_every_card_type_carries_its_origin_line(env, auth):
     for kind in ("suggestion", "skill_proposal", "update_consent", "brief"):
         payload = _add(env, auth, kind=kind, origin=f"origin for {kind}")
