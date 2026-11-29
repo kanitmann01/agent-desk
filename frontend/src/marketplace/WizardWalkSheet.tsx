@@ -150,10 +150,12 @@ export function previewLines(uiSchema: WizardUiSchema | null | undefined,
   return lines;
 }
 
+/** The string items of an unknown value, or nothing. */
 function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
+/** The first non-empty cell value in the sample rows, as display text. */
 function firstValue(rows: Array<Record<string, unknown>>): string {
   for (const row of rows) {
     for (const value of Object.values(row)) {

@@ -42,6 +42,12 @@ function cellText(value: string | number | undefined): string {
   return value == null ? '' : String(value);
 }
 
+/**
+ * The mapping sheet over the bounded grid: pick the sheet, click a
+ * header to assign each role, save. The save route validates against
+ * the sheet's headers and re-tests, so a mapping the workbook cannot
+ * honor never lands; an expired session closes through onExpired.
+ */
 export default function SalesMappingSheet({ status, onClose, onSaved, onExpired }: SalesMappingSheetProps) {
   // The sheet the grid belongs to: the saved mapping's choice, else the
   // first declared sheet, else the unnamed first-sheet default.
