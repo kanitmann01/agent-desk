@@ -781,3 +781,9 @@
   max-width: 100%;
   overflow-x: auto;
 }
+
+/* The decks section (035-4): the decks the installed packs wrote, under
+   the installed list. The rows themselves are the shared decks rows in
+   index.css; this block only places the section on the page. */
+.mkt-decks { display: flex; flex-direction: column; gap: 10px; }
+.mkt-decks h2 { margin: 0; font-size: 16px; font-family: var(--font-display); }

@@ -1,0 +1,92 @@
+Ticket 035-1 (guard admits real numbers, disabled pack means off).
+Red-first: every new case below failed against the unfixed code before the fix (verified 2026-11-29; see test names in the run below).
+Fixes: pipeline.py _number_key numeric canonicalization, _one_fill per-item citation coercion, outline_from_fill section-header citation union; packs.py tolerant lockfile reader, optional lockfile param, disabled filter in the shared walker.
+Command: python -m pytest tests/test_presentation_pipeline.py tests/test_presentation_packs.py tests/test_presentation_fit.py tests/test_presentation_cli.py tests/test_presentation_tools.py -v
+New cases are the digit_guard (canonicalization asserts), citations_and_drops_junk, union_of_its_rows_citations, keeps_a_quoted_workbook_figure (float citation stub), and the four lockfile cases in test_presentation_packs.py.
+Note: this machine runs parallel batch test suites; the harness HTTP tests flake under load (socket timeouts, teardown file locks). A/B checked: HEAD fails the same way under load, both pass when quiet. The captured run is a clean pass.
+
+============================= test session starts =============================
+platform win32 -- Python 3.14.5, pytest-9.0.2, pluggy-1.6.0 -- C:\Python314\python.exe
+cachedir: .pytest_cache
+rootdir: D:\20-projects\Personal Agents\agent-desk\.worktrees\035-01-guard
+configfile: pyproject.toml
+plugins: anyio-4.13.0, Faker-40.40.0, langsmith-0.9.0, platformdirs-4.13.5, asyncio-1.4.0, cov-7.1.0, django-4.12.0, mock-3.15.1, snapshot-0.9.0, xdist-3.8.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 74 items
+
+tests/test_presentation_pipeline.py::test_each_recipe_downloads_a_deck_filled_from_the_mock PASSED [  1%]
+tests/test_presentation_pipeline.py::test_an_unsourced_number_never_reaches_the_deck PASSED [  2%]
+tests/test_presentation_pipeline.py::test_disabled_sources_are_not_read_and_the_receipt_names_what_was PASSED [  4%]
+tests/test_presentation_pipeline.py::test_a_call_near_the_timeout_succeeds_and_past_it_degrades PASSED [  5%]
+tests/test_presentation_pipeline.py::test_every_client_the_desk_builds_takes_the_timeout_keyword PASSED [  6%]
+tests/test_presentation_pipeline.py::test_call_model_hands_the_timeout_to_the_client_unchanged PASSED [  8%]
+tests/test_presentation_pipeline.py::test_worksheet_brief_stays_on_the_ten_second_cap PASSED [  9%]
+tests/test_presentation_pipeline.py::test_the_digit_guard_replaces_only_unsourced_numbers PASSED [ 10%]
+tests/test_presentation_pipeline.py::test_a_fill_keeps_float_and_padded_citations_and_drops_junk PASSED [ 12%]
+tests/test_presentation_pipeline.py::test_the_section_header_guard_uses_the_union_of_its_rows_citations PASSED [ 13%]
+tests/test_presentation_pipeline.py::test_run_fill_answers_with_the_delivered_deck_or_a_cause PASSED [ 14%]
+tests/test_presentation_pipeline.py::test_a_real_type_error_is_not_tried_twice PASSED [ 16%]
+tests/test_presentation_pipeline.py::test_a_workbook_note_uses_the_file_name_and_keeps_line_breaks PASSED [ 17%]
+tests/test_presentation_pipeline.py::test_an_unticked_form_source_stays_off_and_the_watch_file_is_read PASSED [ 18%]
+tests/test_presentation_pipeline.py::test_a_presentation_timeout_outside_the_range_is_refused PASSED [ 20%]
+tests/test_presentation_pipeline.py::test_a_write_failure_does_not_blame_the_endpoint PASSED [ 21%]
+tests/test_presentation_pipeline.py::test_the_fill_cause_reads_the_step_off_the_exception PASSED [ 22%]
+tests/test_presentation_pipeline.py::test_a_missing_shell_variant_degrades_instead_of_raising PASSED [ 24%]
+tests/test_presentation_pipeline.py::test_a_fixture_workbook_reaches_the_model_as_labelled_figures PASSED [ 25%]
+tests/test_presentation_pipeline.py::test_the_guard_keeps_tracker_figures_and_flags_a_planted_one PASSED [ 27%]
+tests/test_presentation_pipeline.py::test_the_form_path_keeps_a_quoted_workbook_figure PASSED [ 28%]
+tests/test_presentation_pipeline.py::test_without_the_tracker_no_figure_reaches_the_deck PASSED [ 29%]
+tests/test_presentation_packs.py::test_the_shipped_starter_validates_and_pins_its_digest PASSED [ 31%]
+tests/test_presentation_packs.py::test_installing_the_starter_uses_the_registry_pin PASSED [ 32%]
+tests/test_presentation_packs.py::test_the_shipped_shells_are_the_neutral_builder PASSED [ 33%]
+tests/test_presentation_packs.py::test_document_properties_carry_the_product_name PASSED [ 35%]
+tests/test_presentation_packs.py::test_the_parts_check_fails_a_tampered_part PASSED [ 36%]
+tests/test_presentation_packs.py::test_the_loader_lists_the_starter_and_lets_an_install_win PASSED [ 37%]
+tests/test_presentation_packs.py::test_a_lockfile_that_disables_the_pack_plugin_removes_the_pack PASSED [ 39%]
+tests/test_presentation_packs.py::test_an_absent_or_malformed_lockfile_disables_nothing PASSED [ 40%]
+tests/test_presentation_packs.py::test_a_disabled_installed_pack_is_filtered_by_its_plugin_id PASSED [ 41%]
+tests/test_presentation_packs.py::test_the_filter_matches_the_manifest_plugin_id_not_the_template_id PASSED [ 43%]
+tests/test_presentation_packs.py::test_the_leak_check_fails_a_denylisted_token_and_passes_the_starter PASSED [ 44%]
+tests/test_presentation_packs.py::test_a_token_inside_a_pptx_fails_the_leak_check PASSED [ 45%]
+tests/test_presentation_packs.py::test_an_oversized_deck_part_is_refused_without_being_read PASSED [ 47%]
+tests/test_presentation_packs.py::test_a_thumb_or_shell_outside_the_pack_is_not_served PASSED [ 48%]
+tests/test_presentation_packs.py::test_the_picker_is_disabled_until_the_endpoint_is_configured PASSED [ 50%]
+tests/test_presentation_packs.py::test_a_configured_run_records_the_template_variant_and_recipe PASSED [ 51%]
+tests/test_presentation_packs.py::test_the_endpoint_switch_off_disables_the_tiles_with_the_pinned_sentence PASSED [ 52%]
+tests/test_presentation_packs.py::test_a_form_post_records_the_choice_without_javascript PASSED [ 54%]
+tests/test_presentation_fit.py::test_a_bullet_that_wraps_stays_one_bullet_and_continuations_loop PASSED [ 55%]
+tests/test_presentation_fit.py::test_a_shortened_reply_is_digit_guarded PASSED [ 56%]
+tests/test_presentation_fit.py::test_a_larger_layout_size_tightens_the_budget PASSED [ 58%]
+tests/test_presentation_fit.py::test_the_budget_uses_the_size_resolved_from_the_master PASSED [ 59%]
+tests/test_presentation_fit.py::test_the_budget_matches_the_recipe_region_at_14_pt PASSED [ 60%]
+tests/test_presentation_fit.py::test_a_long_reply_is_shortened_once_then_split PASSED [ 62%]
+tests/test_presentation_fit.py::test_the_run_page_lists_a_continuation_and_the_type_stays_14_pt PASSED [ 63%]
+tests/test_presentation_fit.py::test_a_table_one_row_too_long_continues_with_the_same_header PASSED [ 64%]
+tests/test_presentation_fit.py::test_a_text_role_shortens_once_then_continues PASSED [ 66%]
+tests/test_presentation_fit.py::test_an_exhibit_over_its_cap_drops_its_last_item PASSED [ 67%]
+tests/test_presentation_cli.py::test_list_prints_the_installed_template PASSED [ 68%]
+tests/test_presentation_cli.py::test_outline_prints_slides PASSED        [ 70%]
+tests/test_presentation_cli.py::test_create_then_inspect_a_deck PASSED   [ 71%]
+tests/test_presentation_cli.py::test_create_with_no_brief_or_outline_is_exit_2 PASSED [ 72%]
+tests/test_presentation_cli.py::test_a_missing_deck_is_exit_2 PASSED     [ 74%]
+tests/test_presentation_tools.py::test_the_shipped_pack_declares_the_four_deck_tools PASSED [ 75%]
+tests/test_presentation_tools.py::test_outline_returns_slides_from_a_brief PASSED [ 77%]
+tests/test_presentation_tools.py::test_create_writes_a_valid_deck_under_the_root PASSED [ 78%]
+tests/test_presentation_tools.py::test_create_uses_a_supplied_outline PASSED [ 79%]
+tests/test_presentation_tools.py::test_create_requires_a_brief_or_an_outline PASSED [ 81%]
+tests/test_presentation_tools.py::test_create_refuses_a_table_slide_whose_body_is_not_a_table PASSED [ 82%]
+tests/test_presentation_tools.py::test_create_refuses_a_table_slide_over_a_cap PASSED [ 83%]
+tests/test_presentation_tools.py::test_create_refuses_a_table_row_over_the_cell_cap PASSED [ 85%]
+tests/test_presentation_tools.py::test_create_refuses_a_ragged_table_row PASSED [ 86%]
+tests/test_presentation_tools.py::test_create_refuses_a_table_role_without_a_table_rule PASSED [ 87%]
+tests/test_presentation_tools.py::test_an_unknown_tool_is_a_404 PASSED   [ 89%]
+tests/test_presentation_tools.py::test_a_tool_no_pack_declares_is_not_runnable PASSED [ 90%]
+tests/test_presentation_tools.py::test_an_unknown_field_is_refused PASSED [ 91%]
+tests/test_presentation_tools.py::test_an_unknown_recipe_is_a_404 PASSED [ 93%]
+tests/test_presentation_tools.py::test_resolve_in_root_refuses_traversal_and_absolute_paths PASSED [ 94%]
+tests/test_presentation_tools.py::test_resolve_in_root_can_allow_a_pdf_for_download PASSED [ 95%]
+tests/test_presentation_tools.py::test_render_without_an_office_renderer_says_so PASSED [ 97%]
+tests/test_presentation_tools.py::test_inspect_says_what_is_wrong_with_a_broken_package PASSED [ 98%]
+tests/test_presentation_tools.py::test_build_deck_refuses_an_unknown_variant PASSED [100%]
+
+============================= 74 passed in 57.40s =============================

@@ -1,0 +1,176 @@
+// Ticket 035-5: while the Get started strip is out of the way, the
+// unconfigured Pipeline and Moves tiles offer Connect a workbook through
+// the one shared walk (the server's picker, then the typed path), and a
+// configured Pipeline head offers Change workbook on the same walk; the
+// change needs no new endpoint because registering a new path re-points
+// the watch. With the strip visible the tiles render as today: the strip
+// owns the entry point (the digest cell's rule).
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import Brief from '../dashboard/Brief';
+import type { DashboardData, SetupData, SetupStep } from '../types';
+
+const NOOP_EXPIRED = () => {};
+
+const STEPS: SetupStep[] = [
+  {
+    id: 'ai', title: 'Add your AI key',
+    reason: 'The assistant, your calendar breakdowns and memory all use it.',
+    href: '/settings#ai', action: null, done: false,
+  },
+  {
+    id: 'workbook', title: 'Open your sales workbook',
+    reason: 'Your pipeline figure and the moves come from it.',
+    href: '/settings#tools', action: '/sources/excel-watch/pick', done: false,
+  },
+  {
+    id: 'calendar', title: 'Connect your calendar',
+    reason: 'Today’s commitment and your digest come from it.',
+    href: '/walkthrough/calendar', action: null, done: false,
+  },
+];
+
+const OPEN_SETUP: SetupData = { sample: false, sampleOffer: true, steps: STEPS };
+
+const BASE: DashboardData = {
+  version: '0.0.0-test',
+  flags: { excelEnabled: true, calendarEnabled: true, endpointEnabled: true },
+  sources: { connected: 0, total: 3, items: [] },
+  sales: { enabled: true, mode: 'unconfigured', status: null },
+  commitments: { enabled: true, mode: 'unavailable', status: null },
+  research: { enabled: true, lastAnsweredTs: null },
+  inbox: { waiting: 0 },
+  skills: [],
+  layout: {
+    cards: [
+      { key: 'sales', title: null },
+      { key: 'commitments', title: null },
+    ],
+  },
+  plugins: { cards: [] },
+};
+
+const CONFIGURED: DashboardData = {
+  ...BASE,
+  sources: { connected: 1, total: 3, items: [{ id: 'excel-watch', status: 'connected', detail: '' }] },
+  sales: {
+    enabled: true,
+    mode: 'live',
+    status: { configured: true, state: 'healthy', path: 'C:\\books\\sales.xlsx', rowsSeen: 12 },
+  },
+};
+
+/** The brief with an open Get started strip the user has put away. */
+function show(data: DashboardData, dismissed = true) {
+  return render(
+    <Brief
+      data={{ ...data, setup: OPEN_SETUP }}
+      onRefetch={NOOP_REFETCH}
+      onExpired={NOOP_EXPIRED}
+      setupDismissed={dismissed}
+      onDismissSetup={() => {}}
+    />,
+  );
+}
+
+const NOOP_REFETCH = async () => {};
+
+/** Stub the two workbook calls: the picker's answer and a quiet register. */
+function stubWorkbook(path: string | null) {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith('/pick')) return Response.json({ path });
+    if (url === '/sources/excel-watch') return Response.json({});
+    return Response.json({});
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('the sales tiles connect and change their workbook', () => {
+  it('offers Connect a workbook on the unconfigured Pipeline and Moves tiles once the strip is away', () => {
+    show(BASE);
+    // The strip was dismissed, so the tiles keep their own way in (the
+    // digest cell's rule); the Moves tile shares the walk rather than a
+    // second one.
+    expect(screen.queryByRole('region', { name: 'Three steps and your desk is ready' })).toBeNull();
+    const hero = document.querySelector('.cell-hero') as HTMLElement;
+    const moves = document.querySelector('.cell-moves') as HTMLElement;
+    expect(within(hero).getByRole('button', { name: 'Connect a workbook' })).toBeInTheDocument();
+    expect(within(moves).getByRole('button', { name: 'Connect a workbook' })).toBeInTheDocument();
+  });
+
+  it('opens the picker from the Pipeline tile and falls back to the typed path in that tile', async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubWorkbook(null);
+    const onRefetch = vi.fn(async () => {});
+    render(
+      <Brief data={{ ...BASE, setup: OPEN_SETUP }} onRefetch={onRefetch} onExpired={NOOP_EXPIRED} setupDismissed onDismissSetup={() => {}} />,
+    );
+    const hero = document.querySelector('.cell-hero') as HTMLElement;
+    await user.click(within(hero).getByRole('button', { name: 'Connect a workbook' }));
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['/sources/excel-watch/pick']);
+    // The dialog never opened, so the typed path appears in the tile that
+    // was clicked, not in its neighbour.
+    expect(await within(hero).findByText('The file dialog did not open. Type the workbook path below and press Connect.'))
+      .toBeInTheDocument();
+    const moves = document.querySelector('.cell-moves') as HTMLElement;
+    expect(within(moves).queryByLabelText('Workbook path')).toBeNull();
+    await user.type(within(hero).getByLabelText('Workbook path'), 'C:\\books\\sales.xlsx');
+    await user.click(within(hero).getByRole('button', { name: 'Connect' }));
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      '/sources/excel-watch/pick', '/sources/excel-watch',
+    ]);
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ path: 'C:\\books\\sales.xlsx' });
+    // Connecting reloads the dashboard, which carries the watch's fresh read.
+    await vi.waitFor(() => expect(onRefetch).toHaveBeenCalled());
+  });
+
+  it('shows the fallback in the tile that started the walk: one walk, one home', async () => {
+    const user = userEvent.setup();
+    stubWorkbook(null);
+    render(<Brief data={{ ...BASE, setup: OPEN_SETUP }} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} setupDismissed onDismissSetup={() => {}} />);
+    const moves = document.querySelector('.cell-moves') as HTMLElement;
+    const hero = document.querySelector('.cell-hero') as HTMLElement;
+    await user.click(within(moves).getByRole('button', { name: 'Connect a workbook' }));
+    expect(await within(moves).findByLabelText('Workbook path')).toBeInTheDocument();
+    expect(within(hero).queryByLabelText('Workbook path')).toBeNull();
+  });
+
+  it('renders the tiles as today while the strip is visible: no second entry point', () => {
+    show(BASE, false);
+    expect(screen.getByRole('region', { name: 'Three steps and your desk is ready' })).toBeInTheDocument();
+    const hero = document.querySelector('.cell-hero') as HTMLElement;
+    const moves = document.querySelector('.cell-moves') as HTMLElement;
+    expect(within(hero).queryByRole('button', { name: 'Connect a workbook' })).toBeNull();
+    expect(within(moves).queryByRole('button', { name: 'Connect a workbook' })).toBeNull();
+    expect(within(hero).queryByRole('button', { name: 'Change workbook' })).toBeNull();
+  });
+
+  it('offers Change workbook on the configured Pipeline head, and a change re-tests', async () => {
+    const user = userEvent.setup();
+    const path = 'C:\\books\\next-year.xlsx';
+    const fetchMock = stubWorkbook(path);
+    const onRefetch = vi.fn(async () => {});
+    render(
+      <Brief data={{ ...CONFIGURED, setup: OPEN_SETUP }} onRefetch={onRefetch} onExpired={NOOP_EXPIRED} setupDismissed onDismissSetup={() => {}} />,
+    );
+    const hero = document.querySelector('.cell-hero') as HTMLElement;
+    // The head already names the watched file; the change control sits beside it.
+    expect(within(hero).getByText('sales.xlsx')).toBeInTheDocument();
+    await user.click(within(hero).getByRole('button', { name: 'Change workbook' }));
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      '/sources/excel-watch/pick', '/sources/excel-watch',
+    ]);
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ path });
+    // Registering re-points the watch and polls it once; the reload brings
+    // the re-tested read to the tiles.
+    await vi.waitFor(() => expect(onRefetch).toHaveBeenCalled());
+  });
+});

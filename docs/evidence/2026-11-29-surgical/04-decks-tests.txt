@@ -1,0 +1,25 @@
+Ticket 035-4 (decks everywhere) test output, captured 2026-11-29.
+
+== npm run check (tsc --noEmit) ==
+Clean: no output beyond the command banner (exit 0).
+
+== npx vitest run, touched files ==
+src/test/decks-cell.test.tsx, src/test/marketplace-installed.test.tsx,
+src/test/dashboard-poll.test.tsx, src/test/cards.test.tsx:
+  Test Files  4 passed (4)
+  Tests       43 passed (43)
+
+== npx vitest run, full suite ==
+  Test Files  48 passed (48)
+  Tests       697 passed (697)
+
+== targeted pytest ==
+tests/test_dashboard_decks.py (new, 6 tests),
+tests/test_server_agents.py, tests/test_marketplace_api.py,
+tests/test_dashboard_state.py:
+  103 passed
+
+Red-first record: tests/test_dashboard_decks.py failed 6/6 before the
+backend change (payload KeyError, /api/marketplace/decks 404);
+frontend/src/test/decks-cell.test.tsx and the two decks tests in
+marketplace-installed.test.tsx failed before the components existed.

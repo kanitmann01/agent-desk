@@ -69,18 +69,23 @@ describe('the Decisions cell', () => {
     const actions = link.closest('.decision-actions');
     expect(actions).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Not now' }).closest('.decision-actions')).toBe(actions);
-    expect(screen.queryByText('Connect a workbook')).not.toBeInTheDocument();
+    // The workbook step lives in the strip and, once the strip is away, in
+    // the sales tiles: never in this cell.
+    const decisions = screen.getByRole('region', { name: 'Needs a decision' });
+    expect(within(decisions).queryByText('Connect a workbook')).not.toBeInTheDocument();
   });
 
   it('holds the first question until the AI key is saved, and leaves the steps to the strip', () => {
     show(BASE);
     // The AI key is the one thing every model call needs (spec 022): the
     // first question waits for it instead of inviting an error. The setup
-    // steps themselves live in the Get started strip, so this cell does
-    // not repeat them.
+    // steps themselves live in the Get started strip (and, once it is
+    // away, the workbook step in the sales tiles), so this cell does not
+    // repeat them.
     expect(screen.queryByText('Ask your first question')).not.toBeInTheDocument();
     expect(screen.queryByText('Add your AI key')).not.toBeInTheDocument();
-    expect(screen.queryByText('Connect a workbook')).not.toBeInTheDocument();
+    const decisions = screen.getByRole('region', { name: 'Needs a decision' });
+    expect(within(decisions).queryByText('Connect a workbook')).not.toBeInTheDocument();
     expect(screen.getByText('Nothing needs a decision.')).toBeInTheDocument();
   });
 
