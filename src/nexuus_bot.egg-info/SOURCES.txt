@@ -175,6 +175,7 @@ src/nexuusbot/repetition/curator.py
 src/nexuusbot/repetition/refine.py
 src/nexuusbot/repetition/service.py
 src/nexuusbot/repetition/skills.py
+src/nexuusbot/repetition/wake.py
 src/nexuusbot/safety/__init__.py
 src/nexuusbot/safety/threat_patterns.py
 src/nexuusbot/server/__init__.py
@@ -230,7 +231,10 @@ src/nexuusbot/validator/schema.py
 src/nexuusbot/wizard/__init__.py
 src/nexuusbot/wizard/core.py
 src/nexuusbot/wizard/vocabulary.py
+tests/test_activity_interactions.py
 tests/test_activity_page.py
+tests/test_activity_plugins.py
+tests/test_activity_wake.py
 tests/test_agent_desk_cmd.py
 tests/test_agent_desk_command.py
 tests/test_agentloop.py
@@ -351,6 +355,7 @@ tests/test_plugins_execute.py
 tests/test_plugins_render.py
 tests/test_plugins_research.py
 tests/test_plugins_runtime.py
+tests/test_presentation_charts.py
 tests/test_presentation_cli.py
 tests/test_presentation_executive.py
 tests/test_presentation_fit.py
@@ -358,9 +363,11 @@ tests/test_presentation_memory_filter.py
 tests/test_presentation_minimal.py
 tests/test_presentation_packs.py
 tests/test_presentation_pipeline.py
+tests/test_presentation_proof.py
 tests/test_presentation_render.py
 tests/test_presentation_research.py
 tests/test_presentation_tools.py
+tests/test_presentation_working.py
 tests/test_presentation_writer.py
 tests/test_probe_adapters.py
 tests/test_probe_cli.py
@@ -412,7 +419,6 @@ tests/test_server_it_surface.py
 tests/test_server_job_routing.py
 tests/test_server_keys_api.py
 tests/test_server_keys_health.py
-tests/test_server_layout_api.py
 tests/test_server_ledger_api.py
 tests/test_server_mail_api.py
 tests/test_server_memory_api.py
