@@ -3,7 +3,15 @@
 This is the definition of done. The desk is one screen for one manager. If a change does not help one of these eight steps, it is not work.
 
 Run the fast check: `python tools/demo_readiness.py` must print `METRIC ready=27` with zero FAIL.
-Run the browser walk: `python tests/browser/walk.py` must pass all eight steps and write screenshots and JSON to `.scratch/defluff-hermes-2026-11-28/proof/walk/`.
+
+Run the browser walk:
+
+```bash
+uv run --no-project --with playwright --with openpyxl --with keyring \
+    --with cryptography python tests/browser/walk.py
+```
+
+It must pass all eight steps and write screenshots and JSON to `.scratch/defluff-hermes-2026-11-28/proof/walk/`.
 
 ## The eight steps
 
