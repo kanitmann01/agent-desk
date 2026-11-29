@@ -70,11 +70,13 @@ def _mock_server():
 
 def _template_pack(root: Path, template: str, recipes: list[dict]) -> TemplatePack:
     from nexuusbot.presentations.ooxml import (
-        build_executive_shell, build_minimal_shell, executive_recipe, minimal_recipe,
+        build_executive_shell, build_minimal_shell, build_working_shell,
+        executive_recipe, minimal_recipe, working_recipe,
     )
 
     builders = {"executive": (build_executive_shell, executive_recipe),
-                "minimal": (build_minimal_shell, minimal_recipe)}
+                "minimal": (build_minimal_shell, minimal_recipe),
+                "working": (build_working_shell, working_recipe)}
     build, _recipe = builders[template]
     root.mkdir(parents=True, exist_ok=True)
     (root / "shells").mkdir(exist_ok=True)
@@ -153,14 +155,16 @@ def test_plan_and_fill_prompts_carry_the_role_caps_and_writing_rules():
         assert "number" in prompt and "source" in prompt
 
 
-@pytest.mark.parametrize("template", ["executive", "minimal"])
+@pytest.mark.parametrize("template", ["executive", "working", "minimal"])
 @pytest.mark.parametrize("recipe_id", list(RECIPES))
 def test_the_model_free_outline_covers_every_role_in_the_recipe(tmp_path, template, recipe_id):
-    from nexuusbot.presentations.ooxml import executive_recipe, minimal_recipe
+    from nexuusbot.presentations.ooxml import executive_recipe, minimal_recipe, working_recipe
 
     base = json.loads((ROOT / "registry/plugins/presentation-starter/recipes"
                        / f"{recipe_id}.json").read_text(encoding="utf-8"))
-    recipe = executive_recipe("dark") if template == "executive" else minimal_recipe("dark")
+    factories = {"executive": executive_recipe, "working": working_recipe,
+                 "minimal": minimal_recipe}
+    recipe = factories[template]("dark")
     repeat = next(row["repeat"] for row in base["slides"] if row["role"] == "content")
     for row in recipe["slides"]:
         if row["role"] == "bullets":
@@ -273,7 +277,7 @@ def test_each_recipe_downloads_a_deck_filled_from_the_mock():
 
 
 def test_every_recipe_builds_through_the_form_path_on_each_new_template(tmp_path):
-    from nexuusbot.presentations.ooxml import executive_recipe, minimal_recipe
+    from nexuusbot.presentations.ooxml import executive_recipe, minimal_recipe, working_recipe
 
     mock = _mock_server()
     try:
@@ -287,7 +291,8 @@ def test_every_recipe_builds_through_the_form_path_on_each_new_template(tmp_path
         try:
             auth = booted.exchange()
             booted.post_json("/memory/add", {"text": "Revenue was 1234.5."}, auth)
-            factories = {"executive": executive_recipe, "minimal": minimal_recipe}
+            factories = {"executive": executive_recipe, "working": working_recipe,
+                         "minimal": minimal_recipe}
             for template, factory in factories.items():
                 recipes = {}
                 for recipe_id in RECIPES:

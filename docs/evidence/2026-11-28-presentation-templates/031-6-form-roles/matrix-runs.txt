@@ -30,6 +30,38 @@ mock endpoint: 1490-char prompt -> 228-char reply
 mock endpoint: 1499-char prompt -> 227-char reply
 mock endpoint: 1508-char prompt -> 274-char reply
 {"template": "executive", "recipe": "competitor-brief", "slides": 17, "roles": ["title", "section", "agenda", "bullets", "section", "columns", "comparison", "section", "table", "metrics", "section", "bignum", "bars", "section", "timeline", "matrix", "closing"], "problems": []}
+mock endpoint: 1650-char prompt -> 512-char reply
+mock endpoint: 1486-char prompt -> 149-char reply
+mock endpoint: 1497-char prompt -> 387-char reply
+mock endpoint: 1485-char prompt -> 257-char reply
+mock endpoint: 1499-char prompt -> 269-char reply
+mock endpoint: 1487-char prompt -> 181-char reply
+mock endpoint: 1496-char prompt -> 208-char reply
+{"template": "working", "recipe": "briefing", "slides": 11, "roles": ["title", "section", "agenda", "bullets", "section", "columns", "comparison", "section", "table", "metrics", "closing"], "problems": []}
+mock endpoint: 1740-char prompt -> 863-char reply
+mock endpoint: 1491-char prompt -> 154-char reply
+mock endpoint: 1506-char prompt -> 404-char reply
+mock endpoint: 1501-char prompt -> 262-char reply
+mock endpoint: 1520-char prompt -> 279-char reply
+mock endpoint: 1472-char prompt -> 177-char reply
+mock endpoint: 1485-char prompt -> 208-char reply
+mock endpoint: 1477-char prompt -> 222-char reply
+mock endpoint: 1496-char prompt -> 236-char reply
+mock endpoint: 1499-char prompt -> 263-char reply
+mock endpoint: 1510-char prompt -> 155-char reply
+{"template": "working", "recipe": "qbr", "slides": 17, "roles": ["title", "section", "agenda", "bullets", "section", "columns", "comparison", "section", "table", "metrics", "section", "bars", "timeline", "section", "matrix", "steps", "closing"], "problems": []}
+mock endpoint: 1770-char prompt -> 880-char reply
+mock endpoint: 1479-char prompt -> 142-char reply
+mock endpoint: 1490-char prompt -> 382-char reply
+mock endpoint: 1499-char prompt -> 261-char reply
+mock endpoint: 1518-char prompt -> 278-char reply
+mock endpoint: 1495-char prompt -> 186-char reply
+mock endpoint: 1512-char prompt -> 221-char reply
+mock endpoint: 1489-char prompt -> 227-char reply
+mock endpoint: 1498-char prompt -> 231-char reply
+mock endpoint: 1495-char prompt -> 261-char reply
+mock endpoint: 1506-char prompt -> 153-char reply
+{"template": "working", "recipe": "competitor-brief", "slides": 17, "roles": ["title", "section", "agenda", "bullets", "section", "columns", "comparison", "section", "table", "metrics", "section", "bars", "timeline", "section", "matrix", "steps", "closing"], "problems": []}
 mock endpoint: 1649-char prompt -> 512-char reply
 mock endpoint: 1486-char prompt -> 149-char reply
 mock endpoint: 1497-char prompt -> 387-char reply
@@ -63,4 +95,4 @@ mock endpoint: 1499-char prompt -> 227-char reply
 mock endpoint: 1508-char prompt -> 274-char reply
 {"template": "minimal", "recipe": "competitor-brief", "slides": 17, "roles": ["title", "section", "agenda", "bullets", "section", "columns", "comparison", "section", "table", "metrics", "section", "bignum", "bars", "section", "timeline", "matrix", "closing"], "problems": []}
 .
-1 passed in 1.83s
+1 passed in 2.07s

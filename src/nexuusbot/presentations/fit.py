@@ -26,10 +26,13 @@ ROLE_CAPS = {
     "bars": 8,
     "timeline": 6,
     "matrix": 6,
+    "steps": 6,
+    "pillars": 4,
 }
 EXHIBIT_NOUNS = {"metrics": "figures", "bars": "values",
-                 "timeline": "milestones", "matrix": "items"}
-EXHIBIT_ROLES = ("metrics", "bars", "timeline", "matrix")
+                 "timeline": "milestones", "matrix": "items",
+                 "steps": "steps", "pillars": "pillars"}
+EXHIBIT_ROLES = ("metrics", "bars", "timeline", "matrix", "steps", "pillars")
 TEXT_ROLES = ("content", "agenda", "bullets")
 # The one-paragraph text roles: the sentence under a big number and the
 # quote itself. Their box budget comes from the rule's `slots.body`; a

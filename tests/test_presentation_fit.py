@@ -161,6 +161,61 @@ def test_a_long_reply_is_shortened_once_then_split():
     assert "Context (cont.)" in notes
 
 
+def test_steps_over_the_cap_drop_their_last_step_and_the_notes_say_so():
+    """An exhibit over its cap drops its last item; the fit notes say so.
+
+    The spec's cap for `steps` is six; a seventh step is dropped, the
+    first six keep their order, and the note names the slide and the drop.
+    """
+    outline = {
+        "title": "The rollout",
+        "slides": [{"role": "steps", "title": "The rollout in six moves",
+                    "steps": ["Draft", "Review", "Sign", "Pilot", "Roll", "Retire", "Extra"]}],
+    }
+    fitted, notes = fit_outline(outline, RECIPE, lambda text, limit, timeout: text, 30, [])
+    steps_slide = fitted["slides"][0]
+    assert steps_slide["steps"] == ["Draft", "Review", "Sign", "Pilot", "Roll", "Retire"]
+    assert notes == [
+        "The rollout in six moves: 7 steps is over the cap of 6; the last 1 were dropped."
+    ]
+
+
+def test_pillars_over_the_cap_drop_their_last_pillar_and_the_notes_say_so():
+    """The same rule for `pillars`: the spec's cap is four."""
+    pillars = [
+        {"heading": f"Pillar {index}", "bullets": ["one", "two", "three"]}
+        for index in range(1, 6)
+    ]
+    outline = {
+        "title": "The strategy",
+        "slides": [{"role": "pillars", "title": "Four pillars carry the plan",
+                    "pillars": pillars}],
+    }
+    fitted, notes = fit_outline(outline, RECIPE, lambda text, limit, timeout: text, 30, [])
+    pillars_slide = fitted["slides"][0]
+    assert [item["heading"] for item in pillars_slide["pillars"]] == [
+        "Pillar 1", "Pillar 2", "Pillar 3", "Pillar 4"]
+    assert notes == [
+        "Four pillars carry the plan: 5 pillars is over the cap of 4; the last 1 were dropped."
+    ]
+
+
+def test_a_steps_slide_inside_the_cap_passes_through_untouched():
+    """Six steps and four pillars fit; no drop, no note."""
+    outline = {
+        "title": "The plan",
+        "slides": [
+            {"role": "steps", "title": "Six moves", "steps": ["a", "b", "c", "d", "e", "f"]},
+            {"role": "pillars", "title": "Four pillars",
+             "pillars": [{"heading": f"P{n}", "bullets": ["one", "two"]} for n in range(1, 5)]},
+        ],
+    }
+    fitted, notes = fit_outline(outline, RECIPE, lambda text, limit, timeout: text, 30, [])
+    assert notes == []
+    assert len(fitted["slides"][0]["steps"]) == 6
+    assert len(fitted["slides"][1]["pillars"]) == 4
+
+
 def test_the_run_page_lists_a_continuation_and_the_type_stays_14_pt():
     def llm(prompt, timeout=30):
         if "Shorten this" in prompt:

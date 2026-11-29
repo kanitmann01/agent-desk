@@ -18,9 +18,9 @@ All runs used a temporary desk data folder, a temporary template folder, the loo
 python -m pytest -q -s tests/test_presentation_pipeline.py::test_every_recipe_builds_through_the_form_path_on_each_new_template
 ```
 
-Six runs passed: briefing, qbr, and competitor-brief on each of Executive review and Minimal. Each run used the real `/agents/run` route and loopback mock, built a deck, matched every written layout to the planned recipe role, carried Workbook tracker notes on every content slide, returned empty package problems, and stayed at two content slides per section inside the recipe's 2 to 4 limit.
+Nine runs passed: briefing, qbr, and competitor-brief on each of Executive review, Working session, and Minimal. Each run used the real `/agents/run` route and loopback mock, built a deck, matched every written layout to the planned recipe role, carried Workbook tracker notes on every content slide, returned empty package problems, and stayed at two content slides per section inside the recipe's 2 to 4 limit.
 
-PR #433 was still open and `origin/main` was unchanged at the final dependency check. The three Working session runs therefore land in a follow-up commit after #433 merges into main. Its branch was not merged into this ticket.
+PR #433 merged during the first full gate. This branch then fetched and merged `origin/main` at `cebc0b16`, which contains the Working-session recipe. The three Working-session runs passed in the same matrix; no PR branch was merged directly and no follow-up remains.
 
 ## Number guard
 
@@ -43,7 +43,7 @@ The mock plans two deterministic roles per section from the recipe's allowed rol
 ## Targeted verification
 
 ```text
-163 passed, 3 skipped, 1 warning
+190 passed, 3 skipped, 1 warning
 ```
 
 Command:
@@ -60,4 +60,4 @@ The first full local gate on `cb9345ed` reached 6/7. The presentation-research f
 
 ## Skipped / smaller options
 
-Skipped the three Working session matrix runs until PR #433 merges, and skipped all render passes because this ticket changes only the form path and mock. Smaller options not taken: no new plugin or registry pack, because ticket 031-7 owns that; no new role abstraction, because the existing recipe rules and outline validator own the shapes; no renderer changes.
+Skipped all render passes because this ticket changes only the form path and mock. Smaller options not taken: no new plugin or registry pack, because ticket 031-7 owns that; no new role abstraction, because the existing recipe rules and outline validator own the shapes; no renderer changes.
