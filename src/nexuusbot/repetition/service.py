@@ -3,8 +3,8 @@
 A pattern that has reached about five similar interactions proposes once; a
 dismissed pattern stays quiet for its cooldown while a genuinely new
 pattern can still propose. Asks can activate a skill or plugin directly;
-completed skill runs and insight presses stay proposals. The proposal
-carries the pattern, the count,
+completed skill runs, insight presses and memory edits or deletes stay
+proposals. The proposal carries the pattern, the count,
 and an honest will/will-not body, and its metadata is everything Accept
 needs to activate the skill. With autonomy on and skills_auto_create
 set, the same pattern becomes an active agent-made skill on the spot
@@ -117,6 +117,14 @@ class Consolidator:
                 origin = (f"Pattern noticed, {count}th time: you pressed "
                           f"{sample[:80]} {count} times")
                 lead = f"You pressed this {count} times. "
+            elif seed["kind"] == "memory.edit":
+                origin = (f"Pattern noticed, {count}th time: you edited "
+                          f"{sample[:80]} {count} times")
+                lead = f"You edited this {count} times. "
+            elif seed["kind"] == "memory.delete":
+                origin = (f"Pattern noticed, {count}th time: you deleted "
+                          f"{sample[:80]} {count} times")
+                lead = f"You deleted this {count} times. "
             else:
                 origin = (f"Pattern noticed, {count}th time: you keep asking to "
                           f"{sample[:80]}")

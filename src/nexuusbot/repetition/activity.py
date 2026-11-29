@@ -1,9 +1,9 @@
-"""The activity log: what the manager asked, through the app only.
+"""The activity log: what the manager did, through the app only.
 
 Entries come from app surfaces: research and assistant asks, skill runs,
-and insight presses. The log never sees keystrokes or the screen. It is
-readable by the user on the settings page, because a log kept about you
-belongs to you.
+insight presses, and memory edits and deletes. The log never sees
+keystrokes or the screen. It is readable by the user on the settings
+page, because a log kept about you belongs to you.
 """
 
 from __future__ import annotations
@@ -17,7 +17,9 @@ from collections.abc import Callable
 from nexuusbot.locking import serialized as _serialized, store_lock
 
 ASK_KINDS = ("research", "assistant")
-INTERACTION_KINDS = ASK_KINDS + ("skill.run", "insight.press")
+INTERACTION_KINDS = ASK_KINDS + (
+    "skill.run", "insight.press", "memory.edit", "memory.delete",
+)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS activity (
@@ -75,6 +77,24 @@ class ActivityLog:
         """How many interactions the desk has recorded."""
         row = self.conn.execute("SELECT COUNT(*) FROM activity").fetchone()
         return int(row[0]) if row else 0
+
+    @_serialized
+    def tally(self, kinds: tuple[str, ...]) -> dict[str, int]:
+        """How many rows each text has among these kinds.
+
+        The memory page reads its per-fact edit count here: the activity
+        rows are the record, so the row's number and the log can never
+        disagree.
+        """
+        if not kinds:
+            return {}
+        placeholders = ", ".join("?" for _ in kinds)
+        rows = self.conn.execute(
+            "SELECT text, COUNT(*) FROM activity"
+            f" WHERE kind IN ({placeholders}) GROUP BY text",
+            list(kinds),
+        ).fetchall()
+        return {row[0]: int(row[1]) for row in rows}
 
     @_serialized
     def entries(self, limit: int = 200,
