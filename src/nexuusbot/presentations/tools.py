@@ -44,8 +44,8 @@ MAX_NOTES = 4000
 # starter's recipes keep working.
 ROLES = {
     "title", "agenda", "section", "bullets", "columns", "comparison", "table",
-    "metrics", "bignum", "bars", "timeline", "matrix", "pillars", "closing",
-    "content",
+    "metrics", "bignum", "bars", "timeline", "matrix", "pillars", "quote",
+    "closing", "content",
 }
 # A table slide carries three to six data rows of two to five cells; the
 # header row obeys the same cell cap (spec 031's caps for the role).
@@ -507,7 +507,8 @@ def _clean_table_body(index: int, row: dict, slide: dict) -> dict:
 
 # The roles whose bodies the dispatcher below cleans, caps included.
 _BODY_ROLES = ("title", "agenda", "bullets", "columns", "comparison", "metrics",
-               "bignum", "bars", "timeline", "matrix", "pillars", "closing")
+               "bignum", "bars", "timeline", "matrix", "pillars", "quote",
+               "closing")
 
 
 def _clean_role_body(index: int, row: dict, slide: dict) -> dict:
@@ -617,6 +618,17 @@ def _clean_role_body(index: int, row: dict, slide: dict) -> dict:
             "value": _short(str(body.get("value")), MAX_BULLET),
             "label": _short(str(body.get("label") or ""), MAX_BULLET),
             "sentence": _short(str(body.get("sentence") or ""), MAX_BULLET),
+        }
+        return slide
+    if role == "quote":
+        body = row.get("quote")
+        if not isinstance(body, dict) or not str(body.get("quote") or "").strip():
+            raise ToolError(422, (
+                f"Slide {index}: role quote needs a quote and its attribution."
+            ))
+        slide["quote"] = {
+            "quote": _short(str(body["quote"]), MAX_BULLET),
+            "attribution": _short(str(body.get("attribution") or ""), MAX_BULLET),
         }
         return slide
     if role == "bars":

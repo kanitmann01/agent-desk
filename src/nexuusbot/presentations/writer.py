@@ -74,6 +74,7 @@ def write_deck(shell: bytes, recipe: dict, outline: dict) -> bytes:
     _drop_sample_slides(parts)
     spec = {row["role"]: row for row in recipe.get("slides") or [] if isinstance(row, dict)}
     slide_ids = []
+    section_number = 0
     for index, row in enumerate(outline.get("slides") or [], start=1):
         role = str(row.get("role") or "content")
         if role not in spec:
@@ -109,6 +110,11 @@ def write_deck(shell: bytes, recipe: dict, outline: dict) -> bytes:
             shapes += _matrix_body(row, rule)
         elif role == "pillars":
             shapes += _pillars_body(row, rule)
+        elif role == "quote":
+            shapes += _quote_body(row, rule)
+        elif role == "section":
+            section_number += 1
+            shapes += _section_numeral(section_number, rule)
         elif role == "title":
             shapes += _subtitle_box(row, rule)
         elif role == "closing":
@@ -780,6 +786,46 @@ def _pillars_body(row: dict, rule: dict) -> str:
         shapes.append(_text_box(5 + index * 2, f"Pillar {index + 1}",
                                 (x0, y + 0.28, slot, h - 0.34), paragraphs))
     return "".join(shapes)
+
+
+def _section_numeral(number: int, rule: dict) -> str:
+    """The divider's oversized section number, when the rule names its box.
+
+    The numeral is the section's order in the deck, zero padded, drawn
+    where the template's `slots.num` puts it (the Minimal template's
+    character: one oversized number on a divider). A template that
+    carries no number box draws none.
+    """
+    slots = _slots(rule, "num")
+    if "region" not in slots or "ink" not in slots:
+        return ""
+    x, y, w, h = slots["region"]
+    return _text_box(4, "Section number", (x, y, w, h),
+                     _line(f"{number:02d}", int(slots.get("pt") or 96),
+                           slots["ink"], font=slots.get("font"), align="ctr"))
+
+
+def _quote_body(row: dict, rule: dict) -> str:
+    """A quote and its attribution.
+
+    The quote stands large in the face the rule names (the Minimal
+    template draws it in its display face); the attribution sits under
+    it, in the accent ink, the slide's one accent element.
+    """
+    body = row.get("quote")
+    if not isinstance(body, dict) or not str(body.get("quote") or "").strip():
+        raise ValueError("a quote slide must carry a quote")
+    slots = _slots(rule, "quote")
+    x, y, w, h = slots.get("region") or [1.7, 2.0, 9.9, 2.9]
+    ax, ay, aw, ah = slots.get("attrRegion") or [1.7, 5.2, 9.9, 0.5]
+    return "".join([
+        _text_box(4, "Quote text", (x, y, w, h),
+                  _line(str(body.get("quote")), int(slots.get("pt") or 32),
+                        slots.get("ink"), font=slots.get("font"))),
+        _text_box(5, "Attribution", (ax, ay, aw, ah),
+                  _line(str(body.get("attribution") or ""), int(slots.get("attrPt") or 16),
+                        slots.get("attrInk"), align="r")),
+    ])
 
 
 def _comparison_frame(row: dict, rule: dict) -> str:
