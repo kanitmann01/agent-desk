@@ -27,3 +27,12 @@ $ npm test
 [2m   Start at [22m 16:03:32
 [2m   Duration [22m 9.45s[2m (transform 2.50s, setup 10.47s, collect 23.27s, tests 66.57s, environment 48.16s, prepare 5.90s)[22m
 
+
+== Post-merge confirmation (integration/2026-11-29-surgical merged at 2fac2425) ==
+$ python -m pytest <the same families plus tests/test_activity_page.py> -q
+258 passed in 103.75s
+$ npm test
+ Test Files  52 passed (52)
+      Tests  732 passed (732)
+$ npm run check
+(clean: no output from tsc --noEmit)
