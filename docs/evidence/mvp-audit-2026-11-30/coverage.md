@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 26 / 91. Inherited: 11. Open and assigned: 54. Unassigned: 0.**
+**Counter: closed by spec 037: 30 / 91. Inherited: 11. Open and assigned: 50. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -115,14 +115,14 @@ A row closes only when its test or recorded proof is on the integration branch. 
 | 73 | Long Outlook instruction walls | Open | One sentence and a disclosure |
 | 83 | "Your tools" tab stays highlighted | Open | One owner for the current tab |
 
-## 037-9 Decks never ship placeholders
+## 037-9 Decks never ship placeholders (landed, `f45585a2`)
 
 | # | Pointer | Status | Proof |
 |---|---|---|---|
-| 38 | 10 of 17 slides are placeholders | Open | A recorded bad reply never yields the sentence |
-| 39 | Title overlaps the first bullet | Open | Title clamp test |
-| 43 | No regenerate one slide | Open | Basic redo; in-place redo in Wave 2 |
-| 44 | Feedback form under a failed run | Open | Only a delivered run asks |
+| 38 | 10 of 17 slides are placeholders | Closed by 037-9 | `f45585a2`; `test_a_recorded_bad_fill_names_the_slide_and_writes_no_placeholder`, `test_a_body_shaped_table_reply_is_accepted` |
+| 39 | Title overlaps the first bullet | Closed by 037-9 | `f45585a2`; `test_a_long_title_is_clamped_to_the_recipe_limit_and_named` |
+| 43 | No regenerate one slide | Closed by 037-9 | `f45585a2`; `test_the_deck_page_names_a_failed_slide_and_its_redo_retries_it` |
+| 44 | Feedback form under a failed run | Closed by 037-9 | `f45585a2`; `test_a_run_that_delivered_nothing_shows_no_feedback_form` |
 
 ## 037-10 Memory write gate (landed, `21002b87`)
 
