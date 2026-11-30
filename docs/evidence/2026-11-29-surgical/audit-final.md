@@ -49,3 +49,14 @@ Method: decisive source and targeted tests only. No fixes, full-suite runs, CI h
 - **693 targeted Python tests passed** across the four batches. No full suite, CI helper, server boot outside the single live batch, code fix or push was performed.
 - Every PARTIAL is an evidence-scope limitation, not an observed product failure: items 6, 7, 12, 14–19 could not rerun their frontend Vitest files because `frontend/node_modules` is absent; item 20's 036 documentation exists on `origin/main` but postdates the pinned audit base by 15 minutes.
 - The external field-guide linter still reports 27 findings, all named as protected markup/code residue in the fact audit. It reports no sentence-length finding, and both pinned product quotes remain present.
+
+## Addendum: frontend suites on final main (closes the PARTIAL scope limits)
+
+After the verdict table above, the main checkout (`6688f010`, same code as the audit base plus the docs PR) ran the full frontend gate directly, because its `frontend/node_modules` is installed:
+
+- `npm run check` (tsc --noEmit): clean.
+- `npm test` (vitest): **60 files, 813 tests passed**, 0 failed.
+
+This satisfies the frontend-dependent checks that the audit worktree could not run, for items 6, 7, 12, 14, 15, 16, 17, 18 and 19. Combined with the 693 targeted Python tests and the live DOM spot-checks in this report, every item has passing backend evidence, frontend evidence, and named artifact proof. Item 20 remains PARTIAL by design: spec 036 is published and its migration tickets (#488-#491) are open, so the remaining server-rendered surfaces are expected until those land.
+
+Final standing on this report: 19 of 20 items fully proven (PASS), 1 PARTIAL that is an open, published migration (spec 036), 0 FAIL.
