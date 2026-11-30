@@ -21,6 +21,7 @@ from nexuusbot.calendar.core import (
     parse_calendar_document,
     pick_key_event,
 )
+from nexuusbot.calendar.ics import load_calendar_document, parse_ics_document
 from nexuusbot.calendar.watcher import Adapters, CalendarBridge
 
 TODAY = datetime(2026, 11, 11, 9, 0, 0).astimezone()
@@ -81,6 +82,119 @@ def test_parse_calendar_document_reads_flow_output():
 def test_parse_rejects_documents_without_events():
     with pytest.raises(CalendarUnreadable):
         parse_calendar_document({"nope": True})
+
+
+ICS_FIXTURE = "\r\n".join([
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Example//Calendar//EN",
+    "BEGIN:VEVENT",
+    "UID:evt-1@example",
+    "DTSTAMP:20261111T080000Z",
+    "DTSTART;TZID=Europe/London:20261111T140000",
+    "DTEND;TZID=Europe/London:20261111T150000",
+    "SUMMARY:Q4 pipeline",
+    "  review\\, day two",  # two spaces: one is the fold mark, one is real
+    "LOCATION:Room Beaufort",
+    "ATTENDEE;CN=Marco Rossi:mailto:marco@example.com",
+    "ATTENDEE;CN=Priya Shah:mailto:priya@example.com",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "UID:evt-2@example",
+    "DTSTAMP:20261111T080000Z",
+    "DTSTART:20261111T143000",
+    "DTEND:20261111T153000",
+    "SUMMARY:Budget sign-off",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "UID:evt-3@example",
+    "DTSTAMP:20261111T080000Z",
+    "DTSTART;VALUE=DATE:20261112",
+    "DTEND;VALUE=DATE:20261113",
+    "SUMMARY:Offsite planning",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "UID:evt-4@example",
+    "DTSTAMP:20261111T080000Z",
+    "SUMMARY:No start time is not a meeting",
+    "END:VEVENT",
+    "END:VCALENDAR",
+    "",
+])
+
+
+def test_ics_reads_the_event_shape_the_bridge_stores():
+    doc = parse_ics_document(ICS_FIXTURE)
+    first = doc.events[0]
+    assert first.id == "evt-1@example"
+    assert first.subject == "Q4 pipeline review, day two"  # unfolded and unescaped
+    assert first.location == "Room Beaufort"
+    assert first.start == datetime(2026, 11, 11, 14, 0).astimezone()
+    assert first.end == datetime(2026, 11, 11, 15, 0).astimezone()
+    assert first.attendees == 2
+    assert first.attendee_names == ("Marco Rossi", "Priya Shah")
+
+
+def test_ics_reads_all_day_events_and_skips_events_without_a_start():
+    doc = parse_ics_document(ICS_FIXTURE)
+    assert [event.subject for event in doc.events] == [
+        "Q4 pipeline review, day two",
+        "Budget sign-off",
+        "Offsite planning",
+    ]
+    all_day = doc.events[2]
+    assert all_day.all_day is True
+    assert all_day.start == datetime(2026, 11, 12).astimezone()
+    assert all_day.end == datetime(2026, 11, 13).astimezone()
+
+
+def test_ics_reads_a_utc_start_in_the_local_zone():
+    doc = parse_ics_document("\r\n".join([
+        "BEGIN:VCALENDAR",
+        "BEGIN:VEVENT",
+        "UID:utc-1",
+        "DTSTAMP:20261111T080000Z",
+        "DTSTART:20261111T090000Z",
+        "DTEND:20261111T100000Z",
+        "SUMMARY:UTC review",
+        "END:VEVENT",
+        "END:VCALENDAR",
+    ]))
+    assert doc.events[0].start == datetime(2026, 11, 11, 9, tzinfo=timezone.utc).astimezone()
+
+
+def test_ics_without_events_is_unreadable():
+    with pytest.raises(CalendarUnreadable):
+        parse_ics_document("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n")
+
+
+def test_load_calendar_document_dispatches_on_the_bytes():
+    assert load_calendar_document(ICS_FIXTURE.encode("utf-8")).events[0].id == "evt-1@example"
+    json_doc = event_doc(TODAY, sample_events(TODAY))
+    assert load_calendar_document(json_doc).events[0].id == "evt-1"
+
+
+def test_poll_reads_an_ics_document(tmp_path):
+    bridge, _clock = make_bridge(tmp_path, ICS_FIXTURE.encode("utf-8"), TODAY)
+    status = bridge.poll()
+    assert status["state"] == "healthy"
+    assert status["keyEvent"]["subject"] == "Q4 pipeline review, day two"
+
+
+def test_calendar_days_gives_today_the_week_prep_and_conflicts(tmp_path):
+    bridge, _clock = make_bridge(tmp_path, ICS_FIXTURE.encode("utf-8"), TODAY)
+    bridge.poll()
+    view = bridge.calendar_days()
+    assert [row["subject"] for row in view["today"]] == [
+        "Q4 pipeline review, day two",
+        "Budget sign-off",
+    ]
+    # 14:00 to 15:00 and 14:30 to 15:30 overlap, so both carry the flag.
+    assert [row["conflict"] for row in view["today"]] == [True, True]
+    assert [day["date"] for day in view["week"]] == ["2026-11-11", "2026-11-12"]
+    first = view["today"][0]
+    assert "Confirm with Marco Rossi" in first["prep"]
+    assert first["prep"][-1]  # the generic steps still round it out
 
 
 def test_pick_key_event_takes_the_earliest_still_ahead():

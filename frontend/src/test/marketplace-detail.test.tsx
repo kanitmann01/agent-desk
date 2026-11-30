@@ -5,7 +5,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MarketplaceApp from '../marketplace/MarketplaceApp';
-import { detailResponse, installed } from './marketplace-fixtures';
+import { detail, detailResponse, installed } from './marketplace-fixtures';
 
 function jsonResponse(data: unknown, status = 200): Response {
   return {
@@ -127,5 +127,82 @@ describe('plugin detail', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Update plugin' }));
     expect(await screen.findByText('Updated to 1.3.0.')).toBeInTheDocument();
+  });
+
+  it('offers Roll back only when a prior version is installed', async () => {
+    stubDetail(detailResponse({
+      installed: installed({ rollbackAvailable: false }),
+    }));
+    render(<MarketplaceApp />);
+    await screen.findByRole('heading', { level: 1, name: 'AR Aging' });
+    expect(screen.queryByRole('button', { name: 'Roll back' })).not.toBeInTheDocument();
+  });
+
+  it('never says Up to date while the plugin is disabled', async () => {
+    stubDetail(detailResponse({ installed: installed({ enabled: false }) }));
+    render(<MarketplaceApp />);
+    await screen.findByRole('heading', { level: 1, name: 'AR Aging' });
+    expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
+    expect(screen.getByText('Update checks pause while the plugin is disabled.'))
+      .toBeInTheDocument();
+  });
+
+  it('offers Configure where the plugin has settings', async () => {
+    stubDetail(detailResponse({
+      installed: installed({ configBacked: true }),
+    }));
+    render(<MarketplaceApp />);
+    await screen.findByRole('heading', { level: 1, name: 'AR Aging' });
+    const configure = screen.getByRole('link', { name: 'Configure' });
+    expect(configure).toHaveAttribute('href', '/marketplace/plugin/ar-aging/manage');
+  });
+
+  it('offers no Configure on a plugin without settings', async () => {
+    stubDetail(detailResponse({ installed: installed() }));
+    render(<MarketplaceApp />);
+    await screen.findByRole('heading', { level: 1, name: 'AR Aging' });
+    expect(screen.queryByRole('link', { name: 'Configure' })).not.toBeInTheDocument();
+  });
+
+  it('shows the validator result a re-test produced', async () => {
+    let validation = {
+      checkedAt: '',
+      ok: null as boolean | null,
+      failures: [] as { code: string; message: string }[],
+    };
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (init?.method === 'POST') {
+        expect(url).toBe('/api/marketplace/retest');
+        validation = { checkedAt: '2026-11-30T10:00:00Z', ok: true, failures: [] };
+        return jsonResponse({ id: 'ar-aging', status: 'fresh', validation });
+      }
+      return jsonResponse(detailResponse({
+        plugin: detail({ validation }),
+        installed: installed(),
+      }));
+    }));
+    const user = userEvent.setup();
+    render(<MarketplaceApp />);
+
+    expect(await screen.findByText('Not checked')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Re-test' }));
+
+    expect(await screen.findByText('Re-test finished. The validator passed.'))
+      .toBeInTheDocument();
+    expect(screen.getByText('Passed')).toBeInTheDocument();
+    expect(screen.getByText(/Checked Nov 30, 2026/)).toBeInTheDocument();
+  });
+
+  it('explains an attention state that names no cause', async () => {
+    stubDetail(detailResponse({
+      installed: installed({
+        status: { status: 'attention', cause: '', checked_at: '' },
+      }),
+    }));
+    render(<MarketplaceApp />);
+    await screen.findByRole('heading', { level: 1, name: 'AR Aging' });
+    expect(screen.getByText("The plugin's last check did not pass. Re-test shows what it finds."))
+      .toBeInTheDocument();
   });
 });

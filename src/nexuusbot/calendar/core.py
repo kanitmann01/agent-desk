@@ -28,7 +28,9 @@ class CalendarEvent:
     """One calendar entry as the flow writes it.
 
     Attendees arrive as a count or, when the flow provides them, as
-    names; briefs use names when they exist and never invent them.
+    names; briefs use names when they exist and never invent them. An
+    .ics date-only entry is all_day, so the page can say so instead of
+    printing a midnight clock time.
     """
 
     id: str
@@ -38,6 +40,7 @@ class CalendarEvent:
     location: str = ""
     attendees: int = 0
     attendee_names: tuple[str, ...] = ()
+    all_day: bool = False
 
 
 @dataclass(frozen=True)

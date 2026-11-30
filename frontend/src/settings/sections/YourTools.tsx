@@ -562,9 +562,9 @@ function SourcesCard({ doc, patch, toggle, pendingKey, toggleError }: SectionPro
                 Edit<span className="source-editor-mark" aria-hidden="true">+</span>
               </summary>
               <div className="source-editor-panel">
-                <p className="empty">Pick a JSON file, paste its full path, or upload a
-                  copy. <a href="/walkthrough/calendar">Setup guide</a> explains the OneDrive
-                  cloud flow.</p>
+                <p className="empty">Pick a calendar file (.ics or JSON), paste its full
+                  path, or upload a copy. <a href="/walkthrough/calendar">Setup guide</a>
+                  explains both ways in.</p>
                 <form className="cardform source-editor-form" onSubmit={(event) => {
                   event.preventDefault();
                   void calendarPathSave(calendarPath);
@@ -576,7 +576,7 @@ function SourcesCard({ doc, patch, toggle, pendingKey, toggleError }: SectionPro
                     type="text"
                     name="path"
                     value={calendarPath}
-                    placeholder="Full path to the calendar JSON file"
+                    placeholder="Full path to the calendar file"
                     autoComplete="off"
                     onChange={(event) => setCalendarPath(event.target.value)}
                   />
@@ -585,11 +585,11 @@ function SourcesCard({ doc, patch, toggle, pendingKey, toggleError }: SectionPro
                   </Button>
                 </form>
                 <form className="cardform source-editor-form" onSubmit={uploadCalendar}>
-                  <label className="field-label" htmlFor="calendar-file">Upload calendar JSON</label>
+                  <label className="field-label" htmlFor="calendar-file">Upload calendar file</label>
                   <input
                     id="calendar-file"
                     type="file"
-                    accept=".json,application/json"
+                    accept=".ics,.json,text/calendar,application/json"
                     ref={fileInput}
                   />
                   <Button type="submit" tone="secondary" pending={calendarPending === 'upload'} failed={Boolean(calendarError)} pendingLabel="Uploading the calendar file...">

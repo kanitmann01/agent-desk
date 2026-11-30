@@ -45,5 +45,5 @@ def test_a_finished_row_is_not_a_skeleton():
 def test_the_history_reload_script_is_in_the_shared_app_script():
     """The Agents page loads /static/app.js, which serves pages.APP_JS."""
     assert "fetch('/agents'" in pages.APP_JS
-    assert "[data-run-state=\"running\"]" in pages.APP_JS
-    assert "clearInterval(timer)" in pages.APP_JS
+    assert "data-run-live" in pages.APP_JS
+    assert "__nexuusDeckPoll" in pages.APP_JS

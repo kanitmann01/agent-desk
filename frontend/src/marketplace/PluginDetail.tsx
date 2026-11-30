@@ -141,7 +141,7 @@ const POLICY_HELP = "Only whoever manages this desk's plugin policy can change t
  * Purge data, matching the Installed row.
  */
 function PluginActions({
-  detail, installed, busy, busyShown, actionFailed = false, blocked = false, onInstall, onUpdate, onConsent, onAction, onPurge, onRevert, onUninstall,
+  detail, installed, busy, busyShown, actionFailed = false, blocked = false, configBacked = false, onInstall, onUpdate, onConsent, onAction, onPurge, onRevert, onUninstall,
 }: {
   detail: MarketDetail;
   installed: InstalledSummary | null;
@@ -150,6 +150,8 @@ function PluginActions({
   /** The failure line a refused action leaves on the page or its sheet. */
   actionFailed?: string | false;
   blocked?: boolean;
+  /** True when this page is the place to tune the plugin's settings. */
+  configBacked?: boolean;
   onInstall: () => void;
   onUpdate: () => void;
   onConsent: () => void;
@@ -209,8 +211,16 @@ function PluginActions({
         <Button tone="primary" disabled={anyBusy} onClick={onUpdate}>
           Update to {installed.update.version}
         </Button>
-      ) : (
+      ) : installed.enabled ? (
         <span className="mkt-status mkt-tone-good"><span className="mkt-dot" aria-hidden="true" />Up to date</span>
+      ) : (
+        // "Up to date" is a claim about a plugin that is running; a disabled
+        // plugin is not receiving updates, so the row says what is true.
+        <span className="w-note">Update checks pause while the plugin is disabled.</span>
+      )}
+      {configBacked && (
+        <MarketLink to={`/marketplace/plugin/${encodeURIComponent(detail.id)}/manage`}
+                    className="btn btn-secondary">Configure</MarketLink>
       )}
       <Button tone="secondary" disabled={anyBusy}
               onClick={() => onAction(installed.enabled ? 'disable' : 'enable')}
@@ -226,7 +236,9 @@ function PluginActions({
           Re-test
         </Button>
       )}
-      <Button tone="secondary" disabled={anyBusy} onClick={() => onAction('rollback')}>Roll back</Button>
+      {installed.rollbackAvailable && (
+        <Button tone="secondary" disabled={anyBusy} onClick={() => onAction('rollback')}>Roll back</Button>
+      )}
       <Button tone="danger" disabled={anyBusy} onClick={onPurge}>Purge data</Button>
       <Button tone="danger" disabled={anyBusy} onClick={onUninstall}>Uninstall</Button>
     </div>
@@ -636,9 +648,21 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
       return;
     }
     run(async () => {
-      const res = await postMarket<{ id: string; state?: string; status?: string }>(
-        `/api/marketplace/${action}`, { id: plugin.id });
-      if (action === 'retest') return 'Re-test finished. Validation status refreshed.';
+      const res = await postMarket<{
+        id: string; state?: string; status?: string;
+        validation?: { ok: boolean | null; failures?: unknown[] };
+      }>(`/api/marketplace/${action}`, { id: plugin.id });
+      if (action === 'retest') {
+        // Say what the validator found, with this run's own result; the
+        // refreshed report below shows the same verdict.
+        const verdict = res.validation;
+        if (verdict?.ok === true) return 'Re-test finished. The validator passed.';
+        if (verdict?.ok === false) {
+          const count = verdict.failures?.length ?? 0;
+          return `Re-test finished. The validator found ${count} problem${count === 1 ? '' : 's'}. The report below lists them.`;
+        }
+        return 'Re-test finished. The validator did not give a result.';
+      }
       return `${plugin.name} is now ${res.state ?? (action === 'enable' ? 'enabled' : 'disabled')}.`;
     }, key);
   };
@@ -714,6 +738,9 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
       busyShown={busyShown}
       actionFailed={error || sheetError || false}
       blocked={blocked}
+      // On the manage view the settings are already on the page, so the link
+      // would only point at where the reader stands.
+      configBacked={!manage && installed?.configBacked === true}
       onInstall={openInstall}
       onUpdate={openUpdate}
       onConsent={openConsent}
@@ -999,6 +1026,9 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
             <div><span>Shared with peers</span><strong tabIndex={0} title={installed.shared ? 'Yes' : 'No'}>{installed.shared ? 'Yes' : 'No'}</strong></div>
           </div>
           {installed.status.cause && !blocked && <p className="mkt-attention">{installed.status.cause}</p>}
+          {installed.status.status === 'attention' && !installed.status.cause && !blocked && (
+            <p className="w-note">The plugin's last check did not pass. Re-test shows what it finds.</p>
+          )}
         </section>
       )}
 

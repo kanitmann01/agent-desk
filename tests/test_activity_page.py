@@ -313,3 +313,86 @@ def test_the_filter_chips_sit_in_a_link_group(env, auth):
     assert "<div class='settings-links'>" in page
     assert "<p class='settings-links'>" not in page
     assert "<a class='btn' href='/settings/activity'>All 1</a>" in page
+
+
+# -- 038-11: the default view is quiet, searchable, and one scroller ------
+
+
+def _quiet_fixture(env):
+    """One decision, two registry reads and one old no-AI row."""
+    audit_store.record(env.server.audit_conn, "inbox.denied",
+                       target="old-card", detail="a decision")
+    for number in range(2):
+        audit_store.record(env.server.audit_conn, "registry.read",
+                           target="registry",
+                           detail=f"{number} plugins from pinned")
+    audit_store.record(env.server.audit_conn, "llm.assistant",
+                       status="error", detail="no AI connection is saved")
+
+
+def test_the_default_view_hides_the_quiet_rows_with_a_count(env, auth):
+    _quiet_fixture(env)
+    page = env.request("GET", "/settings/activity", auth)[2].decode("utf-8")
+    assert "<b>dismissed</b>" in page
+    assert "registry.read" not in page
+    assert "no AI connection is saved" not in page
+    assert "3 quiet rows hidden" in page
+    assert "2 registry reads and 1 old call with no AI connection" in page
+    assert "show=all" in page
+
+
+def test_the_show_link_brings_the_quiet_rows_back(env, auth):
+    _quiet_fixture(env)
+    page = env.request("GET", "/settings/activity?show=all",
+                       auth)[2].decode("utf-8")
+    assert "registry.read" in page
+    assert "no AI connection is saved" in page
+    assert "3 quiet rows hidden" not in page
+
+
+def test_search_narrows_the_trail(env, auth):
+    audit_store.record(env.server.audit_conn, "llm.research",
+                       target="https://llm.example",
+                       detail="what changed in the margin?")
+    audit_store.record(env.server.audit_conn, "excel.poll",
+                       detail="poll 0")
+    page = env.request("GET", "/settings/activity?q=margin",
+                       auth)[2].decode("utf-8")
+    assert "what changed in the margin?" in page
+    assert "poll 0" not in page
+    assert "1 entries" in page
+    assert "name='q'" in page
+    assert "value='margin'" in page
+    # The search is case-insensitive.
+    page = env.request("GET", "/settings/activity?q=MARGIN",
+                       auth)[2].decode("utf-8")
+    assert "what changed in the margin?" in page
+    # A search with no match says so instead of showing an empty table.
+    page = env.request("GET", "/settings/activity?q=nothing-matches",
+                       auth)[2].decode("utf-8")
+    assert "Nothing matches" in page
+
+
+def test_the_json_document_carries_the_same_window(env, auth):
+    _quiet_fixture(env)
+    headers = dict(auth)
+    headers["Accept"] = "application/json"
+    doc = json.loads(env.request("GET", "/settings/activity", headers)[2])
+    assert doc["quietCount"] == 3
+    assert doc["query"] == ""
+    assert doc["trailCount"] == 1
+    assert all(row["action"] != "registry.read" for row in doc["entries"])
+    doc = json.loads(env.request(
+        "GET", "/settings/activity?q=registry.read", headers)[2])
+    assert doc["query"] == "registry.read"
+    assert doc["quietCount"] == 0
+    assert [row["action"] for row in doc["entries"]] == ["registry.read"] * 2
+
+
+def test_the_trail_has_one_scroller(env, auth):
+    audit_store.record(env.server.audit_conn, "inbox.denied",
+                       target="old-card", detail="a decision")
+    page = env.request("GET", "/settings/activity", auth)[2].decode("utf-8")
+    # The page is the scroller; the tables do not carry their own.
+    assert "<div class='table-scroll'>" not in page
+    assert "<table class='rows'>" in page

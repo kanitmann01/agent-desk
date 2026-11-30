@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Iterable
 
 from nexuusbot import PRODUCT_INITIALS, PRODUCT_NAME
+from nexuusbot.feeder.platform import current_platform
 from nexuusbot.server.core import ATTENTION, FRESH, SAMPLE, SOURCE_IDS, Freshness
 from nexuusbot.server.demo import Widget
 
@@ -140,6 +141,7 @@ svg{display:block;flex:none}
 .rail .sh-count{margin-left:8px;flex:none;white-space:nowrap;font-family:var(--font-mono);font-size:14px;font-weight:500;background:transparent;color:var(--ink-1);border-radius:0;padding:0}
 .origin-line{font-size:12px;font-weight:700;color:var(--primary);letter-spacing:.06em}
 .origin-why{color:var(--ink-2);font-size:13px;border-top:1px solid var(--hairline);padding-top:8px}
+.draft-preview{white-space:pre-wrap;background:var(--surface-2);border-left:3px solid var(--hairline);border-radius:var(--r-control);padding:8px 10px;margin:8px 0;font-family:inherit;font-size:13px;color:var(--ink-1)}
 .widget h3{font-size:16px;font-weight:800;letter-spacing:-.01em}
 .cardrow{display:flex;gap:10px;margin-top:4px;flex-wrap:wrap}
 .addplugin-form{display:inline-flex;margin:0}
@@ -389,6 +391,11 @@ table.rows td{padding:9px 8px 9px 0;border-bottom:1px solid var(--hairline);over
 table.rows tr:last-child td{border-bottom:none}
 table.rows .num{text-align:right;font-family:var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 table.rows td.neg{color:var(--bad)}
+.settings-search{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.settings-search input{font:inherit;font-size:14px;color:var(--ink-1);background:var(--surface);border:1px solid var(--hairline);border-radius:var(--r-inner);padding:8px 10px;flex:1 1 220px;min-width:0;max-width:100%}
+.settings-search input:focus{outline:2px solid var(--primary);outline-offset:1px}
+.sent-reveal summary{cursor:pointer;color:var(--ink-2);font-size:13px;margin-top:6px}
+.sent-copy{white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--font-mono);font-size:12px;color:var(--ink-2);border-left:2px solid var(--hairline);padding:6px 0 6px 10px;margin:4px 0 0}
 .delta{display:inline-flex;align-items:center;gap:4px;font-family:var(--font-mono);font-size:12px;font-weight:600}
 .delta.up{color:var(--good)} .delta.down{color:var(--bad)}
 .event{display:flex;gap:12px;background:var(--surface-2);border-radius:var(--r-inner);padding:12px}
@@ -402,6 +409,13 @@ table.rows td.neg{color:var(--bad)}
 .check[aria-checked="true"] .box{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
 .check[aria-checked="true"] span:not(.box){text-decoration:line-through;color:var(--ink-3)}
 .follow{display:inline-flex;align-items:center;gap:8px;max-width:100%;background:var(--attention-bg);color:var(--attention-ink);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600}
+.cal-event{margin-bottom:8px}
+.cal-prep{margin-top:8px}
+.cal-prep ul{list-style:none;display:grid;gap:4px}
+.cal-prep li{font-size:13px;color:var(--ink-2)}
+.cal-section{margin-top:24px}
+.cal-day{margin-top:14px}
+.cal-day h3{font-size:13px;font-weight:700;color:var(--ink-3);letter-spacing:.06em;margin-bottom:8px}
 .well{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;background:var(--surface-2);border:1px solid var(--hairline);border-radius:var(--r-control);padding:12px}
 .well .q{flex:1 1 220px;min-width:0;color:var(--ink-3)}
 .well-input{flex:1 1 220px;min-width:0;font:inherit;color:var(--ink-1);background:var(--surface);border:1px solid var(--hairline);border-radius:var(--r-inner);padding:8px 10px;resize:vertical}
@@ -1083,9 +1097,9 @@ document.querySelectorAll('[data-calendar-retest]').forEach(function (btn) {
   });
 });
 
-// Calendar source: pick a file, paste a path, upload the JSON by hand,
-// or go back to automatic discovery. Nothing fails silently: the note
-// on the page carries every refusal from the server.
+// Calendar source: pick a file (.ics or JSON), paste a path, upload the
+// file by hand, or go back to automatic discovery. Nothing fails
+// silently: the note on the page carries every refusal from the server.
 (function () {
   var note = document.getElementById('calendar-note');
   if (!note) return;
@@ -1144,7 +1158,7 @@ document.querySelectorAll('[data-calendar-retest]').forEach(function (btn) {
     if (upload.getAttribute('aria-disabled') === 'true') return;
     var input = document.getElementById('calendar-file');
     var file = input && input.files && input.files[0];
-    if (!file) { show('Choose the calendar JSON file first.'); return; }
+    if (!file) { show('Choose the calendar file first.'); return; }
     beginControl(upload);
     var reader = new FileReader();
     reader.onload = function () {
@@ -1868,26 +1882,39 @@ document.querySelectorAll('[data-check]').forEach(function (el) {
   });
 })();
 
-// The Agents history while a deck is building: re-read the history every
-// 2 seconds and stop once no row is running. Only the history is swapped,
-// so a typed brief stays put; with script off a manual refresh shows it.
+// A deck building on the Agents page: the run row's phase line follows
+// the run's own record, and this poll keeps it current until no run is
+// live. Only the history region is replaced, so a form half-typed
+// beside it survives every tick.
 (function () {
-  var box = document.getElementById('agents-history');
-  if (!box || !box.querySelector('[data-run-state="running"]')) return;
-  var timer = window.setInterval(function () {
-    if (document.visibilityState !== 'visible') return;
-    fetch('/agents', {credentials: 'same-origin'})
-      .then(function (res) { return res.ok ? res.text() : ''; })
-      .then(function (text) {
-        if (!text) return;
-        var fresh = new DOMParser().parseFromString(text, 'text/html')
-          .getElementById('agents-history');
-        if (!fresh) return;
-        box.innerHTML = fresh.innerHTML;
-        if (!fresh.querySelector('[data-run-state="running"]')) window.clearInterval(timer);
+  var region = document.getElementById('agents-history');
+  if (!region || !region.getAttribute('data-run-live')) return;
+  if (window.__nexuusDeckPoll) window.clearTimeout(window.__nexuusDeckPoll);
+  var DELAY_MS = 2000;
+  function tick() {
+    window.__nexuusDeckPoll = null;
+    var current = document.getElementById('agents-history');
+    if (!current || !current.getAttribute('data-run-live')) return;
+    fetch('/agents', {credentials: 'same-origin', headers: {'Accept': 'text/html'}})
+      .then(function (response) {
+        if (!response.ok) throw new Error('page unavailable');
+        return response.text();
       })
-      .catch(function () {});
-  }, 2000);
+      .then(function (html) {
+        var parsed = new DOMParser().parseFromString(html, 'text/html');
+        var next = parsed.getElementById('agents-history');
+        var now = document.getElementById('agents-history');
+        if (!next || !now) return;
+        now.replaceWith(document.importNode(next, true));
+        if (next.getAttribute('data-run-live')) {
+          window.__nexuusDeckPoll = window.setTimeout(tick, DELAY_MS);
+        }
+      })
+      .catch(function () {
+        window.__nexuusDeckPoll = window.setTimeout(tick, 5000);
+      });
+  }
+  window.__nexuusDeckPoll = window.setTimeout(tick, DELAY_MS);
 })();
 """
 
@@ -2321,21 +2348,26 @@ def render_press_page(
     return page_shell(label, "/", content, version, inbox_count=inbox_count)
 
 
-def render_walkthrough(watch_hint: str, explicit_path: str, version: str, inbox_count: int = 0,
-                       calendar_off: bool = False, outlook_html: str = "") -> str:
+def render_walkthrough(watch_hint: str, explicit_path: str, version: str,
+                       inbox_count: int = 0, calendar_off: bool = False,
+                       platform: str | None = None,
+                       outlook_html: str = "") -> str:
     """The Connect Outlook page, with the older ways folded under it.
 
     `outlook_html` is the one Connect Outlook control (sign in once, the
     desk reads the calendar and mail headers itself). "Other ways" keeps
     what still works without a sign-in: the Power Automate flow file, a
     calendar file picked, pasted or uploaded by hand, and saved .eml mail.
-    The Check-now button re-reads, so the moment data arrives, the
-    dashboard confirms.
+    An .ics export works on every OS; the flow is the Windows second way
+    in, never the only way. The Check-now button re-reads, so the moment
+    data arrives, the dashboard confirms.
 
     `calendar_off` is the boot pinned to no calendar: the page says
-    reading is off and names the path the app will use once reading is
-    turned on, instead of claiming it already watches that file.
+    reading is off instead of claiming the app watches a file the pin
+    ignores. `platform` is the seam tests pass; None means this host.
     """
+    label = platform if platform is not None else current_platform()
+    windows = label == "win32"
     hint = html.escape(watch_hint)
     if calendar_off:
         watch_line = (
@@ -2361,18 +2393,22 @@ def render_walkthrough(watch_hint: str, explicit_path: str, version: str, inbox_
             '<button class="btn btn-secondary" data-calendar-reset>'
             "Reset to automatic discovery</button>"
         )
-    content = (f"""<h1>Connect Outlook</h1>
+    headline = (f"""<h1>Connect Outlook</h1>
 <p>Sign in once with your work account and {PRODUCT_NAME} reads your calendar
 and mail headers itself, every 15 minutes. Nothing to build, nothing to export.</p>
-{outlook_html}""" if outlook_html else "") + f"""<h2>Other ways</h2>
+{outlook_html}""" if outlook_html else "")
+    if windows:
+        content = headline + f"""<h2>Other ways</h2>
 <p>For a desk that cannot sign in (no client ID, or the organisation will not
-approve the app), these still work. Mail: save messages with Save as into the
-mail folder chosen in <a href="/settings#sources">Settings</a>; only their
-headers are read.</p>
+approve the app), these still work: the Power Automate flow below, a calendar
+file picked or uploaded by hand, and saved .eml mail. Mail: save messages with
+Save as into the mail folder chosen in <a href="/settings#sources">Settings</a>;
+only their headers are read.</p>
 <h3>A Power Automate flow</h3>
 <p>{PRODUCT_NAME} reads one file that a small Power Automate flow keeps fresh
 in your OneDrive. You create that flow once, in your browser: no admin,
-no terminal, nothing installed.</p>
+no terminal, nothing installed. On any computer you can also upload the
+.ics file your calendar app exports, just below.</p>
 <ol>
 <li>Open <b>make.powerautomate.com</b> in your browser and sign in with
 your work account. Choose <b>Create</b>, then <b>Scheduled cloud flow</b>,
@@ -2397,21 +2433,45 @@ from the previous step. Save the flow.</li>
 }</pre>
 <h3>A calendar file</h3>
 <p>If your data lands somewhere else, choose the file here: pick it with
-the file dialog, paste its full path, or upload the JSON by hand. Your
-choice wins over automatic discovery, survives restarts, and the card
-refreshes immediately. Reset returns to automatic.</p>
+the file dialog, paste its full path, or upload it by hand. Your choice
+wins over automatic discovery, survives restarts, and the card refreshes
+immediately. Reset returns to automatic.</p>"""
+        flow_note = """<p>If your tenant blocks personal flows, ask the
+technical owner: the same file can be produced any way IT prefers. The
+app only ever reads it.</p>"""
+    else:
+        content = headline + f"""<h2>Other ways</h2>
+<p>For a desk that cannot sign in (no client ID, or the organisation will not
+approve the app), a calendar file still works: pick or upload it below. Mail:
+save messages with Save as into the mail folder chosen in
+<a href="/settings#sources">Settings</a>; only their headers are read.</p>
+<h3>A calendar file</h3>
+<p>{PRODUCT_NAME} reads one file: the .ics export from your calendar app.
+Export it once from Google Calendar, Apple Calendar or Outlook, then
+upload it here or pick it with the file dialog. No admin, no terminal,
+nothing installed, and the page works the same on macOS and Linux.</p>"""
+        if calendar_off:
+            content += (
+                "<p>Calendar reading is off on this desk, so no calendar file is "
+                "read right now. Turn reading on in Settings, then upload the "
+                "file here.</p>"
+            )
+        elif explicit_path:
+            content += watch_line + "<pre>" + hint + "</pre>"
+        flow_note = ""
+    content += f"""
 <div class="cardrow">
 <button class="btn btn-secondary" data-calendar-pick>Pick a file</button>
 """ + reset_html + """
 </div>
 <div class="well">
 <input id="calendar-path" class="well-input" type="text"
-placeholder="Full path to the calendar JSON file" aria-label="Calendar file path">
+placeholder="Full path to the calendar file" aria-label="Calendar file path">
 <button class="btn btn-secondary" data-calendar-path>Use this path</button>
 </div>
 <div class="well">
-<input id="calendar-file" type="file" accept=".json,application/json"
-aria-label="Calendar JSON file to upload">
+<input id="calendar-file" type="file" accept=".ics,.json,text/calendar,application/json"
+aria-label="Calendar file to upload">
 <button class="btn btn-secondary" data-calendar-upload>Upload this file</button>
 </div>
 <div class="alert" id="calendar-note" hidden></div>
@@ -2420,8 +2480,101 @@ aria-label="Calendar JSON file to upload">
 <button class="btn btn-primary" data-calendar-retest>Check for calendar data now</button>
 </form>
 </div>
-<p>If your tenant blocks personal flows, ask the
-technical owner: the same file can be produced any way IT prefers. The
-app only ever reads it.</p>
+{flow_note}
 """
     return page_shell("Connect Outlook", "", content, version, inbox_count=inbox_count)
+
+
+def _calendar_event_html(row: dict) -> str:
+    """One meeting on the Calendar page: when, where, Prep and a flag."""
+    where = html.escape(str(row.get("location") or ""))
+    attendees = row.get("attendees") or 0
+    if attendees:
+        plural = "s" if attendees != 1 else ""
+        where += (", " if where else "") + f"{attendees} attendee{plural}"
+    conflict = (
+        '<span class="follow" data-calendar-conflict>Overlaps another meeting</span>'
+        if row.get("conflict") else ""
+    )
+    prep = "".join(
+        f"<li>{html.escape(str(item))}</li>"
+        for item in row.get("prep") or []
+    )
+    prep_html = (
+        '<div class="cal-prep"><div class="subhead subhead-tight">Prep</div>'
+        f"<ul>{prep}</ul></div>"
+        if prep else ""
+    )
+    where_html = f"<small>{where}</small>" if where else ""
+    return (
+        '<div class="event cal-event" data-calendar-event>'
+        f'<span class="when">{html.escape(str(row.get("time") or ""))}</span>'
+        f'<div><b>{html.escape(str(row.get("subject") or "Busy"))}</b>'
+        f"{where_html}{conflict}{prep_html}</div></div>"
+    )
+
+
+def render_calendar_page(view: dict | None, version: str, inbox_count: int = 0,
+                         notice: str = "", notice_kind: str = "status") -> str:
+    """The Calendar page: today, this week, and Prep for every meeting."""
+    line = status_line(notice, notice_kind)
+    if view is None:
+        content = f"""<h1>Calendar</h1>
+{line}
+<div class="well"><p class="q">Calendar reading is not available on this
+machine, so the calendar cannot be read. Restarting {PRODUCT_NAME} usually
+brings it back.</p></div>
+<a class="btn btn-primary btn-start" href="/settings">Open settings</a>"""
+        return page_shell("Calendar", "/calendar", content, version,
+                          inbox_count=inbox_count)
+    state = view.get("state")
+    cause = html.escape(str(view.get("cause") or ""))
+    path = str(view.get("path") or "").replace("\\", "/").rsplit("/", 1)[-1]
+    source = (f'<p class="empty">Reading <b>{html.escape(path)}</b>.</p>'
+              if path else "")
+    if state == "empty":
+        content = f"""<h1>Calendar</h1>
+{line}
+<div class="well"><p class="q">No calendar is connected yet. Upload the .ics
+file your calendar app exports, or follow the setup guide.</p></div>
+<a class="btn btn-primary btn-start" href="/walkthrough/calendar">Connect your calendar</a>"""
+        return page_shell("Calendar", "/calendar", content, version,
+                          inbox_count=inbox_count)
+    if state == "disabled":
+        content = f"""<h1>Calendar</h1>
+{line}
+<div class="well"><p class="q">Calendar reading is turned off in settings.
+Your day is not being read right now.</p></div>
+<a class="btn btn-primary btn-start" href="/settings#tools">Turn it back on</a>"""
+        return page_shell("Calendar", "/calendar", content, version,
+                          inbox_count=inbox_count)
+    if state == "unreadable":
+        content = f"""<h1>Calendar</h1>
+{line}
+<div class="alert"><span>{cause or "The calendar file could not be read."}</span></div>
+<a class="btn btn-primary btn-start" href="/walkthrough/calendar">Choose another file</a>"""
+        return page_shell("Calendar", "/calendar", content, version,
+                          inbox_count=inbox_count)
+    stale = (
+        f'<div class="alert"><span>{cause}</span></div>' if cause else ""
+    )
+    today_rows = view.get("today") or []
+    today_html = "".join(_calendar_event_html(row) for row in today_rows) or (
+        '<p class="empty">Nothing on your calendar today.</p>')
+    week = view.get("week") or []
+    week_html = "".join(
+        '<div class="cal-day">'
+        f'<h3>{html.escape(str(day.get("label") or ""))}</h3>'
+        + "".join(_calendar_event_html(row) for row in day.get("events") or [])
+        + "</div>"
+        for day in week
+    ) or '<p class="empty">No meetings in the next seven days.</p>'
+    content = f"""<h1>Calendar</h1>
+{line}
+{source}{stale}
+<section class="cal-section"><h2>Today</h2>{today_html}</section>
+<section class="cal-section"><h2>This week</h2>{week_html}</section>
+<p class="empty"><a href="/walkthrough/calendar">Choose a different calendar file</a>.</p>
+"""
+    return page_shell("Calendar", "/calendar", content, version,
+                      inbox_count=inbox_count)

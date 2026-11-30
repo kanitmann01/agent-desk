@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import re
 
-from nexuusbot.presentations.pipeline import guard_numbers
+from nexuusbot.presentations.pipeline import _cap_title, guard_numbers
 
 # The caps fit holds the roles to. The spec gives each role its cap;
 # the outline tool refuses over-cap bodies at its own seam.
@@ -75,6 +75,8 @@ def fit_outline(outline: dict, recipe: dict, shorten, timeout: float,
             notes.append(clamped)
         role = slide.get("role")
         if role in TEXT_ROLES:
+            if slide.get("title"):
+                slide = {**slide, "title": _cap_title(slide["title"])}
             slides.extend(_fit_text(slide, recipe, shorten, timeout, sources, min_pt, notes))
         elif role in SINGLE_LINE_FITS:
             slides.extend(_fit_single(slide, recipe, shorten, timeout, sources, min_pt, notes))
@@ -132,6 +134,8 @@ def _clamp_title(slide: dict, recipe: dict) -> tuple[dict, str]:
     note = (f"{cut} ({slide.get('role')}): the title was {len(title)} characters; "
             f"cut to this slide's {limit}-character limit.")
     return {**slide, "title": cut}, note
+
+
 
 
 def _fit_text(slide: dict, recipe: dict, shorten, timeout: float,

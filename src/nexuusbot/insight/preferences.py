@@ -197,11 +197,21 @@ def changed(document: dict) -> list[str]:
     return keys
 
 
-def prompt_lines(document: dict) -> list[str]:
+_LENGTH_WORDS = {
+    "one-line": "one line",
+    "short": "short bullet answers",
+    "paragraph": "a paragraph",
+}
+
+
+def prompt_lines(document: dict, *, include_style: bool = False) -> list[str]:
     """The preferences as bounded prompt lines, defaults left out.
 
     This is the only place preferences become prose, so what a model may
-    read about the user has one definition and one length."""
+    read about the user has one definition and one length. `include_style`
+    keeps the reply-style line even when it names the defaults, so a saved
+    "short" preference (the store's own default) still reaches a prompt
+    that applies it."""
     lines: list[str] = []
     chart = document.get("chart")
     if chart in CHART and chart != "auto":
@@ -209,8 +219,8 @@ def prompt_lines(document: dict) -> list[str]:
     tone = document.get("replyTone")
     length = document.get("replyLength")
     if tone in REPLY_TONES and length in REPLY_LENGTHS:
-        if tone != "direct" or length != "short":
-            lines.append(f"Replies: {tone} tone, {length}.")
+        if include_style or tone != "direct" or length != "short":
+            lines.append(f"Replies: {tone} tone, {_LENGTH_WORDS[length]}.")
     topics = document.get("focusTopics")
     if isinstance(topics, list) and topics:
         lines.append("Focus topics: " + ", ".join(str(topic) for topic in topics[:MAX_TOPICS]) + ".")

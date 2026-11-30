@@ -14,11 +14,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from nexuusbot.llm import LlmUnavailable
+from nexuusbot.presentations.artifact import PHASE_FILLING, PHASE_WRITING
 
 DEFAULT_TIMEOUT_S = 120.0
 # Read only while no presentation timeout has been saved (a saved row wins).
 PRESENTATION_TIMEOUT_ENV = "AGENTDESK_PRESENTATION_TIMEOUT_S"
 _DIGITS = re.compile(r"\d(?:[\d,]*\d)?(?:\.\d+)?")
+# Calendar and period labels are not data: Q4, H1, FY2026, and years 1900-2100.
+_PERIOD = re.compile(
+    r"(?<![A-Za-z0-9.,])(?:Q[1-4]|H[12]|FY\d{2,4}|19\d\d|20\d\d|2100)(?![A-Za-z0-9]|[.,]\d)")
 
 # Column headers that name a period, matched case- and spacing-insensitively.
 _PERIOD_HEADERS = ("period", "date", "month", "quarter", "week", "year")
@@ -277,6 +281,19 @@ def _last_read(ts) -> str:
         return ""
 
 
+def _cap_title(title: str, limit: int = 60) -> str:
+    """The title at most `limit` characters, cut at a word with an ellipsis."""
+    text = str(title).strip()
+    if len(text) <= limit:
+        return text
+    head = text[:limit - 1]
+    if text[limit - 1] == " ":
+        return head.rstrip()
+    if " " in head:
+        head = head.rsplit(" ", 1)[0]
+    return head.rstrip() + "…"
+
+
 def guard_numbers(text: str, sources: list[dict], cited: list[int]) -> str:
     """Replace a digit sequence that no cited source contains.
 
@@ -293,12 +310,14 @@ def guard_numbers(text: str, sources: list[dict], cited: list[int]) -> str:
 
     def replace(match: re.Match) -> str:
         """Keep a number only when a cited source has that same number."""
+        if _PERIOD.fullmatch(match.group(0)):
+            return match.group(0)
         key = _number_key(match.group(0))
         if key and key in allowed:
             return match.group(0)
         return "[data needed]"
 
-    return _DIGITS.sub(replace, text)
+    return re.sub(f"{_PERIOD.pattern}|{_DIGITS.pattern}", replace, text)
 
 
 def _number_key(token: str) -> str:
@@ -330,6 +349,7 @@ def plan_prompt(brief: str, recipe: dict) -> str:
         '"title": "the section title", "slides": [{"role": "the role", '
         '"title": "a conclusion title"}]}]}. '
         "Write the deck title in title case, not as a copy of the topic. "
+        "Keep every slide title to 60 characters or fewer. "
         "Use these sections, in this order, and do not add any. "
         f"Choose {low} to {high} slides per section from the allowed roles.\n"
         f"{_ROLE_CATALOGUE}\n{_WRITING_RULES}\n"
@@ -649,7 +669,7 @@ def outline_from_fill(brief: str, recipe: dict, planned: list[dict],
                 cited = fill.get("citations") or []
                 guarded = _guard_slide(fill, sources, cited)
                 guarded["role"] = fill.get("role") or planned_slide["role"]
-                guarded["title"] = guarded.get("title") or planned_slide["title"]
+                guarded["title"] = _cap_title(guarded.get("title") or planned_slide["title"])
                 guarded["notes"] = _notes(cited, sources)
                 guarded["citations"] = list(cited)
                 slides.append(guarded)
@@ -662,7 +682,8 @@ def outline_from_fill(brief: str, recipe: dict, planned: list[dict],
             ]
             slides.append({
                 "role": "content",
-                "title": guard_numbers(fill.get("title") or section["title"], sources, cited)[:60],
+                "title": _cap_title(
+                    guard_numbers(fill.get("title") or section["title"], sources, cited)),
                 "bullets": bullets[:5] or ["Prepared from the desk."],
                 "notes": _notes(cited, sources),
                 "citations": list(cited),
@@ -715,7 +736,8 @@ def _previous_fill(previous, section_index: int, slide_index: int) -> dict | Non
 def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
              sources: list[dict], brief: str, title: str, llm, timeout: float,
              deck_dir: Path, runner=None, previous=None,
-             redo=None) -> tuple[dict | None, str]:
+             redo=None, folder_name: str = "",
+             on_phase=None) -> tuple[dict | None, str]:
     """Fill every planned section, outline them, and write the deck.
 
     The one fill pipeline entry: the fresh run, the research resume and
@@ -729,13 +751,22 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
     A delivery with no `folder` wrote no deck because no content slide
     survived its fill; its `failures` are still recorded. A redo passes
     `redo`, the 1-based planned indexes to ask again, and `previous`, the
-    recorded fills it reuses for the rest.
+    recorded fills it reuses for the rest; `folder_name` writes the new
+    deck over that same run folder, so a redo does not leave a second
+    folder behind. `on_phase` hears the run's phase (filling, writing) so
+    a waiting page can follow it; it never changes the fill's answer.
+
+    Every declared shell variant is written from the one fitted outline:
+    the delivery's `looks` names the other variants' files and previews,
+    so two looks cost no second model call.
     """
     try:
         # The fit step imports this module's digit guard, so the deliver
         # import stays inside the entry to keep the circle closed.
         from nexuusbot.presentations.deliver import deliver_deck
 
+        if on_phase is not None:
+            on_phase(PHASE_FILLING)
         filled = []
         failures = []
         index = 0
@@ -784,10 +815,12 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
             )
             return (reply or "").strip() or text
 
-        folder = Path(deck_dir) / secrets.token_hex(8)
+        folder = Path(deck_dir) / _folder_name(folder_name)
+        if on_phase is not None:
+            on_phase(PHASE_WRITING)
         delivered = deliver_deck(
             shell_path.read_bytes(), recipe, outline, sources, folder,
-            shorten, timeout, runner=runner,
+            shorten, timeout, runner=runner, looks=_other_looks(pack, variant, recipe),
         )
     except (OSError, ValueError, LlmUnavailable) as exc:
         return None, fill_cause(exc)
@@ -795,6 +828,62 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
     delivered["failures"] = failures
     delivered["fills"] = filled
     return delivered, ""
+
+
+def _folder_name(name) -> str:
+    """One run folder's name: the redo's own folder, else a fresh hex name.
+
+    Anything that is not a plain single path segment falls back to a new
+    hex name, so a stored name can never climb out of the deck folder.
+    """
+    text = str(name or "").strip()
+    if text and ".." not in text and Path(text).name == text:
+        return text
+    return secrets.token_hex(8)
+
+
+def _other_looks(pack, variant: str, recipe: dict) -> list[dict]:
+    """The pack's other declared shell variants and their paired recipes.
+
+    The chosen variant is excluded; a variant whose shell or recipe is
+    missing is skipped rather than failing the deck the chosen look
+    already wrote.
+    """
+    looks = []
+    variants = getattr(pack, "variants", None)
+    if not isinstance(variants, dict):
+        return looks
+    for name in variants:
+        if name == variant:
+            continue
+        shell_path = pack.shell_path(name)
+        if shell_path is None:
+            continue
+        try:
+            shell = shell_path.read_bytes()
+        except OSError:
+            continue
+        looks.append({
+            "variant": name,
+            "shell": shell,
+            "recipe": _paired_recipe(pack, recipe, name),
+        })
+    return looks
+
+
+def _paired_recipe(pack, recipe: dict, variant: str) -> dict:
+    """The recipe for another look: the pack's paired file when it names
+    one, else the chosen recipe unchanged."""
+    from nexuusbot.presentations.packs import resolve_recipe
+
+    recipe_id = str(recipe.get("id") or "")
+    if recipe_id:
+        paired, _why = resolve_recipe(pack, recipe_id, variant)
+        if paired:
+            document = pack.recipe(paired)
+            if document is not None:
+                return document
+    return recipe
 
 
 def fill_cause(exc: Exception) -> str:

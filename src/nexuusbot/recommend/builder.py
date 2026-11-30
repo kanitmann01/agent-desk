@@ -16,7 +16,14 @@ import time
 from datetime import datetime
 
 from nexuusbot.inbox.core import KIND_SUGGESTION
-from nexuusbot.recommend.rules import Candidate, deadline_candidates, meeting_candidates
+from nexuusbot.recommend.rank import outcome_scores
+from nexuusbot.recommend.rules import (
+    NOTICED_KINDS,
+    Candidate,
+    deadline_candidates,
+    meeting_candidates,
+    noticed_candidates,
+)
 
 LOG = logging.getLogger(__name__)
 
@@ -29,6 +36,7 @@ MAX_PENDING = 5
 LATCH_PREFIX = "rec:"
 WITHDRAWN_ORIGIN = "Withdrawn: the fact behind it was removed or replaced."
 MEETING_WITHDRAWN_ORIGIN = "Withdrawn: the meeting is no longer in the next 24 hours."
+NOTICE_WITHDRAWN_ORIGIN = "Withdrawn: a newer notice replaced it."
 
 
 def _recommendation(card) -> dict | None:
@@ -39,17 +47,24 @@ def _recommendation(card) -> dict | None:
 
 
 class RecommendationBuilder:
-    """Turn saved facts into waiting recommendation cards, idempotently."""
+    """Turn saved facts, meetings and the last action into waiting cards."""
 
-    def __init__(self, inbox, memory, calendar, settings, ledger, clock=time.time) -> None:
-        """Hold the stores the builder reads; calendar is unused until the
-        meeting-prep rule lands in a later ticket."""
+    def __init__(self, inbox, memory, calendar, settings, ledger, clock=time.time,
+                 activity=None, digests=None) -> None:
+        """Hold the stores the builder reads.
+
+        activity is the interaction log the noticed rule quotes, and digests
+        is the pass's digest store whose previous row a next-day notice
+        shows. A missing one offers no notice and never breaks a refresh.
+        """
         self._inbox = inbox
         self._memory = memory
         self._calendar = calendar
         self._settings = settings
         self._ledger = ledger
         self._clock = clock
+        self._activity = activity
+        self._digests = digests
 
     def refresh(self) -> dict:
         """Withdraw stale cards and add the soonest new candidates.
@@ -74,14 +89,62 @@ class RecommendationBuilder:
         return {"added": added, "withdrawn": withdrawn}
 
     def waiting(self) -> list:
-        """The waiting recommendation cards, soonest due first.
+        """The waiting recommendation cards, tuned by past decisions first.
 
-        Snoozed cards are waiting too, but they are not visible; the
-        dashboard reads this list, so only visible cards are returned.
+        The reasons with the best outcomes come first, then the soonest
+        due card, then the oldest. Snoozed cards are waiting too, but they
+        are not visible; the dashboard reads this list, so only visible
+        cards are returned.
         """
         cards = [card for card in self._inbox.waiting() if _recommendation(card)]
-        cards.sort(key=self._due_sort_key)
+        scores = outcome_scores(self._ledger)
+        cards.sort(key=lambda card: (
+            -scores.get(self._rule(card), 0),
+            self._due_sort_key(card),
+        ))
         return cards
+
+    def record_decision(self, card, decision: str):
+        """Record one accept or dismiss with the card's reason and source.
+
+        The entry names the rule and the cited fact ids, never their text,
+        so the next rank can weigh that reason without Activity repeating
+        memory. A card that is not a recommendation, or a decision this
+        desk does not know, records nothing.
+        """
+        recommendation = _recommendation(card)
+        if recommendation is None or self._ledger is None:
+            return None
+        action = {
+            "accept": "recommend.accepted",
+            "dismiss": "recommend.dismissed",
+        }.get(decision)
+        if action is None:
+            return None
+        word = "accepted" if decision == "accept" else "dismissed"
+        key = str(recommendation.get("key") or card.id)
+        return self._ledger.record(
+            actor="user",
+            action=action,
+            subject=f"recommendation/{key}",
+            why=(
+                f"You {word} a decision with this reason; the desk will suggest "
+                f"{'more' if decision == 'accept' else 'fewer'} of the same reason."
+            ),
+            undo_kind="none",
+            detail={
+                "rule": str(recommendation.get("rule") or ""),
+                "cites": [
+                    cite for cite in recommendation.get("cites") or []
+                    if isinstance(cite, int)
+                ],
+            },
+        )
+
+    @staticmethod
+    def _rule(card) -> str:
+        """The reason a recommendation card carries, or an empty string."""
+        return str((_recommendation(card) or {}).get("rule") or "")
 
     def _live(self) -> list:
         """Every unsettled recommendation card, snoozed ones included.
@@ -160,7 +223,7 @@ class RecommendationBuilder:
         return card, entry
 
     def _candidates(self) -> list[Candidate]:
-        """The current derived recommendations from the standing facts."""
+        """The current derived recommendations from the standing sources."""
         candidates: list[Candidate] = []
         if self._settings.get("recommend_deadlines"):
             candidates.extend(deadline_candidates(
@@ -180,7 +243,37 @@ class RecommendationBuilder:
                 )
             )
         candidates.sort(key=lambda candidate: (candidate.due_ts or 0.0, candidate.key))
+        # The notice joins after the dated work, so the cap never spends a
+        # deadline's slot on it.
+        notice = self._noticed_candidate()
+        if notice is not None:
+            candidates.append(notice)
         return candidates
+
+    def _noticed_candidate(self) -> Candidate | None:
+        """The newest real action in the activity log, as one candidate.
+
+        One notice per day: the candidate's key carries today's date, so
+        the latch keeps a decided notice decided and the next morning's
+        reopen gets its own card. The previous digest row is read beside
+        the log and quoted when it is the action day's row. A missing or
+        unreadable log, or digest, offers no notice and never breaks the
+        refresh.
+        """
+        if self._activity is None:
+            return None
+        try:
+            entries = self._activity.entries(limit=1, kinds=NOTICED_KINDS)
+        except Exception:  # noqa: BLE001 - an unreadable log hides no other card
+            return None
+        digest = None
+        if self._digests is not None:
+            try:
+                digest = self._digests.latest()
+            except Exception:  # noqa: BLE001 - a broken digest is no notice
+                digest = None
+        found = noticed_candidates(entries, self._now(), digest)
+        return found[0] if found else None
 
     def _add_candidates(self, live: list, candidates: list[Candidate]) -> int:
         """Add cards for kept candidates until the pending cap is reached."""
@@ -224,6 +317,7 @@ class RecommendationBuilder:
         now_ts = self._now_aware().timestamp()
         current = {(candidate.rule, candidate.key): candidate for candidate in candidates}
         meetings_authoritative = self._meetings_authoritative()
+        noticed_today = any(candidate.rule == "noticed" for candidate in candidates)
         withdrawn = 0
         kept: list = []
         for card in cards:
@@ -249,15 +343,20 @@ class RecommendationBuilder:
                 content_changed = candidate is not None and (
                     self._fingerprint(card) != self._fingerprint(candidate)
                 )
+            elif rule == "noticed" and noticed_today:
+                # One notice at a time: yesterday's gives way to today's.
+                # Without today's candidate (an unreadable log) it stays.
+                derived_gone = candidate is None
             cites_gone = bool(cites) and all(
                 cite in superseded or cite not in existing for cite in cites
             )
             if derived_gone or content_changed or cites_gone:
-                origin = (
-                    MEETING_WITHDRAWN_ORIGIN
-                    if derived_gone and rule == "meeting-prep"
-                    else WITHDRAWN_ORIGIN
-                )
+                if rule == "noticed" and derived_gone:
+                    origin = NOTICE_WITHDRAWN_ORIGIN
+                elif derived_gone and rule == "meeting-prep":
+                    origin = MEETING_WITHDRAWN_ORIGIN
+                else:
+                    origin = WITHDRAWN_ORIGIN
                 self._withdraw(
                     card, metadata, origin, release_latch=content_changed
                 )

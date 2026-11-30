@@ -51,7 +51,7 @@ def test_the_post_returns_before_the_model_finishes_and_the_row_is_ok_after():
 
     booted = server_harness.Booted(llm=llm)
     booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
-    booted.server.presentation_spawn = app_module._background_runner  # the real thread
+    booted.server.presentation_run_runner = app_module._background_runner  # the real thread
     try:
         auth = booted.exchange()
         status, _h, body = _post(booted, auth)
@@ -76,7 +76,7 @@ def test_a_simulated_timeout_degrades_the_same_id_with_the_timeout_sentence():
 
     booted = server_harness.Booted(llm=llm)
     booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
-    booted.server.presentation_spawn = lambda job: job()
+    booted.server.presentation_run_runner = lambda job: job()
     try:
         auth = booted.exchange()
         _status, _h, body = _post(booted, auth)
@@ -100,7 +100,7 @@ def test_the_run_site_hands_the_presentation_timeout_to_the_model(monkeypatch):
 
     booted = server_harness.Booted(llm=llm)
     booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
-    booted.server.presentation_spawn = lambda job: job()
+    booted.server.presentation_run_runner = lambda job: job()
     try:
         auth = booted.exchange()
         _post(booted, auth)
@@ -140,7 +140,7 @@ def test_a_research_run_waits_for_review_on_the_worker_and_writes_the_row():
     booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
     booted.server.research_fetch = lambda topic, titles: [
         {"title": "Q3 note", "url": "https://example.test/q3", "snippet": "Revenue held."}]
-    booted.server.presentation_spawn = lambda job: job()
+    booted.server.presentation_run_runner = lambda job: job()
     try:
         auth = booted.exchange()
         payload = json.loads(_post(booted, auth, use_research="1")[2])

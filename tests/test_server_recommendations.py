@@ -332,3 +332,19 @@ def test_ledger_recommend_rows_hold_fact_ids_only(desk):
         assert all(isinstance(i, int) for i in detail["cites"])
         assert "Harborlight" not in json.dumps(detail)
         assert "December 15" not in json.dumps(detail)
+
+
+def test_not_now_records_its_reason_and_source_for_the_ranker(desk):
+    """Row 30, #546: a dismissed card leaves one ledger row for later ranking."""
+    auth = _auth(desk)
+    _toggle(desk, auth, "sample_data")
+    rec, _recs = _harborlight(desk, auth)
+    assert _dismiss(desk, auth, rec["cardId"])[0] == 303
+    entries = [
+        entry for entry in desk.server.ledger.entries(limit=50)
+        if entry.action == "recommend.dismissed"
+    ]
+    assert len(entries) == 1
+    assert entries[0].detail == {"rule": "deadline", "cites": rec["cites"]}
+    assert entries[0].actor == "user"
+    assert entries[0].undo_kind == "none"

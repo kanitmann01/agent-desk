@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 44 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Inherited: 11. Open and assigned: 30. Dropped by owner decision: 1. Unassigned: 0.**
+**Counter: closed by spec 037: 43 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Closed by spec 038: 31 / 91. Dropped by owner decision: 1. Inherited: 11. Open and assigned: 0. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -130,7 +130,7 @@ Verified on the live React Settings surface, `frontend/src/settings/SettingsApp.
 |---|---|---|---|
 | 38 | 10 of 17 slides are placeholders | Closed by 037-9 | `f45585a2`; `test_a_recorded_bad_fill_names_the_slide_and_writes_no_placeholder`, `test_a_body_shaped_table_reply_is_accepted` |
 | 39 | Title overlaps the first bullet | Closed by 037-9 | `f45585a2`; `test_a_long_title_is_clamped_to_the_recipe_limit_and_named` |
-| 43 | No regenerate one slide | Closed by 037-9 | `f45585a2`; `test_the_deck_page_names_a_failed_slide_and_its_redo_retries_it` |
+| 43 | No regenerate one slide | Closed by 038-3 | `189af15c`; `test_a_redo_rewrites_the_deck_in_its_own_run_folder` |
 | 44 | Feedback form under a failed run | Closed by 037-9 | `f45585a2`; `test_a_run_that_delivered_nothing_shows_no_feedback_form` |
 
 ## 037-10 Memory write gate (landed, `21002b87`)
@@ -145,43 +145,43 @@ Verified on the live React Settings surface, `frontend/src/settings/SettingsApp.
 
 | # | Pointer | Status | Proof |
 |---|---|---|---|
-| 31 | No streaming, no Stop | Open | First delta before the full reply |
-| 32 | No tool steps | Open | Step line before the answer |
-| 33 | No citations | Open | Sources under the reply |
-| 34 | No approval gate on a send | Open | Send arrives as a card |
-| 40 | 100 s behind "Building..." with no steps | Open | Phase line advances |
-| 41 | Topic and recipe reset after the run | Open | Values persist |
-| 42 | One variant only | Open | Two looks from one fill |
+| 31 | No streaming, no Stop | Closed by 038-1 | `72e2b080`; `test_the_stream_asks_for_streamed_deltas_and_yields_them_as_they_arrive`, `test_stopping_the_stream_drops_late_text_and_keeps_the_question` |
+| 32 | No tool steps | Closed by 038-1 | `72e2b080`; `shows the read steps before the answer and the sources under it, live` |
+| 33 | No citations | Closed by 038-1 | `72e2b080`; `shows the read steps before the answer and the sources under it, live` |
+| 34 | No approval gate on a send | Closed by 038-2 | `e7cddb1f`; `test_a_send_request_files_one_card_with_the_recipient_and_the_draft`, `test_accepting_a_proposed_send_stages_it_once_and_dismissing_stages_nothing`, `test_a_send_request_files_a_card_and_streams_no_email_text` |
+| 40 | 100 s behind "Building..." with no steps | Closed by 038-3 | `189af15c`; `test_the_deck_form_answers_before_the_fill_and_its_phase_advances` |
+| 41 | Topic and recipe reset after the run | Closed by 038-3 | `189af15c`; `test_the_topic_and_recipe_survive_the_run` |
+| 42 | One variant only | Closed by 038-3 | `189af15c`; `test_one_fill_renders_both_declared_looks` |
 
 ## Wave 3: it learns you
 
 | # | Pointer | Status | Proof |
 |---|---|---|---|
-| 30 | Outcomes do not tune suggestions | Open | Two dismissals lower that reason |
-| 48 | Saved preference not applied | Open | Bullets preference changes the reply |
-| 50 | "Learned from 0 interactions" | Open | Real count |
-| 52 | Nothing refers to what you just did | Open | "What I noticed" card |
-| 53 | No visible self-heal with diff and rollback | Open | Activity shows the diff and Undo |
-| 54 | No offer to save a repeated workflow | Open | Offer after 3 repeats |
-| 55 | Day 2 does not reference day 1 | Open | Day 2 card names day 1 |
+| 30 | Outcomes do not tune suggestions | Closed by 038-4 | `50fce912`; `test_two_dismissals_of_one_reason_rank_its_next_card_below_an_untouched_one`, `test_an_accept_raises_its_reason_above_an_untouched_one` |
+| 48 | Saved preference not applied | Closed by 038-5 | `9fbbad9c`; `test_a_saved_short_bullets_preference_changes_the_next_reply`, `test_a_reply_names_the_fact_it_used_and_both_actions_save`, `test_the_streamed_reply_carries_the_fact_it_used`, `names the fact it used and offers Correct and Forget through the memory routes` |
+| 50 | "Learned from 0 interactions" | Closed by 038-6 | `aeb6f53d`; `test_the_learned_line_counts_every_interaction_kind`, `test_a_source_retest_leaves_a_notice_naming_what_the_person_did` |
+| 52 | Nothing refers to what you just did | Closed by 038-6 | `aeb6f53d`; `test_the_notice_names_the_last_action_with_its_reason_and_source`, `test_a_notice_older_than_yesterday_is_not_offered`, `test_a_source_retest_leaves_a_notice_naming_what_the_person_did` |
+| 53 | No visible self-heal with diff and rollback | Closed by 038-8 | `23c55b07`; `test_a_fix_shows_its_change_and_undo_in_activity`, `test_a_staged_update_shows_its_diff_and_roll_back`, `test_roll_back_is_hidden_when_no_earlier_version_exists` |
+| 54 | No offer to save a repeated workflow | Closed by 038-7 | `ea28a6fc`; `test_three_similar_asks_propose_exactly_once`, `test_three_similar_asks_propose_from_normal_use_without_the_endpoint` |
+| 55 | Day 2 does not reference day 1 | Closed by 038-6 | `aeb6f53d`; `test_the_second_day_names_yesterdays_action_and_shows_yesterdays_digest` |
 
 ## Wave 4: it connects and proves it
 
 | # | Pointer | Status | Proof |
 |---|---|---|---|
-| 3 | No Linux launcher | Open | Launcher test |
-| 57 | Mail cannot be enabled without a folder | Open | Sample mail in one click |
-| 58 | Calendar not in the rail | Open | Rail entry |
-| 59 | Linux defaults to a OneDrive path | Open | .ics on any OS |
-| 62 | No .ics upload | Open | Calendar path test |
-| 63 | No Configure action | Open | Configure in the marketplace |
-| 64 | Roll back offered with no earlier version | Open | Hidden without a prior version |
-| 65 | "Verified" beside "unsigned" | Open | Signed only |
-| 66 | Re-test leaves the validator at "Not checked" | Open | Re-test runs the validator |
-| 67 | "Up to date" while disabled | Open | State from the plugin |
-| 68 | "Attention" unexplained; pilot hint | Open | Explained |
-| 69 | Placeholder art, fake meters, empty categories | Open | Removed |
-| 75 | registry.read and old rows flood Activity | Open | Hidden by default with a count |
-| 76 | Activity does not show what was sent | Open | Sent text sealed and shown |
-| 77 | No filters or search | Open | Search |
-| 78 | Tiny inner scrollbars | Open | One scroller |
+| 3 | No Linux launcher | Closed by 038-13 | `5178fa83`; `test_agent_desk_sh_names_the_product`, `test_agent_desk_sh_mirrors_the_macos_launcher` |
+| 57 | Mail cannot be enabled without a folder | Closed by 038-10 | `6c8868c8`; `test_sample_data_then_mail_on_files_the_sample_digest_in_one_click`, `test_mail_on_then_sample_data_files_the_sample_digest_in_one_click` |
+| 58 | Calendar not in the rail | Closed by 038-9 | `a8ee89b1`; `test_ics_upload_connects_the_calendar_without_onedrive`, `test_a_bad_ics_upload_answers_one_plain_sentence`, `test_onedrive_is_offered_only_on_windows` |
+| 59 | Linux defaults to a OneDrive path | Closed by 038-9 | `a8ee89b1`; `test_ics_upload_connects_the_calendar_without_onedrive`, `test_a_bad_ics_upload_answers_one_plain_sentence`, `test_onedrive_is_offered_only_on_windows` |
+| 62 | No .ics upload | Closed by 038-9 | `a8ee89b1`; `test_ics_upload_connects_the_calendar_without_onedrive`, `test_a_bad_ics_upload_answers_one_plain_sentence`, `test_onedrive_is_offered_only_on_windows` |
+| 63 | No Configure action | Closed by 038-12 | `74123f28`; `test_installed_summary_says_when_a_plugin_has_settings`, `offers Configure only where the plugin has settings` |
+| 64 | Roll back offered with no earlier version | Closed by 038-12 | `74123f28`; `test_rollback_is_offered_only_with_a_prior_version` |
+| 65 | "Verified" beside "unsigned" | Closed by 038-12 | `74123f28`; `test_verified_requires_a_signature_and_a_known_builder` |
+| 66 | Re-test leaves the validator at "Not checked" | Closed by 038-12 | `74123f28`; `test_retest_runs_the_validator_and_shows_its_new_result` |
+| 67 | "Up to date" while disabled | Closed by 038-12 | `74123f28`; `never says Up to date while the plugin is disabled` |
+| 68 | "Attention" unexplained; pilot hint | Closed by 038-12 | `74123f28`; `explains an attention state that names no cause` |
+| 69 | Placeholder art, fake meters, empty categories | Closed by 038-12 | `74123f28`; `test_catalog_names_only_categories_that_have_plugins`, `offers only the categories the catalog has plugins in` |
+| 75 | registry.read and old rows flood Activity | Closed by 038-11 | `8cb866f6`; `test_the_default_view_hides_the_quiet_rows_with_a_count`, `test_the_show_link_brings_the_quiet_rows_back` |
+| 76 | Activity does not show what was sent | Closed by 038-11 | `8cb866f6`; `test_an_outbound_call_stores_and_reveals_exactly_what_was_sent` |
+| 77 | No filters or search | Closed by 038-11 | `8cb866f6`; `test_search_narrows_the_trail` |
+| 78 | Tiny inner scrollbars | Closed by 038-11 | `8cb866f6`; `test_the_trail_has_one_scroller` |
