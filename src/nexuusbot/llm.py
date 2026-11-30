@@ -25,6 +25,9 @@ import uuid
 from urllib.parse import urlsplit
 
 REQUEST_TIMEOUT_S = 10
+# Assistant and Research calls need room for a real model's first token.
+# Presentations keep their own explicit timeout and never read this value.
+ASSISTANT_TIMEOUT_S = 60.0
 DEFAULT_MODEL = "gpt-4o-mini"
 # Cloudflare in front of OpenCode answers 403 (error 1010) to the urllib
 # default user agent, which the desk would report as a rejected key.
@@ -109,6 +112,25 @@ def effective_llm_config(settings_store=None) -> tuple[str, str, str]:
         if s_model:
             model = s_model
     return base, key, model
+
+
+def assistant_timeout_seconds(settings_store=None) -> float:
+    """The Assistant and Research timeout, resolved for the next call.
+
+    The saved setting wins. Without a settings store the environment can
+    override the 60 second default. Invalid values fall back to the default
+    rather than creating an unbounded wait.
+    """
+    raw = None
+    if settings_store is not None:
+        raw = settings_store.get("assistant_timeout_s")
+    if raw in (None, ""):
+        raw = os.environ.get("AGENTDESK_ASSISTANT_TIMEOUT_S", ASSISTANT_TIMEOUT_S)
+    try:
+        seconds = float(str(raw).strip())
+    except (TypeError, ValueError):
+        return ASSISTANT_TIMEOUT_S
+    return seconds if seconds > 0 else ASSISTANT_TIMEOUT_S
 
 
 def base_url_problem(base: str) -> str:

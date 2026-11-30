@@ -121,7 +121,9 @@ def test_every_setting_has_a_default_and_toggles(env, auth):
         # above 7 is shown with the endpoint's why line.
         "recommend_model_rank": True,
         "recommend_threshold": 7,
-        # Presentation calls only. Other agents keep the 10 second cap.
+        # Assistant and Research calls wait long enough for a real model.
+        "assistant_timeout_s": "60",
+        # Presentation calls keep their own explicit timeout contract.
         "presentation_timeout_s": "30",
         "research_provider_url": "",
         "research_provider_key": "",
@@ -202,6 +204,27 @@ def test_the_presentation_timeout_remains_settable_through_the_reduced_save(env,
     assert status == 303
     assert headers["Location"].split("?", 1)[0] == "/settings"
     assert env.server.settings.get("presentation_timeout_s") == "60"
+
+
+def test_the_assistant_timeout_is_visible_settable_and_independent(env, auth):
+    page = env.request("GET", "/settings", auth)[2].decode("utf-8")
+    assert "id='assistant-timeout'" in page
+    assert "name='assistantTimeout'" in page
+    assert "Assistant and Research timeout" in page
+
+    status, _h, body = env.post_json(
+        "/settings/endpoint/save", {"assistantTimeout": "90"}, auth)
+    assert status == 200
+    assert json.loads(body) == {"ok": True, "assistantTimeout": "90"}
+    assert env.server.settings.get("assistant_timeout_s") == "90"
+    assert env.server.settings.get("presentation_timeout_s") == "30"
+
+    for raw in ("4", "301", "soon"):
+        status, _h, body = env.post_json(
+            "/settings/endpoint/save", {"assistantTimeout": raw}, auth)
+        assert status == 400
+        assert "5 to 300" in json.loads(body)["error"]
+    assert env.server.settings.get("assistant_timeout_s") == "90"
 
 
 def test_the_reduced_save_refuses_retired_and_unknown_field_names(env, auth):

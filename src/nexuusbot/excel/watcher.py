@@ -278,6 +278,22 @@ class ExcelWatch:
                 "grid": self._grid_locked(),
             }
 
+    def context_rows(self) -> list:
+        """The full current snapshot for local assistant queries.
+
+        The rows stay on this machine. A saved mapping projects them into
+        the five named sales roles so a query reads the same deal, stage,
+        amount and close date as the dashboard. The prompt builder bounds
+        what leaves this method; the browser status payload does not carry
+        this full snapshot.
+        """
+        with self._lock:
+            if not self._last_rows:
+                return []
+            if isinstance(self._mapping, dict):
+                return [list(ROLE_COLUMNS)] + _project_rows(self._last_rows, self._mapping)
+            return [list(row) for row in self._last_rows]
+
     def clear_registered_path(self) -> None:
         """Forget the registered workbook and go back to not configured.
 

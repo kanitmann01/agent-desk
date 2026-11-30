@@ -15,6 +15,13 @@ export function assistantPath(chat: number | null): string {
   return chat === null ? '/assistant' : `/assistant?chat=${chat}`;
 }
 
+/** The prepared question carried by a Prep in Assistant link. */
+export function assistantQuestionFromLocation(location: string): string {
+  const queryAt = location.indexOf('?');
+  const query = (queryAt >= 0 ? location.slice(queryAt + 1) : '').split('#', 1)[0];
+  return new URLSearchParams(query).get('question')?.slice(0, 4000) ?? '';
+}
+
 /** The path and query that identify the current assistant chat. */
 function currentLocation(): string {
   return window.location.pathname + window.location.search;
@@ -36,5 +43,5 @@ export function useAssistantRouter() {
     else window.history.pushState({}, '', target);
     setLocation(target);
   }, []);
-  return { location, activeChat: assistantChatFromLocation(location), navigate };
+  return { location, activeChat: assistantChatFromLocation(location), preparedQuestion: assistantQuestionFromLocation(location), navigate };
 }

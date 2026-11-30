@@ -251,6 +251,7 @@ def test_advanced_opens_with_its_one_line_and_holds_the_rest(env, auth):
     endpoint = advanced[advanced.index("id='endpoint'"):]
     endpoint = endpoint[:endpoint.index("</section>")]
     assert "name='presentationTimeout'" in endpoint
+    assert "name='assistantTimeout'" in endpoint
     assert "id='llm-base'" not in endpoint and "id='llm-key'" not in endpoint
 
 
