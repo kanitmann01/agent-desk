@@ -118,6 +118,83 @@ def test_starter_dark_placeholder_runs_keep_the_layout_ink():
         assert '<a:solidFill><a:srgbClr val="F4F4F2"/></a:solidFill>' in region
 
 
+def _theme_slots(parts: dict) -> tuple[dict, dict]:
+    theme = parts["ppt/theme/theme1.xml"].decode("utf-8")
+    slots = {
+        name: value.upper()
+        for name, value in re.findall(
+            r'<a:(\w+)><a:srgbClr val="([0-9A-Fa-f]{6})"/>', theme)
+    }
+    master = parts["ppt/slideMasters/slideMaster1.xml"].decode("utf-8")
+    clr_map = dict(re.findall(
+        r'(\w+)="(\w+)"', re.search(r"<p:clrMap\b([^/]*)/>", master).group(1)))
+    return slots, clr_map
+
+
+def _resolved_ink(run: str, slots: dict, clr_map: dict) -> str:
+    """A run's colour: its own srgb, else its scheme colour, else theme tx1."""
+    solid = re.search(r'<a:srgbClr val="([0-9A-Fa-f]{6})"/>', run)
+    if solid:
+        return solid.group(1).upper()
+    scheme = re.search(r'<a:schemeClr val="([^"]+)"/>', run)
+    key = scheme.group(1) if scheme else "tx1"
+    return slots[clr_map.get(key, key)]
+
+
+def _layout_bg(xml: str) -> str:
+    block = re.search(r"<p:bg>.*?</p:bg>", xml, re.S).group(0)
+    return re.search(r'<a:srgbClr val="([0-9A-Fa-f]{6})"/>', block).group(1).upper()
+
+
+def test_a_starter_dark_deck_keeps_text_off_the_background():
+    """Body and title runs, and the theme text they fall back to, clear the bg.
+
+    Dark layouts paint 1C1C1F. A run with no colour of its own uses theme
+    tx1, which the colour map sends to dk1. That slot has to be the light
+    ink, or a text box and an uncoloured table cell disappear.
+    """
+    blob = write_deck(
+        build_shell(variant="dark", body_placeholder=True),
+        RECIPE, outline_for("the Q3 review", RECIPE))
+    parts = read_parts(blob)
+    slots, clr_map = _theme_slots(parts)
+    fallback = slots[clr_map["tx1"]]
+    layouts = {
+        name: data.decode("utf-8")
+        for name, data in parts.items()
+        if name.startswith("ppt/slideLayouts/slideLayout") and name.endswith(".xml")
+    }
+    checked = 0
+    for name, xml in layouts.items():
+        bg = _layout_bg(xml)
+        assert fallback != bg, name
+        for shape in re.findall(r"<p:sp>.*?</p:sp>", xml, re.S):
+            if 'name="Title"' not in shape and 'name="Body"' not in shape:
+                continue
+            for run in re.findall(r"<a:r>.*?</a:r>", shape, re.S):
+                text = re.search(r"<a:t>([^<]*)</a:t>", run)
+                if not text or not text.group(1).strip():
+                    continue
+                checked += 1
+                assert _resolved_ink(run, slots, clr_map) != bg, name
+    for name, data in parts.items():
+        if not (name.startswith("ppt/slides/slide") and name.endswith(".xml")):
+            continue
+        rels_name = name.replace("ppt/slides/", "ppt/slides/_rels/") + ".rels"
+        target = re.search(r'Target="([^"]+)"', parts[rels_name].decode("utf-8")).group(1)
+        bg = _layout_bg(layouts["ppt/" + target.removeprefix("../")])
+        for shape in re.findall(r"<p:sp>.*?</p:sp>", data.decode("utf-8"), re.S):
+            if 'name="Title"' not in shape and 'name="Body"' not in shape:
+                continue
+            for run in re.findall(r"<a:r>.*?</a:r>", shape, re.S):
+                text = re.search(r"<a:t>([^<]*)</a:t>", run)
+                if not text or not text.group(1).strip():
+                    continue
+                checked += 1
+                assert _resolved_ink(run, slots, clr_map) != bg, name
+    assert checked > 0
+
+
 def test_placeholder_text_ink_ignores_the_shape_fill():
     parts = read_parts(build_shell(variant="dark"))
     layout = parts["ppt/slideLayouts/slideLayout3.xml"].decode("utf-8")

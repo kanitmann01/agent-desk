@@ -836,20 +836,28 @@ _EXECUTIVE_SLOTS = {
     for variant, colours in EXECUTIVE_PALETTE.items()
 }
 
-_STARTER_SLOTS = {
-    "dk1": "1C1C1F", "lt1": "F7F7F5", "dk2": "3A3A3E", "lt2": "E4E4E1",
+# Text is dk1 because the master maps tx1 to dk1. Dark and light each get
+# their own ink and ground, the same way the Executive theme does; one
+# shared scheme painted dark text onto the dark ground.
+_STARTER_ACCENTS = {
+    "dk2": "3A3A3E", "lt2": "E4E4E1",
     "accent1": "5C6B73", "accent2": "8A9BA3", "accent3": "4F5D64",
     "accent4": "B7C4C9", "accent5": "6E7C84", "accent6": "D5DCDE",
     "hlink": "5C6B73", "folHlink": "8A9BA3",
 }
+_STARTER_PALETTE = {
+    "dark": {"background": _DARK_BG, "text": _DARK_INK},
+    "light": {"background": _LIGHT_BG, "text": _LIGHT_INK},
+}
+_STARTER_SLOTS = {
+    variant: {"dk1": colours["text"], "lt1": colours["background"], **_STARTER_ACCENTS}
+    for variant, colours in _STARTER_PALETTE.items()
+}
 
 STARTER_TEMPLATE = {
     "name": "Starter",
-    "palette": {
-        "dark": {"background": _DARK_BG, "text": _DARK_INK},
-        "light": {"background": _LIGHT_BG, "text": _LIGHT_INK},
-    },
-    "colours": {"dark": _STARTER_SLOTS, "light": _STARTER_SLOTS},
+    "palette": _STARTER_PALETTE,
+    "colours": _STARTER_SLOTS,
     "fonts": ("Arial", "Arial"),
     "mark": _MARK,
     # The committed starter's footer box, kept where main has it.
