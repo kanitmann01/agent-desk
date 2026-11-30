@@ -7,14 +7,15 @@ import { announce } from '../components/feedback';
 import { useBusy } from '../components/useBusy';
 import EmptyState, { ICON_SHEET } from '../components/EmptyState';
 import { DeckRows } from '../dashboard/DecksCell';
-import { getMarket, marketErrorText, postMarket } from './client';
+import { getInstances, getMarket, marketErrorText, postMarket } from './client';
 import { ConsentSheet } from './ConsentSheet';
 import { MarketLink } from './context';
+import { InstanceSetupSheet, instanceFileName } from './InstanceSetupSheet';
 import { asksForWeb, canNeverFromScopes, formatBytes, formatDate, pilotBudget, shortDigest, visibleScopes } from './permissions';
 import { StatusChip } from './StatusChip';
 import { BUSY_WATCHDOG_TEXT, useBusyWatchdog } from './useBusyWatchdog';
 import { useDialogFocus } from './useDialogFocus';
-import type { DecksResponse, DetailResponse, InstalledResponse, InstalledSummary } from './types';
+import type { DecksResponse, DetailResponse, InstanceDocument, InstalledResponse, InstalledSummary, InstancesResponse } from './types';
 
 type Load =
   | { kind: 'loading' }
@@ -111,6 +112,15 @@ export function InstalledPage() {
   const [confirmError, setConfirmError] = useState('');
   const [purgeRecord, setPurgeRecord] = useState<InstalledSummary | null>(null);
   const [purgeError, setPurgeError] = useState('');
+  // The existing per-plugin instance endpoint supplies the tracker rows.
+  // A failed read claims nothing and never takes the installed list down.
+  const [instancesByPlugin, setInstancesByPlugin] = useState<Record<string, InstancesResponse>>({});
+  const [instanceErrors, setInstanceErrors] = useState<Record<string, string>>({});
+  const [instanceAttempt, setInstanceAttempt] = useState(0);
+  const [setupInstance, setSetupInstance] = useState<{
+    listing: InstancesResponse;
+    instance: InstanceDocument;
+  } | null>(null);
   // The decks the installed packs wrote (035-4), from the small decks
   // read beside the installed list. null means the read has not answered
   // (or could not): an absent read claims nothing, so the section waits.
@@ -157,6 +167,41 @@ export function InstalledPage() {
   }, []);
 
   useEffect(() => { void loadList(); }, [loadList, attempt]);
+
+  useEffect(() => {
+    if (load.kind !== 'ready') {
+      setInstancesByPlugin({});
+      setInstanceErrors({});
+      return undefined;
+    }
+    let cancelled = false;
+    setInstanceErrors({});
+    void Promise.all(load.data.plugins.map(async (record) => {
+      try {
+        const data = await getInstances(record.id);
+        if (cancelled) return;
+        const listing: InstancesResponse = {
+          ...data,
+          pluginId: data.pluginId || record.id,
+          configBacked: data.configBacked === true,
+          aliasOf: data.aliasOf || null,
+          setupPluginId: data.setupPluginId || record.id,
+          setupPluginName: data.setupPluginName || record.name,
+          instances: Array.isArray(data.instances) ? data.instances : [],
+        };
+        setInstancesByPlugin((current) => ({ ...current, [record.id]: listing }));
+      } catch (err) {
+        if (cancelled) return;
+        setInstanceErrors((current) => ({ ...current, [record.id]: marketErrorText(err) }));
+        setInstancesByPlugin((current) => {
+          const next = { ...current };
+          delete next[record.id];
+          return next;
+        });
+      }
+    }));
+    return () => { cancelled = true; };
+  }, [load, instanceAttempt]);
 
   // The decks read rides the same attempt counter as the list, so Try
   // again refreshes both. A failed decks read leaves the section out
@@ -465,6 +510,7 @@ export function InstalledPage() {
             const cannotRun = cannotRunIds.has(record.id);
             const anyBusy = busy !== null;
             const rowBusy = busy?.id === record.id;
+            const instanceListing = instancesByPlugin[record.id];
             /** True while this record's exact action is past the 100 ms gate. */
             const pendingFor = (action: string) => (
               busyShown && busy !== null && busy.id === record.id && busy.action === action
@@ -497,6 +543,45 @@ export function InstalledPage() {
                 </div>
 
                 {record.status.cause && !cannotRun && <p className="mkt-attention">{record.status.cause}</p>}
+
+                {instanceErrors[record.id] && (
+                  <p className="mkt-error" role="alert">{instanceErrors[record.id]}</p>
+                )}
+                {instanceListing && instanceListing.instances.length > 0 && (
+                  <section className="mkt-panel" aria-label={`Instances of ${record.name}`}>
+                    <h3>Instances</h3>
+                    <div className="mkt-table-wrap">
+                      <table className="rows">
+                        <caption className="mkt-sr-only">Instances of {record.name}</caption>
+                        <thead>
+                          <tr>
+                            <th scope="col">Instance</th>
+                            <th scope="col">File</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Setup</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {instanceListing.instances.map((item) => (
+                            <tr key={item.instanceId}>
+                              <th scope="row">{item.name}</th>
+                              <td className="mkt-mono">{instanceFileName(item)}</td>
+                              <td>{item.confirmedAt ? 'Confirmed' : 'Needs setup'}</td>
+                              <td>
+                                <Button tone="secondary" disabled={anyBusy} onClick={() => {
+                                  setError('');
+                                  setSetupInstance({ listing: instanceListing, instance: item });
+                                }}>
+                                  Edit {item.name}
+                                </Button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                )}
 
                 {cannotRun && (
                   <>
@@ -605,6 +690,23 @@ export function InstalledPage() {
             </EmptyState>
           )}
         </section>
+      )}
+
+      {setupInstance && (
+        <InstanceSetupSheet
+          title={`Edit ${setupInstance.instance.name}`}
+          pluginName={setupInstance.listing.setupPluginName}
+          setupPluginId={setupInstance.listing.setupPluginId}
+          target={{ mode: 'edit', instance: setupInstance.instance }}
+          onCancel={() => setSetupInstance(null)}
+          onChanged={() => setInstanceAttempt((n) => n + 1)}
+          onDone={(note) => {
+            setSetupInstance(null);
+            setMessage(note);
+            setInstanceAttempt((n) => n + 1);
+            void loadList();
+          }}
+        />
       )}
 
       <ConsentSheet

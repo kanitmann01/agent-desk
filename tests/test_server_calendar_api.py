@@ -10,6 +10,7 @@ import sqlite3
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlencode
 
 import pytest
 
@@ -178,7 +179,34 @@ def post_raw(booted, auth, path: str, text: str):
     data = text.encode("utf-8")
     headers = {**auth, "Content-Type": "application/json",
                "Content-Length": str(len(data))}
-    return booted.request("POST", path, headers=headers, body=data)
+    return booted.request("POST", path, headers, data)
+
+
+def post_form(booted, auth, path: str, fields: dict):
+    """One browser-shaped, no-JavaScript form post."""
+    data = urlencode(fields).encode("utf-8")
+    headers = {**auth, "Content-Type": "application/x-www-form-urlencoded",
+               "Content-Length": str(len(data))}
+    return booted.request("POST", path, headers, data)
+
+
+def post_multipart(booted, auth, path: str, fields: dict, file_name: str, body: bytes):
+    """One browser-shaped multipart upload, including its return_to field."""
+    boundary = "agentdesk-calendar-form-boundary"
+    parts = []
+    for name, value in fields.items():
+        parts.append(
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n"
+            f"{value}\r\n".encode("utf-8"))
+    parts.append(
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; "
+        f"filename=\"{file_name}\"\r\nContent-Type: application/json\r\n\r\n".encode("utf-8")
+        + body + b"\r\n")
+    parts.append(f"--{boundary}--\r\n".encode("utf-8"))
+    data = b"".join(parts)
+    headers = {**auth, "Content-Type": f"multipart/form-data; boundary={boundary}",
+               "Content-Length": str(len(data))}
+    return booted.request("POST", path, headers, data)
 
 
 def test_walkthrough_offers_the_source_controls_and_the_settings_link(env, auth):
@@ -189,9 +217,11 @@ def test_walkthrough_offers_the_source_controls_and_the_settings_link(env, auth)
     assert "data-calendar-reset" in page
     assert 'id="calendar-note" hidden' in page
     assert 'accept=".json' in page  # the file input filters JSON
-    # Settings offers the same walk from its Your tools section (spec 022).
+    # Settings edits in the row and keeps the walkthrough as documentation.
     settings_page = env.request("GET", "/settings", auth)[2].decode("utf-8")
-    assert "href='/walkthrough/calendar'>Set up</a>" in settings_page
+    assert "href='/walkthrough/calendar'>Setup guide</a>" in settings_page
+    assert "href='/walkthrough/calendar'>Set up</a>" not in settings_page
+
 
 
 def test_path_set_round_trip_and_reset(env, auth, tmp_path):
@@ -224,6 +254,58 @@ def test_path_set_round_trip_and_reset(env, auth, tmp_path):
     page = env.request("GET", "/walkthrough/calendar", auth)[2].decode("utf-8")
     assert str(mine) not in page
     assert "Reset to automatic discovery" in page
+
+
+def test_settings_calendar_path_retest_and_reset_forms_return_with_notices(env, auth, watched):
+    watched.write_text(json.dumps(FIXTURE_DOC), encoding="utf-8")
+    status, headers, _body = post_form(env, auth, "/sources/calendar-bridge/path", {
+        "path": str(watched), "return_to": "/settings#tools",
+    })
+    assert status == 303
+    assert headers["Location"].startswith("/settings?notice=")
+    assert headers["Location"].endswith("#tools")
+    assert env.server.calendar.explicit_path() == str(watched)
+
+    status, headers, _body = post_form(env, auth, "/sources/calendar-bridge/retest", {
+        "return_to": "/settings#tools",
+    })
+    assert status == 303
+    assert "Re-tested%20the%20calendar" in headers["Location"]
+    assert headers["Location"].endswith("#tools")
+
+    status, headers, _body = post_form(env, auth, "/sources/calendar-bridge/reset", {
+        "return_to": "/settings#tools",
+    })
+    assert status == 303
+    assert "automatic%20discovery" in headers["Location"]
+    assert headers["Location"].endswith("#tools")
+    assert env.server.calendar.explicit_path() is None
+
+
+def test_settings_calendar_upload_form_accepts_multipart_and_returns_with_notice(
+        env, auth, tmp_path, monkeypatch):
+    data_dir = tmp_path / "data"
+    monkeypatch.setenv("AGENTDESK_DATA", str(data_dir))
+    document = json.dumps(FIXTURE_DOC).encode("utf-8")
+    status, headers, _body = post_multipart(
+        env, auth, "/sources/calendar-bridge/upload",
+        {"return_to": "/settings#tools"}, "calendar_sync.json", document)
+    assert status == 303
+    assert headers["Location"].startswith("/settings?notice=")
+    assert headers["Location"].endswith("#tools")
+    written = data_dir / "calendar_sync.json"
+    assert written.read_bytes() == document
+    assert env.server.calendar.explicit_path() == str(written)
+
+
+def test_settings_calendar_path_form_refusal_rides_the_notice_redirect(env, auth, tmp_path):
+    status, headers, _body = post_form(env, auth, "/sources/calendar-bridge/path", {
+        "path": str(tmp_path / "missing.json"), "return_to": "/settings#tools",
+    })
+    assert status == 303
+    assert headers["Location"].startswith("/settings?notice_kind=alert&notice=")
+    assert headers["Location"].endswith("#tools")
+    assert env.server.calendar.explicit_path() is None
 
 
 def test_path_set_rejects_bad_choices_with_honest_causes(env, auth, tmp_path):

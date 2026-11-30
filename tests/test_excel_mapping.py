@@ -19,6 +19,7 @@ import json
 import sqlite3
 import sys
 from pathlib import Path
+from urllib.parse import urlencode
 
 import pytest
 
@@ -322,6 +323,20 @@ def test_saving_a_mapping_re_tests_and_the_delta_follows_it(env, auth):
     assert payload["grid"]["sheet"] == SHEET_MAIN
     assert payload["grid"]["columns"] == ["Stage", "Deal", "Amount", "Region", "Close date"]
     # The mapping persists for the next process.
+    assert env.watch.mapping == MAPPING
+
+
+def test_settings_mapping_form_saves_and_returns_to_the_same_tools_row(env, auth):
+    _register(env, auth)
+    fields = {"sheet": SHEET_MAIN, **MAPPING["columns"], "return_to": "/settings#tools"}
+    data = urlencode(fields).encode("utf-8")
+    headers = {**auth, "Content-Type": "application/x-www-form-urlencoded",
+               "Content-Length": str(len(data))}
+    status, response_headers, _body = env.request(
+        "POST", "/sources/excel-watch/mapping", headers, data)
+    assert status == 303
+    assert response_headers["Location"].startswith("/settings?notice=")
+    assert response_headers["Location"].endswith("#tools")
     assert env.watch.mapping == MAPPING
 
 
