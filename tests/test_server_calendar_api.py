@@ -480,15 +480,14 @@ def test_onedrive_is_offered_only_on_windows(env, auth, monkeypatch):
     assert ".ics" in page
 
 
-def test_the_dashboard_offers_ics_off_windows(env, auth, monkeypatch):
-    monkeypatch.setattr(server_app, "current_platform", lambda: "linux")
-    page = env.request("GET", "/", auth)[2].decode("utf-8")
-    assert ".ics" in page
-    assert "OneDrive" not in page
-
-    monkeypatch.setattr(server_app, "current_platform", lambda: "win32")
-    page = env.request("GET", "/", auth)[2].decode("utf-8")
-    assert "OneDrive" in page
+def test_the_dashboard_card_offers_connect_outlook_on_every_os(env, auth, monkeypatch):
+    # Main's empty-state copy is one Connect Outlook offer on every platform;
+    # the walkthrough keeps the .ics and OneDrive ways.
+    for os_name in ("linux", "win32"):
+        monkeypatch.setattr(server_app, "current_platform", lambda _name=os_name: _name)
+        page = env.request("GET", "/", auth)[2].decode("utf-8")
+        assert "Connect Outlook" in page
+        assert "OneDrive" not in page
 
 
 def test_upload_rejects_anything_that_is_not_a_calendar_document(env, auth):
