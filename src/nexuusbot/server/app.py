@@ -6350,10 +6350,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._restore_sample_wiring(wiring, value)
             return
         why = (
-            "Sample data was turned on, so the desk pointed the workbook and calendar "
-            "at the sample files."
+            "Sample data was turned on, so the desk pointed the workbook, calendar and "
+            "mail at the sample files."
             if value else
-            "Sample data was turned off, so the desk detached the sample workbook and calendar."
+            "Sample data was turned off, so the desk detached the sample workbook, calendar and mail."
         )
         try:
             entry = ledger.record(

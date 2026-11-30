@@ -36,6 +36,9 @@ message. It reads only the headers of the .eml files in a folder you
 choose (From, To, Cc, Subject, Date, Message-ID, In-Reply-To); message
 bodies are discarded at parse time, nothing is sent to any model, and
 nothing leaves this machine.</p>
+<p>Sample data includes a sample mail folder, so turning the mail toggle
+on while Sample data is on shows a digest in one click.</p>
+<p>To use your own mail, export messages from your mail app as .eml files into one folder, then choose that folder in settings.</p>
 <p><a href="/settings">Turn it on in settings</a> (the mail toggle, plus
 the folder it watches).</p>
 </div>"""
@@ -87,7 +90,8 @@ def _folder_recovery(view: dict) -> str:
         return (
             "<div class='alert' id='mail-folder-unconfigured'>"
             "<h2>No mail folder is chosen</h2>"
-            "<p>Choose a folder of exported .eml files to start the mail digest.</p>"
+            "<p>To start the digest, export messages from your mail app as .eml "
+            "files into one folder, then choose that folder.</p>"
             "<a class='btn btn-primary' href='/settings#mail-folder'>Choose folder</a>"
         "</div>"
     )
