@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 38 / 91. Inherited: 11. Open and assigned: 42. Unassigned: 0.**
+**Counter: closed by spec 037: 45 / 91. Inherited: 11. Open and assigned: 35. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -73,17 +73,17 @@ A row closes only when its test or recorded proof is on the integration branch. 
 | 90 | 404 has no nav and no way home | Closed by 037-7 | `029f0175`; `test_the_404_keeps_the_shell_and_a_home_link` |
 | 91 | Server header does not say Nexuus Bot | Closed by 037-7 | `029f0175`; `test_the_http_server_header_names_the_product` |
 
-## 037-8a The screen tells the truth
+## 037-8a-1 The screen tells the truth (landed, `7c61d550`)
 
 | # | Pointer | Status | Proof |
 |---|---|---|---|
-| 1 | README says `python` | Open | README test or doc check |
-| 2 | Two install recipes | Open | One recipe |
-| 5 | No live key check | Open | Pre-save test |
-| 6 | Keychain copy contradicts itself | Open | One sentence |
-| 7 | Environment key shows NONE SAVED | Open | One key state |
-| 8 | Get started never ticks | Open | Tracker workbook ticks it |
-| 9 | No first-run wizard | By design (GLOSSARY bans one) | Strip and Settings do its four jobs |
+| 1 | README says `python` | Closed by 037-8a-1 | `7c61d550`; `test_the_quick_start_is_one_python3_recipe_matching_agent_setup`, `test_the_readme_documents_the_data_folder_override` |
+| 2 | Two install recipes | Closed by 037-8a-1 | `7c61d550`; `test_the_quick_start_is_one_python3_recipe_matching_agent_setup` |
+| 5 | No live key check | Closed by 037-8a-1 | `7c61d550`; `test_saving_a_key_checks_it_against_the_model_before_storing_it` |
+| 6 | Keychain copy contradicts itself | Closed by 037-8a-1 | `7c61d550`; `test_one_keychain_sentence_on_a_machine_with_a_keychain`, `test_one_keychain_sentence_on_a_machine_without_a_keychain` |
+| 7 | Environment key shows NONE SAVED | Closed by 037-8a-1 | `7c61d550`; `test_an_environment_key_is_in_use_in_settings_and_never_none_saved` |
+| 8 | Get started never ticks | Closed by 037-8a-1 | `7c61d550`; `ticks the Get started strip at once when the tracker connects a workbook` |
+| 9 | No first-run wizard | Closed by 037-8a-1 | `7c61d550`; `ticks the Get started strip at once when the tracker connects a workbook`, `test_an_environment_key_is_in_use_in_settings_and_never_none_saved` |
 
 ## 037-8a-2 Sample data tells the truth (landed, `616fc8ec`)
 
