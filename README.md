@@ -8,7 +8,7 @@ Nexuus Bot is a local-first web workspace for your workbook, calendar, exported 
 [![Network](docs/readme/badges/network.svg)](docs/PRD.md)
 [![License](docs/readme/badges/license.svg)](LICENSE)
 
-**Status:** Single-user evaluation software. The core uses a proprietary draft license. Windows v0.1.0 is publicly available; macOS packages are prepared for v0.1.1.
+**Status:** Single-user evaluation software. The core uses a proprietary draft license. Windows v0.1.0 is publicly available; v0.1.1 adds native macOS downloads.
 
 <p align="center">
   <img src="docs/readme/dashboard.png" alt="Nexuus Bot dashboard with sample workbook, calendar, decision, and plugin cards" width="1280">
