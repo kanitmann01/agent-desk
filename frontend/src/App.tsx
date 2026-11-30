@@ -183,7 +183,9 @@ function DashboardApp() {
   // reads shows up on the next tick, without a click. A pass in flight
   // is followed every 2 seconds, like the shell elsewhere; hidden tabs
   // pause and the tick after returning picks the change up.
-  const passRunning = data?.agentLoop?.running === true;
+  // A deck still building is followed the same way, until its file lands.
+  const passRunning = data?.agentLoop?.running === true
+    || (data?.decks ?? []).some((deck) => deck.status === 'running');
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refetch();

@@ -315,8 +315,9 @@ UNRUNNABLE_SOURCE_REASONS = ("no-transport",)
 def deck_rows(runs: list[dict]) -> list[dict]:
     """Project the recent runs that wrote a deck onto the decks shape.
 
-    A row is a presentation run whose artifact carries a file; a degraded
-    run has no deck to open, and a run for another agent was never a deck.
+    A row is a presentation run whose artifact carries a file, or one still
+    running (a skeleton with no file yet); a degraded run has no deck to
+    open, and a run for another agent was never a deck.
     The projection is small on purpose: id, title (the deck's own title,
     else the brief that asked for it), template, variant, status, file and
     createdAt. It is the one shape both the dashboard payload and the
@@ -326,8 +327,8 @@ def deck_rows(runs: list[dict]) -> list[dict]:
     for run in runs:
         if run.get("agentId") != "presentation":
             continue
-        artifact = run.get("artifact")
-        if not isinstance(artifact, dict) or not artifact.get("file"):
+        artifact = run.get("artifact") if isinstance(run.get("artifact"), dict) else {}
+        if run.get("status") != "running" and not artifact.get("file"):
             continue
         rows.append({
             "id": run["id"],

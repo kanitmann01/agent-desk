@@ -199,8 +199,10 @@ from nexuusbot.presentations.pipeline import (
     call_model,
     fill_cause,
     gather,
+    DEFAULT_TIMEOUT_S,
     parse_plan,
     plan_prompt,
+    presentation_timeout,
     receipt_lines,
     run_fill,
     timeout_seconds,
@@ -1155,6 +1157,7 @@ class NexuusBotServer(ThreadingHTTPServer):
         # with its receipt. None means the store could not open, and
         # the agents page says so while the roster still renders.
         self.agents = agents_store
+        _recover_interrupted_decks(agents_store)
         self.outbox_dir = Path(outbox_dir) if outbox_dir is not None else _default_outbox_dir()
 
         def _record_skill_created(skill: dict) -> None:
@@ -4656,9 +4659,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._page_watch() if "competitor-watch" in enabled else None,
             enabled,
         )
-        timeout = timeout_seconds(
-            server.settings.get("presentation_timeout_s") if server.settings is not None else "30"
-        )
+        timeout = presentation_timeout(server.settings)
         use_research = str(body.get("use_research", "")).lower() in ("1", "true", "on")
         topic = typed_brief.strip()
         ideas_text = typed_ideas.strip()
@@ -4672,75 +4673,33 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             )
             return
         llm = self._effective_llm("presentations")[0]
-        delivered = None
-        cause = ""
-        try:
-            parsed = parse_plan(call_model(llm, plan_prompt(brief, recipe_doc), timeout), recipe_doc)
-            if not parsed:
-                raise ValueError("malformed plan")
-            deck_title, planned = parsed
-            if use_research:
-                self._pause_for_research(
-                    server, brief, pack, variant, recipe, planned, sources, timeout, deck_title,
-                    topic=topic, ideas=ideas_text,
-                )
-                return
-            delivered, cause = run_fill(
-                pack, variant, recipe_doc, planned, sources, brief, deck_title,
-                llm, timeout, self._presentation_dir(),
-                runner=getattr(server, "presentation_runner", None),
-            )
-        except (OSError, ValueError, LlmUnavailable) as exc:
-            cause = fill_cause(exc)
-        if delivered is None:
-            run_id = server.agents.record("presentation", brief, "degraded", cause=cause)
-            self._audit("agents.run", target="presentation", status="error",
-                        detail=f"did not finish; {cause}")
-            self._finish_agent_run(run_id, "presentation", "degraded", cause, "", None, [])
-            return
-        if not delivered.get("folder"):
-            cause = "No planned slide could be filled, so no deck was written."
-            artifact = deck_artifact(
-                pack, variant, recipe, phase="fill-failed",
-                sources=receipt_lines(sources), fit=[],
-                failures=delivered["failures"], fills=delivered["fills"],
-                plan=planned, timeout=timeout, title=deck_title,
-                topic=topic, ideas=ideas_text,
-            )
-            run_id = server.agents.record(
-                "presentation", brief, "degraded", cause=cause, artifact=artifact,
-            )
-            self._audit("agents.run", target="presentation", status="error",
-                        detail=f"status degraded; {cause}")
-            self._finish_agent_run(
-                run_id, "presentation", "degraded", cause, "", artifact, [])
-            return
-        fit_notes = delivered["fit"]
-        rendered = delivered["rendered"]
-        prefix = delivered["folder"]
-        artifact = deck_artifact(
-            pack, variant, recipe, phase="written", folder=prefix, rendered=rendered,
-            looks=delivered.get("looks") or [],
-            sources=receipt_lines(sources), fit=fit_notes,
-            failures=delivered["failures"], fills=delivered["fills"],
-            plan=planned, timeout=timeout, title=deck_title,
-            topic=topic, ideas=ideas_text,
-        )
+        planning = deck_artifact(pack, variant, recipe, phase="planning",
+                                 sources=receipt_lines(sources), timeout=timeout,
+                                 topic=topic, ideas=ideas_text)
         facts = [
             {"id": row["id"], "text": row["text"]}
             for row in sources if row["kind"] == "memory"
         ]
-        run_id = server.agents.record(
-            "presentation", brief, "ok", artifact=artifact, facts=facts,
+        run_id = server.agents.record("presentation", brief, "running", facts=facts)
+        runner = getattr(server, "presentation_run_runner", None)
+        job = lambda: self._presentation_job(
+            server, run_id, brief, pack, variant, recipe, recipe_doc, sources,
+            timeout, topic, ideas_text, use_research,
         )
-        used = ", ".join(f"{row['kind']}:{row['id']}" for row in sources) or "none"
-        self._audit(
-            "agents.run", target="presentation", status="ok",
-            detail=(f"status ok; template {pack.id}@{pack.version}; "
-                    f"variant {variant}; recipe {recipe}; sources {used}; "
-                    f"renderer {rendered['renderer']}"),
+        if runner is not None:
+            runner(job)
+        else:
+            job()
+        # Answer with the row as it stands now: running on a real thread, or
+        # the settled state when the worker already finished.
+        current = server.agents.get(run_id)
+        if current is None:
+            current = {"status": "running", "cause": "", "artifact": planning, "facts": []}
+        self._finish_agent_run(
+            run_id, "presentation", current["status"], current["cause"], "",
+            current["artifact"], current["facts"] or [],
         )
-        self._finish_agent_run(run_id, "presentation", "ok", "", "", artifact, facts)
+
 
     def _start_presentation_run(self, server, brief, pack, variant, recipe, recipe_doc,
                                 sources, timeout, topic: str, ideas: str,
@@ -4833,13 +4792,13 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         except (OSError, ValueError, LlmUnavailable) as exc:
             cause = fill_cause(exc)
             server.agents.update_outcome(
-                run_id, "degraded", {**base, "phase": "failed"}, cause)
+                run_id, "degraded", None, cause)
             self._audit("agents.run", target="presentation", status="error",
                         detail=f"did not finish; {cause}")
             return
         if delivered is None:
             server.agents.update_outcome(
-                run_id, "degraded", {**base, "phase": "failed"}, cause)
+                run_id, "degraded", None, cause)
             self._audit("agents.run", target="presentation", status="error",
                         detail=f"did not finish; {cause}")
             return
@@ -4929,7 +4888,6 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             run_id = server.agents.record("presentation", brief, "degraded", cause=cause)
             self._audit("agents.run", target="presentation", status="error",
                         detail=f"did not finish; research unconfigured")
-            self._finish_agent_run(run_id, "presentation", "degraded", cause, "", None, [])
             return
         try:
             if fetch is not None:
@@ -4949,7 +4907,6 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             )
             self._audit("agents.run", target="presentation", status="error",
                         detail="did not finish; research failed")
-            self._finish_agent_run(run_id, "presentation", "degraded", cause, "", artifact, [])
             return
         web = as_sources(rows, len(sources) + 1)
         artifact = {**base, "phase": "awaiting-review", "webSources": web, "research": True}
@@ -4969,7 +4926,6 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             detail=(f"status awaiting-review; template {pack.id}@{pack.version}; "
                     f"recipe {recipe}; research on; sources {len(web)}"),
         )
-        self._finish_agent_run(run_id, "presentation", "awaiting-review", "", "", artifact, [])
 
     def _agents_sources(self, rest: str) -> None:
         """Confirm a paused research run and build the deck from the kept sources."""
@@ -5034,7 +4990,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if recipe_doc is None or shell_path is None:
             self._send_json(400, {"error": "the template for that run is no longer installed"})
             return
-        timeout = timeout_seconds(artifact.get("timeout") or 30)
+        timeout = timeout_seconds(artifact.get("timeout") or DEFAULT_TIMEOUT_S)
         llm = self._effective_llm("assistant")[0]
         try:
             delivered, cause = run_fill(
@@ -5121,7 +5077,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if inflight is None:
             self._redo_refusal("That deck is already being built.", 409)
             return
-        timeout = timeout_seconds(artifact.get("timeout") or 30)
+        timeout = timeout_seconds(artifact.get("timeout") or DEFAULT_TIMEOUT_S)
         llm = self._effective_llm("presentations")[0]
         # The redo rewrites the deck where it already lives: the stored
         # file names the run folder, so a second folder never appears.
@@ -5200,6 +5156,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if self._is_form_submit():
             if status == "ok":
                 notice = "Your deck is at the top of the run history."
+                kind_word = "status"
+            elif status == "running":
+                notice = ("Building your deck. Its row is at the top of the run history, "
+                          "and Home shows it when the file is ready.")
                 kind_word = "status"
             else:
                 notice = (f"The run did not finish: {cause} Its row is at "
@@ -5837,7 +5797,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             else:
                 target = getattr(server, "llm_endpoint", "")
         call = _model_call_status(server, target or None)
-        presentation = settings.get("presentation_timeout_s") if settings is not None else "30"
+        presentation = settings.get("presentation_timeout_s") if settings is not None else "120"
         assistant = settings.get("assistant_timeout_s") if settings is not None else "60"
         # A refused timeout comes back in the query so the form shows the
         # typed value beside its cause instead of the last saved one.
@@ -9752,6 +9712,22 @@ def _background_runner(job) -> None:
     """Run one desk job off the request thread: a memory capture or a
     deck build, both through the same daemon-thread seam."""
     threading.Thread(target=job, name="desk-background", daemon=True).start()
+
+
+def _recover_interrupted_decks(store) -> None:
+    """Degrade the deck rows a closed app left running.
+
+    A worker dies with the process, so a presentation row still running at
+    start can never finish. It keeps its artifact and says why.
+    """
+    if store is None:
+        return
+    for run in store.recent(limit=1000):
+        if run.get("agentId") == "presentation" and run.get("status") == "running":
+            store.update_outcome(
+                run["id"], "degraded", run.get("artifact"),
+                "the app was closed before the deck finished.",
+            )
 
 
 # Ticket H4 (#442): one interaction asks the local learners to run soon;

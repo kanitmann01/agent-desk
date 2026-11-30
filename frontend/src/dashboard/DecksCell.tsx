@@ -36,6 +36,22 @@ function deckWhen(createdAt: number | null | undefined): string {
 
 /** One deck row: its title, template and variant, status, when, and the open link. */
 export function DeckRow({ deck }: { deck: DeckRun }): ReactNode {
+  if (deck.status === 'running') {
+    // Still building: a placeholder row with no file, so nothing to open.
+    return (
+      <li>
+        <div className="deck-row" aria-busy="true" data-deck-state="running">
+          <span className="deck-text">
+            <span className="deck-name" title={deck.title}>{deck.title}</span>
+            <span className="deck-meta">Building your deck...</span>
+          </span>
+          <span className="deck-side">
+            <span className="deck-status">building</span>
+          </span>
+        </div>
+      </li>
+    );
+  }
   return (
     <li>
       <a

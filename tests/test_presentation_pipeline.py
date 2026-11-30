@@ -1620,6 +1620,10 @@ def test_the_deck_form_answers_before_the_fill_and_its_phase_advances():
     booted = server_harness.Booted(llm=llm)
     booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
     booted.server.presentation_runner = lambda _argv, _timeout: SimpleNamespace(returncode=1)
+    # The form must answer while the fill is still blocked, so this run
+    # needs the real daemon thread the harness otherwise stubs inline.
+    from nexuusbot.server import app as app_module
+    booted.server.presentation_run_runner = app_module._background_runner
     original_record = booted.server.agents.record
     original_update = booted.server.agents.update_outcome
 

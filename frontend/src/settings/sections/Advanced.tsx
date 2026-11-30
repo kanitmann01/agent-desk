@@ -429,7 +429,7 @@ function TimeoutCard({ doc, patch }: SectionProps) {
           type="text"
           name="presentationTimeout"
           value={presentation}
-          placeholder="30"
+          placeholder="120"
           autoComplete="off"
           onChange={(event) => setPresentation(event.target.value)}
         />
