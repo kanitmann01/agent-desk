@@ -279,7 +279,7 @@ def test_each_recipe_downloads_a_deck_filled_from_the_mock():
                 texts = " ".join(
                     " ".join(row["texts"]) for row in slide_texts(blob)
                 )
-                assert "Q[data needed] Review" in texts
+                assert "Q3 Review" in texts
                 assert texts.count("starts from the brief") >= len(_ids)
                 assert texts.count("easier to retell") >= len(_ids)
         finally:
