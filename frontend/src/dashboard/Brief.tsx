@@ -12,7 +12,7 @@ import type { DashboardData, PluginCard, SalesStatus } from '../types';
 import Button from '../components/Button';
 import ModalSheet from '../components/ModalSheet';
 import SalesMappingSheet from '../components/SalesMappingSheet';
-import { postJson } from '../api';
+import { getJson, postJson } from '../api';
 import { PhaseLine } from '../components/feedback';
 import { useBusy } from '../components/useBusy';
 import TrackerCard from './TrackerCard';
@@ -185,6 +185,63 @@ function lowerSpans(count: number): number[] {
   * on. onRefetch reloads the dashboard once a source answers; onExpired hands a 401
   * back to the caller.
  */
+interface LearnedLine {
+  id: string;
+  text: string;
+  ts?: number;
+}
+
+/**
+ * The three newest learned lines, each with Forget and a See all link to the
+ * Settings memory card. Fetch and remove follow that card's own routes; with
+ * nothing learned this renders nothing.
+ */
+function LearnedStrip() {
+  const [lines, setLines] = useState<LearnedLine[]>([]);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    getJson('/api/profile/learned').then((result) => {
+      if (!live || !result.ok) return;
+      const entries = (result.data as { entries?: LearnedLine[] }).entries ?? [];
+      setLines([...entries].sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0)).slice(0, 3));
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+
+  /** Remove one learned line through the existing route and drop it in place. */
+  async function forget(id: string) {
+    setError('');
+    try {
+      const result = await postJson('/api/profile/learned/remove', { id });
+      if (!result.ok) {
+        setError((result.data as { error?: string }).error || 'The line is still here. Try again.');
+        return;
+      }
+      setLines((current) => current.filter((line) => line.id !== id));
+    } catch {
+      setError('The desk could not be reached just now. The line is still here; try again.');
+    }
+  }
+
+  if (lines.length === 0) return null;
+  return (
+    <div className="learned-strip">
+      <ul>
+        {lines.map((line) => (
+          <li key={line.id}>
+            <span>{line.text}</span>{' '}
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void forget(line.id)}>Forget</button>
+          </li>
+        ))}
+      </ul>
+      {error ? <p className="empty">{error}</p> : null}
+      <a href="/settings#memory-settings">See all</a>
+    </div>
+  );
+}
+
 export default function Brief({
   data, onRefetch, onExpired, setupDismissed = false, onDismissSetup,
   skillBusyId = null, onRunSkill = () => {},
@@ -936,6 +993,7 @@ export default function Brief({
             <p className="cell-foot">
               Learned from {data.learned?.interactions ?? 0} interactions.
             </p>
+            <LearnedStrip />
           </section>
         ) : null}
         <article className={digestItems.length > 0 ? 'cell cell-digest' : 'cell cell-digest is-empty'} aria-labelledby="cell-digest">
