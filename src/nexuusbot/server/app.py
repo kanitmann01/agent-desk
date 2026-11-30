@@ -2602,6 +2602,22 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         """Serve the script that applies the saved theme before paint."""
         self._send_bytes(200, pages.THEME_BOOT_JS.encode("utf-8"), "text/javascript; charset=utf-8")
 
+    def _send_theme_overlay_asset(self) -> None:
+        """Serve the optional private theme overlay from outside the tree.
+
+        The path is AGENTDESK_THEME_OVERLAY when set, otherwise a fixed
+        file in the data folder. The theme boot script reads it after
+        paint; with no file the one public theme stands.
+        """
+        override = os.environ.get("AGENTDESK_THEME_OVERLAY")
+        path = Path(override) if override else default_data_dir() / "theme-overlay.json"
+        try:
+            body = path.read_bytes()
+        except OSError:
+            self._send_json(404, {"error": "No theme overlay."})
+            return
+        self._send_bytes(200, body, "application/json; charset=utf-8")
+
     def _send_marketplace_shell_request(self) -> None:
         """Serve the SPA shell for a marketplace deep link.
 

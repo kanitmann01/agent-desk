@@ -20,7 +20,7 @@ Usage, from anywhere:
 
 Useful filters:
 
-    --routes sheet,rail,idle     --themes unkey,coforge
+    --routes sheet,rail,idle     --themes unkey
     --widths 1280,800,420        --mock-delay-ms 12000 --record-api DIR
     --sheet-only                 --out DIR
 
@@ -62,7 +62,7 @@ PHONE_WIDTH = 420
 MOODS = ("idle", "listening", "thinking", "reading", "working",
          "waiting", "blocked", "done")
 REAL_MOODS = tuple(mood for mood in MOODS if mood != "working")
-THEMES = ("unkey", "coforge", "momentuum")
+THEMES = ("unkey",)
 MOTIONS = ("normal", "reduce")
 PLANNED_WIDTHS = (DESKTOP_WIDTH, STRIP_WIDTH, PHONE_WIDTH)
 DEFAULT_WIDTHS = "1280,800,420"

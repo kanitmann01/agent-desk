@@ -382,7 +382,7 @@ EXTREME_WIDTHS = (800, 1920)
 BASE_CONDITIONS = ("fresh", "data", "plugins", "full", "long-values", "busy")
 ALL_CONDITIONS = ("fresh", "data", "plugins", "full", "long-values", "busy",
                   "legacy-dashboard")
-THEMES = ("unkey", "coforge", "momentuum")
+THEMES = ("unkey",)
 STRESS_CONDITIONS = ("fresh", "full")
 STRESS_WIDTHS = (1024, 1280)
 
@@ -2074,14 +2074,6 @@ def build_combos(args) -> list[dict]:
                               and width in STRESS_WIDTHS)
                     add(condition, width, "unkey", view, stress)
         if condition in ("fresh", "full"):
-            for theme in ("coforge", "momentuum"):
-                if theme not in themes:
-                    continue
-                for width in THEME_WIDTHS:
-                    if width not in widths:
-                        continue
-                    for view in views:
-                        add(condition, width, theme, view, False)
             for width in EXTREME_WIDTHS:
                 if "unkey" not in themes or width not in widths:
                     continue
@@ -5094,7 +5086,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="comma-separated conditions (default all)")
     parser.add_argument("--widths", default="1024,1280,800,1920",
                         help="comma-separated viewport widths")
-    parser.add_argument("--themes", default="unkey,coforge,momentuum",
+    parser.add_argument("--themes", default="unkey",
                         help="comma-separated themes")
     parser.add_argument("--routes", default="", help="substring filter for routes/states")
     parser.add_argument("--no-stress", action="store_true", help="skip the tripled-text pass")

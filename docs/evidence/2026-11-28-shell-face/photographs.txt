@@ -2,14 +2,14 @@ photos/rail/unkey/idle-face.png  unkey/rail/idle  title='Nexuus Bot' still=True
 photos/server/unkey/idle-page.png  unkey/server/idle  title='Nexuus Bot' still=True
 photos/rail/unkey/listening-face.png  unkey/rail/listening  title='Nexuus Bot: Listening' still=True
 photos/server/unkey/listening-page.png  unkey/server/listening  title='Nexuus Bot: Listening' still=True
-photos/rail/coforge/idle-face.png  coforge/rail/idle  title='Nexuus Bot' still=True
-photos/server/coforge/idle-page.png  coforge/server/idle  title='Nexuus Bot' still=True
-photos/rail/coforge/listening-face.png  coforge/rail/listening  title='Nexuus Bot: Listening' still=True
-photos/server/coforge/listening-page.png  coforge/server/listening  title='Nexuus Bot: Listening' still=True
-photos/rail/momentuum/idle-face.png  momentuum/rail/idle  title='Nexuus Bot' still=True
-photos/server/momentuum/idle-page.png  momentuum/server/idle  title='Nexuus Bot' still=True
-photos/rail/momentuum/listening-face.png  momentuum/rail/listening  title='Nexuus Bot: Listening' still=True
-photos/server/momentuum/listening-page.png  momentuum/server/listening  title='Nexuus Bot: Listening' still=True
+photos/rail/unkey/idle-face.png  unkey/rail/idle  title='Nexuus Bot' still=True
+photos/server/unkey/idle-page.png  unkey/server/idle  title='Nexuus Bot' still=True
+photos/rail/unkey/listening-face.png  unkey/rail/listening  title='Nexuus Bot: Listening' still=True
+photos/server/unkey/listening-page.png  unkey/server/listening  title='Nexuus Bot: Listening' still=True
+photos/rail/unkey/idle-face.png  unkey/rail/idle  title='Nexuus Bot' still=True
+photos/server/unkey/idle-page.png  unkey/server/idle  title='Nexuus Bot' still=True
+photos/rail/unkey/listening-face.png  unkey/rail/listening  title='Nexuus Bot: Listening' still=True
+photos/server/unkey/listening-page.png  unkey/server/listening  title='Nexuus Bot: Listening' still=True
 photos/rail/unkey/waiting-face.png  unkey/rail/waiting  title='Nexuus Bot: 6 waiting in Inbox' still=True
 photos/server/unkey/waiting-page.png  unkey/server/waiting  title='Nexuus Bot: 6 waiting in Inbox' still=True
 photos/rail/unkey/thinking-face.png  unkey/rail/thinking  title='Nexuus Bot: Asking your AI...' still=True
@@ -30,43 +30,43 @@ photos/dialog-tracker/unkey/thinking-page.png  unkey/dialog-tracker/thinking  ti
 photos/dialog-tracker/unkey/done-page.png  unkey/dialog-tracker/done  title='Nexuus Bot: A proposal is ready' still=True
 photos/dialog-tracker/unkey/blocked-page.png  unkey/dialog-tracker/blocked  title='Nexuus Bot: The dashboard could not reach its own server; nothing was suggested.' still=True
 photos/dialog-tracker/unkey/idle-page.png  unkey/dialog-tracker/idle  title='Nexuus Bot' still=True
-photos/rail/coforge/waiting-face.png  coforge/rail/waiting  title='Nexuus Bot: 7 waiting in Inbox' still=True
-photos/server/coforge/waiting-page.png  coforge/server/waiting  title='Nexuus Bot: 7 waiting in Inbox' still=True
-photos/rail/coforge/thinking-face.png  coforge/rail/thinking  title='Nexuus Bot: Asking your AI...' still=True
-photos/server/coforge/thinking-page.png  coforge/server/thinking  title='Nexuus Bot: Asking your AI...' still=True
-photos/rail/coforge/reading-face.png  coforge/rail/reading  title='Nexuus Bot: Checking...' still=True
-photos/server/coforge/reading-page.png  coforge/server/reading  title='Nexuus Bot: Checking...' still=True
-photos/rail/coforge/working-face.png  coforge/rail/working  title='Nexuus Bot: Running Worksheet brief...' still=True
-photos/server/coforge/working-page.png  coforge/server/working  title='Nexuus Bot: Running Worksheet brief...' still=True
-photos/rail/coforge/done-face.png  coforge/rail/done  title='Nexuus Bot: Ran Worksheet brief. Its receipt is at the top of the run history.' still=True
-photos/server/coforge/done-page.png  coforge/server/done  title='Nexuus Bot: Ran Worksheet brief. Its receipt is at the top of the run history.' still=True
-photos/rail/coforge/blocked-face.png  coforge/rail/blocked  title='Nexuus Bot: Ran Worksheet brief, but it came back degraded: Company endpoint calls are turned off in settings, so this surface is paused. Everything else keeps working. Its row is at the top of the run history.' still=True
-photos/server/coforge/blocked-page.png  coforge/server/blocked  title='Nexuus Bot: Ran Worksheet brief, but it came back degraded: Company endpoint calls are turned off in settings, so this surface is paused. Everything else keeps working. Its row is at the top of the run history.' still=True
-photos/dialog-describe/coforge/listening-page.png  coforge/dialog-describe/listening  title='Nexuus Bot: Listening to your description' still=True
-photos/dialog-describe/coforge/working-page.png  coforge/dialog-describe/working  title='Nexuus Bot: Filling your choices in' still=True
-photos/dialog-describe/coforge/done-page.png  coforge/dialog-describe/done  title='Nexuus Bot: The choices are filled in' still=True
-photos/dialog-describe/coforge/blocked-page.png  coforge/dialog-describe/blocked  title='Nexuus Bot: The fill did not run. Your questions are ready with nothing preselected.' still=True
-photos/dialog-tracker/coforge/thinking-page.png  coforge/dialog-tracker/thinking  title='Nexuus Bot: Choosing the columns' still=True
-photos/dialog-tracker/coforge/done-page.png  coforge/dialog-tracker/done  title='Nexuus Bot: A proposal is ready' still=True
-photos/dialog-tracker/coforge/blocked-page.png  coforge/dialog-tracker/blocked  title='Nexuus Bot: The dashboard could not reach its own server; nothing was suggested.' still=True
-photos/dialog-tracker/coforge/idle-page.png  coforge/dialog-tracker/idle  title='Nexuus Bot' still=True
-photos/rail/momentuum/waiting-face.png  momentuum/rail/waiting  title='Nexuus Bot: 7 waiting in Inbox' still=True
-photos/server/momentuum/waiting-page.png  momentuum/server/waiting  title='Nexuus Bot: 7 waiting in Inbox' still=True
-photos/rail/momentuum/thinking-face.png  momentuum/rail/thinking  title='Nexuus Bot: Asking your AI...' still=True
-photos/server/momentuum/thinking-page.png  momentuum/server/thinking  title='Nexuus Bot: Asking your AI...' still=True
-photos/rail/momentuum/reading-face.png  momentuum/rail/reading  title='Nexuus Bot: Checking...' still=True
-photos/server/momentuum/reading-page.png  momentuum/server/reading  title='Nexuus Bot: Checking...' still=True
-photos/rail/momentuum/working-face.png  momentuum/rail/working  title='Nexuus Bot: Running Worksheet brief...' still=True
-photos/server/momentuum/working-page.png  momentuum/server/working  title='Nexuus Bot: Running Worksheet brief...' still=True
-photos/rail/momentuum/done-face.png  momentuum/rail/done  title='Nexuus Bot: Ran Worksheet brief. Its receipt is at the top of the run history.' still=True
-photos/server/momentuum/done-page.png  momentuum/server/done  title='Nexuus Bot: Ran Worksheet brief. Its receipt is at the top of the run history.' still=True
-photos/rail/momentuum/blocked-face.png  momentuum/rail/blocked  title='Nexuus Bot: Ran Worksheet brief, but it came back degraded: Company endpoint calls are turned off in settings, so this surface is paused. Everything else keeps working. Its row is at the top of the run history.' still=True
-photos/server/momentuum/blocked-page.png  momentuum/server/blocked  title='Nexuus Bot: Ran Worksheet brief, but it came back degraded: Company endpoint calls are turned off in settings, so this surface is paused. Everything else keeps working. Its row is at the top of the run history.' still=True
-photos/dialog-describe/momentuum/listening-page.png  momentuum/dialog-describe/listening  title='Nexuus Bot: Listening to your description' still=True
-photos/dialog-describe/momentuum/working-page.png  momentuum/dialog-describe/working  title='Nexuus Bot: Filling your choices in' still=True
-photos/dialog-describe/momentuum/done-page.png  momentuum/dialog-describe/done  title='Nexuus Bot: The choices are filled in' still=True
-photos/dialog-describe/momentuum/blocked-page.png  momentuum/dialog-describe/blocked  title='Nexuus Bot: The fill did not run. Your questions are ready with nothing preselected.' still=True
-photos/dialog-tracker/momentuum/thinking-page.png  momentuum/dialog-tracker/thinking  title='Nexuus Bot: Choosing the columns' still=True
-photos/dialog-tracker/momentuum/done-page.png  momentuum/dialog-tracker/done  title='Nexuus Bot: A proposal is ready' still=True
-photos/dialog-tracker/momentuum/blocked-page.png  momentuum/dialog-tracker/blocked  title='Nexuus Bot: The dashboard could not reach its own server; nothing was suggested.' still=True
-photos/dialog-tracker/momentuum/idle-page.png  momentuum/dialog-tracker/idle  title='Nexuus Bot' still=True
+photos/rail/unkey/waiting-face.png  unkey/rail/waiting  title='Nexuus Bot: 7 waiting in Inbox' still=True
+photos/server/unkey/waiting-page.png  unkey/server/waiting  title='Nexuus Bot: 7 waiting in Inbox' still=True
+photos/rail/unkey/thinking-face.png  unkey/rail/thinking  title='Nexuus Bot: Asking your AI...' still=True
+photos/server/unkey/thinking-page.png  unkey/server/thinking  title='Nexuus Bot: Asking your AI...' still=True
+photos/rail/unkey/reading-face.png  unkey/rail/reading  title='Nexuus Bot: Checking...' still=True
+photos/server/unkey/reading-page.png  unkey/server/reading  title='Nexuus Bot: Checking...' still=True
+photos/rail/unkey/working-face.png  unkey/rail/working  title='Nexuus Bot: Running Worksheet brief...' still=True
+photos/server/unkey/working-page.png  unkey/server/working  title='Nexuus Bot: Running Worksheet brief...' still=True
+photos/rail/unkey/done-face.png  unkey/rail/done  title='Nexuus Bot: Ran Worksheet brief. Its receipt is at the top of the run history.' still=True
+photos/server/unkey/done-page.png  unkey/server/done  title='Nexuus Bot: Ran Worksheet brief. Its receipt is at the top of the run history.' still=True
+photos/rail/unkey/blocked-face.png  unkey/rail/blocked  title='Nexuus Bot: Ran Worksheet brief, but it came back degraded: Company endpoint calls are turned off in settings, so this surface is paused. Everything else keeps working. Its row is at the top of the run history.' still=True
+photos/server/unkey/blocked-page.png  unkey/server/blocked  title='Nexuus Bot: Ran Worksheet brief, but it came back degraded: Company endpoint calls are turned off in settings, so this surface is paused. Everything else keeps working. Its row is at the top of the run history.' still=True
+photos/dialog-describe/unkey/listening-page.png  unkey/dialog-describe/listening  title='Nexuus Bot: Listening to your description' still=True
+photos/dialog-describe/unkey/working-page.png  unkey/dialog-describe/working  title='Nexuus Bot: Filling your choices in' still=True
+photos/dialog-describe/unkey/done-page.png  unkey/dialog-describe/done  title='Nexuus Bot: The choices are filled in' still=True
+photos/dialog-describe/unkey/blocked-page.png  unkey/dialog-describe/blocked  title='Nexuus Bot: The fill did not run. Your questions are ready with nothing preselected.' still=True
+photos/dialog-tracker/unkey/thinking-page.png  unkey/dialog-tracker/thinking  title='Nexuus Bot: Choosing the columns' still=True
+photos/dialog-tracker/unkey/done-page.png  unkey/dialog-tracker/done  title='Nexuus Bot: A proposal is ready' still=True
+photos/dialog-tracker/unkey/blocked-page.png  unkey/dialog-tracker/blocked  title='Nexuus Bot: The dashboard could not reach its own server; nothing was suggested.' still=True
+photos/dialog-tracker/unkey/idle-page.png  unkey/dialog-tracker/idle  title='Nexuus Bot' still=True
+photos/rail/unkey/waiting-face.png  unkey/rail/waiting  title='Nexuus Bot: 7 waiting in Inbox' still=True
+photos/server/unkey/waiting-page.png  unkey/server/waiting  title='Nexuus Bot: 7 waiting in Inbox' still=True
+photos/rail/unkey/thinking-face.png  unkey/rail/thinking  title='Nexuus Bot: Asking your AI...' still=True
+photos/server/unkey/thinking-page.png  unkey/server/thinking  title='Nexuus Bot: Asking your AI...' still=True
+photos/rail/unkey/reading-face.png  unkey/rail/reading  title='Nexuus Bot: Checking...' still=True
+photos/server/unkey/reading-page.png  unkey/server/reading  title='Nexuus Bot: Checking...' still=True
+photos/rail/unkey/working-face.png  unkey/rail/working  title='Nexuus Bot: Running Worksheet brief...' still=True
+photos/server/unkey/working-page.png  unkey/server/working  title='Nexuus Bot: Running Worksheet brief...' still=True
+photos/rail/unkey/done-face.png  unkey/rail/done  title='Nexuus Bot: Ran Worksheet brief. Its receipt is at the top of the run history.' still=True
+photos/server/unkey/done-page.png  unkey/server/done  title='Nexuus Bot: Ran Worksheet brief. Its receipt is at the top of the run history.' still=True
+photos/rail/unkey/blocked-face.png  unkey/rail/blocked  title='Nexuus Bot: Ran Worksheet brief, but it came back degraded: Company endpoint calls are turned off in settings, so this surface is paused. Everything else keeps working. Its row is at the top of the run history.' still=True
+photos/server/unkey/blocked-page.png  unkey/server/blocked  title='Nexuus Bot: Ran Worksheet brief, but it came back degraded: Company endpoint calls are turned off in settings, so this surface is paused. Everything else keeps working. Its row is at the top of the run history.' still=True
+photos/dialog-describe/unkey/listening-page.png  unkey/dialog-describe/listening  title='Nexuus Bot: Listening to your description' still=True
+photos/dialog-describe/unkey/working-page.png  unkey/dialog-describe/working  title='Nexuus Bot: Filling your choices in' still=True
+photos/dialog-describe/unkey/done-page.png  unkey/dialog-describe/done  title='Nexuus Bot: The choices are filled in' still=True
+photos/dialog-describe/unkey/blocked-page.png  unkey/dialog-describe/blocked  title='Nexuus Bot: The fill did not run. Your questions are ready with nothing preselected.' still=True
+photos/dialog-tracker/unkey/thinking-page.png  unkey/dialog-tracker/thinking  title='Nexuus Bot: Choosing the columns' still=True
+photos/dialog-tracker/unkey/done-page.png  unkey/dialog-tracker/done  title='Nexuus Bot: A proposal is ready' still=True
+photos/dialog-tracker/unkey/blocked-page.png  unkey/dialog-tracker/blocked  title='Nexuus Bot: The dashboard could not reach its own server; nothing was suggested.' still=True
+photos/dialog-tracker/unkey/idle-page.png  unkey/dialog-tracker/idle  title='Nexuus Bot' still=True

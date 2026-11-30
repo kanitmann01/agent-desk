@@ -74,9 +74,6 @@ LOCAL_LICENSE_FILES = {
     "pkg:npm/%40fontsource/geist-mono@5.2.7": (
         "frontend/public/licenses/OFL-GeistMono.txt"
     ),
-    "pkg:npm/%40fontsource/montserrat@5.3.0": (
-        "frontend/public/licenses/OFL-Montserrat.txt"
-    ),
     "pkg:generic/cpython": "licenses/third-party/python-LICENSE.txt",
 }
 
@@ -95,7 +92,6 @@ LICENSE_EXCEPTIONS = {
     "pkg:generic/cpython": "PSF-2.0",
     "pkg:npm/%40fontsource/geist@5.2.8": "OFL-1.1",
     "pkg:npm/%40fontsource/geist-mono@5.2.7": "OFL-1.1",
-    "pkg:npm/%40fontsource/montserrat@5.3.0": "OFL-1.1",
     "pkg:npm/%40csstools/color-helpers@5.1.0": "MIT-0",
     "pkg:npm/caniuse-lite@1.0.30001826": "CC-BY-4.0",
 }

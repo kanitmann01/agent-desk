@@ -1,8 +1,7 @@
 // The shell: one component draws the navigation everywhere (spec 030).
 // The brand row holds the face slot first and the wordmark after it; the
 // entries come from the one navigation definition beside this file; the
-// collapse control keeps the stored key the rail always used; the theme
-// control writes the stored theme the theme boot script reads; the
+// collapse control keeps the stored key the rail always used; the
 // phone bar carries the menu and no face. Drawn as the system's
 // full-height Input Well column under the shell's own class prefix
 // (sh-), styled by this folder's stylesheet, so the component needs
@@ -13,7 +12,6 @@ import FaceSlot from '../face/FaceSlot';
 import { useFaceActions } from '../face/FaceProvider';
 import { AGENT_INITIALS, AGENT_NAME } from '../face/name';
 import type { FacePoint } from '../face/store';
-import ThemePicker from '../theme/ThemePicker';
 import type { AgentLoopSummary, DashboardData, DeskCheckSummary } from '../types';
 import { isCurrentPath, RAIL_ENTRIES } from './navigation';
 import './shell.css';
@@ -494,8 +492,8 @@ function useBackgroundMood(reading: BackgroundReading): void {
 
 /**
   * The navigation shell: the brand row with the face, the entries, the
-  * inbox badge, the theme picker, the collapse control, the user block
-  * and the phone bar with its menu.
+  * inbox badge, the collapse control, the user block and the phone bar
+  * with its menu.
   *
   * active is the current path, which the one current-page rule turns into
   * the marked entry and the phone bar's section name; inboxWaiting is the
@@ -578,10 +576,6 @@ export default function Shell({
         </svg>
         <span className="sh-rail-toggle-label">Collapse</span>
       </button>
-      <div className="sh-rail-theme">
-        <span className="sh-rail-theme-label">Theme</span>
-        <ThemePicker compact />
-      </div>
       <div className="sh-user">
         <span className="sh-avatar" aria-hidden="true" title={AGENT_NAME}>{AGENT_INITIALS}</span>
         <div>

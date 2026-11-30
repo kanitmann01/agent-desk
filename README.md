@@ -63,6 +63,10 @@ Add `--no-browser` to skip the browser open. The server binds to `127.0.0.1` onl
 
 The Settings page is the normal configuration path. Optional text configuration lives at `%USERPROFILE%\.agent-desk\config.env` on Windows or `~/.agent-desk/config.env` on macOS.
 
+### Private theme overlay
+
+The public tree ships one theme and no client name. A private install can add a theme without changing the tracked tree: put `theme-overlay.json` in the data folder (`AGENTDESK_DATA`), or point `AGENTDESK_THEME_OVERLAY` at a file outside the repo. `theme-boot.js` reads `/static/theme-overlay.json`, injects the supplied custom properties under that id, and applies it after paint; without the file the default theme stands. The contract and an example are in `DESIGN.md`.
+
 - **Mail folder and Outlook alerts**: mail is off by default. Turn the digest on in Settings and choose the folder your `.eml` exports land in; the desk reads the file headers only and never keeps a body. The optional "Fetch Outlook alerts" toggle, in the Workbook, calendar and mail card, reads the local OS notification store while the app is open, writes the sender and subject of each Outlook alert as header-only `.eml` files into that folder, and drops the preview. Turning the alerts on also turns on the mail digest, because the alert files land in the folder it reads. It is a live alert signal, not a mailbox mirror: saved `.eml` files are the history source, Windows keeps only a short alert history, and the macOS reader needs Full Disk Access. The Workbook, calendar and mail card shows the collector, the last run, the coverage window and any honest cause.
 
 ## Product tour
@@ -166,7 +170,7 @@ uv run --no-project --with playwright --with keyring --with cryptography python 
 | Document | Purpose |
 |---|---|
 | [Product requirements](docs/PRD.md) | Personas, surfaces, action inventory, and phasing. |
-| [Design language](docs/design-language.md) | Current themes, tokens, layout, and interaction rules. |
+| [Design language](docs/design-language.md) | The current theme, tokens, layout, interaction rules, and the private overlay hook. |
 | [Known limitations](docs/known-limitations.md) | Verified gaps in the current build. |
 | [Marketplace operator guide](docs/ops/marketplace-operator.md) | Installs, publishing, policy import, audit export, and kill switch. |
 | [Distribution guide](docs/ops/distribution.md) | Nuitka build, AppLocker template, and update channel. |
