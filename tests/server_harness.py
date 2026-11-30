@@ -343,6 +343,9 @@ class Booted:
         # Memory captures run inline under test, so a request's capture
         # has landed by the time its response is read.
         self.server.memory_capture_runner = lambda job: job()
+        # Deck plan and fill run inline under test, so a POST's row is settled
+        # by the time the response is read. Production keeps the daemon thread.
+        self.server.presentation_spawn = lambda job: job()
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
 
