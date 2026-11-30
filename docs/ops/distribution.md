@@ -1,10 +1,10 @@
 # Enterprise distribution
 
-Status: 2026-11-16. This document describes the one-folder Windows bundle,
-what IT must provide, and the AppLocker rule template. The bundle is
-**unsigned in this environment**; no publisher string exists yet. Treat the
-AppLocker section as a template to complete after signing, not as a deployed
-policy.
+Status: 2026-11-29. This document describes the one-folder Windows bundle,
+the native macOS app bundles, what IT must provide, and the AppLocker rule
+template. The Windows bundle is **unsigned in this environment**; no publisher
+string exists yet. Treat the AppLocker section as a template to complete after
+signing, not as a deployed policy.
 
 The product is Nexuus Bot. The names the bundle and its rules ship with
 (`AgentDesk.exe`, `dist/agent-desk`, the `\\fileserver\AgentDesk` install
@@ -154,6 +154,43 @@ and exits 3. If no built executable exists, `smoke` prints `SKIP` and exits
 
 No admin rights, service account, machine-wide registry key, or driver is
 required at runtime.
+
+## macOS native app
+
+`scripts/build_macos.py` builds each architecture separately with Nuitka as a
+native per-architecture `.app` bundle. The Apple Silicon build is packaged as
+`nexuus-bot-macos-arm64.zip`; the Intel build is packaged as
+`nexuus-bot-macos-x64.zip`. Each zip contains the complete `Nexuus Bot.app`,
+licenses, SBOM, and `manifest.json`. Packaged apps carry their own runtime, so
+users do not install Python or Node. The Python 3.10 floor applies to source
+setup, not to the packaged app.
+
+Both apps are AD-HOC signed. They are not Developer ID signed and not
+notarized. Browser-downloaded quarantine can cause a Gatekeeper block on the
+first run; ad-hoc signing alone is not a zero-warning path.
+
+Unzip the archive, move the complete `Nexuus Bot.app` out of Downloads to
+Applications or another normal user-writable folder, then double-click it.
+If Gatekeeper blocks the app, open System Settings > Privacy & Security > Open
+Anyway (this may require admin authentication). On a managed Mac where the
+override is disabled, IT must deploy or approve the app. IT should not describe
+this artifact as notarized. Zero-warning external distribution requires Apple
+Developer ID signing and notarization ($99/year), which is not configured.
+
+Runtime and data:
+
+- The app needs no admin rights. The server binds to `127.0.0.1` only.
+- Data lives under `~/.agent-desk` by default or the directory named by
+  `AGENTDESK_DATA`.
+- The app installs no service, launch daemon, startup entry, or firewall rule.
+- Uninstall by deleting `Nexuus Bot.app` and the data folder if the user's data
+  is no longer needed.
+
+Optional features are degraded on macOS. PowerPoint previews are unavailable
+unless LibreOffice and pdftoppm are installed. The Outlook alert reader
+needs Full Disk Access, which strict non-admin Macs may not be able to grant.
+Calendar reminders are Windows-only. If keychain access is denied, API keys
+are not persisted, but the app still runs.
 
 ## AppLocker publisher rule
 
@@ -315,16 +352,20 @@ Jobs:
   dependencies, runs the SBOM chain, then builds, verifies and smoke tests
   the exe-free portable bundle with `scripts/build_portable.py`. It zips
   `dist/nexuus-bot-portable/` to `nexuus-bot-win64-portable.zip`.
-- `release` (needs both build jobs, tag pushes only) downloads the two
-  bundle artifacts, writes `SHA256SUMS.txt` over both zips with
-  `Get-FileHash`, and creates the GitHub Release with generated notes and
-  four fixed-name assets.
+- The macOS build jobs (one per architecture, tag pushes only) run the SBOM
+  chain, build the native `.app` with `scripts/build_macos.py`, and package
+  `Nexuus Bot.app`, licenses, SBOM, and `manifest.json` as
+  `nexuus-bot-macos-arm64.zip` and `nexuus-bot-macos-x64.zip`.
+- `release` (needs all four build jobs, tag pushes only) downloads the four
+  platform artifacts, writes `SHA256SUMS.txt` over all four zips, and creates
+  the GitHub Release with generated notes and six fixed-name assets.
 - `deploy-pages` (Ubuntu) publishes `site/` to GitHub Pages on every run,
   tag pushes and manual dispatches alike.
 
-Both build jobs pin `SOURCE_DATE_EPOCH` to the tag commit time, so the SBOM
-document timestamp is reproducible. Both run the SBOM chain before building;
-the portable build refuses to assemble without `build/sbom.cdx.json`.
+Both Windows build jobs pin `SOURCE_DATE_EPOCH` to the tag commit time, so the
+SBOM document timestamp is reproducible. Both run the SBOM chain before
+building; the portable build refuses to assemble without
+`build/sbom.cdx.json`.
 
 Asset names are fixed across releases: no version appears in a file name.
 The version lives in the tag and the release title, so these links always
@@ -333,17 +374,21 @@ resolve to the newest release:
 ```
 https://github.com/kanitmann01/agent-desk/releases/latest/download/nexuus-bot-win64-portable.zip
 https://github.com/kanitmann01/agent-desk/releases/latest/download/nexuus-bot-win64-exe.zip
+https://github.com/kanitmann01/agent-desk/releases/latest/download/nexuus-bot-macos-arm64.zip
+https://github.com/kanitmann01/agent-desk/releases/latest/download/nexuus-bot-macos-x64.zip
 https://github.com/kanitmann01/agent-desk/releases/latest/download/SHA256SUMS.txt
 https://github.com/kanitmann01/agent-desk/releases/latest/download/sbom.cdx.json
 ```
 
 `SHA256SUMS.txt` lists one `HASH  NAME` line per zip, sorted by name, in the
-format `sha256sum -c` accepts.
+format `sha256sum -c` accepts. With four platform zips, it contains four
+checksum lines. The release-level SBOM is `sbom.cdx.json`; each platform zip
+also contains the SBOM and manifest for its build.
 
-The release notes name both lanes, list the SHA-256 of each zip, link the
+The release notes name all four lanes, list the SHA-256 of each zip, link the
 download site (https://kanitmann01.github.io/agent-desk/) and the agent
-setup prompt (`docs/agent-setup.md`), and give first-run and AppLocker
-guidance per lane:
+setup prompt (`docs/agent-setup.md`), and give first-run and policy guidance
+per lane:
 
 - Portable lane: extract into your user folder and double-click
   `NexuusBot.cmd`. No SmartScreen warning is expected: the only executable
@@ -358,27 +403,52 @@ guidance per lane:
   interpreter, so EXE rules do not see it. An EXE allowlist therefore does
   not cover the portable lane; treat it as outside AppLocker's perimeter
   rather than governed by it.
+- macOS Apple Silicon (arm64): name `nexuus-bot-macos-arm64.zip` and state that
+  it contains a native Nuitka-built `Nexuus Bot.app` for Apple Silicon. The
+  app is AD-HOC signed, not Developer ID signed, and not notarized.
+- macOS Intel (x86_64): name `nexuus-bot-macos-x64.zip` and state that it
+  contains the matching Intel build with the same signing and notarization
+  status. Keep the architecture names explicit; the two zips are not
+  interchangeable.
+- macOS first run: tell users to unzip, move the complete `Nexuus Bot.app` out
+  of Downloads to Applications or another normal user-writable folder, and
+  double-click it. If Gatekeeper blocks the app, direct them to System
+  Settings > Privacy & Security > Open Anyway, note that admin authentication
+  may be required, and state that IT must deploy or approve the app on a
+  managed Mac where the override is disabled.
+- macOS Gatekeeper and feature notes: explain that browser-downloaded
+  quarantine can cause the block and that ad-hoc signing alone is not a
+  zero-warning path. Zero-warning external distribution requires Apple
+  Developer ID signing and notarization ($99/year), which is not configured.
+  Note the embedded runtime, the unavailable PowerPoint preview path unless
+  LibreOffice and pdftoppm are installed, the Full Disk Access requirement for
+  Outlook alerts, Windows-only calendar reminders, and the no-persisted-keys
+  fallback when keychain access is denied.
 
-### First-time setup (owner)
+### Next release (owner)
 
-1. Push `feat/public-distribution` and merge it to `main`. `enterprise.yml`
-   gates the merge as usual.
-2. Enable GitHub Pages once with Source set to GitHub Actions: in Settings,
-   Pages, choose GitHub Actions as the source, or run
-   `gh api repos/kanitmann01/agent-desk/pages -X POST -f build_type=workflow`.
-3. Push the first tag: `git tag v0.1.0 && git push origin v0.1.0`. The
-   release run publishes both assets, the checksums, the SBOM, and the
-   Pages site.
+1. Merge the macOS packaging, CI integration, site, and documentation work to
+   `main`. `enterprise.yml` gates the merge as usual.
+2. Confirm GitHub Pages uses GitHub Actions as its source: in Settings, Pages,
+   choose GitHub Actions, or run
+   `gh api repos/kanitmann01/agent-desk/pages -X POST -f build_type=workflow`
+   if Pages has not been enabled yet.
+3. Prepare v0.1.1, then push the tag:
+   `git tag v0.1.1 && git push origin v0.1.1`. The release run publishes four
+   platform zips, the checksums, the SBOM, and the Pages site.
 
-The tag version must match `pyproject.toml` and `src/nexuusbot/__init__.py`
-(all currently `0.1.0`). A mismatch ships a bundle whose manifest and SBOM
-disagree with its release title, so bump all three together.
+The tag version must match `pyproject.toml` and `src/nexuusbot/__init__.py`.
+Integration updates all three to `0.1.1` for this release. A mismatch ships a
+bundle whose manifest and SBOM disagree with its release title, so bump all
+three together. The current public v0.1.0 release remains Windows-only.
 
 ## Known gaps in this environment
 
-1. **Unsigned build.** No code-signing certificate is available here, so the
-   publisher rule is a template with placeholders, not a working policy.
-   `manifest.json` says `unsigned` and `publisher: null`.
+1. **No trusted release signing.** The Windows build is unsigned, so the
+   publisher rule is a template with placeholders, not a working policy. Its
+   `manifest.json` says `unsigned` and `publisher: null`. The macOS apps are
+   AD-HOC signed, not Developer ID signed, and not notarized, so the Gatekeeper
+   and MDM caveats above apply.
 2. **Nuitka unavailable.** `python -m nuitka --version` fails with
    `No module named nuitka`. No bundle was built and no smoke test was run in
    this checkout. The scripts report SKIP with exit 3; the CI Nuitka job is

@@ -212,10 +212,11 @@ footer { border-top: 1px solid var(--line); margin-top: 40px; background: var(--
     Latest release: <strong id="release-version"></strong>, published <span id="release-date"></span>.
     <a id="release-notes-link" href="https://github.com/kanitmann01/agent-desk/releases">Release notes</a>
   </p>
-  <p>Both Windows downloads are plain zips on the
+  <p>Windows and macOS downloads are plain zips on the
   <a href="https://github.com/kanitmann01/agent-desk/releases">releases page</a>.
-  The links below always point at the latest release. Every release ships
-  <code>SHA256SUMS.txt</code> with a checksum for each file.</p>
+  The fixed-name links below point at the latest release that includes the asset.
+  Every release ships <code>SHA256SUMS.txt</code> with a checksum for each zip
+  and <code>sbom.cdx.json</code>.</p>
 
   <div class="dl-grid">
     <div class="dl-option primary">
@@ -227,6 +228,16 @@ footer { border-top: 1px solid var(--line); margin-top: 40px; background: var(--
       <h3>AgentDesk.exe bundle</h3>
       <a class="btn secondary" href="https://github.com/kanitmann01/agent-desk/releases/latest/download/nexuus-bot-win64-exe.zip">Download nexuus-bot-win64-exe.zip <span data-asset-size="nexuus-bot-win64-exe.zip" hidden></span></a>
       <p>A Nuitka-compiled <code>AgentDesk.exe</code>. Windows SmartScreen shows one warning on the first run, until the binary has download reputation or code signing. This is the lane IT allowlists; see <a href="#it-review">What this touches</a>.</p>
+    </div>
+    <div class="dl-option">
+      <h3>macOS: Apple Silicon (arm64)</h3>
+      <a class="btn secondary" href="https://github.com/kanitmann01/agent-desk/releases/latest/download/nexuus-bot-macos-arm64.zip">Download nexuus-bot-macos-arm64.zip <span data-asset-size="nexuus-bot-macos-arm64.zip" hidden></span></a>
+      <p>A native Nuitka-built <code>Nexuus Bot.app</code> for Apple Silicon, AD-HOC signed. The zip also contains licenses, SBOM, and <code>manifest.json</code>. No Python or Node install is needed.</p>
+    </div>
+    <div class="dl-option">
+      <h3>macOS: Intel (x86_64)</h3>
+      <a class="btn secondary" href="https://github.com/kanitmann01/agent-desk/releases/latest/download/nexuus-bot-macos-x64.zip">Download nexuus-bot-macos-x64.zip <span data-asset-size="nexuus-bot-macos-x64.zip" hidden></span></a>
+      <p>A native Nuitka-built <code>Nexuus Bot.app</code> for Intel Macs, AD-HOC signed. The zip also contains licenses, SBOM, and <code>manifest.json</code>. No Python or Node install is needed.</p>
     </div>
   </div>
 
@@ -254,9 +265,16 @@ footer { border-top: 1px solid var(--line); margin-top: 40px; background: var(--
     </div>
   </div>
 
+  <h3>macOS first run</h3>
+  <p>Unzip the archive, move the complete <code>Nexuus Bot.app</code> out of Downloads to Applications or another normal user-writable folder, then double-click it.</p>
+  <p>If Gatekeeper blocks the app, open System Settings &gt; Privacy &amp; Security &gt; Open Anyway (this may require admin authentication). On a managed Mac where the override is disabled, IT must deploy or approve the app.</p>
+  <p class="muted">Browser-downloaded quarantine can cause the block; ad-hoc signing alone is not a zero-warning path. Zero-warning external distribution requires Apple Developer ID signing and notarization ($99/year), which is not configured.</p>
+  <p class="muted">The app needs no admin rights. The server binds to <code>127.0.0.1</code> only, data stays under <code>~/.agent-desk</code> or <code>AGENTDESK_DATA</code>, and no service, launch daemon, or firewall rule is installed. To uninstall, delete the app and the data folder.</p>
+  <p class="muted">macOS feature notes: PowerPoint previews are unavailable unless LibreOffice and pdftoppm are installed. The Outlook alert reader needs Full Disk Access, which strict non-admin Macs may not be able to grant. Calendar reminders are Windows-only. If keychain access is denied, API keys are not persisted, but the app still runs.</p>
+
   <div class="pointers">
     <p><strong>Have a coding agent?</strong> Paste the setup prompt below into Claude Code, Codex CLI, Cursor, or any coding agent. Jump to <a href="#agent-setup">the agent setup prompt</a>.</p>
-    <p><strong>On macOS or Linux?</strong> There is no packaged build yet. Use the same <a href="#agent-setup">agent prompt</a>, or <a href="#run-from-source">run from source</a>.</p>
+    <p><strong>On Linux?</strong> There is no packaged build. Use the same <a href="#agent-setup">agent prompt</a>, or <a href="#run-from-source">run from source</a>.</p>
   </div>
 </section>
 
@@ -319,7 +337,8 @@ Notes:
 
 ## Privacy
 
-Raw workbook and mail files stay on this machine. Mail reads headers only and is off by default. Typed questions and selected context go to the model endpoint I configure in Settings.</pre>
+Raw workbook and mail files stay on this machine. Mail reads headers only and is off by default. Typed questions and selected context go to the model endpoint I configure in Settings.
+</pre>
 </section>
 
 <section id="run-from-source" class="card">
@@ -353,10 +372,11 @@ python -m nexuusbot.server</code></pre>
   <p class="muted">A summary for IT review. The full guide, including the AppLocker publisher-rule template, lives at <a href="https://github.com/kanitmann01/agent-desk/blob/main/docs/ops/distribution.md">docs/ops/distribution.md</a>.</p>
   <ul class="points">
     <li>The server binds to <code>127.0.0.1</code> only and raises on any other interface. No inbound firewall rule is needed; the app makes outbound calls only to the model and data endpoints the user configures.</li>
-    <li>Data lives in a per-user root, <code>%USERPROFILE%\.agent-desk</code> by default, overridable with <code>AGENTDESK_DATA</code>.</li>
-    <li>No admin rights, no service, no machine-wide registry key, no scheduled task, no driver, no startup entry.</li>
+    <li>Data lives in a per-user root, <code>%USERPROFILE%\.agent-desk</code> on Windows or <code>~/.agent-desk</code> on macOS by default, overridable with <code>AGENTDESK_DATA</code>.</li>
+    <li>No admin rights, no service, no launch daemon, no machine-wide registry key, no scheduled task, no driver, no startup entry.</li>
     <li>Every release ships a CycloneDX SBOM, a per-file SHA-256 manifest, and <code>SHA256SUMS.txt</code>.</li>
     <li>AppLocker reality: under default EXE rules, custom executables, including any bundled <code>python.exe</code>, are blocked in user-writable folders. The portable zip stays script-based, and the agent-prompt lane (IT-installed Python in Program Files plus source) runs fine, because <code>.py</code> files are not in any AppLocker rule collection. The <code>AgentDesk.exe</code> lane needs the publisher-rule template from the distribution guide, and a publisher condition needs a signed binary; the build is unsigned today.</li>
+    <li>macOS Gatekeeper and MDM: the apps are native per-architecture Nuitka <code>.app</code> bundles, AD-HOC signed, not Developer ID signed, and not notarized. If Gatekeeper blocks the app, open System Settings &gt; Privacy &amp; Security &gt; Open Anyway (this may require admin authentication). On a managed Mac where the override is disabled, IT must deploy or approve the app. Browser-downloaded quarantine can cause the block; ad-hoc signing alone is not a zero-warning path. Zero-warning external distribution requires Apple Developer ID signing and notarization ($99/year), which is not configured.</li>
     <li>The running app exposes a <code>/what-this-touches</code> page for a local review of what it reads, writes, and calls.</li>
   </ul>
 </section>
@@ -387,7 +407,7 @@ python -m nexuusbot.server</code></pre>
     <li>Nexuus Bot is single-user evaluation software.</li>
     <li>The core uses a proprietary draft license that counsel has not reviewed. Treat the terms as a draft.</li>
     <li>The plugin SDK uses Apache-2.0.</li>
-    <li>No release is published yet. The download links above point at fixed asset names and resolve once the first release ships.</li>
+    <li>Windows v0.1.0 is publicly available. The macOS downloads above are prepared for the next release, v0.1.1, and resolve when that release ships.</li>
   </ul>
 </section>
 
