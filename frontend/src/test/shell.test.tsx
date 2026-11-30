@@ -21,7 +21,7 @@ const repoRoot = resolve(here, '..', '..', '..');
 const navigation = JSON.parse(readFileSync(
   resolve(repoRoot, 'src', 'nexuusbot', 'server', 'static', 'navigation.json'),
   'utf8',
-)) as Array<{ href: string; mark: string }>;
+)) as Array<{ href: string; icon: string }>;
 const spaSheet = readFileSync(resolve(here, '..', 'index.css'), 'utf8');
 const shellSheet = readFileSync(resolve(here, '..', 'shell', 'shell.css'), 'utf8');
 const serverPages = readFileSync(
@@ -141,12 +141,16 @@ describe('the rail', () => {
     expect(link).toHaveAttribute('href', '/agents');
     expect(nav).toContainElement(link);
     // The entry sits directly after its neighbour Assistant, keeps its
-    // distinct two-letter mark, and like Assistant is a server page:
+    // distinct stroke icon, and like Assistant is a server page:
     // the SPA never marks it current.
     const assistant = screen.getByRole('link', { name: 'Assistant' });
     expect(link.previousElementSibling).toBe(assistant);
-    expect(link.querySelector('.sh-rail-mark')).toHaveTextContent('Ag');
-    expect(assistant.querySelector('.sh-rail-mark')).toHaveTextContent('As');
+    expect(link.querySelector('.sh-rail-icon path')).toHaveAttribute(
+      'd', navigation.find((entry) => entry.href === '/agents')?.icon,
+    );
+    expect(assistant.querySelector('.sh-rail-icon path')).toHaveAttribute(
+      'd', navigation.find((entry) => entry.href === '/assistant')?.icon,
+    );
     expect(link).not.toHaveAttribute('aria-current');
   });
 
@@ -200,18 +204,50 @@ describe('the rail', () => {
   });
 });
 
-// Ticket 035-15: the shared shell keeps distinct collapsed marks and a
-// theme footer that fits the narrow column, on SPA and server surfaces.
+// Ticket 035-18: the shared shell keeps distinct collapsed stroke icons and
+// a theme footer that fits the narrow column, on SPA and server surfaces.
 describe('the collapsed rail reads at a glance', () => {
-  it('gives every entry its own two-letter mark in the shared navigation', () => {
+  it('gives every entry its own decorative 16px stroke icon', () => {
     render(<Shell inboxWaiting={2} />);
-    const marks = Array.from(document.querySelectorAll('.sh-rail .sh-rail-mark')).map(
-      (mark) => mark.textContent,
-    );
-    expect(marks).toHaveLength(navigation.length);
-    expect(marks).toEqual(navigation.map((entry) => entry.mark));
-    expect(new Set(marks).size, `duplicate marks: ${marks.join(' ')}`).toBe(marks.length);
-    for (const mark of marks) expect(mark).toMatch(/^[A-Z][a-z]$/);
+    const icons = Array.from(document.querySelectorAll('.sh-rail .sh-rail-icon'));
+    expect(icons).toHaveLength(navigation.length);
+    expect(document.querySelector('.sh-rail .sh-rail-mark')).toBeNull();
+    const paths = icons.map((icon) => icon.querySelector('path')?.getAttribute('d'));
+    expect(paths).toEqual(navigation.map((entry) => entry.icon));
+    expect(new Set(paths).size, `duplicate icons: ${paths.join(' ')}`).toBe(paths.length);
+    for (const icon of icons) {
+      expect(icon).toHaveAttribute('viewBox', '0 0 24 24');
+      expect(icon).toHaveAttribute('width', '16');
+      expect(icon).toHaveAttribute('height', '16');
+      expect(icon).toHaveAttribute('fill', 'none');
+      expect(icon).toHaveAttribute('stroke', 'currentColor');
+      expect(icon).toHaveAttribute('stroke-width', '1.7');
+      expect(icon).toHaveAttribute('stroke-linecap', 'round');
+      expect(icon).toHaveAttribute('aria-hidden', 'true');
+      expect(icon.textContent).toBe('');
+    }
+  });
+
+  it('flips the toggle glyph toward the next action in both sheets', () => {
+    for (const [name, sheet, selector] of [
+      ['the SPA shell sheet', shellSheet, '.sh-rail-toggle'],
+      ['the server sheet', serverSheet, '.rail-toggle'],
+    ] as Array<[string, string, string]>) {
+      expect(sheet, `${name} has no short glyph transition`).toContain(
+        `${selector} svg{transition:transform var(--dur) ease}`,
+      );
+      expect(sheet, `${name} does not flip the collapsed glyph`).toContain(
+        `.rail-collapsed ${selector} svg{transform:rotate(180deg)}`,
+      );
+    }
+    for (const [name, sheet] of [
+      ['the SPA sheet', spaSheet],
+      ['the server sheet', serverSheet],
+    ] as Array<[string, string]>) {
+      expect(sheet, `${name} does not shorten transitions for reduced motion`).toMatch(
+        /@media \(prefers-reduced-motion:reduce\)\{\s*\*,\*::before,\*::after\{transition-duration:0\.01ms!important/,
+      );
+    }
   });
 
   it('pins the shared navigation order used by the server fallback', () => {

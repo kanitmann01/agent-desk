@@ -104,7 +104,11 @@ def test_a_crafted_notice_kind_cannot_inject_markup(booted):
 def test_a_notice_longer_than_the_cap_is_cut(booted):
     wall = "Z" * 800
     page = _get(booted, "/inbox?notice=" + quote(wall))
-    assert page.count("Z") == 300
+    notices = re.findall(
+        r'<p class="page-status"[^>]*>(.*?)</p>', page, flags=re.S,
+    )
+    assert "Z" * 300 in notices
+    assert "Z" * 301 not in notices
 
 
 def test_an_alert_notice_keeps_the_alert_role(booted):

@@ -127,7 +127,7 @@ svg{display:block;flex:none}
 .brand{display:flex;align-items:center;gap:10px;padding:2px 8px 18px;min-width:0}
 .brand .mark{display:none}
 .brand b,.brand-name{font-family:var(--font-display);font-size:20px;font-weight:560;letter-spacing:-.02em;min-width:0}
-.sh-rail-mark{display:none;font-family:var(--font-mono);font-weight:600}
+.sh-rail-icon{display:none;width:16px;height:16px;flex:none}
 .phone-bar{display:none}
 .rail a,.rail .nav-off{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-control);color:var(--ink-2);text-decoration:none;font-weight:600;transition:background var(--dur) ease,color var(--dur) ease;min-width:0}
 /* A rail entry's name is an identifier a person matches exactly, so it
@@ -262,10 +262,11 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
 /* The toggle's word stays on one line and ellipsizes inside the control
    if it cannot fit, so a button label never breaks across lines. */
 .rail-toggle{display:inline-flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--r-control);color:var(--ink-3);font-weight:600;font-size:12px;margin-top:8px;min-width:0;max-width:100%;transition:background var(--dur) ease,color var(--dur) ease}
+.rail-toggle svg{transition:transform var(--dur) ease}
 .rail-toggle-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rail-toggle:hover{background:var(--surface-2);color:var(--ink-1)}
-/* Collapsed: the rail keeps its marks (icons, count badge, avatar) and
-   drops its text; the column narrows to the mark width. Scoped to the
+/* Collapsed: the rail keeps its icons (stroke icons, count badge, avatar)
+   and drops its text; the column narrows to the icon width. Scoped to the
    wide rail: below 981px the strip shows every entry and hides the
    toggle, so a collapsed state must not leak into it (the toggle that
    could undo it is not there). */
@@ -275,9 +276,10 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
 .rail-collapsed .rail{padding:20px 10px}
 .rail-collapsed .rail a{position:relative;justify-content:center;padding:8px 0;gap:0}
 .rail-collapsed .rail .sh-rail-label{display:none}
-.rail-collapsed .rail .sh-rail-mark{display:inline}
+.rail-collapsed .rail .sh-rail-icon{display:block}
 .rail-collapsed .rail .sh-count{position:absolute;top:4px;right:4px;margin-left:0;padding:0 5px;font-size:12px}
 .rail-collapsed .rail .rail-toggle{justify-content:center;gap:0}
+.rail-collapsed .rail-toggle svg{transform:rotate(180deg)}
 .rail-collapsed .rail-toggle .rail-toggle-label{display:none}
 .rail-collapsed .brand b,.rail-collapsed .brand-name{display:none}
 .rail-collapsed .rail .user{justify-content:center;padding:10px 0}
@@ -1631,10 +1633,11 @@ document.querySelectorAll('[data-check]').forEach(function (el) {
 })();
 
 // The rail collapse: one control, persisted, applied as the script
-// loads. The class narrows the column and keeps the marks (icons, the
-// inbox count, the avatar); the label span text stays for the wide rail.
-// The button expands the nav, so its aria-expanded reads the rail's
-// state: expanded true, collapsed false.
+// loads. The class narrows the column and keeps the icons (stroke icons,
+// the inbox count, the avatar) and flips the arrow toward expanding;
+// the label span text stays for the wide rail. The button expands the
+// nav, so its aria-expanded reads the rail's state: expanded true,
+// collapsed false.
 (function () {
   var KEY = 'agentdesk.railCollapsed';
   var app = document.querySelector('.app');
@@ -1755,14 +1758,16 @@ def _rail_entries(active: str, inbox_count: int) -> str:
     badge = f'<span class="sh-count">{inbox_count}</span>' if inbox_count else ""
     links = []
     for item in _NAVIGATION:
-        href, label, mark = item["href"], item["label"], item["mark"]
+        href, label, icon = item["href"], item["label"], item["icon"]
         current = ' aria-current="page"' if _is_current_path(href, active) else ""
         name = f"Inbox, {inbox_count} waiting" if href == "/inbox" and inbox_count else label
         extra = badge if href == "/inbox" else ""
         links.append(
             f'<a href="{html.escape(href)}"{current} aria-label="{html.escape(name)}" '
             f'title="{html.escape(label)}">'
-            f'<span class="sh-rail-mark" aria-hidden="true">{html.escape(mark)}</span>'
+            '<svg class="sh-rail-icon" width="16" height="16" viewBox="0 0 24 24" '
+            'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" '
+            f'aria-hidden="true"><path d="{html.escape(icon)}"></path></svg>'
             f'<span class="sh-rail-label">{html.escape(label)}</span>{extra}</a>'
         )
     return "".join(links)
