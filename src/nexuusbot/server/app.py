@@ -226,7 +226,7 @@ from nexuusbot.repetition import refine as skill_refine
 from nexuusbot.registry.install import RegistryError
 from nexuusbot.repetition.activity import ASK_KINDS, ActivityLog
 from nexuusbot.repetition.cluster import cluster_requests, pattern_hash
-from nexuusbot.repetition.service import Consolidator, PROPOSAL_THRESHOLD
+from nexuusbot.repetition.service import Consolidator
 from nexuusbot.recommend.builder import RecommendationBuilder
 from nexuusbot.repetition.skills import SkillError, SkillStore
 from nexuusbot.repetition.wake import LearnerWake
@@ -9843,8 +9843,11 @@ def create_server(
 # -- learned focus topics (spec 016 section 6.5, the learn-topics step) -----
 
 # The same 500-row window Consolidator.consolidate reads, filtered to asks
-# through the app's own surfaces before the SQL limit.
+# through the app's own surfaces before the SQL limit. A focus topic needs
+# five similar asks (spec 016 section 6.5); the skill offer has its own
+# lower threshold in the repetition service.
 _LEARN_TOPICS_WINDOW = 500
+LEARN_TOPICS_THRESHOLD = 5
 
 
 def _store_memory_auto_approve_default(
@@ -9937,7 +9940,7 @@ def learn_focus_topics(server, ledger, settings, audit_conn=None) -> dict:
     stated_lower = {t.lower() for t in stated}
     learned = 0
     for cluster in cluster_requests(texts):
-        if len(cluster) < PROPOSAL_THRESHOLD:
+        if len(cluster) < LEARN_TOPICS_THRESHOLD:
             continue
         subject = _cluster_subject(texts, cluster, names)
         if subject is None:
