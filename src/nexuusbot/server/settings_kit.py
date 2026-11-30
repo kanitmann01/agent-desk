@@ -206,11 +206,13 @@ def toggle_row(key: str, value, label: str | None = None,
     """One settings row: its label and a switch showing the current value.
 
     daily_cap is shown as a named level, agent_loop_minutes as the cycle's words,
-    plugin_instance_cap as a plain count, and every other key as On or Off, so the
-    button text reads as the state the next click changes. The switch is a plain
-    form post, so it works with no script; with the script the same form keeps the
-    page and shows its busy state. data-setting names the key the client posts
-    back, and return_to lands the no-script post on the section that holds it.
+    plugin_instance_cap as a plain count, and every other key as State: On or
+    State: Off. A binary button also carries aria-pressed and its full spoken
+    name, so the value is a state rather than an instruction. The switch is a
+    plain form post, so it works with no script; with the script the same form
+    keeps the page and shows its busy state. data-setting names the key the
+    client posts back, and return_to lands the no-script post on the section
+    that holds it.
 
     The hint defaults to the row's HINTS sentence; an explicit hint replaces it
     and hint="" drops it. A hinted row's label carries the sentence as its
@@ -232,6 +234,19 @@ def toggle_row(key: str, value, label: str | None = None,
         state = f"{value} or higher"
     else:
         state = "On" if value else "Off"
+    binary = key not in (
+        "daily_cap", "agent_loop_minutes", "plugin_instance_cap",
+        "recommend_horizon_days", "recommend_threshold",
+    )
+    pressed = (
+        " aria-pressed='true'" if binary and value
+        else " aria-pressed='false'" if binary else ""
+    )
+    button_spoken = html.escape(f"{label}: {state}", quote=True)
+    state_label = (
+        "<span class='setting-state' aria-hidden='true'>State</span>"
+        if binary else ""
+    )
     if hint:
         title = html.escape(hint, quote=True)
         spoken = html.escape(f"{label}. {hint}", quote=True)
@@ -244,6 +259,8 @@ def toggle_row(key: str, value, label: str | None = None,
         "<form method='post' action='/settings/toggle' class='setting-form'>"
         f"<input type='hidden' name='key' value='{key}'>"
         f"<input type='hidden' name='return_to' value='/settings#{section}'>"
-        f"<button class='btn btn-secondary' type='submit' data-setting='{key}'>{state}</button>"
+        f"{state_label}"
+        f"<button class='btn btn-secondary' type='submit' data-setting='{key}'"
+        f"{pressed} aria-label='{button_spoken}'>{state}</button>"
         "</form></div>"
     )

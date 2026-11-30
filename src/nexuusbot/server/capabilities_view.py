@@ -4,9 +4,7 @@ Ported from the teammate's capabilities page and probe module: status
 cards with a plain cause each. Divergences by design: the gate cards
 render the cached probe results with their age (their panel probes on
 view; this page never probes on render, only on the explicit Re-test
-POST), and there is no model listing in v1 (the chat adapter is
-chat-only, the chassis is bring-your-own OpenAI-compatible
-endpoint, so their Ollama checks are not adopted). The endpoint card and
+POST). The endpoint card and
 the source cards read the same live connection table the dashboard and
 /health read, plus the truth about the last model call: a down endpoint
 names its error, it never reads green.
@@ -145,10 +143,13 @@ def _endpoint_card(sources: list[SourceStatus], endpoint: dict) -> str:
         else f"<p><b>Not connected.</b> {detail}</p>"
     )
     last = str(endpoint.get("last", "never"))
+    cause = html.escape(str(endpoint.get("lastCause", "") or ""))
     last_line = (
         f"<p class='empty'>Last call: <b class='mono'>{html.escape(last)}</b>"
         + (" (research and the assistant are running at reduced capacity)"
            if last == "error" else "")
+        + (f" <span class='empty'>{cause}</span>"
+           if last == "error" and cause else "")
         + "</p>"
     )
     base = html.escape(str(endpoint.get("base", "")))
@@ -160,8 +161,9 @@ def _endpoint_card(sources: list[SourceStatus], endpoint: dict) -> str:
         + line
         + last_line
         + target
-        + "<p class='empty'>No model listing: the chat adapter is chat-only "
-        "in this version, pointed at one endpoint you configure.</p>"
+        + "<p class='empty'>A model listing is cached when the endpoint offers"
+        " one. The Test action in Settings refreshes it. Endpoints without one"
+        " can still be verified with the deeper one-token check.</p>"
         + "</article>"
     )
 

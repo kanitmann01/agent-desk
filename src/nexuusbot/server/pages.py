@@ -246,6 +246,8 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
    squeezed. */
 .setting-row > span{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
 .setting-row > .btn,.setting-row > form{flex:none;max-width:100%}
+.setting-form{display:inline-flex;align-items:center;gap:8px}
+.setting-state{color:var(--ink-3);font-size:12px;font-weight:600}
 /* The settings kit's info icon (035-21): quiet token ink at text size,
    no box of its own. The sentence rides in the label's native title, so
    the mark only says one is there; it moves with the label's wrap. The
@@ -518,7 +520,7 @@ input[type="radio"]:checked::after{content:"";width:8px;height:8px;border-radius
    control that needs script is hidden until the script runs, so the page
    never offers a button that cannot work. */
 .settings-bar{display:flex;flex-wrap:wrap;gap:4px;margin-top:16px;margin-bottom:16px;border-bottom:1px solid var(--hairline)}
-.settings-bar a{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-bottom:2px solid transparent;margin-bottom:-1px;border-radius:var(--r-inner) var(--r-inner) 0 0;color:var(--ink-2);font-size:14px;font-weight:600;text-decoration:none}
+.settings-bar a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-bottom:2px solid transparent;margin-bottom:-1px;border-radius:var(--r-inner) var(--r-inner) 0 0;color:var(--ink-2);font-size:14px;font-weight:600;text-decoration:none}
 .settings-bar a:hover{background:var(--surface-2);color:var(--ink-1)}
 .settings-bar a[aria-current="page"]{color:var(--accent-text);border-bottom-color:var(--accent-text);background:var(--surface)}
 .settings-section{display:flex;flex-direction:column;gap:16px}
@@ -526,6 +528,12 @@ input[type="radio"]:checked::after{content:"";width:8px;height:8px;border-radius
 .settings-section-title{margin:8px 0 0;font-size:12px;font-weight:700;color:var(--ink-3);letter-spacing:.06em;text-transform:uppercase}
 .js-settings .settings-section-title{display:none}
 .settings-status{margin:0 0 -8px;font-size:15px}
+.app:has(.settings-stack) .rail a{min-height:44px}
+.doc .settings-card .btn{min-height:44px}
+.doc .settings-card .cardform input:not([type="checkbox"]):not([type="radio"]),.doc .settings-card .cardform select,.doc .settings-card .cardform textarea{min-height:44px}
+.settings-disclosure>summary,.console-links summary{display:inline-flex;align-items:center;min-height:44px}
+.settings-run-alert{border:1px solid var(--hairline);border-left:3px solid var(--bad);border-radius:var(--r-control);background:var(--surface);color:var(--ink-1);padding:10px 14px}
+.doc .settings-card .settings-run-alert p{margin:0}
 .needs-script{display:none}
 .js-settings .needs-script{display:inline-flex}
 .settings-disclosure{margin-top:4px}
@@ -1357,13 +1365,57 @@ document.querySelectorAll('[data-setting]').forEach(function (btn) {
       window.requestAnimationFrame(function () { window.scrollTo(0, 0); });
     }
   }
+  // history.pushState and replaceState change the address without emitting
+  // hashchange. Keep those deep links on the same path as ordinary fragment
+  // navigation, and restore the native methods when a swapped page unbinds.
+  var nativePushState = window.history.pushState;
+  var nativeReplaceState = window.history.replaceState;
+  var syncTimer = null;
+  function scheduleSync() {
+    if (syncTimer !== null) window.clearTimeout(syncTimer);
+    syncTimer = window.setTimeout(function () {
+      syncTimer = null;
+      sync();
+    }, 0);
+  }
+  function historyWrite(method) {
+    return function () {
+      var before = window.location.hash;
+      var result = method.apply(window.history, arguments);
+      if (window.location.hash !== before) scheduleSync();
+      return result;
+    };
+  }
+  var settingsPushState = historyWrite(nativePushState);
+  var settingsReplaceState = historyWrite(nativeReplaceState);
+  window.history.pushState = settingsPushState;
+  window.history.replaceState = settingsReplaceState;
+  function syncClick() { scheduleSync(); }
+  links.forEach(function (a) {
+    a.addEventListener('click', syncClick);
+  });
   window.addEventListener('hashchange', sync);
+  window.addEventListener('popstate', sync);
   // The browser jumps to the fragment once more when the page finishes
   // loading, so the same address is settled again then.
   window.addEventListener('load', sync);
   window.__nexuusUnbindPage = function () {
+    if (syncTimer !== null) {
+      window.clearTimeout(syncTimer);
+      syncTimer = null;
+    }
+    links.forEach(function (a) {
+      a.removeEventListener('click', syncClick);
+    });
     window.removeEventListener('hashchange', sync);
+    window.removeEventListener('popstate', sync);
     window.removeEventListener('load', sync);
+    if (window.history.pushState === settingsPushState) {
+      window.history.pushState = nativePushState;
+    }
+    if (window.history.replaceState === settingsReplaceState) {
+      window.history.replaceState = nativeReplaceState;
+    }
     window.__nexuusUnbindPage = null;
   };
   sync();
