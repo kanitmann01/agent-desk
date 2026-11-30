@@ -26,6 +26,10 @@ class ReminderBatch:
 
     events: list = field(default_factory=list)  # list[CalendarEvent]
     skipped: int = 0
+    # True when the source saw the whole window (a connected calendar), so
+    # an empty list is an honest free fortnight and is written; reminders
+    # only ever see a slice, and their empty pass writes nothing.
+    complete: bool = False
 
 
 @runtime_checkable

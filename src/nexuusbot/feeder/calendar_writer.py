@@ -35,7 +35,8 @@ def render_calendar_document(events, generated_at: datetime) -> dict:
                 "start": event.start.isoformat(),
                 "end": event.end.isoformat(),
                 "location": event.location,
-                "attendees": event.attendees,
+                # Names when the source has them (the parser counts a list).
+                "attendees": list(event.attendee_names) or event.attendees,
             }
             for event in ordered
         ],
