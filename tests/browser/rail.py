@@ -296,8 +296,8 @@ def _no_script(browser, desk, artifacts: list[str], assertions: list[str]) -> No
         rail_selector = _rail_selector(page)
         page.wait_for_selector(rail_selector, timeout=30000)
         links = page.locator(f"{rail_selector} a")
-        _check(assertions, links.count() == 8,
-               "scripting off still renders all eight server-rendered rail links")
+        _check(assertions, links.count() == 9,
+               "scripting off still renders all nine server-rendered rail links")
         _check(assertions, page.locator(
             f"{rail_selector} a[href='/inbox'][aria-current='page']").count() == 1,
             "scripting off still renders the current-page marker")

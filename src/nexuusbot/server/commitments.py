@@ -14,6 +14,7 @@ from nexuusbot.calendar.watcher import (
     STATE_STALE,
     STATE_UNREADABLE,
 )
+from nexuusbot.feeder.platform import current_platform
 from nexuusbot.server.core import ATTENTION, FRESH, Freshness
 from nexuusbot.server.demo import Widget
 
@@ -101,8 +102,16 @@ def render_commitments_unavailable(now: datetime) -> Widget:
     )
 
 
-def render_commitments_widget(status: dict, now: datetime) -> Widget | None:
-    """The connected commitments widget in whichever state the bridge is in."""
+def render_commitments_widget(status: dict, now: datetime,
+                              platform: str | None = None) -> Widget | None:
+    """The connected commitments widget in whichever state the bridge is in.
+
+    `platform` is the seam the Windows OneDrive copy branches on; None
+    means this host. Off Windows the empty state offers the .ics upload,
+    because that is the way in on that machine.
+    """
+    label = platform if platform is not None else current_platform()
+    windows = label == "win32"
     state = status["state"]
     # The file's own generatedAt is the freshness truth.
     generated = (
@@ -125,20 +134,35 @@ def render_commitments_widget(status: dict, now: datetime) -> Widget | None:
         )
     if state == STATE_HEALTHY:
         body = _healthy_body(status)
-        foot = "From your calendar via the OneDrive sync. Nothing leaves the machine but the meeting's name."
+        foot = (
+            "From your calendar via the OneDrive sync. Nothing leaves the "
+            "machine but the meeting's name."
+            if windows else
+            "From your calendar file. Nothing leaves the machine but the "
+            "meeting's name."
+        )
         extra = ""
     elif state == STATE_CLEAR:
         body = '<div class="well"><p class="q">Your calendar is clear for the rest of today. Nothing needs preparing.</p></div>'
-        foot = "From your calendar via the OneDrive sync."
+        foot = ("From your calendar via the OneDrive sync." if windows
+                else "From your calendar file.")
         extra = ""
     elif state == STATE_EMPTY:
-        body = (
-            f'<div class="well"><p class="q">No calendar data yet. {PRODUCT_NAME} watches '
-            '<span class="id-scroll"><code class="nowrap">agent-desk/calendar_sync.json'
-            "</code></span> in your OneDrive. A 3-step "
-            "browser walkthrough creates the flow that writes it.</p></div>"
-            f'<a class="btn btn-primary btn-start" href="{WALKTHROUGH_PATH}">Connect your calendar</a>'
-        )
+        if windows:
+            body = (
+                f'<div class="well"><p class="q">No calendar data yet. {PRODUCT_NAME} watches '
+                '<span class="id-scroll"><code class="nowrap">agent-desk/calendar_sync.json'
+                "</code></span> in your OneDrive. A 3-step "
+                "browser walkthrough creates the flow that writes it.</p></div>"
+                f'<a class="btn btn-primary btn-start" href="{WALKTHROUGH_PATH}">Connect your calendar</a>'
+            )
+        else:
+            body = (
+                '<div class="well"><p class="q">No calendar data yet. Upload the '
+                ".ics file your calendar app exports; the walkthrough shows "
+                "where it goes.</p></div>"
+                f'<a class="btn btn-primary btn-start" href="{WALKTHROUGH_PATH}">Connect your calendar</a>'
+            )
         foot = "Setup happens in your browser. No terminal, no admin."
         extra = ""
     elif state == STATE_STALE:

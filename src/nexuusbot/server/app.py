@@ -72,8 +72,8 @@ from nexuusbot.assistant.research_store import ResearchStore
 from nexuusbot.assistant.sessions import ChatStore
 from nexuusbot.calendar.core import (
     CalendarUnreadable,
-    parse_calendar_document,
 )
+from nexuusbot.calendar.ics import load_calendar_document, looks_like_ics
 from nexuusbot.calendar.watcher import (
     FEEDER_DOCUMENT_NAME,
     STATE_EMPTY,
@@ -606,7 +606,7 @@ WORKBOOK_PICK_SNIPPET = _PICKER_SNIPPET_TEMPLATE.format(
 CALENDAR_PICK_SNIPPET = _PICKER_SNIPPET_TEMPLATE.format(
     title="Choose the calendar file",
     filetypes=[
-        ("Calendar JSON", "*.json"),
+        ("Calendar files", "*.ics *.json"),
         ("All files", "*.*"),
     ],
 )
@@ -739,19 +739,22 @@ def workbook_path_problem(path_text: str) -> str:
 def calendar_document_problem(data: bytes, path_text: str = "") -> str:
     """'' when the bytes parse as a calendar document; otherwise the cause.
 
-    A file that is not JSON at all answers one plain sentence naming the
-    file and the next step: json's own "Expecting value: line 1 column 1"
+    Both shapes the desk reads go through one dispatch: the .ics any
+    calendar app exports, and the calendar_sync.json the Windows flow
+    writes. A file that is neither answers one plain sentence naming the
+    file and the next step; json's own "Expecting value: line 1 column 1"
     is a parser offset, not something a person can act on.
     """
     try:
-        parse_calendar_document(json.loads(data))
+        load_calendar_document(data)
     except CalendarUnreadable as exc:
         return f"That file is not a calendar document: {exc}"
-    except ValueError:
+    except (ValueError, UnicodeDecodeError):
         named = path_text or "The uploaded file"
         return (
-            f"{named} is not a calendar document; choose the "
-            "calendar_sync.json file your flow writes."
+            f"{named} is not a calendar document; choose the .ics file "
+            "your calendar app exports, or the calendar_sync.json file "
+            "your flow writes."
         )
     return ""
 
@@ -2020,9 +2023,33 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             pages.render_walkthrough(str(hint), explicit_path=explicit or "",
                                     version=nexuusbot.__version__,
                                     inbox_count=self._inbox_waiting_count(),
-                                    calendar_off=calendar_off).encode("utf-8"),
+                                    calendar_off=calendar_off,
+                                    platform=current_platform()).encode("utf-8"),
             "text/html; charset=utf-8",
         )
+
+    def _send_calendar_page(self) -> None:
+        """The Calendar page: today and the next seven days, with Prep.
+
+        The page reads the bridge's own document, so every connected
+        shape (the Windows flow's JSON or an uploaded .ics) renders the
+        same way, and an empty or broken file keeps its honest state.
+        """
+        calendar = self.server.calendar  # type: ignore[attr-defined]
+        if calendar is not None and not self._source_allowed("calendar_enabled"):
+            view = {"configured": True, "state": "disabled", "cause": "",
+                    "path": None, "today": [], "week": []}
+        else:
+            view = calendar.calendar_days() if calendar is not None else None
+        query = parse_qs(self.path.partition("?")[2])
+        page = pages.render_calendar_page(
+            view,
+            nexuusbot.__version__,
+            inbox_count=self._inbox_waiting_count(),
+            notice=query.get("notice", [""])[0],
+            notice_kind=query.get("notice_kind", ["status"])[0],
+        )
+        self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def _send_activity_redirect(self) -> None:
         """Send the old /activity address to its Settings home.
@@ -3030,9 +3057,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         if not raw.strip():
             if multipart:
-                self._send_notice_redirect(target, "Choose the calendar JSON file first.", "alert")
+                self._send_notice_redirect(target, "Choose the calendar file first.", "alert")
                 return
-            self._send_json(400, {"error": "Send the calendar JSON as the request body."})
+            self._send_json(400, {"error": "Send the calendar file as the request body."})
             return
         problem = calendar_document_problem(raw)
         if problem:
@@ -3041,14 +3068,22 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 return
             self._send_json(400, {"error": problem})
             return
-        target_path = default_data_dir() / "calendar_sync.json"
+        # The file keeps the shape it arrived in: an .ics stays .ics and
+        # the bridge parses its VEVENTs; the flow's JSON stays JSON. No
+        # conversion copy sits between the manager's file and the read.
+        if looks_like_ics(raw):
+            target_path = default_data_dir() / "calendar.ics"
+            notice = "The calendar file is connected."
+        else:
+            target_path = default_data_dir() / "calendar_sync.json"
+            notice = "The calendar JSON file is uploaded."
         target_path.parent.mkdir(parents=True, exist_ok=True)
         target_path.write_bytes(raw)
         calendar.set_explicit_path(str(target_path))
         calendar.retest()
         self._maybe_briefs()
         if multipart:
-            self._send_notice_redirect(target, "The calendar JSON file is uploaded.")
+            self._send_notice_redirect(target, notice)
             return
         self._send_json(200, calendar.status())
 
@@ -4058,9 +4093,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         else:
             widgets.append(render_sales_unconfigured(now))
         if state.commitments.mode == "disabled":
-            widgets.append(render_commitments_widget({"state": "disabled"}, now))
+            widgets.append(render_commitments_widget(
+                {"state": "disabled"}, now, platform=current_platform()))
         elif state.commitments.mode == "live" and state.commitments.status is not None:
-            commitments = render_commitments_widget(state.commitments.status, now)
+            commitments = render_commitments_widget(
+                state.commitments.status, now, platform=current_platform())
             widgets.append(
                 commitments if commitments is not None else render_commitments_unavailable(now)
             )
@@ -9382,13 +9419,15 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
     def _form_return_to(self, body: dict, default: str) -> str:
         """The local page a no-JS form post came back to, or the default.
 
-        Only /settings paths are honored: those are the pages that post a form
-        here, and the allowlist keeps a crafted return_to from bouncing the
-        browser to another origin (no open redirect).
+        Only the desk's own settings and calendar pages are honored: those
+        are the pages that post a form here, and the allowlist keeps a
+        crafted return_to from bouncing the browser to another origin (no
+        open redirect).
         """
         target = body.get("return_to")
         if isinstance(target, str) and re.fullmatch(
-            r"/settings(/[A-Za-z0-9_\-/]*)?(#[A-Za-z0-9_-]+)?", target,
+            r"/(settings|calendar|walkthrough/calendar)"
+            r"(/[A-Za-z0-9_\-/]*)?(#[A-Za-z0-9_-]+)?", target,
         ):
             return target
         if isinstance(target, str):

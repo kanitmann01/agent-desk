@@ -20,13 +20,14 @@ afterEach(() => {
   localStorage.removeItem(THEME_KEY);
 });
 
-// Today's rail, held as literals: the eight entries in order with the
+// Today's rail, held as literals: the nine entries in order with the
 // labels and distinct stroke-icon paths the collapsed rail carries. A change
 // to the definition must change this list deliberately, in the same
 // commit that changes the server-rendered fallback.
 const TODAY = [
   { href: '/', label: 'Dashboard', icon: 'M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3Z' },
   { href: '/inbox', label: 'Inbox', icon: 'M4 4h16l2 10v6H2v-6Zm2 10h12' },
+  { href: '/calendar', label: 'Calendar', icon: 'M7 2v4M17 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z' },
   { href: '/assistant', label: 'Assistant', icon: 'M21 11.5a8.5 8.5 0 0 1-12.7 7.4L3 21l2.1-5.3A8.5 8.5 0 1 1 21 11.5Z' },
   { href: '/agents', label: 'Agents', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8' },
   { href: '/memory', label: 'Memory', icon: 'M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Zm0 0v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3' },
@@ -36,8 +37,8 @@ const TODAY = [
 ];
 
 describe('the navigation definition', () => {
-  it('holds exactly the eight entries of today\'s rail, in order', () => {
-    expect(RAIL_ENTRIES).toHaveLength(8);
+  it('holds exactly the nine entries of today\'s rail, in order', () => {
+    expect(RAIL_ENTRIES).toHaveLength(9);
     expect([...RAIL_ENTRIES]).toEqual(TODAY);
   });
 
@@ -60,7 +61,7 @@ describe('the current-page rule', () => {
   it('marks the root as Dashboard and nothing else', () => {
     render(<Shell inboxWaiting={0} active="/" />);
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
-    for (const other of ['Inbox', 'Assistant', 'Agents', 'Memory', 'Mail', 'Plugins', 'Settings']) {
+    for (const other of ['Inbox', 'Calendar', 'Assistant', 'Agents', 'Memory', 'Mail', 'Plugins', 'Settings']) {
       expect(screen.getByRole('link', { name: other })).not.toHaveAttribute('aria-current');
     }
   });

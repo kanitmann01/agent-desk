@@ -36,7 +36,7 @@ Fresh desk (nothing configured yet)
        post itself returned says why
   R09  Memory: an explanation block of 200+ characters, in plain words
   R10  learning is switched on for a fresh folder
-  R11  the rail: every link answers 200, at most eight, none to
+  R11  the rail: every link answers 200, at most nine, none to
        Activity or Capabilities
   R12  IT-only surfaces: the computer check is linked only from Advanced,
        and no page links to the marketplace's Publishers, Studio,
@@ -115,8 +115,8 @@ STEPS = ("ai", "workbook", "calendar")
 # The pages a person can open from the rail; "/" and "/plugins" are the
 # client-rendered shell, which plain HTTP cannot read.
 RAIL_PAGES = (
-    "/inbox", "/assistant", "/agents", "/memory", "/mail", "/settings",
-    "/walkthrough/calendar", "/what-this-touches",
+    "/inbox", "/calendar", "/assistant", "/agents", "/memory", "/mail",
+    "/settings", "/walkthrough/calendar", "/what-this-touches",
 )
 IT_ONLY_HREFS = (
     "/marketplace/admin", "/marketplace/trust",
@@ -586,7 +586,7 @@ def _fresh_desk(desk: Desk, report: Report) -> None:
     def rail_is_whole():
         """Every rail link answers, there are few, none to an IT surface."""
         links = rail_links(desk.get("/inbox")[2].decode("utf-8"))
-        if not 0 < len(links) <= 8:
+        if not 0 < len(links) <= 9:
             return False, f"{len(links)} rail links: {links}"
         banned = [link for link in links if link in RAIL_BANNED_HREFS]
         if banned:

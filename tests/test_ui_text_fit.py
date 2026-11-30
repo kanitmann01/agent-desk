@@ -205,7 +205,8 @@ def test_the_touch_badge_keeps_its_phrase_on_one_line_inside_the_card():
 
 
 def test_the_calendar_file_name_stays_whole_in_a_scroll_wrapper():
-    body = render_commitments_widget({"state": "empty"}, datetime(2026, 11, 24, 9, 0))
+    body = render_commitments_widget(
+        {"state": "empty"}, datetime(2026, 11, 24, 9, 0), platform="win32")
     assert body is not None
     assert (
         '<span class="id-scroll"><code class="nowrap">agent-desk/calendar_sync.json'
