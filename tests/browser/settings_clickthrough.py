@@ -1,14 +1,14 @@
 """The settings surface's full click-through (ticket 036-1).
 
 Boots the real server over a throwaway data folder with the committed
-bundle and clicks through every action of the surface in the given
-theme: toggles, choices, every text field, the key form, the fetch-now
+bundle and clicks through every action of the surface in the one
+default theme: toggles, choices, every text field, the key form, the fetch-now
 buttons, the skills actions, the activity filter and undo. Each step
 asserts the answer landed in place (same document, no navigation).
 Prints one line per checked action; a failed assertion stops the walk.
 
     uv run --no-project --with playwright --with cryptography \
-        python tests/browser/settings_clickthrough.py [theme]
+        python tests/browser/settings_clickthrough.py
 """
 
 import json
@@ -38,7 +38,6 @@ def ok(label: str) -> None:
 
 
 def main() -> int:
-    theme = sys.argv[1] if len(sys.argv) > 1 else "unkey"
     from playwright.sync_api import sync_playwright
 
     data_dir = Path(tempfile.mkdtemp(prefix="agentdesk-036-1-click-"))
@@ -79,14 +78,9 @@ def main() -> int:
                                        prompt="Summarize the week", created_by="agent")
             page.goto(f"{base}/settings", wait_until="networkidle")
             page.wait_for_selector("section.settings-card")
-            page.evaluate(
-                "theme => window.localStorage.setItem('agentdesk.theme', theme)", theme)
-            if theme != "unkey":
-                page.reload(wait_until="networkidle")
-                page.wait_for_selector("section.settings-card")
             assert page.evaluate(
-                "() => document.documentElement.getAttribute('data-theme')") == theme
-            ok(f"theme {theme} applied")
+                "() => document.documentElement.getAttribute('data-theme')") == "unkey"
+            ok("the one default theme is applied")
 
             # A toggle flips in place and says so on the button.
             quiet = page.locator('button[data-setting="quiet_hours"]')
@@ -236,7 +230,7 @@ def main() -> int:
                 ok("undo: nothing undoable on this desk")
 
             browser.close()
-        print(f"CLICK-THROUGH PASS ({theme}, {len(CHECKS)} checks)")
+        print(f"CLICK-THROUGH PASS (default theme, {len(CHECKS)} checks)")
         return 0
     finally:
         server.shutdown()
