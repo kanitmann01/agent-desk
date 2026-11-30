@@ -226,7 +226,7 @@ from nexuusbot.repetition import refine as skill_refine
 from nexuusbot.registry.install import RegistryError
 from nexuusbot.repetition.activity import ASK_KINDS, ActivityLog
 from nexuusbot.repetition.cluster import cluster_requests, pattern_hash
-from nexuusbot.repetition.service import Consolidator, PROPOSAL_THRESHOLD
+from nexuusbot.repetition.service import Consolidator
 from nexuusbot.recommend.builder import RecommendationBuilder
 from nexuusbot.repetition.skills import SkillError, SkillStore
 from nexuusbot.repetition.wake import LearnerWake
@@ -2178,10 +2178,16 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             outcome = apply_fix(ctx, finding)
             payload = {"fixed": outcome.fixed, "entry": outcome.entry_id,
                        "cause": outcome.cause}
+            audit_detail = outcome.cause or ""
+            if outcome.fixed and outcome.entry_id:
+                ledger = getattr(server, "ledger", None)
+                entry = ledger.get(outcome.entry_id) if ledger is not None else None
+                if entry is not None:
+                    audit_detail = entry.why
             self._audit(
                 "deskcheck.fixed" if outcome.fixed else "deskcheck.fix-failed",
                 target=finding_id,
-                detail=(outcome.entry_id or outcome.cause or ""),
+                detail=audit_detail,
             )
         if self._is_form_submit():
             if payload.get("fixed"):
@@ -6347,10 +6353,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._restore_sample_wiring(wiring, value)
             return
         why = (
-            "Sample data was turned on, so the desk pointed the workbook and calendar "
-            "at the sample files."
+            "Sample data was turned on, so the desk pointed the workbook, calendar and "
+            "mail at the sample files."
             if value else
-            "Sample data was turned off, so the desk detached the sample workbook and calendar."
+            "Sample data was turned off, so the desk detached the sample workbook, calendar and mail."
         )
         try:
             entry = ledger.record(
@@ -7163,7 +7169,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                         "action": entry.action,
                         "subject": entry.subject,
                         "why": entry.why,
-                        "undoable": entry.undoable,
+                        "detail": entry.detail,
+                        "undoable": audit_view.can_undo(entry),
+                        "undoLabel": audit_view.undo_word(entry),
+                        "undoneLabel": audit_view.undone_word(entry),
                         "undoneBy": entry.undone_by,
                         "undoneWhen": stamps.get(entry.undone_by),
                     }
@@ -9837,8 +9846,11 @@ def create_server(
 # -- learned focus topics (spec 016 section 6.5, the learn-topics step) -----
 
 # The same 500-row window Consolidator.consolidate reads, filtered to asks
-# through the app's own surfaces before the SQL limit.
+# through the app's own surfaces before the SQL limit. A focus topic needs
+# five similar asks (spec 016 section 6.5); the skill offer has its own
+# lower threshold in the repetition service.
 _LEARN_TOPICS_WINDOW = 500
+LEARN_TOPICS_THRESHOLD = 5
 
 
 def _store_memory_auto_approve_default(
@@ -9931,7 +9943,7 @@ def learn_focus_topics(server, ledger, settings, audit_conn=None) -> dict:
     stated_lower = {t.lower() for t in stated}
     learned = 0
     for cluster in cluster_requests(texts):
-        if len(cluster) < PROPOSAL_THRESHOLD:
+        if len(cluster) < LEARN_TOPICS_THRESHOLD:
             continue
         subject = _cluster_subject(texts, cluster, names)
         if subject is None:

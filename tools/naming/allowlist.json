@@ -645,6 +645,16 @@
     },
     {
       "category": "commands-and-launchers",
+      "identifier": "agent-desk.sh",
+      "paths": ["tools/agent-desk.sh"],
+      "context_paths": ["README.md", "docs/ops/*", "tools/*", "scripts/*", "src/*", "tests/*", "src/nexuus_bot.egg-info/*"],
+      "context": "The Linux launcher: spec 038 row 4.7 gives it this filename; its printed text names the product.",
+      "purpose": "The Linux start recipe points at a real file.",
+      "owner": "Spec 038 beyond the floor, ticket 038-13 (issue 555)",
+      "review_trigger": "A founder-approved migration spec."
+    },
+    {
+      "category": "commands-and-launchers",
       "identifier": "probe.cmd",
       "paths": ["tools/probe.cmd"],
       "context_paths": ["README.md", "docs/ops/*", "tools/*", "scripts/*", "src/*", "tests/*"],

@@ -260,27 +260,27 @@ def test_repeated_edits_of_one_fact_count_toward_a_proposal():
     assert "You edited this 5 times." in card.body
 
 
-def test_five_runs_of_one_skill_propose_once_and_cite_the_count(env, auth):
+def test_three_runs_of_one_skill_propose_once_and_cite_the_count(env, auth):
     skill = _activate_skill(env)
     before = json.loads(env.request("GET", "/api/dashboard", auth)[2])
 
-    for _ in range(5):
+    for _ in range(3):
         assert env.post_json(f"/skills/{skill['id']}/run", {}, auth)[0] == 200
 
     result = json.loads(env.post_json("/inbox/consolidate", {}, auth)[2])
     assert result["proposed"] is True
-    assert result["count"] == 5
+    assert result["count"] == 3
     cards = [card for card in env.server.inbox.waiting()
              if card.kind == "skill_proposal"]
     assert len(cards) == 1
-    assert "You ran this 5 times." in cards[0].body
+    assert "You ran this 3 times." in cards[0].body
     assert SKILL_NAME in cards[0].body
     assert json.loads(env.post_json("/inbox/consolidate", {}, auth)[2]) == {
         "proposed": False}
     assert len([card for card in env.server.inbox.waiting()
                 if card.kind == "skill_proposal"]) == 1
     after = json.loads(env.request("GET", "/api/dashboard", auth)[2])
-    assert after["learned"]["interactions"] == before["learned"]["interactions"] + 5
+    assert after["learned"]["interactions"] == before["learned"]["interactions"] + 3
 
 
 def test_accepting_a_skill_run_proposal_preserves_the_working_prompt(env, auth):
