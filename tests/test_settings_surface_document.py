@@ -168,6 +168,9 @@ def test_settings_json_read_carries_every_section(booted):
     assert "saved_path" in doc["registryStatus"]
     assert isinstance(doc["asks"], list)
     assert isinstance(doc["skills"], list)
+    # The provider picker and the per-place labels the surface renders.
+    assert any(preset["id"] == "custom" for preset in doc["presets"])
+    assert doc["jobLabels"]["research-web"]
     assert isinstance(doc["auditEntries"], list)
     assert isinstance(doc["auditTotal"], int)
     assert doc["mailFolder"] == ""

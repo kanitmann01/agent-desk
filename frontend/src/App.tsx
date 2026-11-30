@@ -1,6 +1,7 @@
 // The app shell: the marketplace owns /marketplace and every path under
-// it, the assistant owns /assistant, and every other path is the dashboard.
-// The shell follows popstate across those boundaries without a reload.
+// it, the assistant owns /assistant, settings owns /settings and its
+// activity sub-tab, and every other path is the dashboard. The shell
+// follows popstate across those boundaries without a reload.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getJson, postJson, SESSION_EXPIRED_MESSAGE, SESSION_EXPIRED_TITLE } from './api';
 import type { DashboardData, InsightBlock, PluginCard } from './types';
@@ -8,6 +9,8 @@ import Dashboard from './dashboard/Dashboard';
 import DashboardSkeleton from './dashboard/DashboardSkeleton';
 import MarketplaceApp from './marketplace/MarketplaceApp';
 import AssistantApp from './assistant/AssistantApp';
+import SettingsApp from './settings/SettingsApp';
+import { isSettingsPath } from './settings/router';
 import Button from './components/Button';
 
 // The centered card every non-dashboard state shares. Loading is a polite
@@ -238,5 +241,6 @@ export default function App() {
   // shared chunk, so the app root mounts bare and every root on the page
   // shares one registry.
   if (isAssistantPath(pathname)) return <AssistantApp />;
+  if (isSettingsPath(pathname)) return <SettingsApp />;
   return isMarketplacePath(pathname) ? <MarketplaceApp /> : <DashboardApp />;
 }

@@ -4706,6 +4706,19 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 "notice": query.get("notice", [""])[0],
                 "noticeKind": query.get("notice_kind", ["status"])[0],
                 "ai": ai_document,
+                "presets": [
+                    {
+                        "id": preset.id,
+                        "name": preset.name,
+                        "baseUrl": preset.base_url,
+                        "consoleUrl": preset.console_url,
+                        "keyOptional": preset.key_optional,
+                        "defaultModel": preset.default_model,
+                        "local": preset.local,
+                    }
+                    for preset in PRESETS
+                ],
+                "jobLabels": dict(JOB_LABELS),
                 "connections": connections,
                 "connectionsNotice": self._connections_notice(),
                 "keychainAvailable": bool(server.keychain.available()),
