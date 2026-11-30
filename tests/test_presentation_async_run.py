@@ -51,6 +51,7 @@ def test_the_post_returns_before_the_model_finishes_and_the_row_is_ok_after():
 
     booted = server_harness.Booted(llm=llm)
     booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    booted.server.presentation_spawn = app_module._background_runner  # the real thread
     try:
         auth = booted.exchange()
         status, _h, body = _post(booted, auth)
