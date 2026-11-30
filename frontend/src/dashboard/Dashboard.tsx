@@ -89,6 +89,11 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
   });
   // A sheet that closed mid-request still reports its outcome here.
   const liveOutcome = useAnnouncement();
+  // A new answer takes focus so keyboard and screen-reader users land on it.
+  const answerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (answer) answerRef.current?.focus();
+  }, [answer]);
 
   useFaceActivity({
     mood: 'waiting',
@@ -275,23 +280,8 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
           <p className="poll-note" role="status">{pollNote}</p>
         ) : null}
         <CommandBar busy={researchBusy} disabled={!data.research.enabled} needsAi={!aiConnected} onAsk={ask} />
-        <Brief
-          data={data}
-          onRefetch={onRefetch}
-          onExpired={onExpired}
-          setupDismissed={setupDismissed}
-          onDismissSetup={dismissSetup}
-          skillBusyId={skillBusyId}
-          onRunSkill={(id) => void runSkill(id)}
-        />
-        <DecksCell decks={data.decks ?? []} />
-        <WhatChanged
-          onRefetch={onRefetch}
-          onExpired={onExpired}
-          count={data.ledger?.count}
-        />
         {answer || answerPending.shown || answerError ? (
-          <section className="brief-answer" aria-label="Research answer">
+          <section ref={answerRef} tabIndex={-1} className="brief-answer" aria-label="Research answer">
             <h2>{researchTitle ?? 'Research'}</h2>
             {answerPending.shown ? (
               <PendingBody
@@ -308,6 +298,21 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
             )}
           </section>
         ) : null}
+        <Brief
+          data={data}
+          onRefetch={onRefetch}
+          onExpired={onExpired}
+          setupDismissed={setupDismissed}
+          onDismissSetup={dismissSetup}
+          skillBusyId={skillBusyId}
+          onRunSkill={(id) => void runSkill(id)}
+        />
+        <DecksCell decks={data.decks ?? []} />
+        <WhatChanged
+          onRefetch={onRefetch}
+          onExpired={onExpired}
+          count={data.ledger?.count}
+        />
         <footer className="page-foot">
           <p>
             {AGENT_NAME} <span className="mono">{data.version}</span>. Workbooks are copied before they

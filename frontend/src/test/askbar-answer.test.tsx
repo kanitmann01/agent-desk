@@ -1,0 +1,80 @@
+// The Ask bar's answer (ticket 01): the answer sits directly under the Ask
+// bar in DOM order and takes focus when it arrives, so keyboard and
+// screen-reader users land on it. A refused ask does not steal focus.
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import Dashboard from '../dashboard/Dashboard';
+import type { DashboardData } from '../types';
+
+const NOOP = () => {};
+const NOOP_REFETCH = async () => {};
+
+const DATA: DashboardData = {
+  version: '0.0.0-test',
+  flags: { excelEnabled: false, calendarEnabled: false, endpointEnabled: false },
+  sources: {
+    connected: 1,
+    total: 3,
+    items: [{ id: 'research-endpoint', status: 'connected', detail: 'AI connected.' }],
+  },
+  sales: { enabled: true, mode: 'unconfigured', status: null },
+  commitments: { enabled: true, mode: 'unavailable', status: null },
+  research: { enabled: true, lastAnsweredTs: null },
+  inbox: { waiting: 0 },
+  agentLoop: { lastRunTs: null, nextRunTs: null, enabled: true, running: false },
+  decks: [],
+  digest: { ts: null, day: null },
+  ledger: { count: 0, latestTs: null },
+  skills: [],
+  layout: {
+    cards: [
+      { key: 'sales', title: null },
+      { key: 'commitments', title: null },
+      { key: 'research', title: null },
+      { key: 'skills', title: null },
+    ],
+  },
+  plugins: { cards: [] },
+};
+
+/** Stub the ask endpoint with one answer body; other reads get an empty object. */
+function stubAsk(body: Record<string, unknown>) {
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input) === '/research') return Response.json(body);
+    return Response.json({});
+  }));
+}
+
+/** Type a question into the Ask bar and press its Research control. */
+function ask(question: string) {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Research question' }), {
+    target: { value: question },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Research' }));
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('the Ask bar answer (ticket 01)', () => {
+  it('sits directly under the Ask bar and takes focus when it arrives', async () => {
+    stubAsk({ status: 'ok', summary: 'Two decks cover it.', sources: [] });
+    render(<Dashboard data={DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
+    ask('What moved today?');
+    await screen.findByText('Two decks cover it.');
+    const bar = screen.getByRole('region', { name: 'Ask your desk' });
+    const answer = screen.getByRole('region', { name: 'Research answer' });
+    expect(bar.nextElementSibling).toBe(answer);
+    expect(answer).toHaveFocus();
+  });
+
+  it('does not move focus to a refused ask', async () => {
+    stubAsk({ status: 'degraded', cause: 'The AI is paused.' });
+    render(<Dashboard data={DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
+    ask('What moved today?');
+    expect(await screen.findByText('The AI is paused.')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Research answer' })).not.toHaveFocus();
+  });
+});
