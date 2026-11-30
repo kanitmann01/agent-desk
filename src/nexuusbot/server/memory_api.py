@@ -337,23 +337,29 @@ class MemoryApiMixin:
         # waiting on them are rejected first, exactly as removing one
         # excerpt rejects its cards; the reflections quote fact text
         # that is going, so accepting one later must not bring it back.
-        # The recommendations refresh rides the same lock: it reads the
-        # bank unlocked of its own, and a second post must not read
-        # alongside it either (the connection is shared).
-        with memory.exclusive():
-            source_ids, anything = self._forget_all_pending(memory)
-            if not anything:
-                if self._is_form_submit():
-                    self._send_redirect(
-                        "/memory?notice=" + quote("Nothing was left to forget."))
+        # Capture and the recommendations refresh ride the same locks: a
+        # delayed capture must not repopulate the bank after this wipe, and
+        # a second post must not read alongside either write.
+        server = self.server  # type: ignore[attr-defined]
+        with server.memory_capture_lock:
+            with memory.exclusive():
+                forgotten_texts = self._capture_texts_to_forget(memory)
+                source_ids, anything = self._forget_all_pending(memory)
+                if not anything:
+                    if self._is_form_submit():
+                        self._send_redirect(
+                            "/memory?notice=" + quote("Nothing was left to forget."))
+                        return
+                    self._send_json(200, {"status": "ok", "forgot": 0})
                     return
-                self._send_json(200, {"status": "ok", "forgot": 0})
-                return
-            rejected = self._reject_cards_waiting_on(source_ids)
-            rejected += self._reject_reflection_cards()
-            result = memory_loop.apply_removal(
-                memory, memory_loop.plan_forget_all(memory))
-            self._after_memory_change()
+                rejected = self._reject_cards_waiting_on(source_ids)
+                rejected += self._reject_reflection_cards()
+                result = memory_loop.apply_removal(
+                    memory, memory_loop.plan_forget_all(memory))
+                server.memory_forgotten_texts.update(
+                    normalize_fact_text(text) for text in forgotten_texts if text
+                )
+                self._after_memory_change()
         self._schedule_observation_pass()
         self._audit(
             "memory.forget_all",
@@ -375,6 +381,17 @@ class MemoryApiMixin:
                     f"Forgot {memory_loop.counted(len(result.fact_ids), 'fact')}."))
             return
         self._send_json(200, payload)
+
+    def _capture_texts_to_forget(self, memory) -> list[str]:
+        """Fact and review-draft texts a same-session capture must not recreate."""
+        texts = [fact.text for fact in memory.all()]
+        inbox = self.server.inbox  # type: ignore[attr-defined]
+        if inbox is not None:
+            texts.extend(
+                card.draft for card in inbox.waiting(include_snoozed=True)
+                if card.kind == KIND_MEMORY_DRAFT and card.draft
+            )
+        return texts
 
     def _forget_all_pending(self, memory) -> tuple[set[int], bool]:
         """The bank's excerpt ids and whether anything remains for Forget
@@ -636,6 +653,7 @@ class MemoryApiMixin:
                         stage_card=self._capture_card,
                         speaker="Workbook" if channel == "workbook" else "You",
                         candidates=candidates,
+                        forgotten_texts=tuple(getattr(server, "memory_forgotten_texts", ())),
                     )
                 except Exception:  # noqa: BLE001 - capture must never break a turn
                     LOG.exception("memory capture on %s failed", channel)

@@ -93,6 +93,8 @@ How to write facts:
 - entities lists the people, organizations, places, products, and concepts named in that fact. type is one of: person, org, place, product, concept, other.
 - Use the most specific name written in the snippet. Do not invent surnames. If two names in this snippet are the same person, use one spelling.
 - Skip a fact that only reports your own lack of knowledge, or the assistant's or the model's. Do not emit "I don't know who Pepper is", "I do not have any information about that", or "I'm not sure who that is". Keep a real negative about someone else, such as "Maya does not have a preference for morning meetings".
+- Never turn a dashboard, pipeline, workbook or tracker snapshot into a fact. Drop row counts, rows added or removed, net changes, and "over the past 24 hours" change narration. A named deal or commitment with its own date may still be a fact.
+- Never narrate the assistant's own tool use, such as checking a dashboard or reading a workbook. Only a durable fact stated by the person may be kept.
 - Do not add facts the snippet does not support.
 - If nothing is worth keeping, return {"facts":[]}."""
 
@@ -275,6 +277,100 @@ def facts_to_retain(candidates: list[CandidateFact]) -> list[CandidateFact]:
     """The donor's factsToRetain: assistant knowledge-gap texts dropped,
     at most five candidates kept."""
     kept = [c for c in candidates if not is_assistant_knowledge_gap(c.text)]
+    return kept[:MAX_RETAINED_FACTS]
+
+
+_RECENT_WINDOW = re.compile(
+    r"\b(?:over|during|for|in)\s+(?:the\s+)?(?:past|last)\s+\d+\s+"
+    r"(?:hours?|days?|weeks?)\b",
+    re.I,
+)
+_CHANGE_WORD = re.compile(
+    r"\b(?:added|removed|created|deleted|changed|updated|new|net|delta|grew|grown"
+    r"|fell|increased|decreased|rose|dropped|closed|lost|won)\b",
+    re.I,
+)
+_ROW_COUNT_CHANGE = re.compile(
+    r"\b\d+\s+(?:rows?|records?|entries?|deals?)\s+(?:were\s+)?"
+    r"(?:added|removed|created|deleted|changed|updated)\b"
+    r"|\b(?:rows?|records?|entries?|deals?)\s+(?:added|removed|created|deleted)\b",
+    re.I,
+)
+_NET_SNAPSHOT = re.compile(
+    r"\b(?:net\s+(?:pipeline|sales|change|delta)|pipeline\s+(?:delta|change|growth)"
+    r"|dashboard\s+snapshot)\b",
+    re.I,
+)
+_SELF_SUBJECT = re.compile(
+    r"^(?:i|we|the assistant|this assistant|an assistant|the model|this model"
+    r"|the ai|this ai)\b",
+    re.I,
+)
+_TOOL_NOUN = re.compile(
+    r"\b(?:dashboard|pipeline|tracker|workbook|spreadsheet|calendar|data|rows?"
+    r"|deals?|records?|report|screen|page|file)\b",
+    re.I,
+)
+_TOOL_ACTION = re.compile(
+    r"\b(?:check(?:ed|ing)?|review(?:ed|ing)?|read|reading|open(?:ed|ing)?"
+    r"|inspect(?:ed|ing)?|analy[sz](?:e|ed|ing)|queried|querying|searched"
+    r"|found|seeing|saw|looked|loaded|ran|pulled|counted)\b",
+    re.I,
+)
+
+
+def is_dashboard_snapshot(text: str) -> bool:
+    """True for aggregate dashboard or tracker change narration.
+
+    The test is structural: a row-count delta, an explicit net snapshot, or a
+    recent change window with change narration. A named deal with its own date
+    is not an aggregate delta and stays eligible for learning.
+    """
+    return bool(
+        _NET_SNAPSHOT.search(text)
+        or _ROW_COUNT_CHANGE.search(text)
+        or (_RECENT_WINDOW.search(text) and _CHANGE_WORD.search(text))
+    )
+
+
+def is_assistant_self_narration(candidate: CandidateFact) -> bool:
+    """True when an auto-learned candidate reports the assistant's tool use.
+
+    The extractor reserves kind ``experience`` for the agent's own actions, so
+    automatic learning drops that kind outright. A mislabeled world fact still
+    fails when a self subject is paired with a tool action and object.
+    """
+    if candidate.kind == "experience":
+        return True
+    return bool(
+        _SELF_SUBJECT.search(candidate.text)
+        and _TOOL_ACTION.search(candidate.text)
+        and _TOOL_NOUN.search(candidate.text)
+    )
+
+
+def auto_learning_rejection_reason(candidate: CandidateFact) -> str | None:
+    """Why automatic learning must drop one candidate, or None to keep it."""
+    if is_assistant_knowledge_gap(candidate.text):
+        return "assistant-junk"
+    if is_dashboard_snapshot(candidate.text):
+        return "dashboard-snapshot"
+    if is_assistant_self_narration(candidate):
+        return "assistant-self-narration"
+    return None
+
+
+def auto_facts_to_retain(candidates: list[CandidateFact]) -> list[CandidateFact]:
+    """Auto-learning's stricter retain filter, capped after bad facts drop.
+
+    Manual extraction keeps the donor's broader contract. Captured facts also
+    refuse transient snapshots and the assistant's own tool narration, even if
+    the model ignored the extraction prompt.
+    """
+    kept = [
+        candidate for candidate in candidates
+        if auto_learning_rejection_reason(candidate) is None
+    ]
     return kept[:MAX_RETAINED_FACTS]
 
 

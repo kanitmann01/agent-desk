@@ -195,9 +195,12 @@ def test_withdraw_when_event_leaves_window():
 
     calendar.events = []
     assert builder.refresh() == {"added": 0, "withdrawn": 1}
-    gone = inbox.get(card.id)
-    assert gone.status == STATUS_DISMISSED
-    assert "meeting" in gone.origin.lower()
+    assert card.id not in {stored.id for stored in inbox.all_cards()}
+    [withdrawn] = [
+        entry for entry in builder._ledger.entries(limit=20)
+        if entry.action == "recommend.withdrawn"
+    ]
+    assert "meeting" in withdrawn.why.lower()
     assert builder.waiting() == []
 
 
