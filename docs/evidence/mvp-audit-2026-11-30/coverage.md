@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 43 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Closed by spec 038: 28 / 91. Dropped by owner decision: 1. Inherited: 11. Open and assigned: 3. Unassigned: 0.**
+**Counter: closed by spec 037: 43 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Closed by spec 038: 31 / 91. Dropped by owner decision: 1. Inherited: 11. Open and assigned: 0. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -171,9 +171,9 @@ Verified on the live React Settings surface, `frontend/src/settings/SettingsApp.
 |---|---|---|---|
 | 3 | No Linux launcher | Closed by 038-13 | `5178fa83`; `test_agent_desk_sh_names_the_product`, `test_agent_desk_sh_mirrors_the_macos_launcher` |
 | 57 | Mail cannot be enabled without a folder | Closed by 038-10 | `6c8868c8`; `test_sample_data_then_mail_on_files_the_sample_digest_in_one_click`, `test_mail_on_then_sample_data_files_the_sample_digest_in_one_click` |
-| 58 | Calendar not in the rail | Open | Rail entry |
-| 59 | Linux defaults to a OneDrive path | Open | .ics on any OS |
-| 62 | No .ics upload | Open | Calendar path test |
+| 58 | Calendar not in the rail | Closed by 038-9 | `a8ee89b1`; `test_ics_upload_connects_the_calendar_without_onedrive`, `test_a_bad_ics_upload_answers_one_plain_sentence`, `test_onedrive_is_offered_only_on_windows` |
+| 59 | Linux defaults to a OneDrive path | Closed by 038-9 | `a8ee89b1`; `test_ics_upload_connects_the_calendar_without_onedrive`, `test_a_bad_ics_upload_answers_one_plain_sentence`, `test_onedrive_is_offered_only_on_windows` |
+| 62 | No .ics upload | Closed by 038-9 | `a8ee89b1`; `test_ics_upload_connects_the_calendar_without_onedrive`, `test_a_bad_ics_upload_answers_one_plain_sentence`, `test_onedrive_is_offered_only_on_windows` |
 | 63 | No Configure action | Closed by 038-12 | `74123f28`; `test_installed_summary_says_when_a_plugin_has_settings`, `offers Configure only where the plugin has settings` |
 | 64 | Roll back offered with no earlier version | Closed by 038-12 | `74123f28`; `test_rollback_is_offered_only_with_a_prior_version` |
 | 65 | "Verified" beside "unsigned" | Closed by 038-12 | `74123f28`; `test_verified_requires_a_signature_and_a_known_builder` |
