@@ -111,9 +111,11 @@ python scripts/third_party_notices.py --check   # CI
 `scripts/sbom.py` writes `build/sbom.cdx.json` in CycloneDX 1.6. It covers
 the CPython runtime, every frontend package pinned in
 `frontend/package-lock.json` (production and development), and the Python
-runtime dependency set from `pyproject.toml`. The app currently declares no
-third-party Python runtime dependencies; the SBOM records that explicitly
-and includes the stdlib note. Ordering is deterministic.
+runtime dependency set from `pyproject.toml`. The app declares `cryptography`
+and `keyring` as third-party Python runtime dependencies; the SBOM includes
+them alongside the CPython runtime and the stdlib note. Ordering is
+deterministic. The macOS `.app` is built with Nuitka and embeds CPython under
+the existing `PSF-2.0` notice.
 
 `THIRD-PARTY-NOTICES.md` is generated from the SBOM and is never
 hand-edited. It lists every distributed component with the path and SHA-256
