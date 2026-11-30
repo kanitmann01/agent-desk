@@ -233,7 +233,9 @@ def step_delta(page, desk, data_dir: Path):
         book.save(target)
         page.goto(desk.base + "/", wait_until="domcontentloaded")
         page.wait_for_selector(".app", timeout=30000)
-        page.get_by_role("button", name="Retest", exact=True).click()
+        page.get_by_role(
+            "button", name=re.compile(r"^(Retest|Refresh from workbook)$", re.I),
+        ).click()
         page.wait_for_function(
             "() => { const t = document.body.innerText;"
             " return t.includes('Rows changed') || t.includes('Walk renewal')"
@@ -293,11 +295,17 @@ def step_dismiss(page, desk, data_dir: Path, keychain: Path):
         assertions.append(f"learned before dismiss: {learned_before}")
         assert learned_before >= 1
         page.goto(desk.base + "/inbox", wait_until="domcontentloaded")
-        page.wait_for_selector("button[data-dismiss]", timeout=30000)
+        page.wait_for_selector("article.widget", timeout=30000)
         _shot(page, "08-dismiss-and-learn", "inbox-before")
         button = page.locator("button[data-dismiss]").first
         card_id = button.get_attribute("data-dismiss")
         assert card_id
+        # Dismiss is a secondary action behind the card's More actions
+        # disclosure; open it before the visible click.
+        card = page.locator(f"article#card-{card_id}")
+        disclosure = card.locator("details.card-secondary").first
+        if disclosure.count() and not disclosure.evaluate("el => el.open"):
+            disclosure.locator("summary").click()
         button.click()
         page.wait_for_function(
             "id => !document.querySelector(`button[data-dismiss='${id}']`)",

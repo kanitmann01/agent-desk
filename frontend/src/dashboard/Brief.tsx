@@ -737,7 +737,7 @@ export default function Brief({
                     <p className="brief-quiet">First snapshot taken. The 24-hour change starts at the next read.</p>
                   )}
                   {firstBaseline ? (
-                    <p className="brief-quiet">No change. This new baseline added {addedCount} {addedCount === 1 ? 'deal' : 'deals'}.</p>
+                    <p className="brief-quiet">First snapshot taken. No change. This new baseline added {addedCount} {addedCount === 1 ? 'deal' : 'deals'}.</p>
                   ) : null}
                 </div>
                 {stages.length > 0 ? (
