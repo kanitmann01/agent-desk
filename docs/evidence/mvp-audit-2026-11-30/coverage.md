@@ -148,7 +148,7 @@ Verified on the live React Settings surface, `frontend/src/settings/SettingsApp.
 | 31 | No streaming, no Stop | Closed by 038-1 | `72e2b080`; `test_the_stream_asks_for_streamed_deltas_and_yields_them_as_they_arrive`, `test_stopping_the_stream_drops_late_text_and_keeps_the_question` |
 | 32 | No tool steps | Closed by 038-1 | `72e2b080`; `shows the read steps before the answer and the sources under it, live` |
 | 33 | No citations | Closed by 038-1 | `72e2b080`; `shows the read steps before the answer and the sources under it, live` |
-| 34 | No approval gate on a send | Open | Send arrives as a card |
+| 34 | No approval gate on a send | Closed by 038-2 | #531; `test_a_send_request_files_one_card_with_the_recipient_and_the_draft`, `test_accepting_a_proposed_send_stages_it_once_and_dismissing_stages_nothing`, `test_a_send_request_files_a_card_and_streams_no_email_text` |
 | 40 | 100 s behind "Building..." with no steps | Closed by 038-3 | `189af15c`; `test_the_deck_form_answers_before_the_fill_and_its_phase_advances` |
 | 41 | Topic and recipe reset after the run | Closed by 038-3 | `189af15c`; `test_the_topic_and_recipe_survive_the_run` |
 | 42 | One variant only | Closed by 038-3 | `189af15c`; `test_one_fill_renders_both_declared_looks` |

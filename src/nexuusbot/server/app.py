@@ -61,8 +61,10 @@ from nexuusbot.assistant.context import (
 from nexuusbot.assistant.loop import (
     DEGRADED_CAUSE,
     STATUS_OK,
+    Answer,
     assistant_prompt,
     assistant_reply,
+    compose_send,
     research,
 )
 from nexuusbot.assistant.research_store import ResearchStore
@@ -3193,7 +3195,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._assistant_ask_stream(question, chat_id)
             return
         self._log_activity("assistant", question)
-        answer = self._run_llm_turn(question, summary_mode=False, chat_id=chat_id)
+        send = self._assistant_send_turn(question, chat_id)
+        answer = (send[0] if send is not None
+                  else self._run_llm_turn(question, summary_mode=False,
+                                          chat_id=chat_id))
         reply = answer.reply if answer.status == "ok" else ""
         self._capture_memory(
             "assistant",
@@ -3243,6 +3248,61 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         )
         self._send_json(200, payload)
 
+    def _assistant_send_turn(self, question: str, chat_id, *, on_step=None):
+        """File one suggestion card when the ask is a send or write request.
+
+        Returns (Answer, step lines, whether the AI wrote the draft) or
+        None when the ask is not a send. The AI drafts the text when it
+        answers; when it does not, the user's own words fill the card, so
+        the gate never depends on the AI. Nothing is written to the outbox
+        here: accepting the card is the only writer. A proposal that
+        cannot be filed falls through to the normal answer.
+        """
+        from nexuusbot.assistant.propose import (
+            file_send_card,
+            send_request,
+            with_composed,
+        )
+
+        server = self.server  # type: ignore[attr-defined]
+        request = send_request(question)
+        if request is None:
+            return None
+        inbox = getattr(server, "inbox", None)
+        if inbox is None:
+            return None
+        context, steps, sources = self._assistant_inputs(
+            question, chat_id, summary_mode=False)
+        steps = list(steps) + [f"Drafting the email to {request.to}"]
+        if on_step is not None:
+            for step in steps:
+                on_step(step)
+        composed = ""
+        if self._source_allowed("endpoint_enabled"):
+            llm, endpoint, model = self._effective_llm("assistant")
+            composed = compose_send(
+                question, context, request.to, llm=llm,
+                audit_conn=server.audit_conn, endpoint=endpoint, model=model,
+                timeout=assistant_timeout_seconds(server.settings),
+            )
+        proposal = with_composed(request, composed) if composed else request
+        try:
+            card = file_send_card(inbox, proposal, drafted_by_ai=bool(composed))
+        except Exception:  # noqa: BLE001 - the normal answer still lands
+            LOG.exception("the send proposal could not be filed")
+            return None
+        self._audit("mail.proposed", target=card.id,
+                    detail=f"To: {proposal.to}")
+        if composed:
+            reply = (f"I drafted an email to {proposal.to} and put it in "
+                     "your Inbox. Nothing is sent until you accept it there.")
+        else:
+            reply = (f"I put your words in a draft email to {proposal.to} in "
+                     "your Inbox. Your AI did not answer, so edit it there "
+                     "before you accept. Nothing is sent until you accept it.")
+        return (Answer(status=STATUS_OK, reply=reply, sources=sources),
+                steps, bool(composed))
+
     def _assistant_ask_stream(self, question: str,
                               chat_id: int | None) -> None:
         """Answer one assistant question as one chunked event stream.
@@ -3260,6 +3320,39 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if store is not None and chat_id is not None:
             threadlog.append(store, "user", question, chat=chat_id)
         self._stream_start()
+        try:
+            send = self._assistant_send_turn(
+                question, chat_id,
+                on_step=lambda text: self._stream_event(
+                    {"type": "step", "text": text}))
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            return
+        except Exception:  # noqa: BLE001 - the normal answer still runs
+            LOG.exception("the send proposal failed; answering normally")
+            send = None
+        if send is not None:
+            answer, _steps, used_ai = send
+            try:
+                if answer.reply:
+                    self._stream_event({"type": "delta",
+                                        "text": answer.reply})
+                if answer.sources:
+                    self._stream_event({"type": "sources",
+                                        "sources": answer.sources})
+                self._store_stream_turn(
+                    chat_id, question, answer.reply, answer.sources,
+                    use_model=used_ai)
+                self._stream_event(
+                    self._stream_done_payload(chat_id, STATUS_OK, ""))
+            except (BrokenPipeError, ConnectionResetError,
+                    ConnectionAbortedError):
+                return
+            finally:
+                try:
+                    self._stream_end()
+                except OSError:
+                    pass
+            return
         reply = ""
         sources: list[str] = []
         status = "ok"

@@ -114,6 +114,56 @@ def assistant_reply(
                 summary_mode=False, timeout=timeout)
 
 
+def send_prompt(question: str, context: str, recipient: str) -> str:
+    """The one compose prompt behind a proposed send (ticket #531)."""
+    return (
+        f"{context}\n\n"
+        "The user asks for a message to be written; they will review it "
+        "before anything is sent:\n"
+        f"{question}\n\n"
+        f"Write the message to {recipient}. Reply with JSON only: "
+        '{"subject": "a short subject line", "body": "the full message '
+        'text"}. Do not send anything.'
+    )
+
+
+def compose_send(
+    question: str,
+    context: str,
+    recipient: str,
+    llm,
+    audit_conn=None,
+    endpoint: str = "",
+    model: str = "",
+    clock=None,
+    timeout: float | None = None,
+) -> str:
+    """One model call that drafts a proposed send; empty when it cannot.
+
+    A failed call returns an empty string so the caller keeps the user's
+    own words rather than a broken card. The call is audited under
+    llm.assistant by size, never by text.
+    """
+    prompt = send_prompt(question, context, recipient)
+    now = clock if clock is not None else _time.time
+    request_bytes = len(prompt.encode("utf-8"))
+    try:
+        text = _complete(llm, prompt, timeout)
+    except Exception as exc:  # noqa: BLE001 - the card still gets filed
+        if audit_conn is not None:
+            audit.record(audit_conn, "llm.assistant", target=endpoint,
+                         status="error", model=model,
+                         request_bytes=request_bytes,
+                         detail=str(exc)[:200], clock=now)
+        LOG.debug("send compose degraded: %s", exc)
+        return ""
+    if audit_conn is not None:
+        audit.record(audit_conn, "llm.assistant", target=endpoint,
+                     status="ok", model=model,
+                     request_bytes=request_bytes, clock=now)
+    return text.strip()
+
+
 def _complete(llm, prompt: str, timeout: float | None) -> str:
     """Call one model client, passing the timeout when its contract accepts it.
 
