@@ -1868,6 +1868,41 @@ document.querySelectorAll('[data-check]').forEach(function (el) {
     });
   });
 })();
+
+// A deck building on the Agents page: the run row's phase line follows
+// the run's own record, and this poll keeps it current until no run is
+// live. Only the history region is replaced, so a form half-typed
+// beside it survives every tick.
+(function () {
+  var region = document.getElementById('agents-history');
+  if (!region || !region.getAttribute('data-run-live')) return;
+  if (window.__nexuusDeckPoll) window.clearTimeout(window.__nexuusDeckPoll);
+  var DELAY_MS = 2000;
+  function tick() {
+    window.__nexuusDeckPoll = null;
+    var current = document.getElementById('agents-history');
+    if (!current || !current.getAttribute('data-run-live')) return;
+    fetch('/agents', {credentials: 'same-origin', headers: {'Accept': 'text/html'}})
+      .then(function (response) {
+        if (!response.ok) throw new Error('page unavailable');
+        return response.text();
+      })
+      .then(function (html) {
+        var parsed = new DOMParser().parseFromString(html, 'text/html');
+        var next = parsed.getElementById('agents-history');
+        var now = document.getElementById('agents-history');
+        if (!next || !now) return;
+        now.replaceWith(document.importNode(next, true));
+        if (next.getAttribute('data-run-live')) {
+          window.__nexuusDeckPoll = window.setTimeout(tick, DELAY_MS);
+        }
+      })
+      .catch(function () {
+        window.__nexuusDeckPoll = window.setTimeout(tick, 5000);
+      });
+  }
+  window.__nexuusDeckPoll = window.setTimeout(tick, DELAY_MS);
+})();
 """
 
 _DOT_CLASS = {FRESH: "dot", ATTENTION: "dot amber", SAMPLE: "dot sample"}

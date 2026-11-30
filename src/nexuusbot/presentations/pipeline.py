@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from nexuusbot.llm import LlmUnavailable
+from nexuusbot.presentations.artifact import PHASE_FILLING, PHASE_WRITING
 
 DEFAULT_TIMEOUT_S = 30.0
 _DIGITS = re.compile(r"\d(?:[\d,]*\d)?(?:\.\d+)?")
@@ -700,7 +701,8 @@ def _previous_fill(previous, section_index: int, slide_index: int) -> dict | Non
 def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
              sources: list[dict], brief: str, title: str, llm, timeout: float,
              deck_dir: Path, runner=None, previous=None,
-             redo=None) -> tuple[dict | None, str]:
+             redo=None, folder_name: str = "",
+             on_phase=None) -> tuple[dict | None, str]:
     """Fill every planned section, outline them, and write the deck.
 
     The one fill pipeline entry: the fresh run, the research resume and
@@ -714,13 +716,22 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
     A delivery with no `folder` wrote no deck because no content slide
     survived its fill; its `failures` are still recorded. A redo passes
     `redo`, the 1-based planned indexes to ask again, and `previous`, the
-    recorded fills it reuses for the rest.
+    recorded fills it reuses for the rest; `folder_name` writes the new
+    deck over that same run folder, so a redo does not leave a second
+    folder behind. `on_phase` hears the run's phase (filling, writing) so
+    a waiting page can follow it; it never changes the fill's answer.
+
+    Every declared shell variant is written from the one fitted outline:
+    the delivery's `looks` names the other variants' files and previews,
+    so two looks cost no second model call.
     """
     try:
         # The fit step imports this module's digit guard, so the deliver
         # import stays inside the entry to keep the circle closed.
         from nexuusbot.presentations.deliver import deliver_deck
 
+        if on_phase is not None:
+            on_phase(PHASE_FILLING)
         filled = []
         failures = []
         index = 0
@@ -769,10 +780,12 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
             )
             return (reply or "").strip() or text
 
-        folder = Path(deck_dir) / secrets.token_hex(8)
+        folder = Path(deck_dir) / _folder_name(folder_name)
+        if on_phase is not None:
+            on_phase(PHASE_WRITING)
         delivered = deliver_deck(
             shell_path.read_bytes(), recipe, outline, sources, folder,
-            shorten, timeout, runner=runner,
+            shorten, timeout, runner=runner, looks=_other_looks(pack, variant, recipe),
         )
     except (OSError, ValueError, LlmUnavailable) as exc:
         return None, fill_cause(exc)
@@ -780,6 +793,62 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
     delivered["failures"] = failures
     delivered["fills"] = filled
     return delivered, ""
+
+
+def _folder_name(name) -> str:
+    """One run folder's name: the redo's own folder, else a fresh hex name.
+
+    Anything that is not a plain single path segment falls back to a new
+    hex name, so a stored name can never climb out of the deck folder.
+    """
+    text = str(name or "").strip()
+    if text and ".." not in text and Path(text).name == text:
+        return text
+    return secrets.token_hex(8)
+
+
+def _other_looks(pack, variant: str, recipe: dict) -> list[dict]:
+    """The pack's other declared shell variants and their paired recipes.
+
+    The chosen variant is excluded; a variant whose shell or recipe is
+    missing is skipped rather than failing the deck the chosen look
+    already wrote.
+    """
+    looks = []
+    variants = getattr(pack, "variants", None)
+    if not isinstance(variants, dict):
+        return looks
+    for name in variants:
+        if name == variant:
+            continue
+        shell_path = pack.shell_path(name)
+        if shell_path is None:
+            continue
+        try:
+            shell = shell_path.read_bytes()
+        except OSError:
+            continue
+        looks.append({
+            "variant": name,
+            "shell": shell,
+            "recipe": _paired_recipe(pack, recipe, name),
+        })
+    return looks
+
+
+def _paired_recipe(pack, recipe: dict, variant: str) -> dict:
+    """The recipe for another look: the pack's paired file when it names
+    one, else the chosen recipe unchanged."""
+    from nexuusbot.presentations.packs import resolve_recipe
+
+    recipe_id = str(recipe.get("id") or "")
+    if recipe_id:
+        paired, _why = resolve_recipe(pack, recipe_id, variant)
+        if paired:
+            document = pack.recipe(paired)
+            if document is not None:
+                return document
+    return recipe
 
 
 def fill_cause(exc: Exception) -> str:
