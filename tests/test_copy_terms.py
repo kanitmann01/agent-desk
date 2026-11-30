@@ -17,7 +17,7 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
         sys.path.insert(0, _p)
 
 from nexuusbot import llm
-from nexuusbot.assistant import UNANSWERED_MARKER
+from nexuusbot.assistant import LEGACY_UNANSWERED_MARKER, UNANSWERED_MARKER
 from nexuusbot.insight import press
 from nexuusbot.server import agents_view, research
 
@@ -64,11 +64,14 @@ def test_a_failed_turn_is_not_drawn_on_the_assistant_page():
     page = research.render_assistant_page([
         {"role": "user", "text": "what changed"},
         {"role": "assistant", "text": f"{UNANSWERED_MARKER} the host refused"},
+        {"role": "assistant", "text": f"{LEGACY_UNANSWERED_MARKER} an old refusal"},
     ], "1.0")
     text = _text(page)
     assert "what changed" in text
     assert UNANSWERED_MARKER not in text
+    assert LEGACY_UNANSWERED_MARKER not in text
     assert "the host refused" not in text
+    assert "an old refusal" not in text
     for banned in BANNED:
         assert not re.search(banned, text, re.I), (banned, text)
 

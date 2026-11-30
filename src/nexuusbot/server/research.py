@@ -8,7 +8,7 @@ and progress is stated in words while the endpoint is being asked.
 import html
 from datetime import datetime
 
-from nexuusbot.assistant import UNANSWERED_MARKER
+from nexuusbot.assistant import LEGACY_UNANSWERED_MARKER, UNANSWERED_MARKER
 from nexuusbot.server.core import ATTENTION, FRESH, Freshness
 from nexuusbot.server.pages import page_shell, status_line
 from nexuusbot.server.demo import Widget
@@ -29,7 +29,8 @@ def _retain_excerpt(turns: list) -> str:
     lines = [
         ("You" if turn["role"] == "user" else "Assistant") + ": " + turn["text"]
         for turn in turns
-        if turn["role"] == "user" or not turn["text"].startswith(UNANSWERED_MARKER)
+        if turn["role"] == "user" or not turn["text"].startswith(
+                (UNANSWERED_MARKER, LEGACY_UNANSWERED_MARKER))
     ]
     excerpt = ""
     for line in reversed(lines):
@@ -246,7 +247,8 @@ def render_assistant_page(
     if turns:
         blocks = []
         for turn in turns:
-            if turn["role"] != "user" and turn["text"].startswith(UNANSWERED_MARKER):
+            if turn["role"] != "user" and turn["text"].startswith(
+                    (UNANSWERED_MARKER, LEGACY_UNANSWERED_MARKER)):
                 continue
             role = "You" if turn["role"] == "user" else "Assistant"
             body_class = "ask" if turn["role"] == "user" else "answer reply"

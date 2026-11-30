@@ -355,6 +355,7 @@ describe('assistant composer and conversation', () => {
           turns: [
             { ts: 3, role: 'user', text: 'What is open?' },
             { ts: 4, role: 'assistant', text: `[not answered] ${cause}` },
+            { ts: 5, role: 'assistant', text: `[degraded] ${cause}` },
           ],
         });
       }
@@ -371,6 +372,7 @@ describe('assistant composer and conversation', () => {
     expect(within(recovery).getByRole('link', { name: 'Choose a connection' })).toHaveAttribute('href', '/settings#ai');
     expect(within(recovery).getByRole('link', { name: 'Open Settings' })).toHaveAttribute('href', '/settings');
     expect(screen.queryByText(/\[not answered\]/)).toBeNull();
+    expect(screen.queryByText(/\[degraded\]/)).toBeNull();
   });
 
   it('prefills the composer from a prepared question deep link', async () => {
