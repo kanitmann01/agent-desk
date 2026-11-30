@@ -32,7 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import urllib.error
 import urllib.request
-from urllib.parse import parse_qs, quote, unquote
+from urllib.parse import parse_qs, quote, unquote, urlencode
 
 import nexuusbot
 from nexuusbot.agents.registry import ROSTER, find_agent
@@ -207,7 +207,11 @@ from nexuusbot.server.audit_view import render_audit_page
 from nexuusbot.server.agents_view import render_agents_page
 from nexuusbot.server import pages
 from nexuusbot.server import routes
-from nexuusbot.server.auth import SessionStore, session_id_from_cookie
+from nexuusbot.server.auth import (
+    SessionStore,
+    bootstrap_token_path,
+    session_id_from_cookie,
+)
 from nexuusbot.server.capabilities_view import render_capabilities_page
 from nexuusbot.server.commitments import (
     render_commitments_unavailable,
@@ -327,7 +331,8 @@ SECURITY_HEADERS = (
 # one approved product constant.
 START_BANNER = nexuusbot.PRODUCT_NAME + " is running: {url}"
 SESSION_RECOVERY = (
-    f"Open {nexuusbot.PRODUCT_NAME} from its shortcut to get a fresh link."
+    "This desk is still running, but its session ended. "
+    "Reconnect to reopen the page you requested."
 )
 
 MAX_BODY_BYTES = 1024 * 1024
@@ -1742,9 +1747,15 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._refuse_and_close(403, title, message)
             return False
         if not self._authenticated():
+            store: SessionStore = self.server.sessions  # type: ignore[attr-defined]
+            return_to = (
+                self.path
+                if self.command == "GET" and self.path.startswith("/") else "/"
+            )
+            recovery = store.auth_path() + "?" + urlencode({"return_to": return_to})
             self._refuse_and_close(
-                401, "Session required",
-                SESSION_RECOVERY,
+                401, "Session required", SESSION_RECOVERY,
+                recovery_href=recovery,
             )
             return False
         return True
@@ -1788,7 +1799,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         )
         return "Wrong address", message
 
-    def _refuse_and_close(self, status: int, title: str, message: str) -> None:
+    def _refuse_and_close(
+        self, status: int, title: str, message: str, recovery_href: str = "",
+    ) -> None:
         """Answer a refusal with Connection: close. The body is read up
         to the stash limit first, because closing over an unread buffer
         sends RST on Windows and can eat the very response being sent; a
@@ -1799,7 +1812,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self.rfile.read(length)
         self._close_with_response = True
         self.close_connection = True
-        self._send_error_page(status, title, message)
+        self._send_error_page(status, title, message, recovery_href=recovery_href)
 
     # -- GET -------------------------------------------------------------
 
@@ -1820,7 +1833,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             if not verdict.allowed:
                 self._send_error_page(403, *self._guard_refusal_copy(verdict))
                 return
-            self._handle_auth(path[len("/auth/"):])
+            self._handle_auth(path[len("/auth/"):], _query)
             return
         if not self._gate():
             return
@@ -3415,20 +3428,31 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         store: SessionStore = self.server.sessions  # type: ignore[attr-defined]
         return store.validate(session_id_from_cookie(self.headers.get("Cookie")))
 
-    def _handle_auth(self, token: str) -> None:
-        """Redeem a start-link token for a session cookie.
+    def _handle_auth(self, token: str, query: str = "") -> None:
+        """Redeem a start-link token and return to a guarded local page.
 
         A token the store will not exchange gets the 403 page; a good one sets the
-        cookie and redirects 303 to the dashboard, so the token does not stay in the
-        address bar.
+        cookie and redirects 303, so the token does not stay in the address bar.
+        return_to comes only from this server's 401 page and may name a local path,
+        never an external origin.
         """
         store: SessionStore = self.server.sessions  # type: ignore[attr-defined]
         sid = store.exchange(token)
         if sid is None:
             self._send_error_page(403, "Blocked", "That start link is not valid for this session.")
             return
+        requested = parse_qs(query).get("return_to", ["/"])[0]
+        local_path = (
+            requested
+            if requested.startswith("/") and not requested.startswith("//")
+            and "\\" not in requested
+            and all(ord(char) >= 32 and ord(char) != 127 for char in requested)
+            else "/"
+        )
         self.send_response(303)
-        self.send_header("Location", "/")
+        self.send_header(
+            "Location", quote(local_path, safe="/%?=&:#[]@!$&'()*+,;"),
+        )
         self.send_header("Set-Cookie", store.cookie_header(sid))
         self._common_headers()
         self.send_header("Content-Length", "0")
@@ -8321,15 +8345,19 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         status, payload = outcome.as_json()
         self._send_json(status, payload)
 
-    def _send_error_page(self, status: int, title: str, message: str) -> None:
-        """Send one HTML error page with the given status.
+    def _send_error_page(
+        self, status: int, title: str, message: str, recovery_href: str = "",
+    ) -> None:
+        """Send one HTML error page, optionally with a same-origin recovery action.
 
-        The page carries a title and a message and nothing else, so a refusal can be
-        specific without a traceback reaching the browser.
+        The action is supplied only after the Host/Origin guard and session check
+        pass, so an untrusted request never receives the bootstrap token.
         """
         self._send_bytes(
             status,
-            pages.render_error_page(title, message).encode("utf-8"),
+            pages.render_error_page(
+                title, message, recovery_href=recovery_href,
+            ).encode("utf-8"),
             "text/html; charset=utf-8",
         )
 
@@ -8500,7 +8528,7 @@ def create_server(
         (folder_data_dir / "inbox.sqlite3").exists()
         or (folder_data_dir / "memory.sqlite3").exists()
     )
-    sessions = SessionStore()
+    sessions = SessionStore(token_path=bootstrap_token_path(folder_data_dir))
     if excel is None:
         excel = _default_excel_watch()
     # Settings first: the default calendar bridge wires its breakdown
