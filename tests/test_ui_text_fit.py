@@ -333,17 +333,10 @@ class _LedgerEntry:
 def test_every_server_table_rides_in_a_scroll_wrapper(booted):
     from nexuusbot.server import audit_view, settings_view
 
+    # The general server tables still ride in their own scroller.
     assert "<div class='table-scroll'><table class='rows touches'>" in _get(
         booted, "/what-this-touches"
     )
-    trail = audit_view._rows(
-        [{"action": "settings.save", "detail": "d", "target": "", "status": "ok", "ts": 0}]
-    )
-    assert "<div class='table-scroll'>" in trail
-    assert "<div class='table-scroll'>" in audit_view.questions_table(
-        [{"ts": 0, "kind": "research", "text": "q"}]
-    )
-    assert "<div class='table-scroll'>" in audit_view._ledger_section([_LedgerEntry()])
     assert "<div class='table-scroll'>" in settings_view._agent_steps_table(
         [{"name": "read", "ok": True, "ms": 1, "note": ""}]
     )
@@ -351,6 +344,21 @@ def test_every_server_table_rides_in_a_scroll_wrapper(booted):
     assert "<div class='table-scroll'>" in settings_view._record_card(
         [{"action": "settings.save", "ts": 0, "status": "ok"}], 1
     )
+    # The Activity trail and audit tables ride bare: 038-11 (audit row 78)
+    # makes the page the one scroller, so they add no nested scrollbar.
+    trail = audit_view._rows(
+        [{"action": "settings.save", "detail": "d", "target": "", "status": "ok", "ts": 0}]
+    )
+    assert trail.startswith("<table class='rows'>")
+    assert trail.endswith("</table>")
+    questions = audit_view.questions_table(
+        [{"ts": 0, "kind": "research", "text": "q"}]
+    )
+    assert questions.startswith("<table class='rows'>")
+    assert questions.endswith("</table>")
+    ledger = audit_view._ledger_section([_LedgerEntry()])
+    assert "<table class='rows'>" in ledger
+    assert "<div class='table-scroll'>" not in ledger
 
 
 def test_the_touches_badge_phrase_is_rendered_whole(booted):
@@ -367,13 +375,17 @@ def test_the_stamp_scrolls_inside_its_card_instead_of_leaving_it():
     assert "overflow-x:auto" in stamp
 
 
-# -- A2: every table on every rendered page rides in a wrapper -------------
+# -- A2: every table rides in a wrapper, except the one-scroller page -------
 
 TABLE_PAGES = (
     "/", "/inbox", "/assistant", "/agents", "/memory", "/mail",
     "/capabilities", "/settings", "/settings/activity",
     "/walkthrough/calendar", "/what-this-touches", "/wizard",
 )
+
+# 038-11 (audit row 78): the Activity page is the one scroller, so its
+# tables ride bare; every other page still wraps each .rows table.
+ONE_SCROLLER_PAGES = ("/settings/activity",)
 
 
 def test_every_rendered_page_wraps_every_rows_table(booted):
@@ -386,16 +398,26 @@ def test_every_rendered_page_wraps_every_rows_table(booted):
         status, _headers, body = booted.request("GET", path, headers)
         assert status == 200, path
         page = body.decode("utf-8")
+        one_scroller = path in ONE_SCROLLER_PAGES
+        if one_scroller:
+            # The page itself scrolls its tables: no nested wrapper.
+            assert "<div class='table-scroll'>" not in page, path
+            assert "<table class='rows'>" in page, path
         for match in re.finditer(r"<table\b([^>]*)>", page):
             attrs = match.group(1)
             if "rows" not in attrs:
+                continue
+            close = page.find("</table>", match.end())
+            assert close != -1, (path, attrs)
+            if one_scroller:
+                assert not page[: match.start()].endswith(
+                    "<div class='table-scroll'>"), (path, attrs)
+                assert not page[close:].startswith("</table></div>"), (path, attrs)
                 continue
             assert page[: match.start()].endswith("<div class='table-scroll'>"), (
                 path,
                 attrs,
             )
-            close = page.find("</table>", match.end())
-            assert close != -1, (path, attrs)
             tail = page[close: close + len("</table></div>")]
             assert tail == "</table></div>", (path, attrs, tail)
 
