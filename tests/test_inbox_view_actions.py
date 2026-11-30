@@ -5,6 +5,7 @@ page. It must not be rendered as the accept button: accepting consumes
 the card and lands nowhere, while the label promised a page.
 """
 
+import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -67,6 +68,22 @@ def test_mail_card_keeps_reply_draft_and_links_its_message():
     assert "Draft a reply" in markup
     assert "<textarea" in markup
     assert "class='card-source' href='/mail/message-1'>Open source</a>" in markup
+
+
+def test_the_card_shows_the_stored_more_info_instruction():
+    markup = card_html(
+        _card(None, "Accept",
+              meta={"instruction": "Which numbers should the reply cite?"}),
+        NOW)
+    assert "Asked for more info:" in markup
+    assert "Which numbers should the reply cite?" in markup
+
+
+def test_the_more_info_field_is_required():
+    markup = card_html(_card(None, "Accept"), NOW)
+    field = re.search(r"<input[^>]*name='instruction'[^>]*>", markup)
+    assert field is not None
+    assert "required" in field.group(0)
 
 
 def test_card_time_carries_the_epoch_for_browser_local_formatting():

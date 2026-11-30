@@ -559,7 +559,10 @@ def test_the_tools_card_switch_order_and_the_fetch_route(monkeypatch, tmp_path):
         status, headers, _b = booted.request(
             "POST", "/settings/calendar/fetch-now", form, b"")
         assert status == 303
-        assert headers["Location"] == "/settings#sources"
+        # The form post confirms on the page it came back to.
+        assert headers["Location"].startswith("/settings?notice=")
+        assert "Fetched%20the%20calendar%20reminders%20just%20now." in headers["Location"]
+        assert headers["Location"].endswith("#sources")
     finally:
         booted.close()
 

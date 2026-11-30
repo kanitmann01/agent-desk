@@ -70,12 +70,13 @@ describe('the Ask bar answer (ticket 01)', () => {
     expect(answer).toHaveFocus();
   });
 
-  it('does not move focus to a refused ask', async () => {
+  // Spec 037 (1.4) on main focuses a refused ask too, so it never looks like nothing happened.
+  it('moves focus to a refused ask as well', async () => {
     stubAsk({ status: 'degraded', cause: 'The AI is paused.' });
     render(<Dashboard data={DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
     ask('What moved today?');
     expect(await screen.findByText('The AI is paused.')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Research answer' })).not.toHaveFocus();
+    expect(screen.getByRole('region', { name: 'Research answer' })).toHaveFocus();
   });
 });
 

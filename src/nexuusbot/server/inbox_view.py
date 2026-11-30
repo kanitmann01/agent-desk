@@ -71,6 +71,12 @@ def card_html(card: Card, now_ts: float) -> str:
             age += ", window passed"
     expired_class = " amber" if expired else ""
     body_html = f"<p>{html.escape(card.body)}</p>" if card.body else ""
+    instruction = (card.meta or {}).get("instruction")
+    instruction_html = (
+        f"<p class='card-instruction'><span class='empty'>Asked for more "
+        f"info:</span> {html.escape(instruction)}</p>"
+        if isinstance(instruction, str) and instruction.strip() else ""
+    )
     recommendation = (card.meta or {}).get("recommendation")
     recommendation = recommendation if isinstance(recommendation, dict) else {}
     href = _local_href(recommendation.get("href"))
@@ -104,7 +110,7 @@ def card_html(card: Card, now_ts: float) -> str:
         f"<form method='post' action='/inbox/cards/{card_id}/more-info' class='cardform'>"
         f"<label class='empty' for='info-{card_id}'>Clarify</label>"
         f"<input id='info-{card_id}' type='text' name='instruction' "
-        "placeholder='What should the agent clarify?'>"
+        "placeholder='What should the agent clarify?' required>"
         "<button class='btn btn-secondary' type='submit'>Ask for more info</button>"
         "</form>",
     ]
@@ -154,6 +160,7 @@ def card_html(card: Card, now_ts: float) -> str:
         f"datetime='{created.isoformat()}'>{html.escape(age)}</time></span></div>"
         f"<h3>{html.escape(card.title)}</h3>"
         f"{body_html}"
+        f"{instruction_html}"
         f"<p class='origin-why'>{html.escape(card.origin)}{window}</p>"
         f"<div class='cardrow card-primary'>{action}</div>"
         f"{source}"
@@ -171,6 +178,8 @@ def render_inbox_page(
     sample_data_on: bool = False,
     notice: str = "",
     notice_kind: str = "status",
+    notice_href: str = "",
+    notice_label: str = "",
 ) -> str:
     """The full inbox with a body count and a destructive dismissed-pile clear."""
     if waiting:
@@ -231,7 +240,7 @@ def render_inbox_page(
     else:
         shelf = "<p class='empty'>Dismissed cards stay recoverable here for 30 days. Nothing expires silently.</p>"
     content = f"""<h1>Inbox</h1>
-{status_line(notice, notice_kind)}
+{status_line(notice, notice_kind, notice_href, notice_label)}
 <p>Everything the agent initiates waits here under your interruption
 budget: quiet hours 18:00-08:00, at most three notifications a day.</p>
 {count_html}

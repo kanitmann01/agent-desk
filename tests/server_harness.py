@@ -33,6 +33,7 @@ from nexuusbot.consents import ConsentStore
 from nexuusbot.excel.watcher import Adapters as ExcelAdapters
 from nexuusbot.excel.watcher import ExcelWatch
 from nexuusbot.inbox.store import InboxStore
+from nexuusbot.keys import health
 from nexuusbot.keys.secrets import KeychainSecrets, MemoryKeychain
 from nexuusbot.keys.store import KeysStore
 from nexuusbot.layout import LayoutStore
@@ -121,6 +122,15 @@ def _inert_keychain():
     """The keychain joins the inert defaults: the in-memory fake, so no
     boot in the suite touches a real OS keychain (spec 018)."""
     return KeychainSecrets(MemoryKeychain())
+
+
+def _inert_model_check(base_url, api_key, model, extra_headers=None, timeout=None):
+    """The pre-save key check, answered instantly and hermetically.
+
+    No boot in the suite may reach a real provider by saving a key; the
+    tests that exercise the check itself inject the real
+    health.deep_check against a loopback stub."""
+    return health.ProbeResult(health.OUTCOME_OK, "")
 
 
 def _inert_presentation_runner(argv, timeout):
@@ -287,6 +297,9 @@ class Booted:
         # fake keychain.
         kwargs.setdefault("keys_store", _inert_keys_store())
         kwargs.setdefault("keychain", _inert_keychain())
+        # The pre-save model check answers instantly: a save that reaches
+        # a real provider is a network dependency this suite never has.
+        kwargs.setdefault("model_check", _inert_model_check)
         if "outbox_dir" not in kwargs:
             self._outbox_root = tempfile.TemporaryDirectory(prefix="agentdesk-outbox-")
             outbox = Path(self._outbox_root.name) / "outbox"

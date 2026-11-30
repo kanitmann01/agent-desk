@@ -189,6 +189,10 @@ def test_your_tools_shows_each_tools_live_state_and_one_inline_editor(env, auth)
     tools = _sections(_page(env, auth))["tools"]
     assert "No sales workbook is connected." in tools
     assert "No calendar is connected." in tools
+    assert "data-pick" in tools and "Open a workbook" in tools
+    # A desk without a client ID shows the one control, disabled, and says why.
+    assert "<button class='btn btn-primary' type='button' disabled>Connect Outlook</button>" in tools
+    assert "Not configured." in tools
     assert "Off. Nothing is read." in tools
     for source in ("workbook", "calendar", "mail"):
         editor = _source_editor(tools, source)
@@ -429,3 +433,25 @@ def test_an_address_that_names_a_card_opens_the_section_that_holds_it(env, auth)
     # Preferences keeps its card's id as the section's own address.
     assert "data-settings-section='preferences'>" in page
     assert "data-settings-section='ai' id='ai'>" in page
+
+
+def test_an_environment_key_is_in_use_in_settings_and_never_none_saved(env, auth, monkeypatch):
+    """One key state, read from one place (finding 7): the top line and the
+    Your AI card both read the resolution hub. An AI set in the environment
+    answers, so the card must say it is in use, never NONE SAVED."""
+    monkeypatch.setenv("AGENTDESK_LLM_BASE", "http://127.0.0.1:9/v1")
+    monkeypatch.setenv("AGENTDESK_LLM_KEY", "sk-env-key")
+    monkeypatch.setenv("AGENTDESK_LLM_MODEL", "env-model")
+    your_ai = _sections(_page(env, auth))["ai"]
+    assert "<b>The AI set on this computer</b> answers everything" in your_ai
+    assert "with <span class='mono'>env-model</span>" in your_ai
+    assert "NONE SAVED" not in your_ai
+    assert "IN USE" in your_ai
+
+
+def test_a_desk_with_no_key_at_all_still_says_none_saved(env, auth):
+    """The other side of the same fact: the stamp follows the hub. With no
+    saved connection and no environment AI there is nothing to claim."""
+    your_ai = _sections(_page(env, auth))["ai"]
+    assert "NONE SAVED" in your_ai
+    assert "IN USE" not in your_ai

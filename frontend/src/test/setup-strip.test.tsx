@@ -2,11 +2,12 @@
 // the tiles and each open step is one click; with every step done it does
 // not render. The steps are the server's setup object, read as sent: the
 // strip never decides on its own that a source is connected.
+import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Dashboard from '../dashboard/Dashboard';
-import type { DashboardData, SetupData, SetupStep } from '../types';
+import type { DashboardData, PluginCard, SetupData, SetupStep } from '../types';
 
 const NOOP_REFETCH = async () => {};
 const NOOP_EXPIRED = () => {};
@@ -119,6 +120,17 @@ describe('the Get started strip (R24)', () => {
     expect(strip.querySelector('.btn-primary')).toBeNull();
   });
 
+  it('offers Connect Outlook on the calendar step when the server sends its status', () => {
+    const setup = { ...setupData([false, false, false]), outlook: {
+      configured: true, connected: false, account: '', error: '', adminConsentUrl: '', syncedTs: null,
+    } };
+    render(<Dashboard data={desk(setup)} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
+    const strip = screen.getByRole('region', { name: STRIP_NAME });
+    expect(within(strip).getByRole('link', { name: 'Connect Outlook' }))
+      .toHaveAttribute('href', '/sources/calendar-bridge/microsoft/connect');
+    expect(within(strip).queryByRole('link', { name: 'Connect' })).toBeNull();
+  });
+
   it('marks a done step and moves the current mark to the next open one', () => {
     render(<Dashboard data={desk(setupData([true, false, false]))} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
     const strip = screen.getByRole('region', { name: STRIP_NAME });
@@ -149,17 +161,18 @@ describe('the Get started strip (R24)', () => {
     expect(onRefetch).toHaveBeenCalled();
   });
 
-  it('keeps the picker and no typed path when the file dialog does not open', async () => {
-    stubWorkbook(null);
+  it('offers the upload and typed path when the file dialog cannot open', async () => {
+    const sentence = 'The file dialog could not open on this computer. Upload the file instead.';
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(
+      { error: 'config:picker-unavailable', message: sentence }, { status: 503 })));
     const user = userEvent.setup();
     render(<Dashboard data={desk(setupData([false, false, false]))} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
     const strip = screen.getByRole('region', { name: STRIP_NAME });
     expect(within(strip).getByRole('button', { name: 'Open' })).toBeInTheDocument();
     await user.click(within(strip).getByRole('button', { name: 'Open' }));
-    expect(await within(strip).findByText(/The file dialog did not open/)).toBeInTheDocument();
-    expect(within(strip).queryByText(/Type the workbook path/)).toBeNull();
-    expect(within(strip).queryByLabelText('Workbook path')).toBeNull();
-    expect(within(strip).queryByRole('button', { name: 'Connect' })).toBeNull();
+    expect(await within(strip).findByText(sentence)).toBeInTheDocument();
+    expect(within(strip).getByLabelText('Workbook file')).toBeVisible();
+    expect(within(strip).getByLabelText('Workbook path')).toBeVisible();
     expect(within(strip).getByRole('button', { name: 'Open' })).toBeInTheDocument();
   });
 
@@ -285,4 +298,80 @@ describe('the question bar without an AI (spec 022)', () => {
     expect(screen.queryByRole('link', { name: 'Connect your AI' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Research' })).toBeInTheDocument();
   });
+});
+
+// Finding 8: a tracker workbook connect ticks the strip at once. The
+// tracker's own sheet is the same connect walk, so its confirm must drive
+// the same refetch the strip renders from, never the 8 second poll.
+function trackerCard(): PluginCard {
+  return {
+    id: 'excel-report',
+    title: 'Workbook tracker',
+    version: '0.1.0',
+    pilot: false,
+    state: 'enabled',
+    freshness: 'setup',
+    cause: '',
+    payload: {
+      elements: [],
+      setup: { pluginId: 'excel-report', instanceId: 'main', name: 'Workbook tracker', step: 'source' },
+    },
+  };
+}
+
+function trackerDesk(workbookDone: boolean): DashboardData {
+  const base = desk(setupData([false, workbookDone, false]));
+  return {
+    ...base,
+    layout: { cards: [...base.layout.cards, { key: 'excel-report', title: null }] },
+    plugins: { cards: workbookDone ? [] : [trackerCard()] },
+  };
+}
+
+/** The desk after a tracker connect: its own refetch returns the connect. */
+function TrackerTicksStrip() {
+  const [data, setData] = useState<DashboardData>(trackerDesk(false));
+  return (
+    <Dashboard
+      data={data}
+      onRefetch={async () => { setData(trackerDesk(true)); }}
+      onExpired={NOOP_EXPIRED}
+    />
+  );
+}
+
+it('ticks the Get started strip at once when the tracker connects a workbook', async () => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('/widgets/settings')) return Response.json({ suggest_headers_only: false });
+    if (url.endsWith('/pick')) {
+      return Response.json({
+        preview: { sheet: 'Data', headers: ['Region', 'Booked'], rows: [['East', '10'], ['West', '5']] },
+      });
+    }
+    if (url.endsWith('/suggest')) return Response.json({ available: true, proposals: [] });
+    if (url.endsWith('/confirm')) return Response.json({ step: 'done' });
+    return Response.json({});
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  render(<TrackerTicksStrip />);
+  const strip = screen.getByRole('region', { name: STRIP_NAME });
+  expect(strip).toHaveTextContent('0 of 3 done');
+
+  await user.click(screen.getByRole('button', { name: 'Set up' }));
+  const dialog = screen.getByRole('dialog', { name: 'Set up this tracker' });
+  await user.click(within(dialog).getByRole('button', { name: 'Open a workbook' }));
+  await user.click(await screen.findByRole('button', { name: 'Booked' }));
+  await user.click(screen.getByRole('radio', { name: 'Row label' }));
+  await user.click(screen.getByRole('button', { name: 'Region' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+
+  // No timer ran: the only thing that could have changed the strip is the
+  // connect's own refetch.
+  await waitFor(() => expect(strip).toHaveTextContent('1 of 3 done'));
+  const rows = within(strip).getAllByRole('listitem');
+  expect(rows[1]).toHaveClass('is-done');
+  expect(rows[1]).not.toHaveAttribute('aria-current');
 });

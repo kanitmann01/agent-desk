@@ -32,6 +32,12 @@ function numericColumn(rows: string[][], column: number): boolean {
   return filled.length > 0 && filled.every((value) => NUMBER.test(value));
 }
 
+/** True when the named column holds a number on every filled row. */
+export function isNumericColumn(preview: GridPreview, header: string): boolean {
+  const column = preview.headers.indexOf(header);
+  return column >= 0 && numericColumn(preview.rows, column);
+}
+
 /** Selection as ascending indexes, the form `selected` is held in. */
 function ordered(values: Set<number>): number[] {
   return [...values].sort((a, b) => a - b);
@@ -41,6 +47,7 @@ export interface GridPreview {
   headers: string[];
   rows: string[][];
   sheet?: string;
+  sheets?: string[];
 }
 
 interface RowSelectGridProps {

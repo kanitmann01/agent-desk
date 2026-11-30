@@ -118,8 +118,8 @@ def fake_runner_set(**overrides) -> dict:
         "uv-tls-bootstrap": make_result(
             key="uv-tls-bootstrap", number=2, title="uv bootstrap", status=UNKNOWN
         ),
-        "power-automate-flows": make_result(
-            key="power-automate-flows", number=3, title="Power Automate", status=UNKNOWN
+        "microsoft-graph": make_result(
+            key="microsoft-graph", number=3, title="Power Automate", status=UNKNOWN
         ),
         "onedrive-sync": make_result(
             key="onedrive-sync", number=4, title="OneDrive", status=UNKNOWN

@@ -84,9 +84,8 @@ STYLES = """
    their own line instead. */
 body{font-family:var(--font-ui);background:var(--bg);color:var(--ink-1);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-wrap:anywhere}
 .nowrap{white-space:nowrap}
-/* An identifier that must stay whole, on a line that scrolls when the
-   identifier is longer than the card (the calendar file name). */
-.id-scroll{display:inline-block;max-width:100%;overflow-x:auto;vertical-align:bottom}
+/* The admin consent link stays selectable on one line in its card. */
+.outlook-connect input{width:100%;font-size:12px}
 /* One table per wrapper: the table may be wider than the reading column,
    so it scrolls inside its own box; the page never scrolls sideways. */
 .table-scroll{max-width:100%;overflow-x:auto}
@@ -995,18 +994,6 @@ if (!window.__nexuusAppEventsBound) {
 // same before the press and during the wait.
 Array.prototype.forEach.call(
   document.querySelectorAll('form button[type="submit"]'), stackButton);
-
-// A navigation lands on the page's main heading, so the next Tab starts
-// in the content rather than the browser chrome. A hash keeps its own
-// destination.
-(function () {
-  if (window.location.hash) return;
-  var main = document.getElementById('main') || document.querySelector('main');
-  var heading = main && main.querySelector('h1');
-  if (!heading) return;
-  heading.setAttribute('tabindex', '-1');
-  heading.focus();
-})();
 
 // Workbook connect: the app opens the native file dialog, the chosen
 // path registers the watch, and the dashboard reloads with real data.
@@ -2014,7 +2001,8 @@ def page_footer(version: str, note: str = "", touches: bool = True) -> str:
 NOTICE_MAX_CHARS = 300
 
 
-def status_line(text: str, kind: str = "status") -> str:
+def status_line(text: str, kind: str = "status",
+                href: str = "", label: str = "") -> str:
     """The one line that names an outcome where the reader is looking.
 
     `kind` is "status" for a success and "alert" for a failure. The role
@@ -2023,6 +2011,9 @@ def status_line(text: str, kind: str = "status") -> str:
     crafted link must not close the attribute and inject markup. The line
     is escaped here and omitted when `text` is empty; a notice longer
     than NOTICE_MAX_CHARS is cut, so a URL cannot paste a wall of text.
+    `href` and `label` add the one next step as a link inside the line,
+    and only a same-desk path qualifies: an outcome line never becomes an
+    open redirect.
     """
     if not text:
         return ""
@@ -2031,9 +2022,14 @@ def status_line(text: str, kind: str = "status") -> str:
         text = text[:NOTICE_MAX_CHARS].rstrip()
     role = "alert" if kind == "alert" else "status"
     outcome = "failure" if role == "alert" else "success"
+    link = ""
+    if (label and href.startswith("/")
+            and not href.startswith(("//", "/\\"))):
+        link = (f' <a href="{html.escape(href, quote=True)}">'
+                f"{html.escape(label)}</a>")
     return (
         f'<p class="page-status" role="{role}" data-outcome="{outcome}">'
-        f'{html.escape(text)}</p>'
+        f'{html.escape(text)}{link}</p>'
     )
 
 
@@ -2212,7 +2208,7 @@ def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, dat
 def render_error_page(
     title: str, message: str, recovery_href: str = "",
 ) -> str:
-    """The minimal same-language page for 401/403/404 answers.
+    """The minimal same-language page for 401/403 answers.
 
     A 401 may carry one same-origin recovery link. The skip link still reaches a
     main region, so the error page obeys the same keyboard contract as every page.
@@ -2232,6 +2228,20 @@ def render_error_page(
 </body>
 </html>
 """
+
+
+def render_not_found_page(message: str, version: str) -> str:
+    """The 404 as a full app page: the shared shell keeps the navigation,
+    and one Home link gives a wrong address a way back.
+
+    `message` names what was not found; it is escaped here.
+    """
+    content = (
+        "<h1>Nothing here</h1>"
+        f"<p>{html.escape(message)}</p>"
+        '<p><a class="btn btn-primary" href="/">Home</a></p>'
+    )
+    return page_shell("Nothing here", "", content, version)
 
 
 def render_press_page(
@@ -2289,15 +2299,16 @@ def render_press_page(
     return page_shell(label, "/", content, version, inbox_count=inbox_count)
 
 
-def render_walkthrough(watch_hint: str, explicit_path: str, version: str, inbox_count: int = 0, calendar_off: bool = False) -> str:
-    """The calendar connection walkthrough: three browser steps, no terminal.
+def render_walkthrough(watch_hint: str, explicit_path: str, version: str, inbox_count: int = 0,
+                       calendar_off: bool = False, outlook_html: str = "") -> str:
+    """The Connect Outlook page, with the older ways folded under it.
 
-    The user creates the Power Automate flow themselves in their browser;
-    this page says exactly what to click, what the app expects to find,
-    and where it watches. The source section below the steps is for the
-    days automatic discovery is not enough: pick a file, paste a path,
-    upload the JSON by hand, or go back to automatic. The Check-now
-    button re-reads, so the moment data arrives, the dashboard confirms.
+    `outlook_html` is the one Connect Outlook control (sign in once, the
+    desk reads the calendar and mail headers itself). "Other ways" keeps
+    what still works without a sign-in: the Power Automate flow file, a
+    calendar file picked, pasted or uploaded by hand, and saved .eml mail.
+    The Check-now button re-reads, so the moment data arrives, the
+    dashboard confirms.
 
     `calendar_off` is the boot pinned to no calendar: the page says
     reading is off and names the path the app will use once reading is
@@ -2328,7 +2339,15 @@ def render_walkthrough(watch_hint: str, explicit_path: str, version: str, inbox_
             '<button class="btn btn-secondary" data-calendar-reset>'
             "Reset to automatic discovery</button>"
         )
-    content = f"""<h1>Connect your calendar</h1>
+    content = (f"""<h1>Connect Outlook</h1>
+<p>Sign in once with your work account and {PRODUCT_NAME} reads your calendar
+and mail headers itself, every 15 minutes. Nothing to build, nothing to export.</p>
+{outlook_html}""" if outlook_html else "") + f"""<h2>Other ways</h2>
+<p>For a desk that cannot sign in (no client ID, or the organisation will not
+approve the app), these still work. Mail: save messages with Save as into the
+mail folder chosen in <a href="/settings#sources">Settings</a>; only their
+headers are read.</p>
+<h3>A Power Automate flow</h3>
 <p>{PRODUCT_NAME} reads one file that a small Power Automate flow keeps fresh
 in your OneDrive. You create that flow once, in your browser: no admin,
 no terminal, nothing installed.</p>
@@ -2354,7 +2373,7 @@ from the previous step. Save the flow.</li>
      "location": "Room Beaufort", "attendees": 6}
   ]
 }</pre>
-<h2>Use a different calendar file</h2>
+<h3>A calendar file</h3>
 <p>If your data lands somewhere else, choose the file here: pick it with
 the file dialog, paste its full path, or upload the JSON by hand. Your
 choice wins over automatic discovery, survives restarts, and the card
@@ -2383,4 +2402,4 @@ aria-label="Calendar JSON file to upload">
 technical owner: the same file can be produced any way IT prefers. The
 app only ever reads it.</p>
 """
-    return page_shell("Connect your calendar", "", content, version, inbox_count=inbox_count)
+    return page_shell("Connect Outlook", "", content, version, inbox_count=inbox_count)

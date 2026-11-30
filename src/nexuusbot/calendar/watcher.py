@@ -169,6 +169,7 @@ class CalendarBridge:
         audit_hook: Callable[[str, str, str], None] | None = None,
         feeder: Callable[[], dict] | None = None,
         fetch_status: dict | None = None,
+        connected: Callable[[], bool] | None = None,
     ) -> None:
         """Bind the bridge to a connection, its adapters and the LLM, and create the
         tables it needs.
@@ -180,6 +181,8 @@ class CalendarBridge:
         035-7); when wired, every poll runs it ahead of the read, exactly the way
         the mail watcher runs its alert pass, and ``fetch_status`` seeds the last
         persisted pass so a restart does not read as Not run yet.
+        ``connected`` says whether a Microsoft account feeds the feeder
+        document; while it does, that document beats the OneDrive file.
         """
         self.conn = conn
         self.adapters = adapters if adapters is not None else default_adapters()
@@ -187,6 +190,7 @@ class CalendarBridge:
         self.stale_s = stale_s
         self.audit_hook = audit_hook
         self.feeder = feeder
+        self.connected = connected or (lambda: False)
         self._feeder_status = fetch_status if isinstance(fetch_status, dict) else None
         self._source_path: str | None = None
         self._last_read_ts: float | None = None
@@ -333,10 +337,16 @@ class CalendarBridge:
     def _read_calendar(self):
         """The read the poll uses, in precedence order: the explicitly
         chosen file first (exclusive while set, like the env override),
-        then the adapter's discovery (env override, then candidates)."""
+        then the connected account's feeder document, then the adapter's
+        discovery (env override, then candidates). The env override still
+        wins over the account, so a demo pinned to no calendar sees none."""
         explicit = self.explicit_path()
         if explicit:
             found = read_explicit_calendar(explicit)
+            if found is not None:
+                return found
+        if os.environ.get("AGENTDESK_CALENDAR_FILE") is None and self.connected():
+            found = read_explicit_calendar(str(default_feeder_file()))
             if found is not None:
                 return found
         return self.adapters.read_calendar()
@@ -537,8 +547,9 @@ class CalendarBridge:
         re-test refreshes the feed as well as the read."""
         return self.poll()
 
-    def start_polling(self, interval_s: float = 1800.0) -> None:
-        """Poll on a daemon timer; the file syncs itself, this just keeps up."""
+    def start_polling(self, interval_s: float = 900.0) -> None:
+        """Poll on a daemon timer every 15 minutes: the connected account's
+        sync rides this poll, and a synced file is simply re-read."""
         self.stop_polling()
         self._stop = threading.Event()
         self._timer = threading.Timer(interval_s, self._loop, args=(interval_s,))

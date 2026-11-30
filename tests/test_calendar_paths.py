@@ -230,7 +230,7 @@ def test_the_walkthrough_says_reading_is_off_when_the_calendar_is_pinned_off(mon
         status, _headers, body = booted.request("GET", "/walkthrough/calendar", headers)
         page = body.decode("utf-8")
         assert status == 200, (status, page[:200])
-        assert "Connect your calendar" in page
+        assert "Connect Outlook" in page
         assert "Calendar reading is off on this desk" in page
         assert "Once the flow has run, the app finds the file here" not in page
         assert "agent-desk" in page

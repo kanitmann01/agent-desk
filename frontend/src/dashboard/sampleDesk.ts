@@ -1,10 +1,11 @@
 // What the desk shows for a cell kind while the Sample data switch is
 // on and no real source fills that cell. The content is one small
 // world that matches the seeded sample folder: the same accounts as
-// the sample workbook, the same meetings as the sample calendar, the
-// same subjects as the header-only sample mail. Every cell that shows
-// it carries the SAMPLE DATA tag; nothing here is ever shown when the
-// switch is off.
+// the sample workbook and the same subjects as the header-only sample
+// mail. Meeting times are the calendar source's alone, so no cell here
+// ever repeats one at a second time. Every cell that shows it carries
+// the SAMPLE DATA tag; nothing here is ever shown when the switch is
+// off.
 import type { TrackerView } from '../types';
 
 export interface DigestItem {
@@ -36,14 +37,18 @@ function hoursFrom(now: Date, hours: number): Date {
   return at;
 }
 
-/** The digest: the sample calendar's two meetings and the three mails. */
+/**
+ * The digest's sample mails, newest first.
+ *
+ * Meetings are never invented here: the calendar source owns every
+ * meeting time, so the digest shows a sample meeting only when the
+ * seeded sample calendar fills it, at that file's own time.
+ */
 export function sampleDigest(now: Date): DigestItem[] {
   return [
-    { at: hoursFrom(now, 2), source: 'CAL', title: 'Q4 pipeline review', detail: 'Room Beaufort, 6 people' },
     { at: hoursFrom(now, -3), source: 'MAIL', title: 'Q4 plan', detail: 'From sales-ops@example.com' },
     { at: hoursFrom(now, -6), source: 'MAIL', title: 'Field services rollout', detail: 'From operations@example.com' },
     { at: hoursFrom(now, -9), source: 'MAIL', title: 'Care plan pricing', detail: 'From finance@example.com, Cc' },
-    { at: hoursFrom(now, 4), source: 'CAL', title: 'Care plan check-in', detail: 'Call, 3 people' },
   ].sort((a, b) => a.at.getTime() - b.at.getTime()) as DigestItem[];
 }
 

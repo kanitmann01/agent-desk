@@ -857,3 +857,37 @@ def test_a_successful_save_lands_on_the_connections_card(env, auth):
     assert headers["Location"].startswith("/settings") and headers["Location"].endswith("#connections")
     cid = env.server.keys.all()[0].id
     env.post_json(f"/api/connections/{cid}/delete", {}, auth)
+
+
+# -- the keychain sentence, one and true on this machine (finding 6) ---------
+
+
+def _your_ai_markup(page: str) -> str:
+    """The Your AI section of a Settings page, wrapper to wrapper."""
+    start = page.index("data-settings-section='ai'")
+    return page[start:page.index("data-settings-section='tools'")]
+
+
+def test_one_keychain_sentence_on_a_machine_with_a_keychain(env, auth):
+    """Exactly one keychain claim, and it is the true one here: the key is
+    kept in the keychain and never written to a file."""
+    markup = _your_ai_markup(env.request("GET", "/settings", auth)[2].decode("utf-8"))
+    assert markup.count("keychain") == 1
+    assert "The key is kept in this computer's keychain" in markup
+    assert "never writes the key to a file" in markup
+    assert "cannot be stored" not in markup
+
+
+def test_one_keychain_sentence_on_a_machine_without_a_keychain():
+    """The same sentence slot names the machine's real state: no keychain,
+    so nothing can be stored, and the two keyless ways still answer."""
+    booted = server_harness.Booted(keychain=KeychainSecrets(DeadKeychain()))
+    try:
+        auth = booted.exchange()
+        markup = _your_ai_markup(
+            booted.request("GET", "/settings", auth)[2].decode("utf-8"))
+        assert markup.count("keychain") == 1
+        assert "This machine has no keychain, so the key cannot be stored here" in markup
+        assert "The key is kept" not in markup
+    finally:
+        booted.close()

@@ -106,7 +106,7 @@ describe('the sales tiles connect and change their workbook', () => {
     expect(within(moves).getByRole('button', { name: 'Connect a workbook' })).toBeInTheDocument();
   });
 
-  it('opens the picker from the Pipeline tile and never asks for a typed path', async () => {
+  it('treats a cancelled picker as no failure and keeps the tile quiet', async () => {
     const user = userEvent.setup();
     const fetchMock = stubWorkbook(null);
     render(
@@ -116,10 +116,9 @@ describe('the sales tiles connect and change their workbook', () => {
     expect(within(hero).getByRole('button', { name: 'Connect a workbook' })).toBeInTheDocument();
     await user.click(within(hero).getByRole('button', { name: 'Connect a workbook' }));
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['/sources/excel-watch/pick']);
-    expect(await within(hero).findByText(/The file dialog did not open/)).toBeInTheDocument();
-    expect(within(hero).queryByText(/Type the workbook path/)).toBeNull();
+    expect(within(hero).queryByText(/file dialog did not open/i)).toBeNull();
+    expect(within(hero).queryByLabelText('Workbook file')).toBeNull();
     expect(within(hero).queryByLabelText('Workbook path')).toBeNull();
-    expect(within(hero).queryByRole('button', { name: 'Connect' })).toBeNull();
     expect(within(hero).getByRole('button', { name: 'Connect a workbook' })).toBeInTheDocument();
   });
 
@@ -141,16 +140,19 @@ describe('the sales tiles connect and change their workbook', () => {
     await vi.waitFor(() => expect(onRefetch).toHaveBeenCalled());
   });
 
-  it('shows the note in the tile that started the walk: one walk, one home', async () => {
+  it('shows the fallback in the tile that started the walk: one walk, one home', async () => {
     const user = userEvent.setup();
-    stubWorkbook(null);
+    const sentence = 'The file dialog could not open on this computer. Upload the file instead.';
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(
+      { error: 'config:picker-unavailable', message: sentence }, { status: 503 })));
     render(<Brief data={{ ...BASE, setup: OPEN_SETUP }} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} setupDismissed onDismissSetup={() => {}} />);
     const moves = document.querySelector('.cell-moves') as HTMLElement;
     const hero = document.querySelector('.cell-hero') as HTMLElement;
     await user.click(within(moves).getByRole('button', { name: 'Connect a workbook' }));
-    expect(await within(moves).findByText(/The file dialog did not open/)).toBeInTheDocument();
-    expect(within(moves).queryByLabelText('Workbook path')).toBeNull();
-    expect(within(hero).queryByText(/The file dialog did not open/)).toBeNull();
+    expect(await within(moves).findByText(sentence)).toBeInTheDocument();
+    expect(within(moves).getByLabelText('Workbook file')).toBeVisible();
+    expect(within(moves).getByLabelText('Workbook path')).toBeVisible();
+    expect(within(hero).queryByText(sentence)).toBeNull();
     expect(within(hero).queryByLabelText('Workbook path')).toBeNull();
   });
 

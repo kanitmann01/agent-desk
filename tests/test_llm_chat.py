@@ -500,9 +500,9 @@ def test_a_degraded_ask_stores_its_turn_in_its_own_chat(booted, auth):
     # whose-turn-is-whose assertions read the thread region alone.
     thread_a = page_a.split('id="assistant-thread"', 1)[1]
     thread_b = page_b.split('id="assistant-thread"', 1)[1]
-    assert "the A question" in thread_a and "[degraded]" in thread_a
+    assert "the A question" in thread_a and "[not answered]" not in thread_a
     assert "the B question" not in thread_a
-    assert "the B question" in thread_b and "[degraded]" in thread_b
+    assert "the B question" in thread_b and "[not answered]" not in thread_b
     assert "the A question" not in thread_b
 
 

@@ -243,6 +243,11 @@ def test_the_memory_page_mounts_the_loop_island_over_the_server_forms(env, auth,
     # The no-JavaScript page lives inside the root and still posts.
     root = page.split('id="memory-loop-root"', 1)[1].split("</div><link", 1)[0]
     assert 'action="/memory/add"' in root
+    # The Forget control is inside the island too, so its empty line can
+    # never sit below a fact the island saved: React replaces it, and
+    # the island renders the control from the facts it holds.
+    assert "id='forget-everything'" in root
+    assert "id='forget-everything'" not in page.split("</div><link", 1)[1]
     # Maintenance stays on the server page, below the island: one tile,
     # folded away, a plain line per action.
     tile = page.split("id='memory-maintenance'", 1)[1].split("</details>", 1)[0]

@@ -433,3 +433,46 @@ def test_the_glossary_names_the_identifiers_it_distinguishes():
 
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-q"]))
+
+
+# -- the quick start is one python3 recipe (findings 1 and 2) ----------------
+
+
+def _quick_start() -> str:
+    """The Quick start section, up to the Product tour."""
+    text = _text(README)
+    return text[text.index("## Quick start"):text.index("## Product tour")]
+
+
+def test_the_quick_start_is_one_python3_recipe_matching_agent_setup():
+    """A stock Linux box has python3, not python, and the README gives one
+    install recipe: the macOS and Linux block docs/agent-setup.md hands a
+    coding agent, verbatim, with no second way in."""
+    quick = " ".join(_quick_start().split())
+    setup = _text(ROOT / "docs" / "agent-setup.md")
+    recipe = ("git clone https://github.com/kanitmann01/agent-desk.git "
+              "cd agent-desk python3 -m venv .venv "
+              "source .venv/bin/activate python -m pip install -e . "
+              "python -m nexuusbot.server")
+    assert recipe in quick, "the Quick start recipe is not the agent-setup one"
+    mac = setup[setup.index("macOS and Linux:"):]
+    for command in ("python3 -m venv .venv", "source .venv/bin/activate",
+                    "python -m pip install -e .", "python -m nexuusbot.server"):
+        assert command in mac, f"docs/agent-setup.md lost {command!r}"
+    # The second install recipe and the old run command are gone.
+    assert 'python -m pip install -e ".[dev]"' not in quick, (
+        "the Quick start keeps the second install recipe")
+    assert "python -m agentdesk.server" not in quick, (
+        "the Quick start runs the old module name, not the agent-setup command")
+    assert quick.count("python3 -m venv") == 1, "more than one venv recipe"
+
+
+def test_the_readme_documents_the_data_folder_override():
+    """AGENTDESK_DATA moves the data folder, and the README says where the
+    folder lives by default on both platforms."""
+    text = _normalized(README)
+    assert "AGENTDESK_DATA" in text, "the data folder override is not documented"
+    assert "data folder" in text, "the README never names the data folder"
+    assert "~/.agent-desk" in text, "the macOS and Linux data folder is missing"
+    assert "%USERPROFILE%\\.agent-desk" in text, (
+        "the Windows data folder is missing")

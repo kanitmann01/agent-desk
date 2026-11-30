@@ -417,7 +417,9 @@ def test_second_approve_form_post_refuses_and_never_installs_twice(env, auth):
     post_form(env, f"/wizard/{started['id']}/approve", {}, auth)
     status, headers, body = post_form(env, f"/wizard/{started['id']}/approve", {}, auth)
     assert status == 303
-    assert headers["Location"] == f"/wizard/{started['id']}"
+    # The refusal rides back as a sentence on the session page.
+    assert headers["Location"].startswith(f"/wizard/{started['id']}?notice_kind=alert&notice=")
+    assert "This%20walk%20is%20not%20at%20its%20preview%20step" in headers["Location"]
     assert b'"error"' not in body  # a form post never gets the raw refusal
     assert len(env.server.plugins.list_records()) == 1
     page = env.request("GET", f"/wizard/{started['id']}", auth)[2].decode("utf-8")

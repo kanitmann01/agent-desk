@@ -59,7 +59,7 @@ class TestCliRun:
         assert code == 0
         report = (tmp_path / "run" / "probe-report.md").read_text(encoding="utf-8")
         assert "VERDICT: GO" in report
-        for key in ("exec-user-space", "uv-tls-bootstrap", "power-automate-flows", "onedrive-sync", "edr-identity"):
+        for key in ("exec-user-space", "uv-tls-bootstrap", "microsoft-graph", "onedrive-sync", "edr-identity"):
             assert key in report
         assert last_stdout_line(capsys) == "VERDICT: GO"
 
@@ -155,7 +155,7 @@ class TestCliUsageAndSelfCheck:
 
         assert code == 0
         assert "SELF-CHECK OK" in out
-        for key in ("exec-user-space", "uv-tls-bootstrap", "power-automate-flows", "onedrive-sync", "edr-identity"):
+        for key in ("exec-user-space", "uv-tls-bootstrap", "microsoft-graph", "onedrive-sync", "edr-identity"):
             assert key in out
         for status in ("PASS", "FAIL", "UNKNOWN"):
             assert status in out
