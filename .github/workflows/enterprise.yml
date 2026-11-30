@@ -167,6 +167,8 @@ jobs:
 
   nuitka-probe:
     name: Probe Nuitka availability
+    # Nuitka builds are slow; run them on merges to main, not on every PR commit.
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     outputs:
       available: ${{ steps.probe.outputs.available }}
@@ -189,6 +191,8 @@ jobs:
 
   nuitka-build-smoke:
     name: Nuitka build + smoke
+    # Nuitka builds are slow; run them on merges to main, not on every PR commit.
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     needs: nuitka-probe
     # Non-blocking ONLY when the probe could not install Nuitka (for example
@@ -251,6 +255,8 @@ jobs:
 
   macos-arm64-build-smoke:
     name: macOS arm64 Nuitka build + smoke
+    # Nuitka builds are slow; run them on merges to main, not on every PR commit.
+    if: github.event_name != 'pull_request'
     runs-on: macos-26
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
@@ -306,6 +312,8 @@ jobs:
 
   macos-x64-build-smoke:
     name: macOS x64 Nuitka build + smoke
+    # Nuitka builds are slow; run them on merges to main, not on every PR commit.
+    if: github.event_name != 'pull_request'
     runs-on: macos-26-intel
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
