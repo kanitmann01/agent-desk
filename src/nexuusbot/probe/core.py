@@ -16,7 +16,7 @@ UNKNOWN = "UNKNOWN"
 # Gate keys (stable identifiers used in reports, verdicts and tests)
 GATE_EXEC = "exec-user-space"
 GATE_UV = "uv-tls-bootstrap"
-GATE_FLOW = "power-automate-flows"
+GATE_GRAPH = "microsoft-graph"  # was the Power Automate flow gate before 2026-11-29
 GATE_ONEDRIVE = "onedrive-sync"
 GATE_EDR = "edr-identity"
 # The embeddings gate (ticket #95) rides the capabilities cache and the
@@ -25,11 +25,11 @@ GATE_EDR = "edr-identity"
 # environment verdict and the CLI probe keep their five-gate contract.
 GATE_EMBEDDINGS = "embeddings"
 
-GATE_KEYS = (GATE_EXEC, GATE_UV, GATE_FLOW, GATE_ONEDRIVE, GATE_EDR)
+GATE_KEYS = (GATE_EXEC, GATE_UV, GATE_GRAPH, GATE_ONEDRIVE, GATE_EDR)
 
-# The Power Automate endpoint gate 3 checks (single definition, imported by
-# the adapters and gates modules).
-POWER_AUTOMATE_URL = "https://make.powerautomate.com"
+# The Microsoft endpoints gate 3 checks, the Connect Outlook path: the
+# sign-in and Graph (single definition, imported by adapters and gates).
+MICROSOFT_URLS = ("https://login.microsoftonline.com", "https://graph.microsoft.com")
 
 # Verdicts
 VERDICT_GO = "GO"

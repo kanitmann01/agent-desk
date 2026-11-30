@@ -32,7 +32,6 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
 
 import server_harness
 from nexuusbot.server import pages
-from nexuusbot.server.commitments import render_commitments_widget
 
 
 @pytest.fixture()
@@ -202,19 +201,6 @@ def test_the_touch_badge_keeps_its_phrase_on_one_line_inside_the_card():
     badge = rule(".touch-badge")
     assert "white-space:nowrap" in badge
     assert "max-width:100%" in badge
-
-
-def test_the_calendar_file_name_stays_whole_in_a_scroll_wrapper():
-    body = render_commitments_widget(
-        {"state": "empty"}, datetime(2026, 11, 24, 9, 0), platform="win32")
-    assert body is not None
-    assert (
-        '<span class="id-scroll"><code class="nowrap">agent-desk/calendar_sync.json'
-        "</code></span>" in body.body_html
-    )
-    scroller = rule(".id-scroll")
-    assert "overflow-x:auto" in scroller
-    assert "max-width:100%" in scroller
 
 
 # -- R6: tables and the SPA parity items (R7) -----------------------------

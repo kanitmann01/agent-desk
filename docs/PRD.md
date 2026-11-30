@@ -41,7 +41,7 @@ Inputs: research/2026-11-11-enterprise-personal-agent-research.md (v2, post-audi
 
 - R0.1 One double-clickable shortcut installs (if needed) and opens the Agent in the default browser at a token-authenticated localhost URL. No admin, no PowerShell visible, no reboot (research A9.2 rules 5-6).
 - R0.2 First run reaches the dashboard with the three starter widgets visible in a sample/demo state before any permission or data-source ask (`rule/value-before-interruption`). Each data-source connection (Excel file, calendar bridge) is requested in context, at first use of its widget, with the benefit stated first (`rule/permission-benefit-first`).
-- R0.3 Data-source setup is file-picker and button based. The Power Automate calendar bridge is set up by a guided browser task with a printable one-page walkthrough; the app detects `calendar_sync.json` arriving in OneDrive and confirms with a success state that names what now works (`rule/success-state-specific`).
+- R0.3 Data-source setup is file-picker and button based. (2026-11-29: the calendar and mail are now one Connect Outlook sign-in; the flow below is the fallback.) The Power Automate calendar bridge is set up by a guided browser task with a printable one-page walkthrough; the app detects `calendar_sync.json` arriving in OneDrive and confirms with a success state that names what now works (`rule/success-state-specific`).
 
 ### S1. Dashboard
 

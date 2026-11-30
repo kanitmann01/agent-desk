@@ -1,10 +1,13 @@
-"""Calendar bridge: today's key commitment from the OneDrive JSON file.
+"""Calendar bridge: today's key commitment from one calendar JSON document.
 
-The data path is deliberately humble (research A9.2 rule 4): a personal
-Power Automate flow writes calendar_sync.json into OneDrive every 30
-minutes, the built-in client syncs it local, and this module reads the
-file. No Graph consent, no COM, immune to New Outlook. Missing or stale
-data is a designed state that points at the walkthrough, never an error.
+The document is written by the connected Outlook account (Microsoft
+Graph, every 15 minutes, into the data folder) or, without a sign-in,
+by a personal Power Automate flow into OneDrive or a file the user
+chose. Research A9.2 rule 4 originally ruled Graph out; that was
+reversed on 2026-11-29 because the flow was too much setup for a
+person to keep alive. This module only parses the document. Missing or
+stale data is a designed state that points at Connect Outlook, never an
+error.
 """
 
 from dataclasses import dataclass

@@ -234,7 +234,7 @@ def test_an_empty_calendar_is_not_connected(tmp_path, monkeypatch):
         excel=_Workbook(None), calendar=_Calendar(None, state="empty"))
     assert [step["done"] for step in setup["steps"]] == [False, False, False]
     assert setup["steps"][1]["action"] == "/sources/excel-watch/pick"
-    assert setup["steps"][2]["href"] == "/walkthrough/calendar"
+    assert setup["steps"][2]["href"] == "/sources/calendar-bridge/microsoft/connect"
 
 
 def test_an_environment_key_is_connected_on_the_dashboard(monkeypatch):

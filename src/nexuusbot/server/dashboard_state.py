@@ -22,6 +22,7 @@ from nexuusbot.calendar.watcher import STATE_EMPTY
 from nexuusbot.layout import resolved_layout
 from nexuusbot.plugins.cards import card_to_api
 from nexuusbot.server import demo_data
+from nexuusbot.server.outlook_view import outlook_status
 from nexuusbot.server.core import (
     SOURCE_IDS,
     SRC_CALENDAR,
@@ -37,6 +38,7 @@ from nexuusbot.server.core import (
 AI_SETTINGS = "/settings#ai"
 WORKBOOK_PICK = "/sources/excel-watch/pick"
 CALENDAR_WALKTHROUGH = "/walkthrough/calendar"
+CALENDAR_CONNECT = "/sources/calendar-bridge/microsoft/connect"
 SETUP_STEPS = (
     ("ai", "Add your AI key",
      "Nexuus Bot, your calendar breakdowns and memory all use it.",
@@ -44,13 +46,14 @@ SETUP_STEPS = (
     ("workbook", "Open your sales workbook",
      "Your pipeline figure and the moves come from it.",
      "/settings#tools", WORKBOOK_PICK),
-    ("calendar", "Connect your calendar",
-     "Today's commitment and your digest come from it.",
-     CALENDAR_WALKTHROUGH, None),
+    ("calendar", "Connect Outlook",
+     "Today's commitment, your digest and mail come from it.",
+     CALENDAR_CONNECT, None),
 )
 
 
-def setup_payload(ai_connected: bool, sample: bool, excel, calendar) -> dict:
+def setup_payload(ai_connected: bool, sample: bool, excel, calendar,
+                  outlook: dict | None = None) -> dict:
     """The Get started strip's data: three steps, each done or not.
 
     A step is done only by something real. The labelled sample set keeps
@@ -61,6 +64,8 @@ def setup_payload(ai_connected: bool, sample: bool, excel, calendar) -> dict:
     `sampleOffer` says whether the strip offers "Try it with sample data":
     true until a real workbook or calendar is connected. A saved AI is not
     a source, so a person who adds the key first keeps the offer.
+    `outlook` is the connected-account status the calendar step's one
+    Connect Outlook control renders (not set up, connect, synced, approval).
     """
     workbook = getattr(excel, "registered_path", None)
     workbook_done = bool(workbook) and not demo_data.under_sample_folder(workbook, None)
@@ -79,6 +84,7 @@ def setup_payload(ai_connected: bool, sample: bool, excel, calendar) -> dict:
         ],
         "sample": bool(sample),
         "sampleOffer": not (workbook_done or calendar_done),
+        "outlook": outlook,
     }
 
 
@@ -427,7 +433,8 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
     setup = setup_payload(
         ai_connected=any(source.id == SRC_RESEARCH and source.status == STATUS_CONNECTED
                          for source in sources),
-        sample=sample, excel=excel, calendar=calendar)
+        sample=sample, excel=excel, calendar=calendar,
+        outlook=outlook_status(server) if getattr(server, "microsoft", None) is not None else None)
     layout_entries = resolved_layout(server.layout, enabled_plugin_ids(server))
     custom_titles = {entry["key"]: entry["title"] for entry in layout_entries if entry["title"]}
     inbox_waiting = len(server.inbox.waiting()) if server.inbox is not None else 0

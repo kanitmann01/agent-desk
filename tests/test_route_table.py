@@ -29,6 +29,7 @@ EXPECTED_GET_ROUTES = (
      "none", ""),
     ("GET", "/widgets/commitments", "_send_commitments_status", False, "none", ""),
     ("GET", "/walkthrough/calendar", "_send_walkthrough_calendar", False, "none", ""),
+    ("GET", "/sources/calendar-bridge/microsoft/connect", "_microsoft_connect", False, "none", ""),
     ("GET", "/assistant", "_send_assistant_page", False, "none", ""),
     ("GET", "/agents", "_send_agents_page", False, "none", ""),
     ("GET", "/agents/templates/", "_agents_template_thumb", True, "rest", ""),
@@ -93,6 +94,7 @@ EXPECTED_POST_ROUTES = (
     ("POST", "/sources/excel-watch/mapping", "_excel_mapping_save", False,
      "none", ""),
     ("POST", "/widgets/commitments/check", "_commitment_check", False, "none", ""),
+    ("POST", "/oauth/microsoft/disconnect", "_microsoft_disconnect", False, "none", ""),
     ("POST", "/sources/calendar-bridge/retest", "_calendar_bridge_retest", False, "none", ""),
     ("POST", "/sources/calendar-bridge/pick", "_calendar_bridge_pick", False, "none", ""),
     ("POST", "/sources/calendar-bridge/path", "_calendar_bridge_path", False, "none", ""),
@@ -226,6 +228,7 @@ EXPECTED_GET_STATUS = {
     "/static/app.js": 200,
     "/static/theme-boot.js": 200,
     "/walkthrough/calendar": 200,
+    "/sources/calendar-bridge/microsoft/connect": 302,
     "/what-this-touches": 200,
     "/widgets/commitments": 200,
     "/widgets/inbox": 200,
@@ -281,6 +284,7 @@ EXPECTED_POST_STATUS = {
     "/settings/registry/path": 200,
     "/settings/toggle": 400,
     "/sources/calendar-bridge/path": 400,
+    "/oauth/microsoft/disconnect": 200,
     "/sources/calendar-bridge/reset": 200,
     "/sources/calendar-bridge/retest": 200,
     "/sources/calendar-bridge/upload": 400,
@@ -466,9 +470,10 @@ def test_a_failure_after_a_redirect_cannot_answer_twice(booted, monkeypatch):
         first = conn.getresponse()
         first.read()
         assert first.status == 303
+        refusal = quote("Preparation minutes must be a whole number from 0 to 120.")
+        # Spec 037 (#506): the refusal also rides the shared notice helper.
         assert first.getheader("Location") == (
-            "/settings?preferences_error=" + quote(
-                "Preparation minutes must be a whole number from 0 to 120."))
+            f"/settings?preferences_error={refusal}&notice_kind=alert&notice={refusal}")
         # The same connection asks again: it must read health's answer,
         # not the 500 a double response would have left in the stream.
         conn.request("GET", "/health", headers=auth)

@@ -659,6 +659,7 @@ def unwire_sample_sources(server, data_dir: Path | None = None) -> dict | None:
         before["calendar"] = path
         if path is not None and under_sample_folder(path, data_dir):
             calendar.clear_explicit_path()
+            calendar.retest()
             changed = True
     if settings is not None:
         path = settings.get("mail_folder") or ""

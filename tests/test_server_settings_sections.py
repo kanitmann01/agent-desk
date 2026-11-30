@@ -189,6 +189,10 @@ def test_your_tools_shows_each_tools_live_state_and_one_inline_editor(env, auth)
     tools = _sections(_page(env, auth))["tools"]
     assert "No sales workbook is connected." in tools
     assert "No calendar is connected." in tools
+    assert "data-pick" in tools and "Open a workbook" in tools
+    # A desk without a client ID shows the one control, disabled, and says why.
+    assert "<button class='btn btn-primary' type='button' disabled>Connect Outlook</button>" in tools
+    assert "Not configured." in tools
     assert "Off. Nothing is read." in tools
     for source in ("workbook", "calendar", "mail"):
         editor = _source_editor(tools, source)

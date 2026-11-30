@@ -137,8 +137,8 @@ def test_absent_file_renders_the_designed_empty_state(env, auth, monkeypatch):
     assert status == 200
     assert payload["state"] == "empty"
     page = env.request("GET", "/", auth)[2].decode("utf-8")
-    assert "calendar_sync.json" in page  # names the object
-    assert 'href="/walkthrough/calendar"' in page  # names the first action
+    assert "Connect Outlook" in page  # names the one action
+    assert 'href="/sources/calendar-bridge/microsoft/connect"' in page
 
 
 def test_dropping_the_fixture_populates_within_one_poll(env, auth):
@@ -263,11 +263,12 @@ def test_walkthrough_offers_the_source_controls_and_the_settings_link(env, auth)
     assert "data-calendar-reset" in page
     assert 'id="calendar-note" hidden' in page
     assert 'accept=".ics,.json,text/calendar,application/json"' in page
-    # Settings edits in the row and keeps the walkthrough as documentation.
+    # Settings edits in the row, offers Connect Outlook, and keeps the
+    # walkthrough as documentation (the Setup guide in the calendar editor).
     settings_page = env.request("GET", "/settings", auth)[2].decode("utf-8")
     assert "href='/walkthrough/calendar'>Setup guide</a>" in settings_page
     assert "href='/walkthrough/calendar'>Set up</a>" not in settings_page
-
+    assert "Connect Outlook" in settings_page
 
 
 def test_path_set_round_trip_and_reset(env, auth, tmp_path):

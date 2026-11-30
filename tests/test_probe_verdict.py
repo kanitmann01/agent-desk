@@ -21,7 +21,7 @@ from nexuusbot.probe.core import (
     FAIL,
     GATE_EDR,
     GATE_EXEC,
-    GATE_FLOW,
+    GATE_GRAPH,
     GATE_ONEDRIVE,
     GATE_UV,
     PASS,
@@ -38,7 +38,7 @@ def base_gates(**overrides):
     statuses = {
         GATE_EXEC: PASS,
         GATE_UV: PASS,
-        GATE_FLOW: UNKNOWN,
+        GATE_GRAPH: UNKNOWN,
         GATE_ONEDRIVE: PASS,
         GATE_EDR: UNKNOWN,
     }
@@ -46,7 +46,7 @@ def base_gates(**overrides):
     return [
         gate(GATE_EXEC, 1, statuses[GATE_EXEC]),
         gate(GATE_UV, 2, statuses[GATE_UV]),
-        gate(GATE_FLOW, 3, statuses[GATE_FLOW]),
+        gate(GATE_GRAPH, 3, statuses[GATE_GRAPH]),
         gate(GATE_ONEDRIVE, 4, statuses[GATE_ONEDRIVE]),
         gate(GATE_EDR, 5, statuses[GATE_EDR]),
     ]
@@ -87,11 +87,11 @@ class TestVerdictTruthTable:
         assert "proxy" in verdict.detail  # remediation clause
 
     def test_gate3_network_unreachable_is_reshape_naming_gate_3(self):
-        verdict = aggregate_verdict(base_gates(**{GATE_FLOW: FAIL}))
+        verdict = aggregate_verdict(base_gates(**{GATE_GRAPH: FAIL}))
 
         assert verdict.name == VERDICT_RESHAPE
         assert "gate 3" in verdict.detail
-        assert GATE_FLOW in verdict.detail
+        assert GATE_GRAPH in verdict.detail
 
     def test_gate4_not_writable_is_reshape_naming_gate_4(self):
         verdict = aggregate_verdict(base_gates(**{GATE_ONEDRIVE: FAIL}))

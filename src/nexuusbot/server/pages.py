@@ -85,9 +85,8 @@ STYLES = """
    their own line instead. */
 body{font-family:var(--font-ui);background:var(--bg);color:var(--ink-1);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-wrap:anywhere}
 .nowrap{white-space:nowrap}
-/* An identifier that must stay whole, on a line that scrolls when the
-   identifier is longer than the card (the calendar file name). */
-.id-scroll{display:inline-block;max-width:100%;overflow-x:auto;vertical-align:bottom}
+/* The admin consent link stays selectable on one line in its card. */
+.outlook-connect input{width:100%;font-size:12px}
 /* One table per wrapper: the table may be wider than the reading column,
    so it scrolls inside its own box; the page never scrolls sideways. */
 .table-scroll{max-width:100%;overflow-x:auto}
@@ -2351,16 +2350,17 @@ def render_press_page(
 
 def render_walkthrough(watch_hint: str, explicit_path: str, version: str,
                        inbox_count: int = 0, calendar_off: bool = False,
-                       platform: str | None = None) -> str:
-    """The calendar connection walkthrough: a file, no terminal.
+                       platform: str | None = None,
+                       outlook_html: str = "") -> str:
+    """The Connect Outlook page, with the older ways folded under it.
 
-    An .ics export works on every OS and is the whole page on macOS and
-    Linux. On Windows the page also offers the Power Automate flow that
-    writes calendar_sync.json into OneDrive, because that is a second way
-    in, never the only way. The source section below is for the days
-    automatic discovery is not enough: pick a file, paste a path, upload
-    the file, or go back to automatic. The Check-now button re-reads, so
-    the moment data arrives, the dashboard confirms.
+    `outlook_html` is the one Connect Outlook control (sign in once, the
+    desk reads the calendar and mail headers itself). "Other ways" keeps
+    what still works without a sign-in: the Power Automate flow file, a
+    calendar file picked, pasted or uploaded by hand, and saved .eml mail.
+    An .ics export works on every OS; the flow is the Windows second way
+    in, never the only way. The Check-now button re-reads, so the moment
+    data arrives, the dashboard confirms.
 
     `calendar_off` is the boot pinned to no calendar: the page says
     reading is off instead of claiming the app watches a file the pin
@@ -2393,8 +2393,19 @@ def render_walkthrough(watch_hint: str, explicit_path: str, version: str,
             '<button class="btn btn-secondary" data-calendar-reset>'
             "Reset to automatic discovery</button>"
         )
+    headline = (f"""<h1>Connect Outlook</h1>
+<p>Sign in once with your work account and {PRODUCT_NAME} reads your calendar
+and mail headers itself, every 15 minutes. Nothing to build, nothing to export.</p>
+{outlook_html}""" if outlook_html else "")
     if windows:
-        intro = f"""<p>{PRODUCT_NAME} reads one file that a small Power Automate flow keeps fresh
+        content = headline + f"""<h2>Other ways</h2>
+<p>For a desk that cannot sign in (no client ID, or the organisation will not
+approve the app), these still work: the Power Automate flow below, a calendar
+file picked or uploaded by hand, and saved .eml mail. Mail: save messages with
+Save as into the mail folder chosen in <a href="/settings#sources">Settings</a>;
+only their headers are read.</p>
+<h3>A Power Automate flow</h3>
+<p>{PRODUCT_NAME} reads one file that a small Power Automate flow keeps fresh
 in your OneDrive. You create that flow once, in your browser: no admin,
 no terminal, nothing installed. On any computer you can also upload the
 .ics file your calendar app exports, just below.</p>
@@ -2420,34 +2431,35 @@ from the previous step. Save the flow.</li>
      "location": "Room Beaufort", "attendees": 6}
   ]
 }</pre>
-<h2>Use a different calendar file</h2>
-<p>If your data lands somewhere else, or you use a calendar app that
-exports .ics, choose the file here: pick it with the file dialog, paste
-its full path, or upload it. Your choice wins over automatic discovery,
-survives restarts, and the card refreshes immediately. Reset returns to
-automatic.</p>"""
+<h3>A calendar file</h3>
+<p>If your data lands somewhere else, choose the file here: pick it with
+the file dialog, paste its full path, or upload it by hand. Your choice
+wins over automatic discovery, survives restarts, and the card refreshes
+immediately. Reset returns to automatic.</p>"""
         flow_note = """<p>If your tenant blocks personal flows, ask the
 technical owner: the same file can be produced any way IT prefers. The
 app only ever reads it.</p>"""
     else:
-        intro = f"""<p>{PRODUCT_NAME} reads one file: the .ics export from your calendar app.
+        content = headline + f"""<h2>Other ways</h2>
+<p>For a desk that cannot sign in (no client ID, or the organisation will not
+approve the app), a calendar file still works: pick or upload it below. Mail:
+save messages with Save as into the mail folder chosen in
+<a href="/settings#sources">Settings</a>; only their headers are read.</p>
+<h3>A calendar file</h3>
+<p>{PRODUCT_NAME} reads one file: the .ics export from your calendar app.
 Export it once from Google Calendar, Apple Calendar or Outlook, then
 upload it here or pick it with the file dialog. No admin, no terminal,
 nothing installed, and the page works the same on macOS and Linux.</p>"""
         if calendar_off:
-            intro += (
+            content += (
                 "<p>Calendar reading is off on this desk, so no calendar file is "
                 "read right now. Turn reading on in Settings, then upload the "
                 "file here.</p>"
             )
         elif explicit_path:
-            intro += watch_line + "<pre>" + hint + "</pre>"
+            content += watch_line + "<pre>" + hint + "</pre>"
         flow_note = ""
-    content = f"""<h1>Connect your calendar</h1>
-{intro}
-<h2>Upload your calendar file</h2>
-<p>Your choice wins over automatic discovery, survives restarts, and the
-calendar refreshes immediately. Reset returns to automatic.</p>
+    content += f"""
 <div class="cardrow">
 <button class="btn btn-secondary" data-calendar-pick>Pick a file</button>
 """ + reset_html + """
@@ -2470,7 +2482,7 @@ aria-label="Calendar file to upload">
 </div>
 {flow_note}
 """
-    return page_shell("Connect your calendar", "", content, version, inbox_count=inbox_count)
+    return page_shell("Connect Outlook", "", content, version, inbox_count=inbox_count)
 
 
 def _calendar_event_html(row: dict) -> str:
