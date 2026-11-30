@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 21 / 91. Inherited: 11. Open and assigned: 59. Unassigned: 0.**
+**Counter: closed by spec 037: 26 / 91. Inherited: 11. Open and assigned: 54. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -55,15 +55,15 @@ A row closes only when its test or recorded proof is on the integration branch. 
 |---|---|---|---|
 | 12 | Ask bar answer not shown | Closed by 037-5 | `b4073409`; `shows a successful answer directly after the command bar, before the grid, and focuses it`, `shows a failed ask in the same place with Retry and Copy details` |
 
-## 037-6 Inbox and calendar actions speak
+## 037-6 Inbox and calendar actions speak (landed, `76138dad`)
 
 | # | Pointer | Status | Proof |
 |---|---|---|---|
-| 26 | Snooze gives no confirmation | Open | Form post returns with a sentence |
-| 27 | Empty "Ask for more info" is raw JSON 400 | Open | Inline alert, never JSON |
-| 28 | "Ask for more info" with text shows no reply | Open | Stored instruction rendered on the card |
-| 29 | No "add your AI key" prompt without a key | Open | Alert names the key and links the form |
-| 60 | Calendar buttons give no feedback | Open | Same notice helper |
+| 26 | Snooze gives no confirmation | Closed by 037-6 | `76138dad`; `test_a_snooze_says_when_the_card_returns_without_script`, `test_a_one_hour_snooze_names_its_return_time_without_script` |
+| 27 | Empty "Ask for more info" is raw JSON 400 | Closed by 037-6 | `76138dad`; `test_an_empty_more_info_is_refused_inline_without_script` |
+| 28 | "Ask for more info" with text shows no reply | Closed by 037-6 | `76138dad`; `test_more_info_with_text_confirms_and_shows_it_on_the_card_without_script` |
+| 29 | No "add your AI key" prompt without a key | Closed by 037-6 | `76138dad`; `test_drafting_a_reply_without_an_ai_key_names_the_key_and_links_it` |
+| 60 | Calendar buttons give no feedback | Closed by 037-6 | `76138dad`; `test_the_calendar_fetch_now_button_confirms_without_script` |
 
 ## 037-7 Errors stay inside the app (landed, `029f0175`)
 
