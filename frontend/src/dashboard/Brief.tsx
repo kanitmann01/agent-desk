@@ -19,8 +19,10 @@ import TrackerCard from './TrackerCard';
 import PluginCardView from './PluginCardView';
 import SkillsCard from './SkillsCard';
 import SetupStrip from './SetupStrip';
+import WorkbookFallback from '../components/WorkbookFallback';
 import { pluginKind, kindTag } from './pluginKind';
 import { useWorkbookConnect } from './useWorkbookConnect';
+import { workbookPhase } from './useWorkbookConnect';
 import {
   MOVER_CAP,
   agentCheckedLine,
@@ -320,9 +322,7 @@ export default function Brief({
   // through the one walk above; the picker returns a path, registering it
   // re-points the watch, so change needs no new endpoint, and the
   // register's poll plus the reload after a success is the re-test.
-  const workbookPhase = workbook.busyKind === 'pick'
-    ? 'Opening the file dialog'
-    : 'Connecting the workbook';
+  const workbookPhaseText = workbookPhase(workbook.busyKind);
 
   /** The tile's connect control: the server's picker first. */
   function workbookButton(origin: 'pipeline' | 'moves', label: string) {
@@ -349,13 +349,22 @@ export default function Brief({
    */
   function workbookWalk(origin: 'pipeline' | 'moves') {
     if (showSetup || connectFrom !== origin) return null;
-    if (!workbook.busy && !workbook.note) return null;
+    if (!workbook.busy && !workbook.note && !workbook.fallback) return null;
     return (
       <>
         {workbook.busy ? (
-          <PhaseLine active text={workbookPhase} phaseKey={workbook.busyKind ?? ''} mood="reading" failed={workbook.note} />
+          <PhaseLine active text={workbookPhaseText} phaseKey={workbook.busyKind ?? ''} mood="reading" failed={workbook.note} />
         ) : null}
         {workbook.note ? <p className="alert" role="status">{workbook.note}</p> : null}
+        {workbook.fallback ? (
+          <WorkbookFallback
+            busy={workbook.busy}
+            uploading={workbook.busyKind === 'upload'}
+            connecting={workbook.busyKind === 'connect'}
+            onUpload={(file) => void workbook.upload(file)}
+            onPath={(path) => void workbook.connectPath(path)}
+          />
+        ) : null}
       </>
     );
   }
@@ -465,7 +474,12 @@ export default function Brief({
   const digestItems = event
     ? [{ at: new Date(event.start), source: 'CAL' as const, title: event.subject, detail: [event.location, event.attendees ? `${event.attendees} people` : ''].filter(Boolean).join(', ') }]
     : sample ? sampleDigest(now) : [];
-  const digestIsSample = !event && sample;
+  // The digest is sample content whether the sample world fills it or a
+  // seeded sample calendar event does: the tag follows the source, not
+  // the empty case.
+  const calendarIsSample = sourceStatus('calendar-bridge') === 'sample'
+    || SAMPLE_FILE.test(data.commitments.status?.path ?? '');
+  const digestIsSample = sample && (!event || calendarIsSample);
 
   // ---- desk health ----------------------------------------------------
   const commitments = data.commitments.status;
@@ -513,6 +527,12 @@ export default function Brief({
     };
   });
   const sourceLive = sourceRows.filter((row) => row.live).length;
+  const sourceSample = sourceRows.filter((row) => row.status === 'sample').length;
+  // A sample source is showing something, and it is not live, so the
+  // header says what it is instead of counting it as a missing live one.
+  const sourceMeta = sourceSample > 0
+    ? `${sourceSample} of ${sourceRows.length} sources showing sample${sourceLive > 0 ? `, ${sourceLive} live` : ''}`
+    : `${sourceLive} of ${sourceRows.length} sources live`;
 
   const LIST = new Intl.ListFormat('en-US', { style: 'long', type: 'conjunction' });
   /** The names as an English conjunction list, e.g. "A, B, and C". */
@@ -526,7 +546,7 @@ export default function Brief({
     wide: true,
     node: (
       <>
-        <CellHead tag="DESK HEALTH" meta={<span className="mono">{sourceLive} of {sourceRows.length} sources live</span>} />
+        <CellHead tag="DESK HEALTH" meta={<span className="mono">{sourceMeta}</span>} />
         <HealthMatrix sources={sourceRows} plugins={pluginRows} />
         <p className="cell-foot health-foot">
           {(() => {
@@ -607,13 +627,12 @@ export default function Brief({
     lower.push({
       key: 'watch',
       kind: 'watch',
-      node: sample ? (
+      // A sample diff is only shown where the desk could really read a
+      // page: a watch the desk says it cannot read must not carry one.
+      node: sample && !noWebTransport ? (
         <>
           <CellHead tag="PAGE WATCH" sample />
           <WatchDiff view={sampleWatch(now)} />
-          {noWebTransport ? (
-            <p className="cell-foot">{NO_WEB_WATCH_NOTE}</p>
-          ) : null}
         </>
       ) : (
         <>
@@ -724,17 +743,19 @@ export default function Brief({
               <div className="hero-grid">
                 <div className="hero-figure">
                   <div className="kpi">
-                    <div className={`value${delta && net < 0 ? ' down' : ''}${!delta || net === 0 ? ' flat' : ''}`}>
-                      {delta ? formatSigned(net) : (status?.rowsSeen ?? 0).toLocaleString('en-US')}
+                    <div className={delta ? `value${net < 0 ? ' down' : ''}${net === 0 ? ' flat' : ''}` : 'value flat ghost'}>
+                      {delta ? formatSigned(net) : '-'}
                     </div>
                   </div>
-                  <p className="brief-label">{firstBaseline ? 'Net pipeline, new workbook baseline' : delta ? 'Net pipeline, last 24 hours' : 'Rows in the workbook'}</p>
+                  <p className="brief-label">{firstBaseline ? 'Net pipeline, new workbook baseline' : delta ? 'Net pipeline, last 24 hours' : 'Net pipeline'}</p>
                   {delta ? (
                     <p className="pipeline-sentence">
                       {pipelineChangeSentence(net, changedCount, addedCount, removedCount)}
                     </p>
-                  ) : (
+                  ) : status?.state === 'first' ? (
                     <p className="brief-quiet">First snapshot taken. The 24-hour change starts at the next read.</p>
+                  ) : (
+                    <p className="brief-quiet">The workbook has no current reading, so there is no pipeline figure yet.</p>
                   )}
                   {firstBaseline ? (
                     <p className="brief-quiet">First snapshot taken. No change. This new baseline added {addedCount} {addedCount === 1 ? 'deal' : 'deals'}.</p>

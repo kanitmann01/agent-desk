@@ -416,6 +416,12 @@ table.rows td.neg{color:var(--text-2)}
 /* Stacked: a plugin's alert carries two paragraphs (the cause, then
    what Re-test does) and they read top to bottom. */
 .alert{display:flex;flex-direction:column;gap:6px;align-items:flex-start;color:var(--accent-text);font-size:13.5px}
+/* The one error note (spec 037): what failed, why, what next, and the two
+   actions, the same on every surface that reports a failed call. */
+.error-note{display:flex;flex-direction:column;align-items:flex-start;gap:8px;color:var(--accent-text);font-size:13.5px}
+.error-note p{margin:0}
+.error-note-what{font-weight:600;color:var(--ink-1)}
+.error-note-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
 .btn-start{align-self:flex-start}
 .addplugin-form{display:inline-flex;margin:0}
 
@@ -800,6 +806,7 @@ table.rows td.neg{color:var(--text-2)}
 
 .brief-answer{margin-top:28px}
 .brief-answer h2{font-family:var(--font-heading);font-size:20px;font-weight:var(--heading-weight)}
+.brief-answer-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 /* The answer's box is reserved while its placeholder is up, so the real
    answer replaces it without pushing the page again. */
 .brief-answer-copy{min-height:84px}
@@ -862,10 +869,13 @@ table.rows td.neg{color:var(--text-2)}
 .setup-proposal{border:1px solid var(--accent);background:var(--accent-tint);border-radius:var(--r-control);padding:12px 14px;display:flex;flex-direction:column;gap:12px}
 .setup-reason{margin:0;font-size:15px;color:var(--heading)}
 .setup-actions,.setup-name{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.workbook-fallback{display:grid;gap:12px;margin-top:12px}
 .setup-summary{width:100%;margin:0;font-size:12.5px;color:var(--muted)}
 .setup-field{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:13px;color:var(--text-2);min-width:220px}
-.setup-field input{border:1px solid var(--rule);border-radius:var(--r-control);background:var(--surface-2);color:var(--heading);min-height:40px;padding:6px 10px;font:inherit;font-weight:400}
-.setup-field input:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.setup-field input,.setup-field select{border:1px solid var(--rule);border-radius:var(--r-control);background:var(--surface-2);color:var(--heading);min-height:40px;padding:6px 10px;font:inherit;font-weight:400}
+.setup-field input:focus-visible,.setup-field select:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.setup-file-pick{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.setup-file-name{font-size:12.5px;font-weight:400;color:var(--muted);overflow-wrap:anywhere}
 .setup-review{gap:10px}
 .setup-verdict{margin:0;font-size:13px;color:var(--heading);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .verdict-tag{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;padding:2px 6px;border-radius:var(--r-inner);border:1px solid var(--rule-strong);color:var(--muted)}
@@ -1192,12 +1202,6 @@ table.rows td.neg{color:var(--text-2)}
 .assistant-typing i{width:5px;height:5px;border-radius:50%;background:var(--accent);animation:setup-pick .9s ease-in-out infinite}
 .assistant-typing i:nth-child(2){animation-delay:.15s}
 .assistant-typing i:nth-child(3){animation-delay:.3s}
-.assistant-error{
-  align-self:flex-start;max-width:80%;display:flex;flex-direction:column;align-items:flex-start;gap:10px;
-  padding:12px 14px;border:1px solid var(--rule-strong);border-left:3px solid var(--accent);
-  border-radius:var(--r-control);background:var(--surface-2);color:var(--text-2);font-size:13px;
-}
-.assistant-error p{margin:0}
 .assistant-empty{
   width:min(720px,100%);min-height:100%;margin:0 auto;padding:48px 24px;display:flex;
   flex-direction:column;align-items:center;justify-content:center;text-align:center;
@@ -1246,7 +1250,7 @@ table.rows td.neg{color:var(--text-2)}
   .assistant-conversation-head{gap:10px;padding:0 12px}
   .assistant-conversation-head h1{font-size:15px}
   .assistant-messages{padding:18px 12px 24px;gap:16px}
-  .assistant-bubble,.assistant-error{max-width:92%}
+  .assistant-bubble{max-width:92%}
   .assistant-empty{padding:28px 16px}
   .assistant-empty h2{font-size:21px}
   .assistant-starters{grid-template-columns:minmax(0,1fr);gap:8px}

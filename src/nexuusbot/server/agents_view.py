@@ -237,6 +237,11 @@ def _artifact_html(run: dict) -> str:
                 '<input type="hidden" name="continue" value="desk">'
                 '<button class="btn" type="submit">Continue with desk sources only</button></form>'
             )
+        if not artifact.get("file") and artifact.get("failures"):
+            return (
+                f"<pre>{_esc(text)}</pre>"
+                + _failures_html(run_id, artifact["failures"])
+            )
         if artifact.get("file"):
             text_html = f"<pre>{_esc(text)}</pre>"
             href = f"/agents/runs/{run_id}/download"
@@ -244,6 +249,8 @@ def _artifact_html(run: dict) -> str:
             if artifact.get("fit"):
                 items = "".join(f"<li>{_esc(item)}</li>" for item in artifact["fit"])
                 extra += "<p class='empty'>Slides adjusted to fit:</p><ul>" + items + "</ul>"
+            if artifact.get("failures"):
+                extra += _failures_html(run_id, artifact["failures"])
             if artifact.get("previewNote"):
                 extra += f"<p class='empty'>{_esc(artifact['previewNote'])}</p>"
             if artifact.get("pdf"):
@@ -276,12 +283,39 @@ def _sources_html(artifact: dict) -> str:
     return "<p class='empty'>This run used these sources:</p><ul>" + "".join(items) + "</ul>"
 
 
+def _failures_html(run_id: str, failures: list) -> str:
+    """The planned slides a run could not fill, each named with its role,
+    title and reason, and one redo control that asks the model for those
+    slides only."""
+    entries = [row for row in failures if isinstance(row, dict)]
+    if not entries:
+        return ""
+    rows = "".join(
+        f"<li>Slide {_esc(row.get('index', ''))} ({_esc(row.get('role', ''))}), "
+        f"{_esc(row.get('title', ''))}: {_esc(row.get('reason', ''))}</li>"
+        for row in entries
+    )
+    count = len(entries)
+    noun = "slide" if count == 1 else "slides"
+    verb = "needs" if count == 1 else "need"
+    label = "Redo the failed slide" if count == 1 else "Redo the failed slides"
+    return (
+        f"<p class='empty'>{count} {noun} {verb} a redo:</p><ul>{rows}</ul>"
+        f'<form method="post" action="/agents/runs/{run_id}/redo" class="cardform" '
+        'data-wait="#agents-history" data-wait-shape="card" '
+        'data-wait-label="Redoing the failed slides." data-busy="Redoing...">'
+        f'<button class="btn" type="submit">{label}</button></form>'
+    )
+
+
 def _feedback_html(run: dict) -> str:
     """The run's "how did it land?" form, or the feedback once it landed.
 
     A plain form POST per run, so the page keeps the no-JavaScript
     promise; a recorded feedback renders with its own timestamp and the
     form steps aside, because the run carries one record, the latest.
+    A run that delivered nothing (degraded, or no artifact) has nothing
+    to rate, so it shows no form.
     """
     run_id = _esc(str(run["id"]))
     if run.get("feedback"):
@@ -289,6 +323,8 @@ def _feedback_html(run: dict) -> str:
         return (
             f'<p class="empty">Feedback ({when}): {_esc(run["feedback"])}</p>'
         )
+    if run.get("status") == STATUS_DEGRADED or not run.get("artifact"):
+        return ""
     return (
         f'<form method="post" action="/agents/runs/{run_id}/feedback" class="cardform">'
         f'<label class="empty" for="feedback-{run_id}">How did it land?</label>'
@@ -301,13 +337,13 @@ def _feedback_html(run: dict) -> str:
 
 def _run_html(run: dict) -> str:
     """One run row of the history: what was asked, what happened, what
-    it used, what it produced, and how it landed. A degraded run keeps
-    its cause and renders no artifact, because none existed."""
+    it used, what it produced, and how it landed. A run that did not
+    finish keeps its cause and shows no artifact, because none existed."""
     agent = find_agent(run.get("agentId", ""))
     agent_name = agent.name if agent is not None else run.get("agentId", "")
     ran_at = datetime.fromtimestamp(run["createdTs"]).strftime("%Y-%m-%d %H:%M")
     if run["status"] == STATUS_DEGRADED:
-        state = f"degraded: {_esc(run['cause'])}"
+        state = f"did not finish: {_esc(run['cause'])}"
     else:
         state = "ok"
     return (

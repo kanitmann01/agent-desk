@@ -164,7 +164,7 @@ def test_model_off_refuses_by_name_and_records_the_error_row(tmp_path, monkeypat
     finally:
         booted.close()
     assert status == 409
-    assert "model calls are off on this desk" in payload["error"]
+    assert "your AI is turned off on this desk" in payload["error"]
     assert len(rows) == 1
     assert rows[0]["status"] == "error"
 

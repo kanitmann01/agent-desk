@@ -37,11 +37,20 @@ If Gatekeeper blocks the app, open System Settings > Privacy & Security > Open A
 
 The app requires Python 3.10 or later. Use Python 3.12 for the full development gate. The frontend development tools need Node 20.19 or newer on the Node 20 line, or Node 22.12 or newer; that floor is Vite 7's own requirement, recorded in `frontend/package-lock.json`. Node 18, Node 19, Node 20 versions before 20.19, every Node 21 version, and Node 22 versions before 22.12 do not work with the frontend tools.
 
+This is the same source recipe `docs/agent-setup.md` gives a coding agent:
+
 ```bash
 git clone https://github.com/kanitmann01/agent-desk.git
 cd agent-desk
-python -m pip install -e ".[dev]"
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+python -m nexuusbot.server
 ```
+
+On Windows, use `python` in place of `python3` and `.venv\Scripts\activate` in place of `source .venv/bin/activate`, as `docs/agent-setup.md` says. Add `--no-browser` to skip the browser open. The server binds to `127.0.0.1` only, and the one-time start link it prints creates your local session.
+
+The desk keeps its data in `~/.agent-desk` (`%USERPROFILE%\.agent-desk` on Windows). Set `AGENTDESK_DATA` to a folder path to keep it somewhere else. The optional text configuration lives in that folder as `config.env`.
 
 The repository and clone folder (`kanitmann01/agent-desk`), the launcher filenames (`tools/agent-desk.cmd`, `tools/agent-desk.command`) and the `.agent-desk` data folder keep their existing names: they are compatibility contracts that keep existing desks and scripts working, not the product's name. The product on screen is Nexuus Bot.
 
@@ -53,15 +62,7 @@ On macOS, make the launchers executable. Then double-click `tools/agent-desk.com
 chmod +x tools/*.command
 ```
 
-To start from a terminal, run:
-
-```bash
-python -m agentdesk.server
-```
-
-Add `--no-browser` to skip the browser open. The server binds to `127.0.0.1` only. The one-time start link creates your local session.
-
-The Settings page is the normal configuration path. Optional text configuration lives at `%USERPROFILE%\.agent-desk\config.env` on Windows or `~/.agent-desk/config.env` on macOS.
+The Settings page is the normal configuration path.
 
 - **Mail folder and Outlook alerts**: mail is off by default. Turn the digest on in Settings and choose the folder your `.eml` exports land in; the desk reads the file headers only and never keeps a body. The optional "Fetch Outlook alerts" toggle, in the Workbook, calendar and mail card, reads the local OS notification store while the app is open, writes the sender and subject of each Outlook alert as header-only `.eml` files into that folder, and drops the preview. Turning the alerts on also turns on the mail digest, because the alert files land in the folder it reads. It is a live alert signal, not a mailbox mirror: saved `.eml` files are the history source, Windows keeps only a short alert history, and the macOS reader needs Full Disk Access. The Workbook, calendar and mail card shows the collector, the last run, the coverage window and any honest cause.
 

@@ -41,12 +41,12 @@ _OPENCODE_SESSION = "ses_" + uuid.uuid4().hex
 # live here once and nowhere else.
 NO_ENDPOINT_CAUSE = "no AI connection is saved"
 NO_SCHEME_CAUSE = (
-    "the base URL must start with http:// or https://, "
-    "for example https://llm.yourcompany.example/v1"
+    "the base URL must start with http or https, "
+    "for example llm.yourcompany.example/v1"
 )
 NO_HOST_CAUSE = (
-    "the base URL is missing its host, the part right after https://, "
-    "for example https://llm.yourcompany.example/v1"
+    "the base URL is missing its host, the part right after the scheme; "
+    "it looks like llm.yourcompany.example/v1"
 )
 REDIRECT_CAUSE = "the AI provider answered a redirect (possibly a login page), not an API"
 WEB_PAGE_CAUSE = (

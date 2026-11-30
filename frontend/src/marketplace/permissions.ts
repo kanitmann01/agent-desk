@@ -52,7 +52,7 @@ export function describeScope(scope: string): ScopeSentence {
   }
   if (prefix === 'network.allow') {
     return { scope, positive, setting: 'Network access',
-      sentence: value ? `Contacts ${valueText(value)}.` : 'Contacts no network hosts.' };
+      sentence: value ? `Contacts the host ${valueText(value)}.` : 'Contacts no network hosts.' };
   }
   if (prefix === 'llm.allow') {
     return { scope, positive, setting: 'Assistant model',
