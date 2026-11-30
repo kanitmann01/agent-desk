@@ -218,6 +218,9 @@ def test_connect_and_callback_store_the_token_and_never_echo_it(wired, caplog):
     while time.time() < deadline and booted.server.calendar._feeder_status is None:
         time.sleep(0.05)
     assert booted.server.calendar._feeder_status["collector"] == "microsoft"
+    # Mail switched on and reads the account's header folder, not Settings'.
+    assert booted.server.settings.get("mail_enabled") is True
+    assert booted.server.mail.folder_provider().endswith("outlook-mail")
 
 
 def test_a_callback_with_a_forged_state_connects_nothing(wired):

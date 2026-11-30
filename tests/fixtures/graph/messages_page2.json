@@ -1,0 +1,14 @@
+{
+  "value": [
+    {
+      "id": "AAMkAGVmMDEzMTM4LTZmYWUtNDdkNC1hMDZiLTU1OGY5OTZhYmY4OABGAAAAAAAiQ8W967B7TKBjgx9rVEURBwAiIsqMbYjsT5e-T7KzowPTAAAAAAENAAA=",
+      "internetMessageId": "<CY4PR04MB0123@contoso.com>",
+      "receivedDateTime": "2026-11-29T09:30:00Z",
+      "subject": "RE: Renewal terms for Northwind",
+      "importance": "normal",
+      "from": {"emailAddress": {"name": "Kanit Mann", "address": "kanit@contoso.com"}},
+      "toRecipients": [{"emailAddress": {"name": "Ana Ruiz", "address": "ana@northwind.com"}}],
+      "ccRecipients": []
+    }
+  ]
+}

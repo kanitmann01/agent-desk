@@ -100,7 +100,7 @@ from nexuusbot.keys.resolve import (
     resolve_job,
 )
 from nexuusbot.keys.secrets import KeychainSecrets
-from nexuusbot.microsoft.graph import GraphCalendarCollector
+from nexuusbot.microsoft.graph import GraphCalendarCollector, GraphMailCollector
 from nexuusbot.microsoft.oauth import CALLBACK_PATH, MicrosoftAccount, SignInError
 from nexuusbot.keys.store import (
     Connection,
@@ -2907,16 +2907,25 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         self._respond_form_or_json("/walkthrough/calendar", {"connected": False})
 
     def _wire_microsoft(self, connected: bool) -> None:
-        """Point the calendar at the account (or away from it) without a restart.
+        """Point the calendar and mail at the account (or away from it)
+        without a restart.
 
-        Connecting turns the calendar on, the way the reminders switch
-        does, and runs one pass in the background so the card fills in.
+        Connecting turns the calendar and mail on, the way their feeder
+        switches do, and runs one pass of each in the background so the
+        cards fill in.
         """
         server = self.server  # type: ignore[attr-defined]
         settings = server.settings
-        if connected and settings is not None and not settings.get("calendar_enabled"):
-            settings.set("calendar_enabled", True)
-            self._apply_source_toggles("calendar_enabled", True)
+        for key in ("calendar_enabled", "mail_enabled"):
+            if connected and settings is not None and not settings.get(key):
+                settings.set(key, True)
+                self._apply_source_toggles(key, True)
+        if server.mail is not None:
+            alerts = bool(settings.get("mail_feeder")) if settings is not None else False
+            server.mail.feeder = _mail_feeder_for(settings, server.microsoft, alerts)
+            if settings is not None:
+                server.mail.folder_provider = lambda: _mail_folder(settings, server.microsoft)
+            threading.Thread(target=_poll_mail_once, args=(server.mail,), daemon=True).start()
         if server.calendar is not None:
             server.calendar.connected = server.microsoft.connected
             reminders = bool(settings.get("calendar_feeder")) if settings is not None else False
@@ -5509,7 +5518,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                     settings = server.settings
                     if settings is not None:
                         server.mail = _default_mail_watch(
-                            settings, server.inbox, server.mail_store)
+                            settings, server.inbox, server.mail_store, server.microsoft)
                         _wire_mail_audit(server)
             if server.mail is not None:
                 if value:
@@ -5555,8 +5564,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 settings.set("mail_feeder", False)
                 return False
         if server.mail is not None and settings is not None:
-            feeder = _default_outlook_feeder(settings) if value else None
-            server.mail.feeder = feeder.run_once if feeder is not None else None
+            server.mail.feeder = _mail_feeder_for(settings, server.microsoft, bool(value))
         return value
 
     def _apply_calendar_feeder(self, value) -> bool:
@@ -8599,7 +8607,7 @@ def create_server(
         mail_store = _default_mail_store()
     if mail is None and inbox_store is not None and mail_store is not None \
             and bool(settings_store.get("mail_enabled")):
-        mail = _default_mail_watch(settings_store, inbox_store, mail_store)
+        mail = _default_mail_watch(settings_store, inbox_store, mail_store, microsoft)
     if research_store is None:
         research_store = _default_research_store()
     if agents_store is None:
@@ -9280,18 +9288,40 @@ def _default_mail_store() -> MailStore | None:
         LOG.exception("mail store unavailable")
         return None
 
-def _default_outlook_feeder(settings_store) -> OutlookFeeder:
-    """The real Outlook alert feeder: the host's collectors, the same
-    mail folder the watcher reads, and its own status and lock files
-    beside the other data."""
+GRAPH_MAIL_FOLDER = "outlook-mail"
+
+
+def _mail_folder(settings_store, account: MicrosoftAccount | None) -> str:
+    """The folder the mail watch reads: the connected account's own
+    header folder in the data dir, else the .eml folder from Settings."""
+    if account is not None and account.connected():
+        return str(default_data_dir() / GRAPH_MAIL_FOLDER)
+    return settings_store.get("mail_folder")
+
+
+def _default_outlook_feeder(settings_store, account: MicrosoftAccount | None = None,
+                            alerts: bool = True) -> OutlookFeeder:
+    """The real Outlook mail feeder: the connected account first (Graph
+    headers), then the host's alert collectors when their switch is on,
+    writing into the folder the watcher reads, with its own status and
+    lock files beside the other data."""
+    graph = (GraphMailCollector(account.connected, account.get_json),) if account is not None else ()
     return OutlookFeeder(
-        collectors=default_collectors(),
-        folder_provider=lambda: settings_store.get("mail_folder"),
+        collectors=graph + (default_collectors() if alerts else ()),
+        folder_provider=lambda: _mail_folder(settings_store, account),
         status_path=default_data_dir() / "outlook-feeder.json",
         lock_path=default_data_dir() / "outlook-feeder.lock",
         clock=time.time,
         platform=current_platform(),
     )
+
+def _mail_feeder_for(settings_store, account: MicrosoftAccount | None, alerts: bool):
+    """The mail pass to wire, or None when neither a connected account
+    nor the alerts switch has anything to feed."""
+    if not alerts and not (account is not None and account.connected()):
+        return None
+    return _default_outlook_feeder(settings_store, account, alerts).run_once
+
 
 def _read_feeder_status() -> dict | None:
     """The last persisted Outlook alert status, or None when there is none.
@@ -9363,23 +9393,24 @@ def _read_calendar_feeder_status() -> dict | None:
         return None
     return data if isinstance(data, dict) else None
 
-def _default_mail_watch(settings_store, inbox_store, mail_store) -> MailWatch | None:
+def _default_mail_watch(settings_store, inbox_store, mail_store,
+                        account: MicrosoftAccount | None = None) -> MailWatch | None:
     """The real mail watcher: settings decide the folder and the user's
     own address on every poll, so either saved in the app applies
     without a restart. The Outlook alert feeder rides the same watcher
     and exists only when its own toggle is on; its last persisted status
     seeds the card so a restart does not read as Not run yet."""
     try:
-        feeder = (
-            _default_outlook_feeder(settings_store)
-            if bool(settings_store.get("mail_feeder")) else None
-        )
+        feeder = _mail_feeder_for(settings_store, account, bool(settings_store.get("mail_feeder")))
         return MailWatch(
             inbox=inbox_store,
             store=mail_store,
-            folder_provider=lambda: settings_store.get("mail_folder"),
-            self_address_provider=lambda: settings_store.get("mail_self_address"),
-            feeder=feeder.run_once if feeder is not None else None,
+            folder_provider=lambda: _mail_folder(settings_store, account),
+            # The signed-in address stands in until one is saved, so
+            # follow-up cards work without a setup step.
+            self_address_provider=lambda: settings_store.get("mail_self_address") or (
+                account.status()["account"] if account is not None else ""),
+            feeder=feeder,
             fetch_status=_read_feeder_status(),
         )
     except (OSError, sqlite3.Error):

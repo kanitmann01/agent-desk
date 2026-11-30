@@ -1,4 +1,4 @@
-"""Microsoft Graph collectors behind the feeder contracts.
+"""Microsoft Graph collectors behind the feeder contracts (calendar and mail).
 
 Each collector is handed a ``get_json(url) -> dict`` that already
 carries the bearer token, so nothing here touches a token, and tests
@@ -17,6 +17,7 @@ from urllib.request import Request, urlopen
 
 from nexuusbot.calendar.core import CalendarEvent
 from nexuusbot.feeder.calendar_contract import ReminderBatch
+from nexuusbot.mail.core import Message
 
 GRAPH = "https://graph.microsoft.com/v1.0"
 COLLECTOR_NAME = "microsoft"
@@ -125,3 +126,54 @@ class GraphCalendarCollector:
             except (KeyError, TypeError, ValueError):
                 skipped += 1
         return ReminderBatch(events=events, skipped=skipped, complete=True)
+
+
+def _address(recipient: dict) -> str:
+    """A Graph recipient as a From-style value: 'Name <address>' or the address."""
+    email = (recipient or {}).get("emailAddress") or {}
+    name, address = str(email.get("name") or "").strip(), str(email.get("address") or "").strip()
+    return f"{name} <{address}>" if name and address and name != address else address or name
+
+
+class GraphMailCollector:
+    """Recent message headers from /me/messages, as header-only Messages.
+
+    $select names headers only, so no body ever crosses the wire. The
+    In-Reply-To header needs Mail.Read, which this app does not ask for;
+    the desk threads by subject, as it already does for files without it.
+    """
+
+    name = COLLECTOR_NAME
+
+    def __init__(self, connected: Callable[[], bool], get_json):
+        """connected says whether an account is signed in; get_json carries its token."""
+        self.connected = connected
+        self.get_json = get_json
+
+    def available(self) -> tuple[bool, str]:
+        """Available exactly while an account is connected."""
+        return (True, "") if self.connected() else (False, NOT_CONNECTED_CAUSE)
+
+    def collect(self, since: datetime, limit: int) -> list[Message]:
+        """Headers received since the moment, newest first, up to limit."""
+        url = f"{GRAPH}/me/messages?" + urlencode({
+            "$select": "internetMessageId,from,toRecipients,ccRecipients,subject,receivedDateTime,importance",
+            "$filter": f"receivedDateTime ge {since.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}",
+            "$orderby": "receivedDateTime desc",
+            "$top": "100",
+        })
+        messages = []
+        for item in _pages(self.get_json, url, {}, limit):
+            received = str(item.get("receivedDateTime") or "")
+            importance = str(item.get("importance") or "")
+            messages.append(Message(
+                id=str(item.get("internetMessageId") or ""),
+                in_reply_to="",
+                sender=_address(item.get("from")),
+                to=", ".join(_address(r) for r in item.get("toRecipients") or []),
+                cc=", ".join(_address(r) for r in item.get("ccRecipients") or []),
+                subject=str(item.get("subject") or ""),
+                date_ts=_utc(received).timestamp() if received else 0.0,
+                importance="" if importance == "normal" else importance,
+            ))
+        return messages
