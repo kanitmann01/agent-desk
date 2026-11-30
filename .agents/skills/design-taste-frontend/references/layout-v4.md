@@ -256,7 +256,7 @@ once on load like every hero (`motion.md`, The hero's entrance); no moment in th
   Fonts with `display=swap`; a fallback face never shows (`font-load` warns a family that
   never loaded).
 - One family, or a display face plus a text face with fixed jobs; never three; at most four font
-  files. Never Inter, Roboto, Open Sans, Lato, Poppins, Space Grotesk, Plus Jakarta Sans
+  files. Never Inter, Roboto, Open Sans, Lato, Montserrat, Poppins, Space Grotesk, Plus Jakarta Sans
   or the system look.
 - **Weights:** headlines at `--display-weight`, as start.mjs prints it: 400 on product, service and
   place, 500 on tech; size and tight tracking (-0.5% to -4.5% at 40px and up) carry them, never

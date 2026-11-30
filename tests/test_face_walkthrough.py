@@ -516,28 +516,28 @@ def test_a_failed_check_is_still_photographed_and_the_run_continues(tmp_path):
 
 
 def test_the_plan_holds_every_shot_the_full_run_must_take():
-    """A default plan has the 16 sheet, 14 rail and 7 surface photographs."""
+    """A default plan has the 48 sheet, 42 rail and 21 surface photographs."""
     plan = face.build_plan(_args())
     by_surface = {}
     for shot in plan:
         by_surface[shot.surface] = by_surface.get(shot.surface, 0) + 1
     assert by_surface == {
-        "review-sheet": 16, "rail": 14, "rail-collapsed": 1,
-        "phone-strip": 2, "dialog-describe": 1, "dialog-tracker": 1,
-        "server-inbox": 2,
+        "review-sheet": 48, "rail": 42, "rail-collapsed": 3,
+        "phone-strip": 6, "dialog-describe": 3, "dialog-tracker": 3,
+        "server-inbox": 6,
     }
-    assert len(plan) == 37
+    assert len(plan) == 111
     assert {shot.mood for shot in plan if shot.mood} == set(face.MOODS)
     assert {shot.theme for shot in plan} == set(face.THEMES)
     assert {shot.motion for shot in plan} == set(face.MOTIONS)
-    assert len([shot for shot in plan if shot.motion == "reduce"]) == 8
+    assert len([shot for shot in plan if shot.motion == "reduce"]) == 24
 
 
 def test_the_sheet_only_plan_holds_no_real_app_shot():
     """Sheet-only mode plans the review sheet and no desk surface."""
     plan = face.build_plan(_args(sheet_only=True))
     assert {shot.surface for shot in plan} == {"review-sheet"}
-    assert len(plan) == 16
+    assert len(plan) == 48
 
 
 def test_the_collapsed_rail_is_planned_on_the_fresh_desk():
@@ -585,13 +585,13 @@ def test_counts_measure_the_folder_and_the_records(tmp_path):
     }
     counts = face._counts(list(run.records.values()), tmp_path, surfaces)
     assert counts == {
-        "moods": 8, "themes": 1, "surfaces": 7, "photos": 37,
-        "reduced_motion": 8, "missing": 0, "failed": 0,
+        "moods": 8, "themes": 3, "surfaces": 7, "photos": 111,
+        "reduced_motion": 24, "missing": 0, "failed": 0,
         "surfaces_without_face": 4,
     }
     assert face._metric_line(counts) == (
-        "METRIC moods=8 themes=1 surfaces=7 photos=37 "
-        "reduced-motion=8 missing=0")
+        "METRIC moods=8 themes=3 surfaces=7 photos=111 "
+        "reduced-motion=24 missing=0")
     assert face._verdict_line(counts) == (
         "FACE-WALK PASS WITH 4 SURFACES WITHOUT A FACE")
     assert face._exit_code(counts, False) == 0
@@ -611,10 +611,10 @@ def test_missing_and_failed_counts_are_measured_not_planned(tmp_path):
         record.update({"file": shot.file, "verdict": "passed", "missing": False,
                        "check": {"passed": True}})
     counts = face._counts(list(run.records.values()), tmp_path, {})
-    assert counts["photos"] == 15
+    assert counts["photos"] == 47
     assert counts["missing"] == 1
     assert counts["failed"] == 1
-    assert counts["reduced_motion"] == 7
+    assert counts["reduced_motion"] == 23
     assert face._verdict_line(counts) == "FACE-WALK FAIL 1 failed"
     assert face._exit_code(counts, False) == 1
     clean = dict(counts, failed=0, missing=0)
@@ -731,10 +731,10 @@ def test_the_sheet_check_passes_a_normal_and_a_still_reduced_face(tmp_path):
     assert run.surfaces["review-sheet"]["face"] is True
 
     reduced_shot = face.Shot(
-        id="r", surface="review-sheet", kind="sheet", theme="unkey",
+        id="r", surface="review-sheet", kind="sheet", theme="coforge",
         mood="working", motion="reduce", condition="", width=1280,
         state="tile", variant="tile", file="photos/r.png")
-    still = _sheet_state("working", "unkey", media=True)
+    still = _sheet_state("working", "coforge", media=True)
     page = _SheetCheckPage([still, json.loads(json.dumps(still))])
     result = face._check_sheet(page, reduced_shot, run)
     assert result["passed"] is True
@@ -762,7 +762,7 @@ def test_the_sheet_check_fails_a_moved_reduced_face_and_a_wrong_mood(tmp_path):
     assert result["passed"] is False
     assert "data-mood" in result["detail"]
 
-    page = _SheetCheckPage([_sheet_state("thinking", "private")])
+    page = _SheetCheckPage([_sheet_state("thinking", "momentuum")])
     result = face._check_sheet(page, shot, run)
     assert result["passed"] is False
     assert "data-theme" in result["detail"]
@@ -1197,7 +1197,7 @@ def test_the_surface_checks_record_faces_without_failing_their_absence(tmp_path)
     result = face._check_phone(page, phone, run)
     assert result["passed"] is False
     page.responses[face.SERVER_STATE_JS] = {
-        "theme": "private", "faceSlots": 0, "faceBoxes": 0, "railSlots": 0,
+        "theme": "coforge", "faceSlots": 0, "faceBoxes": 0, "railSlots": 0,
         "collapsed": False}
     result = face._check_server(page, server, run)
     assert result["passed"] is False

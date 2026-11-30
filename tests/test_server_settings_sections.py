@@ -29,7 +29,7 @@ SECTIONS = ["ai", "tools", "memory", "preferences", "advanced"]
 BAR = ["Your AI", "Your tools", "Memory", "Preferences", "Activity", "Advanced"]
 BAR_HREFS = ["#ai", "#tools", "#memory", "#preferences", "/settings/activity", "#advanced"]
 # Every anchor the page had before the sections (spec 022's anchor map).
-OLD_ADDRESSES = ["connections", "jobs", "sources", "learned", "preferences",
+OLD_ADDRESSES = ["connections", "jobs", "sources", "learned", "preferences", "appearance",
                  "desk", "agent", "desk-check", "registry", "machine", "record",
                  "skills", "questions", "endpoint"]
 
@@ -265,11 +265,11 @@ def test_the_memory_card_explains_memory_and_advanced_owns_its_fine_controls(env
     assert "data-setting=" not in learned
 
 
-def test_preferences_holds_the_six_choices_and_visible_quiet_hours(env, auth):
+def test_preferences_holds_the_six_the_themes_and_visible_quiet_hours(env, auth):
     page = _page(env, auth)
     sections = _sections(page)
     preferences = sections["preferences"]
-    assert "id='preferences'" in preferences and "id='appearance'" not in preferences
+    assert "id='preferences'" in preferences and "id='appearance'" in preferences
     # Four are choices and two are typed (topics, minutes): six in all.
     assert preferences.count("<select id='pref-") == 4
     assert "id='pref-focusTopics'" in preferences and "id='pref-prepMinutes'" in preferences
@@ -424,7 +424,7 @@ def test_an_address_that_names_a_card_opens_the_section_that_holds_it(env, auth)
         for element_id in re.findall(r"id='([^']+)'", markup):
             holders.setdefault(element_id, key)
     for card, section in (("connections", "ai"), ("sources", "tools"), ("learned", "memory"),
-                          ("skills", "advanced")):
+                          ("appearance", "preferences"), ("skills", "advanced")):
         assert holders[card] == section, card
     # Preferences keeps its card's id as the section's own address.
     assert "data-settings-section='preferences'>" in page

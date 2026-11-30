@@ -67,7 +67,7 @@ export interface FaceMotionConfig {
  * Complete user-editable configuration for the agent face.
  *
  * All colors reference semantic CSS tokens (`var(--...)`) with zero hex literals
- * so every preset adapts to the desk theme, including a private overlay.
+ * so every preset adapts automatically across Unkey, Coforge, and Momentuum.
  */
 export interface FaceConfig {
   id: string;

@@ -30,7 +30,7 @@ def _args(**overrides):
     values = {
         "conditions": "fresh",
         "widths": "1024,1280,800,1920",
-        "themes": "unkey",
+        "themes": "unkey,coforge,momentuum",
         "routes": "",
         "no_stress": False,
         "only_condition": "",
@@ -69,7 +69,7 @@ def test_build_combos_rejects_unsupported_width():
 
 
 def test_build_combos_rejects_unknown_theme():
-    """A theme outside the one shipped theme is a hard error."""
+    """A theme outside the three shipped themes is a hard error."""
     with pytest.raises(audit.AuditError, match="unsupported theme"):
         audit.build_combos(_args(themes="bogus"))
 
@@ -92,12 +92,12 @@ def test_build_combos_rejects_empty_band():
         audit.build_combos(_args(conditions="data", widths="800", themes="unkey"))
 
 
-def test_build_combos_contains_the_base_and_extreme_bands_for_fresh():
-    """fresh has base and extreme rows; long-values has only base."""
+def test_build_combos_contains_the_three_bands_for_fresh():
+    """fresh has base, theme and extreme rows; long-values has only base."""
     fresh = audit.build_combos(_args(conditions="fresh"))
     widths = {(combo["width"], combo["theme"]) for combo in fresh}
     assert (1024, "unkey") in widths
-    assert (1280, "unkey") in widths
+    assert (1280, "coforge") in widths
     assert (800, "unkey") in widths
     long_values = audit.build_combos(_args(conditions="long-values"))
     assert long_values
@@ -497,7 +497,7 @@ def test_pending_summary_names_quiet_reads(tmp_path):
 
 def test_pending_started_request_with_an_instant_page_change_is_instant():
     """A request beside an immediate visible change is instant, not silent."""
-    control = {"text": "Save", "tag": "button"}
+    control = {"text": "Coforge theme", "tag": "button"}
     state = {"control": {"disabled": False}, "indicators": [],
              "labelChanged": False, "ariaBusy": False}
     verdict, evidence = audit._pending_verdict(
@@ -655,7 +655,7 @@ def test_signature_sees_each_part_of_the_page():
     assert audit._signature_changed(
         before, _signature(html="<body><p>After</p></body>")) is True
     assert audit._signature_changed(
-        before, _signature(htmlAttrs=[["data-theme", "private"]])) is True
+        before, _signature(htmlAttrs=[["data-theme", "coforge"]])) is True
     assert audit._signature_changed(
         before, _signature(scroll=[0, 240])) is True
     assert audit._signature_changed(
@@ -667,7 +667,7 @@ def test_signature_sees_each_part_of_the_page():
 def test_signature_reasons_name_every_change():
     """The reasons list is the readable evidence beside a changed signature."""
     reasons = audit._signature_reasons(_signature(), _signature(
-        html="<body>changed</body>", htmlAttrs=[["data-theme", "private"]],
+        html="<body>changed</body>", htmlAttrs=[["data-theme", "coforge"]],
         scroll=[0, 10], location="/inbox#card-1", title="Card"))
     assert reasons == ["structure-or-text", "document-attributes", "scroll",
                        "location", "title"]
@@ -744,14 +744,14 @@ def test_fieldset_disabled_controls_read_as_disabled():
     assert "el.matches(':disabled')" in audit.PENDING_ENUM_JS
 
 
-def test_fresh_pages_never_pin_the_retired_theme_key():
-    """One theme ships, so the audit no longer plants the old browser
-    storage key before a pending page loads; the applied theme is still
-    read from the page itself."""
-    assert not hasattr(audit, "_theme_init_script")
+def test_pending_fresh_pages_repin_the_requested_theme():
+    """Every fresh page sets the requested theme before its scripts run."""
+    script = audit._theme_init_script("momentuum")
+    assert "agentdesk.theme" in script
+    assert '"momentuum"' in script or "'momentuum'" in script
+    assert script.rstrip().endswith("})();")
     source = inspect.getsource(audit._run_pending_audit)
-    assert "agentdesk.theme" not in source
-    assert 'combo["theme"]' in inspect.getsource(audit._measure_combo)
+    assert "add_init_script(script=_theme_init_script(combo[\"theme\"]))" in source
 
 
 def test_box_changed_compares_width_and_height_with_one_pixel_noise():

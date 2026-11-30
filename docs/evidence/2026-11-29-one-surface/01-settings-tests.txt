@@ -55,9 +55,10 @@ vitest (frontend/src/test/settings-surface.test.tsx): 19 tests
 == Browser click-through (committed bundle, no dev server) ==
 
 tests/browser/settings_clickthrough.py against the real server on
-port=0 over a throwaway AGENTDESK_DATA dir, in the one default theme:
+port=0 over a throwaway AGENTDESK_DATA dir, once per theme:
 
-  CLICK-THROUGH PASS (default theme, 21 checks)
+  CLICK-THROUGH PASS (unkey, 21 checks)
+  CLICK-THROUGH PASS (light theme, 21 checks)
 
 Checks (each asserts the answer landed in the same document, no
 navigation): theme applied; toggle posts and flips in place; choice row

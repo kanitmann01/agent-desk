@@ -1,5 +1,6 @@
 // Preferences (036-1): the six stated preferences read back from the
-// store and the quiet-hours switch. A save posts the existing form route
+// store, the quiet-hours switch, and the appearance card (the shared
+// theme picker, the rail's own). A save posts the existing form route
 // and shows the store's answer in place; a refusal leaves every stored
 // value as it was.
 import { useState, type FormEvent } from 'react';
@@ -7,6 +8,7 @@ import { postJson } from '../../api';
 import Button from '../../components/Button';
 import Notice from '../../components/Notice';
 import SectionCard from '../../components/SectionCard';
+import ThemePicker from '../../theme/ThemePicker';
 import ToggleRow from '../../components/ToggleRow';
 import { changedCount } from './preferenceChoices';
 import type { SectionProps } from './YourAI';
@@ -145,6 +147,16 @@ function QuietHoursCard({ doc, toggle, pendingKey, toggleError }: SectionProps) 
   );
 }
 
+/** The appearance card: the shared theme picker, kept in this browser. */
+function AppearanceCard() {
+  return (
+    <SectionCard id="appearance" title="Appearance" stamp="THIS BROWSER">
+      <ThemePicker />
+      <p className="empty">The theme is kept in this browser and applies to every page of the desk.</p>
+    </SectionCard>
+  );
+}
+
 /** The Preferences section: stated preferences, quiet hours and appearance. */
 export default function Preferences(props: SectionProps) {
   return (
@@ -152,6 +164,7 @@ export default function Preferences(props: SectionProps) {
       <p className="settings-section-title">Preferences</p>
       <PreferencesCard {...props} />
       <QuietHoursCard {...props} />
+      <AppearanceCard />
     </div>
   );
 }

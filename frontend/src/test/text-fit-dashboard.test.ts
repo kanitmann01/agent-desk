@@ -96,12 +96,12 @@ describe('the rail never spills its column', () => {
     expect(decl(shellCss, '.sh-brand-name', 'min-width')).toBe('0');
   });
 
-  it('ellipsizes the collapse label and keeps the user block at the foot', () => {
+  it('ellipsizes the collapse label and keeps the theme row wrapping', () => {
     expect(decl(shellCss, '.sh-rail-toggle-label', 'min-width')).toBe('0');
     expect(decl(shellCss, '.sh-rail-toggle-label', 'overflow')).toBe('hidden');
     expect(decl(shellCss, '.sh-rail-toggle-label', 'text-overflow')).toBe('ellipsis');
     expect(decl(shellCss, '.sh-rail-toggle', 'max-width')).toBe('100%');
-    expect(decl(shellCss, '.sh-user', 'margin-top')).toBe('auto');
+    expect(decl(shellCss, '.sh-rail-theme', 'flex-wrap')).toBe('wrap');
   });
 
   it('keeps the avatar in its fixed square with a reachable label', () => {

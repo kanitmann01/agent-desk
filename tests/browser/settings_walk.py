@@ -3,7 +3,7 @@
 Boots the real server on an ephemeral port over a throwaway data folder
 (never the user's ~/.agent-desk), logs in through the bootstrap token,
 and drives the committed SPA's /settings and /settings/activity in
-Chromium: every section in the one theme, a toggle in flight with its
+Chromium: every section in both themes, a toggle in flight with its
 busy state, and an Activity undo in flight. Screenshots land in the
 ticket's evidence folder; the temp data folder is removed at the end.
 
@@ -134,6 +134,11 @@ def main() -> int:
             # Log in once; the session cookie carries every later page.
             page.goto(f"{base}/auth/{token}")
 
+            def set_theme(theme: str) -> None:
+                page.evaluate(
+                    "theme => window.localStorage.setItem('agentdesk.theme', theme)",
+                    theme)
+
             def settings_shot(name: str) -> None:
                 page.goto(f"{base}/settings", wait_until="networkidle")
                 page.wait_for_selector("section.settings-card")
@@ -141,8 +146,10 @@ def main() -> int:
                 page.screenshot(path=str(OUT / name), full_page=True)
                 print(f"shot {name}")
 
-            # The settings surface in the one theme.
+            # Dark (the default), then light.
             settings_shot("01-settings-dark.png")
+            set_theme("light")
+            settings_shot("01-settings-light.png")
 
             # The Activity sub-tab, same surface.
             def activity_shot(name: str) -> None:
@@ -153,6 +160,8 @@ def main() -> int:
                 print(f"shot {name}")
 
             activity_shot("02-settings-activity-dark.png")
+            activity_shot("02-settings-activity-light.png")
+            set_theme("unkey")
 
             # A toggle in flight: hold the post open past the busy gate
             # so the pending verb is visible, then let it through.

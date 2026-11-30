@@ -27,6 +27,7 @@
 }
 .sh-brand{display:flex;align-items:center;gap:8px;padding:2px 8px 18px}
 .sh-brand .sh-brand-name{font-family:var(--font-display);font-size:20px;font-weight:var(--heading-weight,560);letter-spacing:-.02em;white-space:normal;min-width:0}
+:root[data-theme="momentuum"] .sh-brand .sh-brand-name,[data-theme-preview="momentuum"] .sh-brand .sh-brand-name{font-size:16px}
 .sh-rail-icon{display:none;width:16px;height:16px;flex:none}
 .sh-phone-bar{display:none}
 .sh-rail a{
@@ -44,7 +45,7 @@
   margin-left:8px;font-family:var(--font-mono);font-size:14px;font-weight:500;
   background:transparent;color:var(--sh-text);border-radius:0;padding:0;flex:none;
 }
-.sh-user{display:flex;gap:10px;align-items:center;padding:10px 8px 4px;border-top:1px solid var(--sh-rule);margin-top:auto}
+.sh-user{display:flex;gap:10px;align-items:center;padding:10px 8px 4px;border-top:1px solid var(--sh-rule)}
 .sh-user .sh-avatar{
   width:30px;height:30px;border-radius:var(--sh-r-pill);display:grid;place-items:center;
   font-weight:800;font-size:14px;color:var(--sh-avatar-ink);background:var(--sh-avatar-bg);
@@ -61,6 +62,15 @@
 .sh-rail-toggle svg{transition:transform var(--dur) ease}
 .sh-rail-toggle-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sh-rail-toggle:hover{background:var(--sh-surface-3);color:var(--sh-text)}
+.sh-rail-theme{margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 8px;border-top:1px solid var(--sh-rule)}
+.sh-rail-theme-label{font-size:12px;color:var(--sh-muted)}
+.sh-rail .theme-strip{display:flex;gap:6px}
+.sh-rail .theme-dot{padding:3px;border-radius:var(--r-control);border:1px solid transparent;line-height:0}
+.sh-rail .theme-swatch{--sh-canvas:var(--canvas,var(--bg));--sh-accent:var(--accent);position:relative;display:block;flex:none;width:22px;height:16px;background:var(--sh-canvas);border:1px solid var(--sh-rule);border-radius:var(--r-control);overflow:hidden}
+.sh-rail .theme-swatch-accent{position:absolute;right:0;bottom:0;width:9px;height:16px;background:var(--sh-accent)}
+.sh-rail .theme-dot:hover{border-color:var(--sh-rule)}
+.sh-rail .theme-dot[aria-checked="true"]{border-color:var(--sh-accent)}
+.sh-rail .theme-dot:focus-visible{outline:2px solid var(--sh-focus);outline-offset:1px}
 .sh-rail .face-slot{display:inline-flex;align-items:center;justify-content:center;flex:none;line-height:0}
 .sh-rail .face-box{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border-radius:var(--r-card);background:var(--sh-heading);border:none;color:var(--sh-canvas);user-select:none;cursor:pointer;transform-origin:center bottom;overflow:hidden}
 .sh-rail .face-eyes{display:flex;align-items:center;justify-content:center;gap:6px;pointer-events:none}
@@ -85,6 +95,9 @@
   .rail-collapsed .sh-brand b,.rail-collapsed .sh-brand .sh-brand-name{display:none}
   .rail-collapsed .sh-rail .sh-user{justify-content:center;padding:10px 0 4px}
   .rail-collapsed .sh-rail .sh-user > div{display:none}
+  .rail-collapsed .sh-rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}
+  .rail-collapsed .sh-rail-theme-label{display:none}
+  .rail-collapsed .sh-rail .theme-strip{flex-direction:column;align-items:center;gap:8px}
 }
 /* The phone strip: the bar replaces the column below the app's narrow
    breakpoint, and the menu opens the rail over the page. No face rides
@@ -94,9 +107,9 @@
   .sh-phone-current{font-weight:600}
   .sh-phone-menu{margin-left:auto;border:1px solid var(--sh-rule);background:var(--sh-surface);min-height:44px;padding:0 12px;font-weight:700}
   .sh-rail{position:sticky;top:0;height:auto;z-index:20;flex-direction:row;flex-wrap:wrap;border-right:none;border-bottom:1px solid var(--sh-rule);padding:8px 12px;background:var(--sh-canvas)}
-  .sh-rail > a,.sh-rail .sh-brand,.sh-rail .sh-user,.sh-rail-toggle{display:none}
+  .sh-rail > a,.sh-rail .sh-brand,.sh-rail .sh-user,.sh-rail-toggle,.sh-rail-theme{display:none}
   .sh-rail.sh-rail-open{position:fixed;inset:0;height:100vh;flex-direction:column;align-items:stretch;background:var(--sh-canvas);padding:16px;overflow:auto}
-  .sh-rail.sh-rail-open > a,.sh-rail.sh-rail-open .sh-brand{display:flex}
+  .sh-rail.sh-rail-open > a,.sh-rail.sh-rail-open .sh-brand,.sh-rail.sh-rail-open .sh-rail-theme{display:flex}
   .sh-rail a{min-height:44px}
   .sh-rail-toggle{display:none}
 }

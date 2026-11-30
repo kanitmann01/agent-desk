@@ -1,4 +1,4 @@
-"""Photograph both working dialogs in every mood the ticket names, one theme.
+"""Photograph both working dialogs in every mood the ticket names, three themes.
 
 Run from the repository root with the same ephemeral environment as the
 layout audit::
@@ -34,7 +34,7 @@ AUDIT_PATH = REPO / "tests" / "browser" / "layout_audit.py"
 LOCK = Path("D:/20-projects/Personal Agents/.scratch/render.lock")
 MOCK_DELAY_MS = 4000
 VIEWPORT = {"width": 1280, "height": 1200}
-THEMES = ("unkey", "unkey", "unkey")
+THEMES = ("unkey", "coforge", "momentuum")
 VIEWPORT_HEIGHT = VIEWPORT["height"]
 
 MODAL_FACE = '[data-face-slot="modal"] .face-box'

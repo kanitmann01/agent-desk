@@ -382,7 +382,7 @@ EXTREME_WIDTHS = (800, 1920)
 BASE_CONDITIONS = ("fresh", "data", "plugins", "full", "long-values", "busy")
 ALL_CONDITIONS = ("fresh", "data", "plugins", "full", "long-values", "busy",
                   "legacy-dashboard")
-THEMES = ("unkey",)
+THEMES = ("unkey", "coforge", "momentuum")
 STRESS_CONDITIONS = ("fresh", "full")
 STRESS_WIDTHS = (1024, 1280)
 
@@ -2074,6 +2074,14 @@ def build_combos(args) -> list[dict]:
                               and width in STRESS_WIDTHS)
                     add(condition, width, "unkey", view, stress)
         if condition in ("fresh", "full"):
+            for theme in ("coforge", "momentuum"):
+                if theme not in themes:
+                    continue
+                for width in THEME_WIDTHS:
+                    if width not in widths:
+                        continue
+                    for view in views:
+                        add(condition, width, theme, view, False)
             for width in EXTREME_WIDTHS:
                 if "unkey" not in themes or width not in widths:
                     continue
@@ -3340,6 +3348,16 @@ def _pending_face_missing(records: list[dict]) -> int:
     return missing
 
 
+def _theme_init_script(theme: str) -> str:
+    """The script that pins one requested theme before a pending page loads.
+
+    A plain script, not a function expression: Playwright evaluates an init
+    script as written, and an arrow function would only be defined.
+    """
+    return ("(() => { try { window.localStorage.setItem('agentdesk.theme', "
+            + json.dumps(str(theme)) + "); } catch (error) {} })();")
+
+
 def _pending_screenshot(run_dir: Path, combo: dict, view: dict, index: int) -> Path:
     """The screenshot path for one pending control."""
     route = view.get("path", "/").split("#")[0].lstrip("/") or "root"
@@ -3548,6 +3566,7 @@ def _run_pending_audit(context, base: str, combos: list[dict], run_dir: Path,
         try:
             _install_request_guard(page, enum_started, enum_held)
             _install_continue_routes(page, base, continue_paths, enum_started)
+            page.add_init_script(script=_theme_init_script(combo["theme"]))
             page.goto(base + view["path"], wait_until="domcontentloaded", timeout=30000)
             _wait_for_view(page, view)
             try:
@@ -3622,6 +3641,7 @@ def _run_pending_audit(context, base: str, combos: list[dict], run_dir: Path,
                 continue
             fresh = context.new_page()
             fresh.set_default_timeout(4000)
+            fresh.add_init_script(script=_theme_init_script(combo["theme"]))
             fresh.add_init_script(script=PENDING_FACE_WATCH_JS)
             started: list[dict] = []
             held: list = []
@@ -4205,6 +4225,7 @@ def _condition_worker(args, condition: str, run_dir: Path) -> int:
                     page, base, getattr(args, "continue_request_path", []),
                     guard_started)
                 current_width = combos[0]["width"]
+                current_theme = ""
                 crop_counts: dict[str, int] = {}
                 try:
                     page.goto(base + "/auth/" + desk["token"],
@@ -4223,6 +4244,11 @@ def _condition_worker(args, condition: str, run_dir: Path) -> int:
                             page.set_viewport_size(
                                 {"width": combo["width"], "height": VIEWPORT_HEIGHT})
                             current_width = combo["width"]
+                        if combo["theme"] != current_theme:
+                            page.evaluate(
+                                "(theme) => localStorage.setItem('agentdesk.theme', theme)",
+                                combo["theme"])
+                            current_theme = combo["theme"]
                         result = _measure_combo(page, combo, runtime, run_dir,
                                                 calendar_fixture, crop_counts, base,
                                                 record_dir, guard_started)
@@ -5068,7 +5094,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="comma-separated conditions (default all)")
     parser.add_argument("--widths", default="1024,1280,800,1920",
                         help="comma-separated viewport widths")
-    parser.add_argument("--themes", default="unkey",
+    parser.add_argument("--themes", default="unkey,coforge,momentuum",
                         help="comma-separated themes")
     parser.add_argument("--routes", default="", help="substring filter for routes/states")
     parser.add_argument("--no-stress", action="store_true", help="skip the tripled-text pass")

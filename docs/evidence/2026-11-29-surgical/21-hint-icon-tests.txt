@@ -26,7 +26,7 @@ BROWSER EVIDENCE
 Private server: 127.0.0.1:65037, --no-browser, fresh AGENTDESK_DATA directory (deleted after capture)
 Page: /settings#tools
 Rows: Mail digest (headers only), Fetch Outlook alerts
-Screenshots: 2x zoom, dark Unkey and light unkey
+Screenshots: 2x zoom, dark Unkey and light Momentuum
 Computed mark in both themes: 13px by 13px, color var(--ink-4), user-select:none, pointer-events:none
 Markup: aria-hidden="true", focusable="false"
 Label title: Builds the mail digest from the headers of your exported mail files.

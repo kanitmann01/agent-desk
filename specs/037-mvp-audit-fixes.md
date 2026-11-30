@@ -10,7 +10,7 @@ The walk that defines done passes anyway, because it fakes the file dialog and a
 
 ## Solution
 
-Wave 0 makes the instrument honest and removes client themes. Wave 1 makes the three core jobs work for a real user on a fresh install, including the failure path; every action ends in a visible state; every displayed value is true; the model gets a contract for slides and facts.
+Wave 0 makes the instrument honest. Wave 1 makes the three core jobs work for a real user on a fresh install, including the failure path; every action ends in a visible state; every displayed value is true; the model gets a contract for slides and facts.
 
 Done means the walk passes on a fresh data folder in the dialog-unavailable variant, plus a fresh-eyes pass by an agent that has not seen the code.
 
@@ -60,8 +60,8 @@ Waves 2 to 4 (the agent feels alive, it learns you, it connects and proves it) a
 - One error note everywhere: what failed, why, what next, Retry and Copy details.
 - Deck fill asks for one concrete JSON example per role, accepts body-shaped replies, retries with the validation reason quoted, never writes the placeholder sentence, records each failed slide as index, role and reason, and offers a redo. Titles clamp to the recipe's declared title limit.
 - Memory never stores a refusal, a request or a definition; preferences are first person.
-- The default theme stays. Client themes leave the tracked tree, including the committed bundle, tests and docs. The registry reads one optional file outside the tree for a private overlay. The brand-leak gate asserts zero client names.
-- The committed SPA bundle is rebuilt once on the integration branch after merges, not per implementer, so parallel branches do not fight over the same assets. Deliberate deviation from the brief's per-implementer rule; the one exception is the theme ticket, whose gate needs the rebuilt bundle.
+- The three themes stay (Unkey, Coforge, Momentuum Blue). Ticket 037-3 (remove client themes) is dropped by owner decision: Coforge and Momentuum Blue are the owner's own company themes, not client assets.
+- The committed SPA bundle is rebuilt once on the integration branch after merges, not per implementer, so parallel branches do not fight over the same assets. Deliberate deviation from the brief's per-implementer rule.
 - Settings truth rows wait for spec 036's one-surface Settings (issue #488). That ticket is blocked by it.
 
 ## Testing Decisions

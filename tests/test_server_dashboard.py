@@ -224,34 +224,6 @@ def test_strict_csp_lets_bundled_fonts_load_from_self_only(booted):
     assert directives["default-src"] == ["'none'"]
 
 
-def test_theme_overlay_is_served_from_outside_the_tree(booted, monkeypatch, tmp_path):
-    """The private overlay is one optional file the theme boot reads."""
-    overlay = tmp_path / "private-theme.json"
-    overlay.write_text(
-        '{"id":"private","tokens":{"--canvas":"#101014"}}', encoding="utf-8"
-    )
-    monkeypatch.setenv("AGENTDESK_THEME_OVERLAY", str(overlay))
-    headers = booted.exchange()
-    status, resp_headers, body = booted.request(
-        "GET", "/static/theme-overlay.json", headers
-    )
-    assert status == 200
-    assert resp_headers["Content-Type"].startswith("application/json")
-    assert json.loads(body) == {
-        "id": "private",
-        "tokens": {"--canvas": "#101014"},
-    }
-
-
-def test_theme_overlay_absent_leaves_the_default_theme(booted, monkeypatch):
-    monkeypatch.delenv("AGENTDESK_THEME_OVERLAY", raising=False)
-    headers = booted.exchange()
-    status, _resp_headers, _body = booted.request(
-        "GET", "/static/theme-overlay.json", headers
-    )
-    assert status == 404
-
-
 def test_security_headers_on_every_answer(booted):
     headers = booted.exchange()
     _status, resp_headers, _body = booted.request("GET", "/", headers)

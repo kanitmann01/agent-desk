@@ -1,7 +1,7 @@
 // @vitest-environment node
 // The design-contract suite: the stylesheet, the shell HTML, the package
-// manifest and the license records must speak the one-theme Geist system
-// from DESIGN.md (docs/design-language.md), and must not carry any of the
+// manifest and the license records must speak the three-theme Geist system from
+// DESIGN.md (docs/design-language.md), and must not carry any of the
 // recorded dark-glass drift. These tests read files; they render nothing.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -22,8 +22,6 @@ const pkg = JSON.parse(readFileSync(resolve(frontend, 'package.json'), 'utf8')) 
   devDependencies: Record<string, string>;
   scripts: Record<string, string>;
 };
-const design = readFileSync(resolve(repo, 'DESIGN.md'), 'utf8');
-const themeBoot = readFileSync(resolve(frontend, 'public', 'theme-boot.js'), 'utf8');
 const notices = readFileSync(resolve(repo, 'THIRD-PARTY-NOTICES.md'), 'utf8');
 const licenses = readdirSync(resolve(frontend, 'public', 'licenses'));
 
@@ -89,22 +87,6 @@ const CARD_AT_REST = '--shadow-card:none';
 const CARD_LIFTED = '--shadow-card-hover:none';
 
 describe('index.css speaks the DESIGN.md system', () => {
-  it('ships one default theme, with no client theme in the public tree', () => {
-    const themes = new Set(css.match(/:root\[data-theme="[^"]+"\]/g) ?? []);
-    expect([...themes]).toEqual([':root[data-theme="unkey"]']);
-    expect(design).toContain('themes:\n  unkey:');
-    expect(design.match(/^  \w+:\n    scheme:/gm) ?? []).toHaveLength(1);
-    expect(design).toContain('one theme');
-  });
-
-  it('applies the one default theme and reads an optional private overlay', () => {
-    expect(themeBoot).toContain("root.setAttribute('data-theme', 'unkey')");
-    expect(themeBoot).toContain("fetch('/static/theme-overlay.json'");
-    expect(themeBoot).toContain("style.setAttribute('data-theme-overlay', '')");
-    expect(design).toContain('## Private theme overlay');
-    expect(design).toContain('AGENTDESK_THEME_OVERLAY');
-  });
-
   it('carries every DESIGN.md color token', () => {
     for (const [name, hex] of SYSTEM_COLORS) {
       expect(css, `missing ${name} ${hex}`).toContain(hex);
@@ -145,7 +127,7 @@ describe('index.css speaks the DESIGN.md system', () => {
     expect(radials).toHaveLength(1);
     expect(radials[0]).toMatch(/^radial-gradient\(ellipse [^;]*rgb\(255 255 255 \/ \.\d+\),rgb\(255 255 255 \/ 0\)\);$/);
     expect(css).toContain(`--hero-light:${radials[0]}`);
-    expect(css).not.toContain('--hero-light:none;');
+    expect(css.match(/--hero-light:none;/g)).toHaveLength(2);
     expect(marketCss).not.toContain('gradient');
   });
 

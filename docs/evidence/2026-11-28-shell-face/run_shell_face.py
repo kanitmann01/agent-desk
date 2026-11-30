@@ -46,7 +46,7 @@ AUDIT_PATH = REPO / "tests" / "browser" / "layout_audit.py"
 LOCK = Path("D:/20-projects/Personal Agents/.scratch/render.lock")
 MOCK_DELAY_MS = 6000
 VIEWPORT = {"width": 1280, "height": 1000}
-THEMES = ("unkey", "unkey", "unkey")
+THEMES = ("unkey", "coforge", "momentuum")
 MOODS = ("idle", "listening", "thinking", "reading", "working",
          "waiting", "blocked", "done")
 AGENT = "Nexuus Bot"

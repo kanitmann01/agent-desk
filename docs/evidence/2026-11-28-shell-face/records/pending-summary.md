@@ -366,16 +366,16 @@ No dead controls.
 | --- | --- | --- | --- | --- |
 | dashboard | Collapse | meets | idle: idle | 1 request(s); label changed; page changed |
 | dashboard | Unkey theme | skipped | - | already selected |
-| dashboard | unkey theme | instant | idle: idle | 1 request(s); page changed |
-| dashboard | unkey theme | instant | idle: idle | 1 request(s); page changed |
+| dashboard | Coforge theme | instant | idle: idle | 1 request(s); page changed |
+| dashboard | Momentuum blue theme | instant | idle: idle | 1 request(s); page changed |
 | dashboard | Customize | meets | idle: idle | 1 request(s); label changed; page changed |
 | dashboard | Not now | instant | idle: idle | 1 request(s); page changed |
 | dashboard | Open | native-dialog | lit: reading | 2 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-sm; indicator span.btn-busy-dot; file-picker request held; page changed |
 | dashboard | Try it with sample data | meets | lit: working | 2 request(s); disabled; aria-busy; label changed; indicator button.text-btn; indicator span.btn-busy-dot; page changed |
 | marketplace | Expand navigation | instant | idle: idle | label changed; page changed |
 | marketplace | Unkey theme | skipped | - | already selected |
-| marketplace | unkey theme | instant | idle: idle | page changed |
-| marketplace | unkey theme | instant | idle: idle | page changed |
+| marketplace | Coforge theme | instant | idle: idle | page changed |
+| marketplace | Momentuum blue theme | instant | idle: idle | page changed |
 | marketplace | Describe a plugin in plain English | instant | idle: idle | page changed |
 | marketplace | Search | skipped | - | already disabled |
 | marketplace | All | skipped | - | already selected |
@@ -388,8 +388,8 @@ No dead controls.
 | marketplace | Reference | instant | idle: idle | page changed |
 | marketplace-search | Collapse | instant | idle: idle | label changed; page changed |
 | marketplace-search | Unkey theme | skipped | - | already selected |
-| marketplace-search | unkey theme | instant | idle: idle | page changed |
-| marketplace-search | unkey theme | instant | idle: idle | page changed |
+| marketplace-search | Coforge theme | instant | idle: idle | page changed |
+| marketplace-search | Momentuum blue theme | instant | idle: idle | page changed |
 | marketplace-search | Describe a plugin in plain English | instant | idle: idle | page changed |
 | marketplace-search | Search | quiet | idle: idle | no page change in 1500 ms |
 | marketplace-search | All | skipped | - | already selected |
@@ -402,8 +402,8 @@ No dead controls.
 | marketplace-search | Reference | instant | idle: idle | page changed |
 | marketplace-category-research | Expand navigation | instant | idle: idle | label changed; page changed |
 | marketplace-category-research | Unkey theme | skipped | - | already selected |
-| marketplace-category-research | unkey theme | instant | idle: idle | page changed |
-| marketplace-category-research | unkey theme | instant | idle: idle | page changed |
+| marketplace-category-research | Coforge theme | instant | idle: idle | page changed |
+| marketplace-category-research | Momentuum blue theme | instant | idle: idle | page changed |
 | marketplace-category-research | Describe a plugin in plain English | instant | idle: idle | page changed |
 | marketplace-category-research | Search | skipped | - | already disabled |
 | marketplace-category-research | All | instant | idle: idle | page changed |
@@ -416,8 +416,8 @@ No dead controls.
 | marketplace-category-research | Reference | instant | idle: idle | page changed |
 | marketplace-category-reference | Collapse | instant | idle: idle | label changed; page changed |
 | marketplace-category-reference | Unkey theme | skipped | - | already selected |
-| marketplace-category-reference | unkey theme | instant | idle: idle | page changed |
-| marketplace-category-reference | unkey theme | instant | idle: idle | page changed |
+| marketplace-category-reference | Coforge theme | instant | idle: idle | page changed |
+| marketplace-category-reference | Momentuum blue theme | instant | idle: idle | page changed |
 | marketplace-category-reference | Describe a plugin in plain English | instant | idle: idle | page changed |
 | marketplace-category-reference | Search | skipped | - | already disabled |
 | marketplace-category-reference | All | instant | idle: idle | page changed |
@@ -430,8 +430,8 @@ No dead controls.
 | marketplace-category-reference | Reference | skipped | - | already selected |
 | marketplace-category-communication | Expand navigation | instant | idle: idle | label changed; page changed |
 | marketplace-category-communication | Unkey theme | skipped | - | already selected |
-| marketplace-category-communication | unkey theme | instant | idle: idle | page changed |
-| marketplace-category-communication | unkey theme | instant | idle: idle | page changed |
+| marketplace-category-communication | Coforge theme | instant | idle: idle | page changed |
+| marketplace-category-communication | Momentuum blue theme | instant | idle: idle | page changed |
 | marketplace-category-communication | Describe a plugin in plain English | instant | idle: idle | page changed |
 | marketplace-category-communication | Search | skipped | - | already disabled |
 | marketplace-category-communication | All | instant | idle: idle | page changed |
@@ -444,95 +444,95 @@ No dead controls.
 | marketplace-category-communication | Reference | instant | idle: idle | page changed |
 | marketplace-plugin-competitor-watch | Collapse | instant | idle: idle | label changed; page changed |
 | marketplace-plugin-competitor-watch | Unkey theme | skipped | - | already selected |
-| marketplace-plugin-competitor-watch | unkey theme | instant | idle: idle | page changed |
-| marketplace-plugin-competitor-watch | unkey theme | instant | idle: idle | page changed |
+| marketplace-plugin-competitor-watch | Coforge theme | instant | idle: idle | page changed |
+| marketplace-plugin-competitor-watch | Momentuum blue theme | instant | idle: idle | page changed |
 | marketplace-plugin-competitor-watch | Install plugin | skipped | - | already disabled |
 | marketplace-plugin-competitor-watch | Copy digest | instant | idle: idle | page changed |
 | marketplace-plugin-competitor-watch | Report this plugin | instant | idle: idle | label changed; page changed |
 | marketplace-plugin-excel-report | Expand navigation | instant | idle: idle | label changed; page changed |
 | marketplace-plugin-excel-report | Unkey theme | skipped | - | already selected |
-| marketplace-plugin-excel-report | unkey theme | instant | idle: idle | page changed |
-| marketplace-plugin-excel-report | unkey theme | instant | idle: idle | page changed |
+| marketplace-plugin-excel-report | Coforge theme | instant | idle: idle | page changed |
+| marketplace-plugin-excel-report | Momentuum blue theme | instant | idle: idle | page changed |
 | marketplace-plugin-excel-report | Install plugin | instant | idle: idle | page changed |
 | marketplace-plugin-excel-report | Copy digest | instant | idle: idle | page changed |
 | marketplace-plugin-excel-report | Report this plugin | instant | idle: idle | label changed; page changed |
 | marketplace-plugin-presentation-starter | Collapse | instant | idle: idle | label changed; page changed |
 | marketplace-plugin-presentation-starter | Unkey theme | skipped | - | already selected |
-| marketplace-plugin-presentation-starter | unkey theme | instant | idle: idle | page changed |
-| marketplace-plugin-presentation-starter | unkey theme | instant | idle: idle | page changed |
+| marketplace-plugin-presentation-starter | Coforge theme | instant | idle: idle | page changed |
+| marketplace-plugin-presentation-starter | Momentuum blue theme | instant | idle: idle | page changed |
 | marketplace-plugin-presentation-starter | Install plugin | instant | idle: idle | page changed |
 | marketplace-plugin-presentation-starter | Copy digest | instant | idle: idle | page changed |
 | marketplace-plugin-presentation-starter | Report this plugin | instant | idle: idle | label changed; page changed |
 | marketplace-plugin-presentation-templates | Expand navigation | instant | idle: idle | label changed; page changed |
 | marketplace-plugin-presentation-templates | Unkey theme | skipped | - | already selected |
-| marketplace-plugin-presentation-templates | unkey theme | instant | idle: idle | page changed |
-| marketplace-plugin-presentation-templates | unkey theme | instant | idle: idle | page changed |
+| marketplace-plugin-presentation-templates | Coforge theme | instant | idle: idle | page changed |
+| marketplace-plugin-presentation-templates | Momentuum blue theme | instant | idle: idle | page changed |
 | marketplace-plugin-presentation-templates | Install plugin | instant | idle: idle | page changed |
 | marketplace-plugin-presentation-templates | Copy digest | instant | idle: idle | page changed |
 | marketplace-plugin-presentation-templates | Report this plugin | instant | idle: idle | label changed; page changed |
 | marketplace-manage-excel-report | Collapse | instant | idle: idle | label changed; page changed |
 | marketplace-manage-excel-report | Unkey theme | skipped | - | already selected |
-| marketplace-manage-excel-report | unkey theme | instant | idle: idle | page changed |
-| marketplace-manage-excel-report | unkey theme | instant | idle: idle | page changed |
+| marketplace-manage-excel-report | Coforge theme | instant | idle: idle | page changed |
+| marketplace-manage-excel-report | Momentuum blue theme | instant | idle: idle | page changed |
 | marketplace-manage-excel-report | Install plugin | instant | idle: idle | page changed |
 | marketplace-manage-excel-report | Copy digest | instant | idle: idle | page changed |
 | marketplace-manage-excel-report | Report this plugin | instant | idle: idle | label changed; page changed |
 | marketplace-pack-none | Expand navigation | instant | idle: idle | label changed; page changed |
 | marketplace-pack-none | Unkey theme | skipped | - | already selected |
-| marketplace-pack-none | unkey theme | instant | idle: idle | page changed |
-| marketplace-pack-none | unkey theme | instant | idle: idle | page changed |
+| marketplace-pack-none | Coforge theme | instant | idle: idle | page changed |
+| marketplace-pack-none | Momentuum blue theme | instant | idle: idle | page changed |
 | marketplace-installed | Collapse | instant | idle: working | label changed; page changed |
 | marketplace-installed | Unkey theme | skipped | - | already selected |
-| marketplace-installed | unkey theme | instant | idle: working | page changed |
-| marketplace-installed | unkey theme | instant | idle: working | page changed |
+| marketplace-installed | Coforge theme | instant | idle: working | page changed |
+| marketplace-installed | Momentuum blue theme | instant | idle: working | page changed |
 | marketplace-publishers | Expand navigation | instant | idle: idle | label changed; page changed |
 | marketplace-publishers | Unkey theme | skipped | - | already selected |
-| marketplace-publishers | unkey theme | instant | idle: idle | page changed |
-| marketplace-publishers | unkey theme | instant | idle: idle | page changed |
+| marketplace-publishers | Coforge theme | instant | idle: idle | page changed |
+| marketplace-publishers | Momentuum blue theme | instant | idle: idle | page changed |
 | marketplace-publisher-agent-desk | Collapse | instant | idle: idle | label changed; page changed |
 | marketplace-publisher-agent-desk | Unkey theme | skipped | - | already selected |
-| marketplace-publisher-agent-desk | unkey theme | instant | idle: idle | page changed |
-| marketplace-publisher-agent-desk | unkey theme | instant | idle: idle | page changed |
+| marketplace-publisher-agent-desk | Coforge theme | instant | idle: idle | page changed |
+| marketplace-publisher-agent-desk | Momentuum blue theme | instant | idle: idle | page changed |
 | marketplace-publisher-agent-desk | Report this publisher | instant | idle: idle | label changed; page changed |
 | marketplace-studio | Expand navigation | instant | idle: idle | label changed; page changed |
 | marketplace-studio | Unkey theme | skipped | - | already selected |
-| marketplace-studio | unkey theme | instant | idle: idle | page changed |
-| marketplace-studio | unkey theme | instant | idle: idle | page changed |
+| marketplace-studio | Coforge theme | instant | idle: idle | page changed |
+| marketplace-studio | Momentuum blue theme | instant | idle: idle | page changed |
 | marketplace-studio | Run validator | instant | idle: idle | page changed |
 | marketplace-studio | Install on this desk | skipped | - | already disabled |
 | marketplace-studio | Publish for review | skipped | - | already disabled |
 | marketplace-admin | Collapse | instant | idle: idle | label changed; page changed |
 | marketplace-admin | Unkey theme | skipped | - | already selected |
-| marketplace-admin | unkey theme | instant | idle: idle | page changed |
-| marketplace-admin | unkey theme | instant | idle: idle | page changed |
+| marketplace-admin | Coforge theme | instant | idle: idle | page changed |
+| marketplace-admin | Momentuum blue theme | instant | idle: idle | page changed |
 | marketplace-trust | Expand navigation | instant | idle: idle | label changed; page changed |
 | marketplace-trust | Unkey theme | skipped | - | already selected |
-| marketplace-trust | unkey theme | instant | idle: idle | page changed |
-| marketplace-trust | unkey theme | instant | idle: idle | page changed |
+| marketplace-trust | Coforge theme | instant | idle: idle | page changed |
+| marketplace-trust | Momentuum blue theme | instant | idle: idle | page changed |
 | marketplace-notfound | Collapse | instant | idle: idle | label changed; page changed |
 | marketplace-notfound | Unkey theme | skipped | - | already selected |
-| marketplace-notfound | unkey theme | instant | idle: idle | page changed |
-| marketplace-notfound | unkey theme | instant | idle: idle | page changed |
+| marketplace-notfound | Coforge theme | instant | idle: idle | page changed |
+| marketplace-notfound | Momentuum blue theme | instant | idle: idle | page changed |
 | inbox | Expand navigation | instant | idle: idle | label changed; page changed |
 | inbox | Unkey theme | skipped | - | already selected |
-| inbox | unkey theme | instant | idle: idle | page changed |
-| inbox | unkey theme | instant | idle: idle | page changed |
+| inbox | Coforge theme | instant | idle: idle | page changed |
+| inbox | Momentuum blue theme | instant | idle: idle | page changed |
 | inbox | Show me what this looks like with sample data | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | assistant | Collapse | instant | idle: idle | label changed; page changed |
 | assistant | Unkey theme | skipped | - | already selected |
-| assistant | unkey theme | instant | idle: idle | page changed |
-| assistant | unkey theme | instant | idle: idle | page changed |
+| assistant | Coforge theme | instant | idle: idle | page changed |
+| assistant | Momentuum blue theme | instant | idle: idle | page changed |
 | assistant | Ask | native-validation | idle: listening | the browser's own message on Ask the assistant; page changed |
 | agents | Expand navigation | instant | idle: idle | label changed; page changed |
 | agents | Unkey theme | skipped | - | already selected |
-| agents | unkey theme | instant | idle: idle | page changed |
-| agents | unkey theme | instant | idle: idle | page changed |
+| agents | Coforge theme | instant | idle: idle | page changed |
+| agents | Momentuum blue theme | instant | idle: idle | page changed |
 | agents | Run Presentation | skipped | - | already disabled |
 | agents | Run Worksheet brief | native-validation | idle: listening | the browser's own message on e.g. the Q3 business review; page changed |
 | memory | Collapse | instant | idle: idle | label changed; page changed |
 | memory | Unkey theme | skipped | - | already selected |
-| memory | unkey theme | instant | idle: idle | page changed |
-| memory | unkey theme | instant | idle: idle | page changed |
+| memory | Coforge theme | instant | idle: idle | page changed |
+| memory | Momentuum blue theme | instant | idle: idle | page changed |
 | memory | button.ml-switch | skipped | - | already selected |
 | memory | button.ml-switch | skipped | - | already selected |
 | memory | button.ml-switch | skipped | - | already selected |
@@ -548,19 +548,19 @@ No dead controls.
 | memory | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator div; page changed |
 | memory-graph | Expand navigation | instant | idle: idle | label changed; page changed |
 | memory-graph | Unkey theme | skipped | - | already selected |
-| memory-graph | unkey theme | instant | idle: idle | page changed |
-| memory-graph | unkey theme | instant | idle: idle | page changed |
+| memory-graph | Coforge theme | instant | idle: idle | page changed |
+| memory-graph | Momentuum blue theme | instant | idle: idle | page changed |
 | memory-sweep | Collapse | instant | idle: idle | label changed; page changed |
 | memory-sweep | Unkey theme | skipped | - | already selected |
-| memory-sweep | unkey theme | instant | idle: idle | page changed |
-| memory-sweep | unkey theme | instant | idle: idle | page changed |
+| memory-sweep | Coforge theme | instant | idle: idle | page changed |
+| memory-sweep | Momentuum blue theme | instant | idle: idle | page changed |
 | memory-sweep | Save fact | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-primary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | memory-sweep | Reflect | instant | lit: working | disabled; aria-busy; label changed; indicator div; indicator button.btn.btn-primary.btn-stack; page changed |
 | memory-sweep | Check | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator div; page changed |
 | memory-encrypt | Expand navigation | instant | idle: idle | label changed; page changed |
 | memory-encrypt | Unkey theme | skipped | - | already selected |
-| memory-encrypt | unkey theme | instant | idle: idle | page changed |
-| memory-encrypt | unkey theme | instant | idle: idle | page changed |
+| memory-encrypt | Coforge theme | instant | idle: idle | page changed |
+| memory-encrypt | Momentuum blue theme | instant | idle: idle | page changed |
 | memory-encrypt | button.ml-switch | skipped | - | already selected |
 | memory-encrypt | button.ml-switch | skipped | - | already selected |
 | memory-encrypt | button.ml-switch | skipped | - | already selected |
@@ -577,12 +577,12 @@ No dead controls.
 | memory-encrypt | Encrypt memory | instant | lit: working | disabled; aria-busy; label changed; indicator details.ml-maint; indicator button.btn.btn-primary.btn-stack; page changed |
 | mail | Collapse | instant | idle: idle | label changed; page changed |
 | mail | Unkey theme | skipped | - | already selected |
-| mail | unkey theme | instant | idle: idle | page changed |
-| mail | unkey theme | instant | idle: idle | page changed |
+| mail | Coforge theme | instant | idle: idle | page changed |
+| mail | Momentuum blue theme | instant | idle: idle | page changed |
 | capabilities | Expand navigation | instant | idle: idle | label changed; page changed |
 | capabilities | Unkey theme | skipped | - | already selected |
-| capabilities | unkey theme | instant | idle: idle | page changed |
-| capabilities | unkey theme | instant | idle: idle | page changed |
+| capabilities | Coforge theme | instant | idle: idle | page changed |
+| capabilities | Momentuum blue theme | instant | idle: idle | page changed |
 | capabilities | Re-test gate 1 | instant | lit: working | disabled; aria-busy; label changed; indicator article.widget; indicator button.btn.btn-secondary.btn-stack; page changed |
 | capabilities | Re-test gate 2 | instant | lit: working | disabled; aria-busy; label changed; indicator article.widget; indicator button.btn.btn-secondary.btn-stack; page changed |
 | capabilities | Re-test gate 3 | instant | lit: working | disabled; aria-busy; label changed; indicator article.widget; indicator button.btn.btn-secondary.btn-stack; page changed |
@@ -591,14 +591,14 @@ No dead controls.
 | capabilities | Re-test gate 6 | instant | lit: working | disabled; aria-busy; label changed; indicator article.widget; indicator button.btn.btn-secondary.btn-stack; page changed |
 | peers | Collapse | instant | idle: idle | label changed; page changed |
 | peers | Unkey theme | skipped | - | already selected |
-| peers | unkey theme | instant | idle: idle | page changed |
-| peers | unkey theme | instant | idle: idle | page changed |
+| peers | Coforge theme | instant | idle: idle | page changed |
+| peers | Momentuum blue theme | instant | idle: idle | page changed |
 | peers | Generate a fresh code | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | peers | Pair | instant | lit: working | disabled; aria-busy; label changed; indicator div; indicator button.btn.btn-primary.btn-stack; page changed |
 | settings | Expand navigation | instant | idle: idle | label changed; page changed |
 | settings | Unkey theme | skipped | - | already selected |
-| settings | unkey theme | instant | idle: idle | page changed |
-| settings | unkey theme | instant | idle: idle | page changed |
+| settings | Coforge theme | instant | idle: idle | page changed |
+| settings | Momentuum blue theme | instant | idle: idle | page changed |
 | settings | Save | instant | lit: working | disabled; aria-busy; label changed; indicator div; indicator button.btn.btn-primary.btn-stack; page changed |
 | settings | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
@@ -609,8 +609,8 @@ No dead controls.
 | settings | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#ai | Collapse | instant | idle: idle | label changed; page changed |
 | settings#ai | Unkey theme | skipped | - | already selected |
-| settings#ai | unkey theme | instant | idle: idle | page changed |
-| settings#ai | unkey theme | instant | idle: idle | page changed |
+| settings#ai | Coforge theme | instant | idle: idle | page changed |
+| settings#ai | Momentuum blue theme | instant | idle: idle | page changed |
 | settings#ai | Save | instant | lit: working | disabled; aria-busy; label changed; indicator div; indicator button.btn.btn-primary.btn-stack; page changed |
 | settings#ai | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#ai | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
@@ -621,8 +621,8 @@ No dead controls.
 | settings#ai | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#tools | Expand navigation | instant | idle: idle | label changed; page changed |
 | settings#tools | Unkey theme | skipped | - | already selected |
-| settings#tools | unkey theme | instant | idle: idle | page changed |
-| settings#tools | unkey theme | instant | idle: idle | page changed |
+| settings#tools | Coforge theme | instant | idle: idle | page changed |
+| settings#tools | Momentuum blue theme | instant | idle: idle | page changed |
 | settings#tools | Open a workbook | native-dialog | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.needs-script; indicator span.btn-label.btn-label-busy; file-picker request  |
 | settings#tools | Off | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#tools | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
@@ -630,24 +630,24 @@ No dead controls.
 | settings#tools | Fetch now | instant | lit: working | disabled; aria-busy; label changed; indicator section.card.settings-card; indicator button.btn.btn-secondary.btn-stack; page changed |
 | settings#memory | Collapse | instant | idle: idle | label changed; page changed |
 | settings#memory | Unkey theme | skipped | - | already selected |
-| settings#memory | unkey theme | instant | idle: idle | page changed |
-| settings#memory | unkey theme | instant | idle: idle | page changed |
+| settings#memory | Coforge theme | instant | idle: idle | page changed |
+| settings#memory | Momentuum blue theme | instant | idle: idle | page changed |
 | settings#memory | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#memory | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#memory | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#memory | Forget everything | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#preferences | Expand navigation | instant | idle: idle | label changed; page changed |
 | settings#preferences | Unkey theme | skipped | - | already selected |
-| settings#preferences | unkey theme | instant | idle: idle | page changed |
-| settings#preferences | unkey theme | instant | idle: idle | page changed |
+| settings#preferences | Coforge theme | instant | idle: idle | page changed |
+| settings#preferences | Momentuum blue theme | instant | idle: idle | page changed |
 | settings#preferences | Save preferences | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#preferences | Unkey Dark, yellow-green | skipped | - | already selected |
-| settings#preferences | unkey Navy, coral | instant | idle: idle | page changed |
-| settings#preferences | unkey Light, brand blue | instant | idle: idle | page changed |
+| settings#preferences | Coforge Navy, coral | instant | idle: idle | page changed |
+| settings#preferences | Momentuum blue Light, brand blue | instant | idle: idle | page changed |
 | settings#advanced | Collapse | instant | idle: idle | label changed; page changed |
 | settings#advanced | Unkey theme | skipped | - | already selected |
-| settings#advanced | unkey theme | instant | idle: idle | page changed |
-| settings#advanced | unkey theme | instant | idle: idle | page changed |
+| settings#advanced | Coforge theme | instant | idle: idle | page changed |
+| settings#advanced | Momentuum blue theme | instant | idle: idle | page changed |
 | settings#advanced | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#advanced | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#advanced | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
@@ -682,12 +682,12 @@ No dead controls.
 | settings#advanced | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings-activity | Expand navigation | instant | idle: idle | label changed; page changed |
 | settings-activity | Unkey theme | skipped | - | already selected |
-| settings-activity | unkey theme | instant | idle: idle | page changed |
-| settings-activity | unkey theme | instant | idle: idle | page changed |
+| settings-activity | Coforge theme | instant | idle: idle | page changed |
+| settings-activity | Momentuum blue theme | instant | idle: idle | page changed |
 | walkthrough-calendar | Collapse | instant | idle: idle | label changed; page changed |
 | walkthrough-calendar | Unkey theme | skipped | - | already selected |
-| walkthrough-calendar | unkey theme | instant | idle: idle | page changed |
-| walkthrough-calendar | unkey theme | instant | idle: idle | page changed |
+| walkthrough-calendar | Coforge theme | instant | idle: idle | page changed |
+| walkthrough-calendar | Momentuum blue theme | instant | idle: idle | page changed |
 | walkthrough-calendar | Pick a file | native-dialog | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; file-picker request hel |
 | walkthrough-calendar | Reset to automatic discovery | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | walkthrough-calendar | Use this path | instant | idle: idle | page changed |
@@ -695,15 +695,15 @@ No dead controls.
 | walkthrough-calendar | Check for calendar data now | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-primary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | what-this-touches | Expand navigation | instant | idle: idle | label changed; page changed |
 | what-this-touches | Unkey theme | skipped | - | already selected |
-| what-this-touches | unkey theme | instant | idle: idle | page changed |
-| what-this-touches | unkey theme | instant | idle: idle | page changed |
+| what-this-touches | Coforge theme | instant | idle: idle | page changed |
+| what-this-touches | Momentuum blue theme | instant | idle: idle | page changed |
 | wizard | Ask | instant | absent | disabled; aria-busy; label changed; indicator button.btn.btn-primary.btn-stack; indicator div; page changed |
 | error-page | (page) | skipped | - | page has no controls by design |
 | overlay-widget-menu | (page) | skipped | - | no widget overflow trigger on this dashboard |
 | overlay-customize | Collapse | instant | idle: idle | label changed; page changed |
 | overlay-customize | Unkey theme | skipped | - | already selected |
-| overlay-customize | unkey theme | instant | idle: idle | page changed |
-| overlay-customize | unkey theme | instant | idle: idle | page changed |
+| overlay-customize | Coforge theme | instant | idle: idle | page changed |
+| overlay-customize | Momentuum blue theme | instant | idle: idle | page changed |
 | overlay-customize | Done customizing | instant | idle: idle | page changed |
 | overlay-customize | Drag to reorder Sales, last 24 hours | skipped | - | drag handle |
 | overlay-customize | Move up | skipped | - | already disabled |
@@ -725,8 +725,8 @@ No dead controls.
 | overlay-customize | Widget options, Research | instant | idle: idle | page changed |
 | dashboard | Collapse | meets | idle: waiting | 1 request(s); label changed; page changed |
 | dashboard | Unkey theme | skipped | - | already selected |
-| dashboard | unkey theme | instant | idle: waiting | 1 request(s); page changed |
-| dashboard | unkey theme | instant | idle: waiting | 1 request(s); page changed |
+| dashboard | Coforge theme | instant | idle: waiting | 1 request(s); page changed |
+| dashboard | Momentuum blue theme | instant | idle: waiting | 1 request(s); page changed |
 | dashboard | Customize | meets | idle: waiting | 1 request(s); label changed; page changed |
 | dashboard | Not now | instant | idle: waiting | 1 request(s); page changed |
 | dashboard | Open | native-dialog | lit: reading | 2 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-sm; indicator span.btn-busy-dot; file-picker request held; page changed |
@@ -736,8 +736,8 @@ No dead controls.
 | dashboard | Save | native-validation | idle: waiting | the browser's own message on manual-audit-overflow; no page change in 400 ms |
 | marketplace | Expand navigation | instant | idle: waiting | label changed; page changed |
 | marketplace | Unkey theme | skipped | - | already selected |
-| marketplace | unkey theme | instant | idle: waiting | page changed |
-| marketplace | unkey theme | instant | idle: waiting | page changed |
+| marketplace | Coforge theme | instant | idle: waiting | page changed |
+| marketplace | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace | Describe a plugin in plain English | instant | idle: idle | page changed |
 | marketplace | Search | skipped | - | already disabled |
 | marketplace | All | skipped | - | already selected |
@@ -750,8 +750,8 @@ No dead controls.
 | marketplace | Reference | instant | idle: waiting | page changed |
 | marketplace-search | Collapse | instant | idle: waiting | label changed; page changed |
 | marketplace-search | Unkey theme | skipped | - | already selected |
-| marketplace-search | unkey theme | instant | idle: waiting | page changed |
-| marketplace-search | unkey theme | instant | idle: waiting | page changed |
+| marketplace-search | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-search | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-search | Describe a plugin in plain English | instant | idle: idle | page changed |
 | marketplace-search | Search | quiet | idle: waiting | no page change in 1500 ms |
 | marketplace-search | All | skipped | - | already selected |
@@ -764,8 +764,8 @@ No dead controls.
 | marketplace-search | Reference | instant | idle: waiting | page changed |
 | marketplace-category-research | Expand navigation | instant | idle: waiting | label changed; page changed |
 | marketplace-category-research | Unkey theme | skipped | - | already selected |
-| marketplace-category-research | unkey theme | instant | idle: waiting | page changed |
-| marketplace-category-research | unkey theme | instant | idle: waiting | page changed |
+| marketplace-category-research | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-category-research | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-category-research | Describe a plugin in plain English | instant | idle: idle | page changed |
 | marketplace-category-research | Search | skipped | - | already disabled |
 | marketplace-category-research | All | instant | idle: waiting | page changed |
@@ -778,8 +778,8 @@ No dead controls.
 | marketplace-category-research | Reference | instant | idle: waiting | page changed |
 | marketplace-category-reference | Collapse | instant | idle: waiting | label changed; page changed |
 | marketplace-category-reference | Unkey theme | skipped | - | already selected |
-| marketplace-category-reference | unkey theme | instant | idle: waiting | page changed |
-| marketplace-category-reference | unkey theme | instant | idle: waiting | page changed |
+| marketplace-category-reference | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-category-reference | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-category-reference | Describe a plugin in plain English | instant | idle: idle | page changed |
 | marketplace-category-reference | Search | skipped | - | already disabled |
 | marketplace-category-reference | All | instant | idle: waiting | page changed |
@@ -792,8 +792,8 @@ No dead controls.
 | marketplace-category-reference | Reference | skipped | - | already selected |
 | marketplace-category-communication | Expand navigation | instant | idle: waiting | label changed; page changed |
 | marketplace-category-communication | Unkey theme | skipped | - | already selected |
-| marketplace-category-communication | unkey theme | instant | idle: waiting | page changed |
-| marketplace-category-communication | unkey theme | instant | idle: waiting | page changed |
+| marketplace-category-communication | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-category-communication | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-category-communication | Describe a plugin in plain English | instant | idle: idle | page changed |
 | marketplace-category-communication | Search | skipped | - | already disabled |
 | marketplace-category-communication | All | instant | idle: waiting | page changed |
@@ -806,16 +806,16 @@ No dead controls.
 | marketplace-category-communication | Reference | instant | idle: waiting | page changed |
 | marketplace-plugin-competitor-watch | Collapse | instant | idle: waiting | label changed; page changed |
 | marketplace-plugin-competitor-watch | Unkey theme | skipped | - | already selected |
-| marketplace-plugin-competitor-watch | unkey theme | instant | idle: waiting | page changed |
-| marketplace-plugin-competitor-watch | unkey theme | instant | idle: waiting | page changed |
+| marketplace-plugin-competitor-watch | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-plugin-competitor-watch | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-plugin-competitor-watch | Uninstall | instant | idle: waiting | page changed |
 | marketplace-plugin-competitor-watch | Purge data | instant | idle: waiting | page changed |
 | marketplace-plugin-competitor-watch | Copy digest | instant | idle: waiting | page changed |
 | marketplace-plugin-competitor-watch | Report this plugin | instant | idle: waiting | label changed; page changed |
 | marketplace-plugin-excel-report | Expand navigation | instant | idle: waiting | label changed; page changed |
 | marketplace-plugin-excel-report | Unkey theme | skipped | - | already selected |
-| marketplace-plugin-excel-report | unkey theme | instant | idle: waiting | page changed |
-| marketplace-plugin-excel-report | unkey theme | instant | idle: waiting | page changed |
+| marketplace-plugin-excel-report | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-plugin-excel-report | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-plugin-excel-report | Disable | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-plugin-excel-report | Re-test | meets | lit: reading | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-plugin-excel-report | Roll back | instant | idle: waiting | page changed |
@@ -826,8 +826,8 @@ No dead controls.
 | marketplace-plugin-excel-report | Report this plugin | instant | idle: waiting | label changed; page changed |
 | marketplace-plugin-presentation-starter | Collapse | instant | idle: waiting | label changed; page changed |
 | marketplace-plugin-presentation-starter | Unkey theme | skipped | - | already selected |
-| marketplace-plugin-presentation-starter | unkey theme | instant | idle: waiting | page changed |
-| marketplace-plugin-presentation-starter | unkey theme | instant | idle: waiting | page changed |
+| marketplace-plugin-presentation-starter | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-plugin-presentation-starter | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-plugin-presentation-starter | Disable | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-plugin-presentation-starter | Re-test | meets | lit: reading | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-plugin-presentation-starter | Roll back | instant | idle: waiting | page changed |
@@ -838,8 +838,8 @@ No dead controls.
 | marketplace-plugin-presentation-starter | Report this plugin | instant | idle: waiting | label changed; page changed |
 | marketplace-plugin-presentation-templates | Expand navigation | instant | idle: waiting | label changed; page changed |
 | marketplace-plugin-presentation-templates | Unkey theme | skipped | - | already selected |
-| marketplace-plugin-presentation-templates | unkey theme | instant | idle: waiting | page changed |
-| marketplace-plugin-presentation-templates | unkey theme | instant | idle: waiting | page changed |
+| marketplace-plugin-presentation-templates | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-plugin-presentation-templates | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-plugin-presentation-templates | Disable | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-plugin-presentation-templates | Re-test | meets | lit: reading | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-plugin-presentation-templates | Roll back | instant | idle: waiting | page changed |
@@ -850,8 +850,8 @@ No dead controls.
 | marketplace-plugin-presentation-templates | Report this plugin | instant | idle: waiting | label changed; page changed |
 | marketplace-manage-excel-report | Collapse | instant | idle: waiting | label changed; page changed |
 | marketplace-manage-excel-report | Unkey theme | skipped | - | already selected |
-| marketplace-manage-excel-report | unkey theme | instant | idle: waiting | page changed |
-| marketplace-manage-excel-report | unkey theme | instant | idle: waiting | page changed |
+| marketplace-manage-excel-report | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-manage-excel-report | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-manage-excel-report | Disable | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-manage-excel-report | Re-test | meets | lit: reading | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-manage-excel-report | Roll back | instant | idle: waiting | page changed |
@@ -863,12 +863,12 @@ No dead controls.
 | marketplace-manage-excel-report | Report this plugin | instant | idle: waiting | label changed; page changed |
 | marketplace-pack-none | Expand navigation | instant | idle: waiting | label changed; page changed |
 | marketplace-pack-none | Unkey theme | skipped | - | already selected |
-| marketplace-pack-none | unkey theme | instant | idle: waiting | page changed |
-| marketplace-pack-none | unkey theme | instant | idle: waiting | page changed |
+| marketplace-pack-none | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-pack-none | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-installed | Collapse | instant | idle: waiting | label changed; page changed |
 | marketplace-installed | Unkey theme | skipped | - | already selected |
-| marketplace-installed | unkey theme | instant | idle: waiting | page changed |
-| marketplace-installed | unkey theme | instant | idle: waiting | page changed |
+| marketplace-installed | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-installed | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-installed | Disable | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-installed | Share with peers | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-installed | Roll back | instant | idle: waiting | page changed |
@@ -893,36 +893,36 @@ No dead controls.
 | marketplace-installed | Uninstall | instant | idle: waiting | page changed |
 | marketplace-publishers | Expand navigation | instant | idle: waiting | label changed; page changed |
 | marketplace-publishers | Unkey theme | skipped | - | already selected |
-| marketplace-publishers | unkey theme | instant | idle: waiting | page changed |
-| marketplace-publishers | unkey theme | instant | idle: waiting | page changed |
+| marketplace-publishers | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-publishers | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-publisher-agent-desk | Collapse | instant | idle: waiting | label changed; page changed |
 | marketplace-publisher-agent-desk | Unkey theme | skipped | - | already selected |
-| marketplace-publisher-agent-desk | unkey theme | instant | idle: waiting | page changed |
-| marketplace-publisher-agent-desk | unkey theme | instant | idle: waiting | page changed |
+| marketplace-publisher-agent-desk | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-publisher-agent-desk | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-publisher-agent-desk | Report this publisher | instant | idle: waiting | label changed; page changed |
 | marketplace-studio | Expand navigation | instant | idle: waiting | label changed; page changed |
 | marketplace-studio | Unkey theme | skipped | - | already selected |
-| marketplace-studio | unkey theme | instant | idle: waiting | page changed |
-| marketplace-studio | unkey theme | instant | idle: waiting | page changed |
+| marketplace-studio | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-studio | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-studio | Run validator | instant | idle: waiting | page changed |
 | marketplace-studio | Install on this desk | skipped | - | already disabled |
 | marketplace-studio | Publish for review | skipped | - | already disabled |
 | marketplace-admin | Collapse | instant | idle: waiting | label changed; page changed |
 | marketplace-admin | Unkey theme | skipped | - | already selected |
-| marketplace-admin | unkey theme | instant | idle: waiting | page changed |
-| marketplace-admin | unkey theme | instant | idle: waiting | page changed |
+| marketplace-admin | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-admin | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-trust | Expand navigation | instant | idle: waiting | label changed; page changed |
 | marketplace-trust | Unkey theme | skipped | - | already selected |
-| marketplace-trust | unkey theme | instant | idle: waiting | page changed |
-| marketplace-trust | unkey theme | instant | idle: waiting | page changed |
+| marketplace-trust | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-trust | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-notfound | Collapse | instant | idle: waiting | label changed; page changed |
 | marketplace-notfound | Unkey theme | skipped | - | already selected |
-| marketplace-notfound | unkey theme | instant | idle: waiting | page changed |
-| marketplace-notfound | unkey theme | instant | idle: waiting | page changed |
+| marketplace-notfound | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-notfound | Momentuum blue theme | instant | idle: waiting | page changed |
 | inbox | Expand navigation | instant | idle: waiting | label changed; page changed |
 | inbox | Unkey theme | skipped | - | already selected |
-| inbox | unkey theme | instant | idle: waiting | page changed |
-| inbox | unkey theme | instant | idle: waiting | page changed |
+| inbox | Coforge theme | instant | idle: waiting | page changed |
+| inbox | Momentuum blue theme | instant | idle: waiting | page changed |
 | inbox | Remove them | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-primary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | inbox | Dismiss | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | inbox | Draft a reply | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator article.widget; indicator button.btn.btn-secondary.btn-stack; page changed |
@@ -931,19 +931,19 @@ No dead controls.
 | inbox | Ask for more info | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | assistant | Collapse | instant | idle: waiting | label changed; page changed |
 | assistant | Unkey theme | skipped | - | already selected |
-| assistant | unkey theme | instant | idle: waiting | page changed |
-| assistant | unkey theme | instant | idle: waiting | page changed |
+| assistant | Coforge theme | instant | idle: waiting | page changed |
+| assistant | Momentuum blue theme | instant | idle: waiting | page changed |
 | assistant | Ask | native-validation | idle: waiting | the browser's own message on Ask the assistant; no page change in 1500 ms |
 | agents | Expand navigation | instant | idle: waiting | label changed; page changed |
 | agents | Unkey theme | skipped | - | already selected |
-| agents | unkey theme | instant | idle: waiting | page changed |
-| agents | unkey theme | instant | idle: waiting | page changed |
+| agents | Coforge theme | instant | idle: waiting | page changed |
+| agents | Momentuum blue theme | instant | idle: waiting | page changed |
 | agents | Run Presentation | skipped | - | already disabled |
 | agents | Run Worksheet brief | native-validation | idle: waiting | the browser's own message on e.g. the Q3 business review; no page change in 1500 ms |
 | memory | Collapse | instant | idle: waiting | label changed; page changed |
 | memory | Unkey theme | skipped | - | already selected |
-| memory | unkey theme | instant | idle: waiting | page changed |
-| memory | unkey theme | instant | idle: waiting | page changed |
+| memory | Coforge theme | instant | idle: waiting | page changed |
+| memory | Momentuum blue theme | instant | idle: waiting | page changed |
 | memory | button.ml-switch | skipped | - | already selected |
 | memory | button.ml-switch | skipped | - | already selected |
 | memory | button.ml-switch | skipped | - | already selected |
@@ -959,19 +959,19 @@ No dead controls.
 | memory | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator div; page changed |
 | memory-graph | Expand navigation | instant | idle: waiting | label changed; page changed |
 | memory-graph | Unkey theme | skipped | - | already selected |
-| memory-graph | unkey theme | instant | idle: waiting | page changed |
-| memory-graph | unkey theme | instant | idle: waiting | page changed |
+| memory-graph | Coforge theme | instant | idle: waiting | page changed |
+| memory-graph | Momentuum blue theme | instant | idle: waiting | page changed |
 | memory-sweep | Collapse | instant | idle: waiting | label changed; page changed |
 | memory-sweep | Unkey theme | skipped | - | already selected |
-| memory-sweep | unkey theme | instant | idle: waiting | page changed |
-| memory-sweep | unkey theme | instant | idle: waiting | page changed |
+| memory-sweep | Coforge theme | instant | idle: waiting | page changed |
+| memory-sweep | Momentuum blue theme | instant | idle: waiting | page changed |
 | memory-sweep | Save fact | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-primary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | memory-sweep | Reflect | instant | lit: working | disabled; aria-busy; label changed; indicator div; indicator button.btn.btn-primary.btn-stack; page changed |
 | memory-sweep | Check | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator div; page changed |
 | memory-encrypt | Expand navigation | instant | idle: waiting | label changed; page changed |
 | memory-encrypt | Unkey theme | skipped | - | already selected |
-| memory-encrypt | unkey theme | instant | idle: waiting | page changed |
-| memory-encrypt | unkey theme | instant | idle: waiting | page changed |
+| memory-encrypt | Coforge theme | instant | idle: waiting | page changed |
+| memory-encrypt | Momentuum blue theme | instant | idle: waiting | page changed |
 | memory-encrypt | button.ml-switch | skipped | - | already selected |
 | memory-encrypt | button.ml-switch | skipped | - | already selected |
 | memory-encrypt | button.ml-switch | skipped | - | already selected |
@@ -988,12 +988,12 @@ No dead controls.
 | memory-encrypt | Encrypt memory | instant | lit: working | disabled; aria-busy; label changed; indicator details.ml-maint; indicator button.btn.btn-primary.btn-stack; page changed |
 | mail | Collapse | instant | idle: waiting | label changed; page changed |
 | mail | Unkey theme | skipped | - | already selected |
-| mail | unkey theme | instant | idle: waiting | page changed |
-| mail | unkey theme | instant | idle: waiting | page changed |
+| mail | Coforge theme | instant | idle: waiting | page changed |
+| mail | Momentuum blue theme | instant | idle: waiting | page changed |
 | capabilities | Expand navigation | instant | idle: waiting | label changed; page changed |
 | capabilities | Unkey theme | skipped | - | already selected |
-| capabilities | unkey theme | instant | idle: waiting | page changed |
-| capabilities | unkey theme | instant | idle: waiting | page changed |
+| capabilities | Coforge theme | instant | idle: waiting | page changed |
+| capabilities | Momentuum blue theme | instant | idle: waiting | page changed |
 | capabilities | Re-test gate 1 | instant | lit: working | disabled; aria-busy; label changed; indicator article.widget; indicator button.btn.btn-secondary.btn-stack; page changed |
 | capabilities | Re-test gate 2 | instant | lit: working | disabled; aria-busy; label changed; indicator article.widget; indicator button.btn.btn-secondary.btn-stack; page changed |
 | capabilities | Re-test gate 3 | instant | lit: working | disabled; aria-busy; label changed; indicator article.widget; indicator button.btn.btn-secondary.btn-stack; page changed |
@@ -1002,14 +1002,14 @@ No dead controls.
 | capabilities | Re-test gate 6 | instant | lit: working | disabled; aria-busy; label changed; indicator article.widget; indicator button.btn.btn-secondary.btn-stack; page changed |
 | peers | Collapse | instant | idle: waiting | label changed; page changed |
 | peers | Unkey theme | skipped | - | already selected |
-| peers | unkey theme | instant | idle: waiting | page changed |
-| peers | unkey theme | instant | idle: waiting | page changed |
+| peers | Coforge theme | instant | idle: waiting | page changed |
+| peers | Momentuum blue theme | instant | idle: waiting | page changed |
 | peers | Generate a fresh code | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | peers | Pair | instant | lit: working | disabled; aria-busy; label changed; indicator div; indicator button.btn.btn-primary.btn-stack; page changed |
 | settings | Expand navigation | instant | idle: waiting | label changed; page changed |
 | settings | Unkey theme | skipped | - | already selected |
-| settings | unkey theme | instant | idle: waiting | page changed |
-| settings | unkey theme | instant | idle: waiting | page changed |
+| settings | Coforge theme | instant | idle: waiting | page changed |
+| settings | Momentuum blue theme | instant | idle: waiting | page changed |
 | settings | Save | instant | lit: working | disabled; aria-busy; label changed; indicator div; indicator button.btn.btn-primary.btn-stack; page changed |
 | settings | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
@@ -1020,8 +1020,8 @@ No dead controls.
 | settings | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#ai | Collapse | instant | idle: waiting | label changed; page changed |
 | settings#ai | Unkey theme | skipped | - | already selected |
-| settings#ai | unkey theme | instant | idle: waiting | page changed |
-| settings#ai | unkey theme | instant | idle: waiting | page changed |
+| settings#ai | Coforge theme | instant | idle: waiting | page changed |
+| settings#ai | Momentuum blue theme | instant | idle: waiting | page changed |
 | settings#ai | Save | instant | lit: working | disabled; aria-busy; label changed; indicator div; indicator button.btn.btn-primary.btn-stack; page changed |
 | settings#ai | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#ai | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
@@ -1032,8 +1032,8 @@ No dead controls.
 | settings#ai | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#tools | Expand navigation | instant | idle: waiting | label changed; page changed |
 | settings#tools | Unkey theme | skipped | - | already selected |
-| settings#tools | unkey theme | instant | idle: waiting | page changed |
-| settings#tools | unkey theme | instant | idle: waiting | page changed |
+| settings#tools | Coforge theme | instant | idle: waiting | page changed |
+| settings#tools | Momentuum blue theme | instant | idle: waiting | page changed |
 | settings#tools | Open a workbook | native-dialog | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.needs-script; indicator span.btn-label.btn-label-busy; file-picker request  |
 | settings#tools | Off | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#tools | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
@@ -1041,24 +1041,24 @@ No dead controls.
 | settings#tools | Fetch now | instant | lit: working | disabled; aria-busy; label changed; indicator section.card.settings-card; indicator button.btn.btn-secondary.btn-stack; page changed |
 | settings#memory | Collapse | instant | idle: waiting | label changed; page changed |
 | settings#memory | Unkey theme | skipped | - | already selected |
-| settings#memory | unkey theme | instant | idle: waiting | page changed |
-| settings#memory | unkey theme | instant | idle: waiting | page changed |
+| settings#memory | Coforge theme | instant | idle: waiting | page changed |
+| settings#memory | Momentuum blue theme | instant | idle: waiting | page changed |
 | settings#memory | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#memory | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#memory | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#memory | Forget everything | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#preferences | Expand navigation | instant | idle: waiting | label changed; page changed |
 | settings#preferences | Unkey theme | skipped | - | already selected |
-| settings#preferences | unkey theme | instant | idle: waiting | page changed |
-| settings#preferences | unkey theme | instant | idle: waiting | page changed |
+| settings#preferences | Coforge theme | instant | idle: waiting | page changed |
+| settings#preferences | Momentuum blue theme | instant | idle: waiting | page changed |
 | settings#preferences | Save preferences | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#preferences | Unkey Dark, yellow-green | skipped | - | already selected |
-| settings#preferences | unkey Navy, coral | instant | idle: waiting | page changed |
-| settings#preferences | unkey Light, brand blue | instant | idle: waiting | page changed |
+| settings#preferences | Coforge Navy, coral | instant | idle: waiting | page changed |
+| settings#preferences | Momentuum blue Light, brand blue | instant | idle: waiting | page changed |
 | settings#advanced | Collapse | instant | idle: waiting | label changed; page changed |
 | settings#advanced | Unkey theme | skipped | - | already selected |
-| settings#advanced | unkey theme | instant | idle: waiting | page changed |
-| settings#advanced | unkey theme | instant | idle: waiting | page changed |
+| settings#advanced | Coforge theme | instant | idle: waiting | page changed |
+| settings#advanced | Momentuum blue theme | instant | idle: waiting | page changed |
 | settings#advanced | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#advanced | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#advanced | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
@@ -1093,12 +1093,12 @@ No dead controls.
 | settings#advanced | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings-activity | Expand navigation | instant | idle: waiting | label changed; page changed |
 | settings-activity | Unkey theme | skipped | - | already selected |
-| settings-activity | unkey theme | instant | idle: waiting | page changed |
-| settings-activity | unkey theme | instant | idle: waiting | page changed |
+| settings-activity | Coforge theme | instant | idle: waiting | page changed |
+| settings-activity | Momentuum blue theme | instant | idle: waiting | page changed |
 | walkthrough-calendar | Collapse | instant | idle: waiting | label changed; page changed |
 | walkthrough-calendar | Unkey theme | skipped | - | already selected |
-| walkthrough-calendar | unkey theme | instant | idle: waiting | page changed |
-| walkthrough-calendar | unkey theme | instant | idle: waiting | page changed |
+| walkthrough-calendar | Coforge theme | instant | idle: waiting | page changed |
+| walkthrough-calendar | Momentuum blue theme | instant | idle: waiting | page changed |
 | walkthrough-calendar | Pick a file | native-dialog | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; file-picker request hel |
 | walkthrough-calendar | Reset to automatic discovery | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | walkthrough-calendar | Use this path | instant | idle: waiting | page changed |
@@ -1106,14 +1106,14 @@ No dead controls.
 | walkthrough-calendar | Check for calendar data now | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-primary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | what-this-touches | Expand navigation | instant | idle: waiting | label changed; page changed |
 | what-this-touches | Unkey theme | skipped | - | already selected |
-| what-this-touches | unkey theme | instant | idle: waiting | page changed |
-| what-this-touches | unkey theme | instant | idle: waiting | page changed |
+| what-this-touches | Coforge theme | instant | idle: waiting | page changed |
+| what-this-touches | Momentuum blue theme | instant | idle: waiting | page changed |
 | wizard | Ask | instant | absent | disabled; aria-busy; label changed; indicator button.btn.btn-primary.btn-stack; indicator div; page changed |
 | error-page | (page) | skipped | - | page has no controls by design |
 | overlay-widget-menu | Collapse | instant | idle: waiting | label changed; page changed |
 | overlay-widget-menu | Unkey theme | skipped | - | already selected |
-| overlay-widget-menu | unkey theme | instant | idle: waiting | page changed |
-| overlay-widget-menu | unkey theme | instant | idle: waiting | page changed |
+| overlay-widget-menu | Coforge theme | instant | idle: waiting | page changed |
+| overlay-widget-menu | Momentuum blue theme | instant | idle: waiting | page changed |
 | overlay-widget-menu | Customize | instant | idle: waiting | label changed; page changed |
 | overlay-widget-menu | Not now | instant | idle: waiting | page changed |
 | overlay-widget-menu | Open | native-dialog | lit: reading | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-sm; indicator span.btn-busy-dot; file-picker request held; page changed |
@@ -1123,8 +1123,8 @@ No dead controls.
 | overlay-widget-menu | Save | native-validation | idle: waiting | the browser's own message on manual-audit-overflow; no page change in 1500 ms |
 | overlay-tracker-setup | Expand navigation | skipped | - | covered by div.setup-scrim "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
 | overlay-tracker-setup | Unkey theme | skipped | - | already selected |
-| overlay-tracker-setup | unkey theme | skipped | - | covered by div.setup-scrim "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
-| overlay-tracker-setup | unkey theme | skipped | - | covered by div.setup-scrim "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
+| overlay-tracker-setup | Coforge theme | skipped | - | covered by div.setup-scrim "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
+| overlay-tracker-setup | Momentuum blue theme | skipped | - | covered by div.setup-scrim "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
 | overlay-tracker-setup | Customize | skipped | - | covered by div.setup-sheet "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
 | overlay-tracker-setup | Not now | skipped | - | covered by div.setup-scrim "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
 | overlay-tracker-setup | Open | skipped | - | covered by svg.chart-sketch-line |
@@ -1137,8 +1137,8 @@ No dead controls.
 | overlay-tracker-setup | Save | skipped | - | covered by div.setup-scrim "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
 | overlay-customize | Expand navigation | instant | idle: waiting | label changed; page changed |
 | overlay-customize | Unkey theme | skipped | - | already selected |
-| overlay-customize | unkey theme | instant | idle: waiting | page changed |
-| overlay-customize | unkey theme | instant | idle: waiting | page changed |
+| overlay-customize | Coforge theme | instant | idle: waiting | page changed |
+| overlay-customize | Momentuum blue theme | instant | idle: waiting | page changed |
 | overlay-customize | Done customizing | instant | idle: waiting | page changed |
 | overlay-customize | Drag to reorder Sales, last 24 hours | skipped | - | drag handle |
 | overlay-customize | Move up | skipped | - | already disabled |
@@ -1173,8 +1173,8 @@ No dead controls.
 | overlay-customize | Set up | instant | idle: idle | page changed |
 | overlay-instance-setup | Collapse | skipped | - | covered by div.setup-scrim "Set up an instance Close 1 Name the instance 2 Open the workbook 3 Choose what t" |
 | overlay-instance-setup | Unkey theme | skipped | - | already selected |
-| overlay-instance-setup | unkey theme | skipped | - | covered by div.setup-scrim "Set up an instance Close 1 Name the instance 2 Open the workbook 3 Choose what t" |
-| overlay-instance-setup | unkey theme | skipped | - | covered by div.setup-scrim "Set up an instance Close 1 Name the instance 2 Open the workbook 3 Choose what t" |
+| overlay-instance-setup | Coforge theme | skipped | - | covered by div.setup-scrim "Set up an instance Close 1 Name the instance 2 Open the workbook 3 Choose what t" |
+| overlay-instance-setup | Momentuum blue theme | skipped | - | covered by div.setup-scrim "Set up an instance Close 1 Name the instance 2 Open the workbook 3 Choose what t" |
 | overlay-instance-setup | Disable | skipped | - | covered by div.setup-open-copy "Name the instance of Workbook tracker. Each instance keeps its own file, columns" |
 | overlay-instance-setup | Re-test | skipped | - | covered by div.setup-open-copy "Name the instance of Workbook tracker. Each instance keeps its own file, columns" |
 | overlay-instance-setup | Roll back | skipped | - | covered by div.setup-open-copy "Name the instance of Workbook tracker. Each instance keeps its own file, columns" |
@@ -1188,8 +1188,8 @@ No dead controls.
 | overlay-instance-setup | Create instance | skipped | - | already disabled |
 | overlay-purge | Collapse | skipped | - | covered by div.mkt-scrim "Destructive action Purge data for Regional Pipeline Operations Console with Quar" |
 | overlay-purge | Unkey theme | skipped | - | already selected |
-| overlay-purge | unkey theme | skipped | - | covered by div.mkt-scrim "Destructive action Purge data for Regional Pipeline Operations Console with Quar" |
-| overlay-purge | unkey theme | skipped | - | covered by div.mkt-scrim "Destructive action Purge data for Regional Pipeline Operations Console with Quar" |
+| overlay-purge | Coforge theme | skipped | - | covered by div.mkt-scrim "Destructive action Purge data for Regional Pipeline Operations Console with Quar" |
+| overlay-purge | Momentuum blue theme | skipped | - | covered by div.mkt-scrim "Destructive action Purge data for Regional Pipeline Operations Console with Quar" |
 | overlay-purge | Disable | skipped | - | covered by div.mkt-scrim "Destructive action Purge data for Regional Pipeline Operations Console with Quar" |
 | overlay-purge | Share with peers | skipped | - | covered by p "This deletes 226 B of plugin data and its install record. There is no undo." |
 | overlay-purge | Roll back | skipped | - | covered by p "This deletes 226 B of plugin data and its install record. There is no undo." |
@@ -1216,8 +1216,8 @@ No dead controls.
 | overlay-purge | Purge data | skipped | - | already disabled |
 | dashboard | Collapse | meets | idle: waiting | 1 request(s); label changed; page changed |
 | dashboard | Unkey theme | skipped | - | already selected |
-| dashboard | unkey theme | instant | idle: waiting | 1 request(s); page changed |
-| dashboard | unkey theme | instant | idle: waiting | 1 request(s); page changed |
+| dashboard | Coforge theme | instant | idle: waiting | 1 request(s); page changed |
+| dashboard | Momentuum blue theme | instant | idle: waiting | 1 request(s); page changed |
 | dashboard | Customize | meets | idle: waiting | 1 request(s); label changed; page changed |
 | dashboard | Research | skipped | - | already disabled |
 | dashboard | Not now | instant | idle: waiting | 1 request(s); page changed |
@@ -1231,8 +1231,8 @@ No dead controls.
 | dashboard | Save | native-validation | idle: waiting | the browser's own message on manual-audit-overflow; no page change in 400 ms |
 | marketplace | Expand navigation | instant | idle: waiting | label changed; page changed |
 | marketplace | Unkey theme | skipped | - | already selected |
-| marketplace | unkey theme | instant | idle: waiting | page changed |
-| marketplace | unkey theme | instant | idle: waiting | page changed |
+| marketplace | Coforge theme | instant | idle: waiting | page changed |
+| marketplace | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace | Describe a plugin in plain English | instant | idle: idle | page changed |
 | marketplace | Search | skipped | - | already disabled |
 | marketplace | All | skipped | - | already selected |
@@ -1245,8 +1245,8 @@ No dead controls.
 | marketplace | Reference | instant | idle: waiting | page changed |
 | marketplace-search | Collapse | instant | idle: waiting | label changed; page changed |
 | marketplace-search | Unkey theme | skipped | - | already selected |
-| marketplace-search | unkey theme | instant | idle: waiting | page changed |
-| marketplace-search | unkey theme | instant | idle: waiting | page changed |
+| marketplace-search | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-search | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-search | Describe a plugin in plain English | instant | idle: idle | page changed |
 | marketplace-search | Search | quiet | idle: waiting | no page change in 1500 ms |
 | marketplace-search | All | skipped | - | already selected |
@@ -1259,8 +1259,8 @@ No dead controls.
 | marketplace-search | Reference | instant | idle: waiting | page changed |
 | marketplace-category-research | Expand navigation | instant | idle: waiting | label changed; page changed |
 | marketplace-category-research | Unkey theme | skipped | - | already selected |
-| marketplace-category-research | unkey theme | instant | idle: waiting | page changed |
-| marketplace-category-research | unkey theme | instant | idle: waiting | page changed |
+| marketplace-category-research | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-category-research | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-category-research | Describe a plugin in plain English | instant | idle: idle | page changed |
 | marketplace-category-research | Search | skipped | - | already disabled |
 | marketplace-category-research | All | instant | idle: waiting | page changed |
@@ -1273,8 +1273,8 @@ No dead controls.
 | marketplace-category-research | Reference | instant | idle: waiting | page changed |
 | marketplace-category-reference | Collapse | instant | idle: waiting | label changed; page changed |
 | marketplace-category-reference | Unkey theme | skipped | - | already selected |
-| marketplace-category-reference | unkey theme | instant | idle: waiting | page changed |
-| marketplace-category-reference | unkey theme | instant | idle: waiting | page changed |
+| marketplace-category-reference | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-category-reference | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-category-reference | Describe a plugin in plain English | instant | idle: idle | page changed |
 | marketplace-category-reference | Search | skipped | - | already disabled |
 | marketplace-category-reference | All | instant | idle: waiting | page changed |
@@ -1287,8 +1287,8 @@ No dead controls.
 | marketplace-category-reference | Reference | skipped | - | already selected |
 | marketplace-category-communication | Expand navigation | instant | idle: waiting | label changed; page changed |
 | marketplace-category-communication | Unkey theme | skipped | - | already selected |
-| marketplace-category-communication | unkey theme | instant | idle: waiting | page changed |
-| marketplace-category-communication | unkey theme | instant | idle: waiting | page changed |
+| marketplace-category-communication | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-category-communication | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-category-communication | Describe a plugin in plain English | instant | idle: idle | page changed |
 | marketplace-category-communication | Search | skipped | - | already disabled |
 | marketplace-category-communication | All | instant | idle: waiting | page changed |
@@ -1301,16 +1301,16 @@ No dead controls.
 | marketplace-category-communication | Reference | instant | idle: waiting | page changed |
 | marketplace-plugin-competitor-watch | Collapse | instant | idle: waiting | label changed; page changed |
 | marketplace-plugin-competitor-watch | Unkey theme | skipped | - | already selected |
-| marketplace-plugin-competitor-watch | unkey theme | instant | idle: waiting | page changed |
-| marketplace-plugin-competitor-watch | unkey theme | instant | idle: waiting | page changed |
+| marketplace-plugin-competitor-watch | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-plugin-competitor-watch | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-plugin-competitor-watch | Uninstall | instant | idle: waiting | page changed |
 | marketplace-plugin-competitor-watch | Purge data | instant | idle: waiting | page changed |
 | marketplace-plugin-competitor-watch | Copy digest | instant | idle: waiting | page changed |
 | marketplace-plugin-competitor-watch | Report this plugin | instant | idle: waiting | label changed; page changed |
 | marketplace-plugin-excel-report | Expand navigation | instant | idle: waiting | label changed; page changed |
 | marketplace-plugin-excel-report | Unkey theme | skipped | - | already selected |
-| marketplace-plugin-excel-report | unkey theme | instant | idle: waiting | page changed |
-| marketplace-plugin-excel-report | unkey theme | instant | idle: waiting | page changed |
+| marketplace-plugin-excel-report | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-plugin-excel-report | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-plugin-excel-report | Disable | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-plugin-excel-report | Re-test | meets | lit: reading | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-plugin-excel-report | Roll back | instant | idle: waiting | page changed |
@@ -1321,8 +1321,8 @@ No dead controls.
 | marketplace-plugin-excel-report | Report this plugin | instant | idle: waiting | label changed; page changed |
 | marketplace-plugin-presentation-starter | Collapse | instant | idle: waiting | label changed; page changed |
 | marketplace-plugin-presentation-starter | Unkey theme | skipped | - | already selected |
-| marketplace-plugin-presentation-starter | unkey theme | instant | idle: waiting | page changed |
-| marketplace-plugin-presentation-starter | unkey theme | instant | idle: waiting | page changed |
+| marketplace-plugin-presentation-starter | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-plugin-presentation-starter | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-plugin-presentation-starter | Disable | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-plugin-presentation-starter | Re-test | meets | lit: reading | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-plugin-presentation-starter | Roll back | instant | idle: waiting | page changed |
@@ -1333,8 +1333,8 @@ No dead controls.
 | marketplace-plugin-presentation-starter | Report this plugin | instant | idle: waiting | label changed; page changed |
 | marketplace-plugin-presentation-templates | Expand navigation | instant | idle: waiting | label changed; page changed |
 | marketplace-plugin-presentation-templates | Unkey theme | skipped | - | already selected |
-| marketplace-plugin-presentation-templates | unkey theme | instant | idle: waiting | page changed |
-| marketplace-plugin-presentation-templates | unkey theme | instant | idle: waiting | page changed |
+| marketplace-plugin-presentation-templates | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-plugin-presentation-templates | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-plugin-presentation-templates | Disable | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-plugin-presentation-templates | Re-test | meets | lit: reading | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-plugin-presentation-templates | Roll back | instant | idle: waiting | page changed |
@@ -1345,8 +1345,8 @@ No dead controls.
 | marketplace-plugin-presentation-templates | Report this plugin | instant | idle: waiting | label changed; page changed |
 | marketplace-manage-excel-report | Collapse | instant | idle: waiting | label changed; page changed |
 | marketplace-manage-excel-report | Unkey theme | skipped | - | already selected |
-| marketplace-manage-excel-report | unkey theme | instant | idle: waiting | page changed |
-| marketplace-manage-excel-report | unkey theme | instant | idle: waiting | page changed |
+| marketplace-manage-excel-report | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-manage-excel-report | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-manage-excel-report | Disable | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-manage-excel-report | Re-test | meets | lit: reading | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-manage-excel-report | Roll back | instant | idle: waiting | page changed |
@@ -1359,12 +1359,12 @@ No dead controls.
 | marketplace-manage-excel-report | Report this plugin | instant | idle: waiting | label changed; page changed |
 | marketplace-pack-none | Expand navigation | instant | idle: waiting | label changed; page changed |
 | marketplace-pack-none | Unkey theme | skipped | - | already selected |
-| marketplace-pack-none | unkey theme | instant | idle: waiting | page changed |
-| marketplace-pack-none | unkey theme | instant | idle: waiting | page changed |
+| marketplace-pack-none | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-pack-none | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-installed | Collapse | instant | idle: waiting | label changed; page changed |
 | marketplace-installed | Unkey theme | skipped | - | already selected |
-| marketplace-installed | unkey theme | instant | idle: waiting | page changed |
-| marketplace-installed | unkey theme | instant | idle: waiting | page changed |
+| marketplace-installed | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-installed | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-installed | Disable | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-installed | Share with peers | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-pending; indicator span.btn-busy-dot; page changed |
 | marketplace-installed | Roll back | instant | idle: waiting | page changed |
@@ -1389,37 +1389,37 @@ No dead controls.
 | marketplace-installed | Uninstall | instant | idle: waiting | page changed |
 | marketplace-publishers | Expand navigation | instant | idle: waiting | label changed; page changed |
 | marketplace-publishers | Unkey theme | skipped | - | already selected |
-| marketplace-publishers | unkey theme | instant | idle: waiting | page changed |
-| marketplace-publishers | unkey theme | instant | idle: waiting | page changed |
+| marketplace-publishers | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-publishers | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-publisher-agent-desk | Collapse | instant | idle: waiting | label changed; page changed |
 | marketplace-publisher-agent-desk | Unkey theme | skipped | - | already selected |
-| marketplace-publisher-agent-desk | unkey theme | instant | idle: waiting | page changed |
-| marketplace-publisher-agent-desk | unkey theme | instant | idle: waiting | page changed |
+| marketplace-publisher-agent-desk | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-publisher-agent-desk | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-publisher-agent-desk | Report this publisher | instant | idle: waiting | label changed; page changed |
 | marketplace-studio | Expand navigation | instant | idle: waiting | label changed; page changed |
 | marketplace-studio | Unkey theme | skipped | - | already selected |
-| marketplace-studio | unkey theme | instant | idle: waiting | page changed |
-| marketplace-studio | unkey theme | instant | idle: waiting | page changed |
+| marketplace-studio | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-studio | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-studio | Run validator | instant | idle: waiting | page changed |
 | marketplace-studio | Install on this desk | skipped | - | already disabled |
 | marketplace-studio | Publish for review | skipped | - | already disabled |
 | marketplace-admin | Collapse | instant | idle: waiting | label changed; page changed |
 | marketplace-admin | Unkey theme | skipped | - | already selected |
-| marketplace-admin | unkey theme | instant | idle: waiting | page changed |
-| marketplace-admin | unkey theme | instant | idle: waiting | page changed |
+| marketplace-admin | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-admin | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-admin | Block plugin | skipped | - | already disabled |
 | marketplace-trust | Expand navigation | instant | idle: waiting | label changed; page changed |
 | marketplace-trust | Unkey theme | skipped | - | already selected |
-| marketplace-trust | unkey theme | instant | idle: waiting | page changed |
-| marketplace-trust | unkey theme | instant | idle: waiting | page changed |
+| marketplace-trust | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-trust | Momentuum blue theme | instant | idle: waiting | page changed |
 | marketplace-notfound | Collapse | instant | idle: waiting | label changed; page changed |
 | marketplace-notfound | Unkey theme | skipped | - | already selected |
-| marketplace-notfound | unkey theme | instant | idle: waiting | page changed |
-| marketplace-notfound | unkey theme | instant | idle: waiting | page changed |
+| marketplace-notfound | Coforge theme | instant | idle: waiting | page changed |
+| marketplace-notfound | Momentuum blue theme | instant | idle: waiting | page changed |
 | inbox | Expand navigation | instant | idle: waiting | label changed; page changed |
 | inbox | Unkey theme | skipped | - | already selected |
-| inbox | unkey theme | instant | idle: waiting | page changed |
-| inbox | unkey theme | instant | idle: waiting | page changed |
+| inbox | Coforge theme | instant | idle: waiting | page changed |
+| inbox | Momentuum blue theme | instant | idle: waiting | page changed |
 | inbox | Accept update | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-primary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | inbox | Dismiss | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | inbox | Draft a reply | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator article.widget; indicator button.btn.btn-secondary.btn-stack; page changed |
@@ -1458,19 +1458,19 @@ No dead controls.
 | inbox | Ask for more info | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | assistant | Collapse | instant | idle: waiting | label changed; page changed |
 | assistant | Unkey theme | skipped | - | already selected |
-| assistant | unkey theme | instant | idle: waiting | page changed |
-| assistant | unkey theme | instant | idle: waiting | page changed |
+| assistant | Coforge theme | instant | idle: waiting | page changed |
+| assistant | Momentuum blue theme | instant | idle: waiting | page changed |
 | assistant | Ask | native-validation | idle: waiting | the browser's own message on Ask the assistant; no page change in 1500 ms |
 | agents | Expand navigation | instant | idle: waiting | label changed; page changed |
 | agents | Unkey theme | skipped | - | already selected |
-| agents | unkey theme | instant | idle: waiting | page changed |
-| agents | unkey theme | instant | idle: waiting | page changed |
+| agents | Coforge theme | instant | idle: waiting | page changed |
+| agents | Momentuum blue theme | instant | idle: waiting | page changed |
 | agents | Run Presentation | native-validation | idle: waiting | the browser's own message on e.g. the Q3 business review; page changed |
 | agents | Run Worksheet brief | native-validation | idle: waiting | the browser's own message on e.g. the Q3 business review; no page change in 1500 ms |
 | memory | Collapse | instant | idle: waiting | label changed; page changed |
 | memory | Unkey theme | skipped | - | already selected |
-| memory | unkey theme | instant | idle: waiting | page changed |
-| memory | unkey theme | instant | idle: waiting | page changed |
+| memory | Coforge theme | instant | idle: waiting | page changed |
+| memory | Momentuum blue theme | instant | idle: waiting | page changed |
 | memory | button.ml-switch | skipped | - | already selected |
 | memory | button.ml-switch | skipped | - | already selected |
 | memory | button.ml-switch | skipped | - | already selected |
@@ -1515,8 +1515,8 @@ No dead controls.
 | memory | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator details.ml-maint; indicator button.btn.btn-secondary.btn-stack; page changed |
 | memory-graph | Expand navigation | instant | idle: waiting | label changed; page changed |
 | memory-graph | Unkey theme | skipped | - | already selected |
-| memory-graph | unkey theme | instant | idle: waiting | page changed |
-| memory-graph | unkey theme | instant | idle: waiting | page changed |
+| memory-graph | Coforge theme | instant | idle: waiting | page changed |
+| memory-graph | Momentuum blue theme | instant | idle: waiting | page changed |
 | memory-graph | Retained excerpt: Call with Dana Ortiz at Harborlight Freight: they want the renewal signe | instant | idle: waiting | page changed |
 | memory-graph | Writer: Sample seed | instant | idle: waiting | page changed |
 | memory-graph | Retained excerpt: Pipeline prep: the Kestrel Foods pilot slipped to January because their  | instant | idle: waiting | page changed |
@@ -1539,8 +1539,8 @@ No dead controls.
 | memory-graph | Entity · person: Avery Kim | instant | idle: waiting | page changed |
 | memory-sweep | Collapse | instant | idle: waiting | label changed; page changed |
 | memory-sweep | Unkey theme | skipped | - | already selected |
-| memory-sweep | unkey theme | instant | idle: waiting | page changed |
-| memory-sweep | unkey theme | instant | idle: waiting | page changed |
+| memory-sweep | Coforge theme | instant | idle: waiting | page changed |
+| memory-sweep | Momentuum blue theme | instant | idle: waiting | page changed |
 | memory-sweep | Save fact | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-primary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | memory-sweep | Save | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | memory-sweep | Forget | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
@@ -1565,8 +1565,8 @@ No dead controls.
 | memory-sweep | Prepare the rest | instant | lit: working | disabled; aria-busy; label changed; indicator details.ml-maint; indicator button.btn.btn-secondary.btn-stack; page changed |
 | memory-encrypt | Expand navigation | instant | idle: waiting | label changed; page changed |
 | memory-encrypt | Unkey theme | skipped | - | already selected |
-| memory-encrypt | unkey theme | instant | idle: waiting | page changed |
-| memory-encrypt | unkey theme | instant | idle: waiting | page changed |
+| memory-encrypt | Coforge theme | instant | idle: waiting | page changed |
+| memory-encrypt | Momentuum blue theme | instant | idle: waiting | page changed |
 | memory-encrypt | button.ml-switch | skipped | - | already selected |
 | memory-encrypt | button.ml-switch | skipped | - | already selected |
 | memory-encrypt | button.ml-switch | skipped | - | already selected |
@@ -1612,12 +1612,12 @@ No dead controls.
 | memory-encrypt | Encrypt memory | instant | lit: working | disabled; aria-busy; label changed; indicator details.ml-maint; indicator button.btn.btn-primary.btn-stack; page changed |
 | mail | Collapse | instant | idle: waiting | label changed; page changed |
 | mail | Unkey theme | skipped | - | already selected |
-| mail | unkey theme | instant | idle: waiting | page changed |
-| mail | unkey theme | instant | idle: waiting | page changed |
+| mail | Coforge theme | instant | idle: waiting | page changed |
+| mail | Momentuum blue theme | instant | idle: waiting | page changed |
 | capabilities | Expand navigation | instant | idle: waiting | label changed; page changed |
 | capabilities | Unkey theme | skipped | - | already selected |
-| capabilities | unkey theme | instant | idle: waiting | page changed |
-| capabilities | unkey theme | instant | idle: waiting | page changed |
+| capabilities | Coforge theme | instant | idle: waiting | page changed |
+| capabilities | Momentuum blue theme | instant | idle: waiting | page changed |
 | capabilities | Re-test gate 1 | instant | lit: working | disabled; aria-busy; label changed; indicator article.widget; indicator button.btn.btn-secondary.btn-stack; page changed |
 | capabilities | Re-test gate 2 | instant | lit: working | disabled; aria-busy; label changed; indicator article.widget; indicator button.btn.btn-secondary.btn-stack; page changed |
 | capabilities | Re-test gate 3 | instant | lit: working | disabled; aria-busy; label changed; indicator article.widget; indicator button.btn.btn-secondary.btn-stack; page changed |
@@ -1626,14 +1626,14 @@ No dead controls.
 | capabilities | Re-test gate 6 | instant | lit: working | disabled; aria-busy; label changed; indicator article.widget; indicator button.btn.btn-secondary.btn-stack; page changed |
 | peers | Collapse | instant | idle: waiting | label changed; page changed |
 | peers | Unkey theme | skipped | - | already selected |
-| peers | unkey theme | instant | idle: waiting | page changed |
-| peers | unkey theme | instant | idle: waiting | page changed |
+| peers | Coforge theme | instant | idle: waiting | page changed |
+| peers | Momentuum blue theme | instant | idle: waiting | page changed |
 | peers | Generate a fresh code | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | peers | Pair | instant | lit: working | disabled; aria-busy; label changed; indicator div; indicator button.btn.btn-primary.btn-stack; page changed |
 | settings | Expand navigation | instant | idle: waiting | label changed; page changed |
 | settings | Unkey theme | skipped | - | already selected |
-| settings | unkey theme | instant | idle: waiting | page changed |
-| settings | unkey theme | instant | idle: waiting | page changed |
+| settings | Coforge theme | instant | idle: waiting | page changed |
+| settings | Momentuum blue theme | instant | idle: waiting | page changed |
 | settings | Save | instant | lit: working | disabled; aria-busy; label changed; indicator div; indicator button.btn.btn-primary.btn-stack; page changed |
 | settings | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
@@ -1644,8 +1644,8 @@ No dead controls.
 | settings | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#ai | Collapse | instant | idle: waiting | label changed; page changed |
 | settings#ai | Unkey theme | skipped | - | already selected |
-| settings#ai | unkey theme | instant | idle: waiting | page changed |
-| settings#ai | unkey theme | instant | idle: waiting | page changed |
+| settings#ai | Coforge theme | instant | idle: waiting | page changed |
+| settings#ai | Momentuum blue theme | instant | idle: waiting | page changed |
 | settings#ai | Save | instant | lit: working | disabled; aria-busy; label changed; indicator div; indicator button.btn.btn-primary.btn-stack; page changed |
 | settings#ai | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#ai | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
@@ -1656,8 +1656,8 @@ No dead controls.
 | settings#ai | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#tools | Expand navigation | instant | idle: waiting | label changed; page changed |
 | settings#tools | Unkey theme | skipped | - | already selected |
-| settings#tools | unkey theme | instant | idle: waiting | page changed |
-| settings#tools | unkey theme | instant | idle: waiting | page changed |
+| settings#tools | Coforge theme | instant | idle: waiting | page changed |
+| settings#tools | Momentuum blue theme | instant | idle: waiting | page changed |
 | settings#tools | Change | native-dialog | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.needs-script; indicator span.btn-label.btn-label-busy; file-picker request  |
 | settings#tools | Off | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#tools | button.btn.btn-secondary.btn-stack | instant | lit: working | disabled; aria-busy; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
@@ -1665,24 +1665,24 @@ No dead controls.
 | settings#tools | Fetch now | instant | lit: working | disabled; aria-busy; label changed; indicator section.card.settings-card; indicator button.btn.btn-secondary.btn-stack; page changed |
 | settings#memory | Collapse | instant | idle: waiting | label changed; page changed |
 | settings#memory | Unkey theme | skipped | - | already selected |
-| settings#memory | unkey theme | instant | idle: waiting | page changed |
-| settings#memory | unkey theme | instant | idle: waiting | page changed |
+| settings#memory | Coforge theme | instant | idle: waiting | page changed |
+| settings#memory | Momentuum blue theme | instant | idle: waiting | page changed |
 | settings#memory | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#memory | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#memory | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#memory | Forget everything | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#preferences | Expand navigation | instant | idle: waiting | label changed; page changed |
 | settings#preferences | Unkey theme | skipped | - | already selected |
-| settings#preferences | unkey theme | instant | idle: waiting | page changed |
-| settings#preferences | unkey theme | instant | idle: waiting | page changed |
+| settings#preferences | Coforge theme | instant | idle: waiting | page changed |
+| settings#preferences | Momentuum blue theme | instant | idle: waiting | page changed |
 | settings#preferences | Save preferences | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#preferences | Unkey Dark, yellow-green | skipped | - | already selected |
-| settings#preferences | unkey Navy, coral | instant | idle: waiting | page changed |
-| settings#preferences | unkey Light, brand blue | instant | idle: waiting | page changed |
+| settings#preferences | Coforge Navy, coral | instant | idle: waiting | page changed |
+| settings#preferences | Momentuum blue Light, brand blue | instant | idle: waiting | page changed |
 | settings#advanced | Collapse | instant | idle: waiting | label changed; page changed |
 | settings#advanced | Unkey theme | skipped | - | already selected |
-| settings#advanced | unkey theme | instant | idle: waiting | page changed |
-| settings#advanced | unkey theme | instant | idle: waiting | page changed |
+| settings#advanced | Coforge theme | instant | idle: waiting | page changed |
+| settings#advanced | Momentuum blue theme | instant | idle: waiting | page changed |
 | settings#advanced | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#advanced | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings#advanced | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
@@ -1717,14 +1717,14 @@ No dead controls.
 | settings#advanced | On | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings-activity | Expand navigation | instant | idle: waiting | label changed; page changed |
 | settings-activity | Unkey theme | skipped | - | already selected |
-| settings-activity | unkey theme | instant | idle: waiting | page changed |
-| settings-activity | unkey theme | instant | idle: waiting | page changed |
+| settings-activity | Coforge theme | instant | idle: waiting | page changed |
+| settings-activity | Momentuum blue theme | instant | idle: waiting | page changed |
 | settings-activity | Undo | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | settings-activity | Undo | instant | lit: working | disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | walkthrough-calendar | Collapse | instant | idle: waiting | label changed; page changed |
 | walkthrough-calendar | Unkey theme | skipped | - | already selected |
-| walkthrough-calendar | unkey theme | instant | idle: waiting | page changed |
-| walkthrough-calendar | unkey theme | instant | idle: waiting | page changed |
+| walkthrough-calendar | Coforge theme | instant | idle: waiting | page changed |
+| walkthrough-calendar | Momentuum blue theme | instant | idle: waiting | page changed |
 | walkthrough-calendar | Pick a file | native-dialog | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; file-picker request hel |
 | walkthrough-calendar | Back to automatic discovery | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | walkthrough-calendar | Use this path | instant | idle: waiting | page changed |
@@ -1732,14 +1732,14 @@ No dead controls.
 | walkthrough-calendar | Check for calendar data now | meets | lit: working | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-primary.btn-stack; indicator span.btn-label.btn-label-busy; page changed |
 | what-this-touches | Expand navigation | instant | idle: waiting | label changed; page changed |
 | what-this-touches | Unkey theme | skipped | - | already selected |
-| what-this-touches | unkey theme | instant | idle: waiting | page changed |
-| what-this-touches | unkey theme | instant | idle: waiting | page changed |
+| what-this-touches | Coforge theme | instant | idle: waiting | page changed |
+| what-this-touches | Momentuum blue theme | instant | idle: waiting | page changed |
 | wizard | Ask | instant | absent | disabled; aria-busy; label changed; indicator button.btn.btn-primary.btn-stack; indicator div; page changed |
 | error-page | (page) | skipped | - | page has no controls by design |
 | overlay-widget-menu | Collapse | instant | idle: waiting | label changed; page changed |
 | overlay-widget-menu | Unkey theme | skipped | - | already selected |
-| overlay-widget-menu | unkey theme | instant | idle: waiting | page changed |
-| overlay-widget-menu | unkey theme | instant | idle: waiting | page changed |
+| overlay-widget-menu | Coforge theme | instant | idle: waiting | page changed |
+| overlay-widget-menu | Momentuum blue theme | instant | idle: waiting | page changed |
 | overlay-widget-menu | Customize | instant | idle: waiting | label changed; page changed |
 | overlay-widget-menu | Research | skipped | - | already disabled |
 | overlay-widget-menu | Not now | instant | idle: waiting | page changed |
@@ -1753,8 +1753,8 @@ No dead controls.
 | overlay-widget-menu | Save | native-validation | idle: waiting | the browser's own message on manual-audit-overflow; no page change in 1500 ms |
 | overlay-tracker-setup | Expand navigation | skipped | - | covered by div.setup-scrim "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
 | overlay-tracker-setup | Unkey theme | skipped | - | already selected |
-| overlay-tracker-setup | unkey theme | skipped | - | covered by div.setup-scrim "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
-| overlay-tracker-setup | unkey theme | skipped | - | covered by div.setup-scrim "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
+| overlay-tracker-setup | Coforge theme | skipped | - | covered by div.setup-scrim "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
+| overlay-tracker-setup | Momentuum blue theme | skipped | - | covered by div.setup-scrim "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
 | overlay-tracker-setup | Customize | skipped | - | covered by div.setup-sheet "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
 | overlay-tracker-setup | Research | skipped | - | already disabled |
 | overlay-tracker-setup | Not now | skipped | - | covered by div.setup-scrim "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
@@ -1771,8 +1771,8 @@ No dead controls.
 | overlay-tracker-setup | Save | skipped | - | covered by div.setup-scrim "Set up this tracker Close 1 Open 2 Choose what to track 3 Confirm Open the workb" |
 | overlay-customize | Expand navigation | instant | idle: waiting | label changed; page changed |
 | overlay-customize | Unkey theme | skipped | - | already selected |
-| overlay-customize | unkey theme | instant | idle: waiting | page changed |
-| overlay-customize | unkey theme | instant | idle: waiting | page changed |
+| overlay-customize | Coforge theme | instant | idle: waiting | page changed |
+| overlay-customize | Momentuum blue theme | instant | idle: waiting | page changed |
 | overlay-customize | Done customizing | instant | idle: waiting | page changed |
 | overlay-customize | Research | skipped | - | already disabled |
 | overlay-customize | Drag to reorder Sales, last 24 hours | skipped | - | drag handle |
@@ -1811,8 +1811,8 @@ No dead controls.
 | overlay-customize | Explain this range | meets | lit: thinking | 1 request(s); disabled; aria-busy; label changed; indicator button.btn.btn-secondary.btn-sm; indicator span.btn-busy-dot; page changed |
 | overlay-instance-setup | Collapse | skipped | - | covered by div.setup-scrim "Set up an instance Close 1 Name the instance 2 Open the workbook 3 Choose what t" |
 | overlay-instance-setup | Unkey theme | skipped | - | already selected |
-| overlay-instance-setup | unkey theme | skipped | - | covered by div.setup-scrim "Set up an instance Close 1 Name the instance 2 Open the workbook 3 Choose what t" |
-| overlay-instance-setup | unkey theme | skipped | - | covered by div.setup-scrim "Set up an instance Close 1 Name the instance 2 Open the workbook 3 Choose what t" |
+| overlay-instance-setup | Coforge theme | skipped | - | covered by div.setup-scrim "Set up an instance Close 1 Name the instance 2 Open the workbook 3 Choose what t" |
+| overlay-instance-setup | Momentuum blue theme | skipped | - | covered by div.setup-scrim "Set up an instance Close 1 Name the instance 2 Open the workbook 3 Choose what t" |
 | overlay-instance-setup | Disable | skipped | - | covered by div.setup-open-copy "Name the instance of Workbook tracker. Each instance keeps its own file, columns" |
 | overlay-instance-setup | Re-test | skipped | - | covered by div.setup-open-copy "Name the instance of Workbook tracker. Each instance keeps its own file, columns" |
 | overlay-instance-setup | Roll back | skipped | - | covered by div.setup-open-copy "Name the instance of Workbook tracker. Each instance keeps its own file, columns" |
@@ -1827,8 +1827,8 @@ No dead controls.
 | overlay-instance-setup | Create instance | skipped | - | already disabled |
 | overlay-purge | Collapse | skipped | - | covered by div.mkt-scrim "Destructive action Purge data for Regional Pipeline Operations Console with Quar" |
 | overlay-purge | Unkey theme | skipped | - | already selected |
-| overlay-purge | unkey theme | skipped | - | covered by div.mkt-scrim "Destructive action Purge data for Regional Pipeline Operations Console with Quar" |
-| overlay-purge | unkey theme | skipped | - | covered by div.mkt-scrim "Destructive action Purge data for Regional Pipeline Operations Console with Quar" |
+| overlay-purge | Coforge theme | skipped | - | covered by div.mkt-scrim "Destructive action Purge data for Regional Pipeline Operations Console with Quar" |
+| overlay-purge | Momentuum blue theme | skipped | - | covered by div.mkt-scrim "Destructive action Purge data for Regional Pipeline Operations Console with Quar" |
 | overlay-purge | Disable | skipped | - | covered by div.mkt-scrim "Destructive action Purge data for Regional Pipeline Operations Console with Quar" |
 | overlay-purge | Share with peers | skipped | - | covered by p "This deletes 226 B of plugin data and its install record. There is no undo." |
 | overlay-purge | Roll back | skipped | - | covered by p "This deletes 226 B of plugin data and its install record. There is no undo." |
@@ -1855,8 +1855,8 @@ No dead controls.
 | overlay-purge | Purge data | skipped | - | already disabled |
 | overlay-describe | Collapse | skipped | - | covered by div.setup-scrim "Reading your description Close Describe the plugin you want Fill it in for me" |
 | overlay-describe | Unkey theme | skipped | - | already selected |
-| overlay-describe | unkey theme | skipped | - | covered by div.setup-scrim "Reading your description Close Describe the plugin you want Fill it in for me" |
-| overlay-describe | unkey theme | skipped | - | covered by div.setup-scrim "Reading your description Close Describe the plugin you want Fill it in for me" |
+| overlay-describe | Coforge theme | skipped | - | covered by div.setup-scrim "Reading your description Close Describe the plugin you want Fill it in for me" |
+| overlay-describe | Momentuum blue theme | skipped | - | covered by div.setup-scrim "Reading your description Close Describe the plugin you want Fill it in for me" |
 | overlay-describe | Describe a plugin in plain English | skipped | - | covered by div.mkt-fill-actions "Fill it in for me" |
 | overlay-describe | Close | instant | idle: waiting | label changed; page changed |
 | overlay-describe | Fill it in for me | skipped | - | already disabled |

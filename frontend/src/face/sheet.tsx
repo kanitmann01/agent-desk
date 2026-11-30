@@ -16,7 +16,7 @@ import { FACE_MOODS, MOOD_DEFAULT_LABELS, type FaceMood } from './moods';
 import { AGENT_NAME } from './name';
 import { useFaceActivity } from './useFaceActivity';
 
-const THEMES = ['unkey'] as const;
+const THEMES = ['unkey', 'coforge', 'momentuum'] as const;
 
 /** Interactive playground demonstrating preset switching, tooltip, squash, pointer follow, and command-bar gaze. */
 function InteractiveDemo({
@@ -131,7 +131,7 @@ function FaceSheetApp() {
         <div>
           <h1>{AGENT_NAME} Review Sheet</h1>
           <p className="face-sheet-sub">
-            Dev-only verification for 4 personality options (default: {FACE_PRESETS[DEFAULT_FACE_PRESET].label}), all 8 moods, one theme, 2 sizes, reduced-motion poses, and header compositions.
+            Dev-only verification for 4 personality options (default: {FACE_PRESETS[DEFAULT_FACE_PRESET].label}), all 8 moods, 3 themes, 2 sizes, reduced-motion poses, and header compositions.
           </p>
         </div>
       </header>
@@ -146,7 +146,7 @@ function FaceSheetApp() {
       </section>
 
       <section className="face-sheet-section">
-        <h2>Compare the 4 personality options (all 8 moods + the desk theme)</h2>
+        <h2>Compare the 4 personality options (all 8 moods + 3 themes)</h2>
         <div className="face-sheet-presets">
           {FACE_PRESET_IDS.map((id) => {
             const preset = FACE_PRESETS[id];
@@ -245,7 +245,7 @@ function FaceSheetApp() {
       </section>
 
       <section className="face-sheet-section">
-        <h2>Header compositions in the desk theme ({activeConfig.label})</h2>
+        <h2>Header compositions across three themes ({activeConfig.label})</h2>
         <div className="face-sheet-themes">
           {THEMES.map((theme) => (
             <div className="face-sheet-theme-card" data-theme-preview={theme} key={theme}>

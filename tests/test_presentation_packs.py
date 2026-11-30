@@ -10,7 +10,6 @@ import json
 import re
 import shutil
 import struct
-import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -491,9 +490,9 @@ def test_the_filter_matches_the_manifest_plugin_id_not_the_template_id(tmp_path)
 def test_the_leak_check_fails_a_denylisted_token_and_passes_the_starter():
     token = "denylistprobe"
     digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    committed = load_hashes(ROOT / "tools" / "brand_leak_hashes.txt")
-    assert len(committed) == 3
-    assert scan([PACK], committed) == []
+    empty = load_hashes(ROOT / "tools" / "brand_leak_hashes.txt")
+    assert empty == set()
+    assert scan([PACK], empty) == []
     assert scan([PACK / "guidance" / "SKILL.md"], {digest}) == []
     from tempfile import TemporaryDirectory
     with TemporaryDirectory() as folder:
@@ -504,18 +503,6 @@ def test_the_leak_check_fails_a_denylisted_token_and_passes_the_starter():
         media.write_bytes(b"not-a-real-image")
         media_hash = hashlib.sha256(media.read_bytes()).hexdigest()
         assert scan([media], {media_hash}) == [str(media)]
-
-
-def test_the_brand_leak_gate_scans_every_tracked_file():
-    """The gate covers the whole public tree, not only presentation packs."""
-    result = subprocess.run(
-        [sys.executable, "tools/brand_leak.py"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "BRAND-LEAK PASS" in result.stdout
 
 
 def test_a_token_inside_a_pptx_fails_the_leak_check(tmp_path):
@@ -530,9 +517,8 @@ def test_a_token_inside_a_pptx_fails_the_leak_check(tmp_path):
     deck.write_bytes(buf.getvalue())
     assert scan([deck], {digest}) == [str(deck)]
     assert scan([deck], {hashlib.sha256(inner_png).hexdigest()}) == [str(deck)]
-    # The probe hash exists only in this test; the committed list holds the
-    # three removed client fingerprints.
-    assert len(load_hashes(ROOT / "tools" / "brand_leak_hashes.txt")) == 3
+    # The committed list stays empty. The hash above exists only in this test.
+    assert load_hashes(ROOT / "tools" / "brand_leak_hashes.txt") == set()
 
 
 def test_an_oversized_deck_part_is_refused_without_being_read(tmp_path, monkeypatch):

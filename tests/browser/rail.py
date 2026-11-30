@@ -70,6 +70,7 @@ def _state(page) -> dict:
         waitingCount: waiting ? waiting.textContent : null,
         current: current ? current.getAttribute('href') : null,
         collapsed: !!document.querySelector('.app.rail-collapsed'),
+        theme: document.documentElement.getAttribute('data-theme'),
         focusIsHeading: !!heading && document.activeElement === heading
       };
     }""")
@@ -96,6 +97,7 @@ def _assert_persistent(assertions: list[str], state: dict, loads: int,
     _check(assertions, state["waitingCount"] == str(count),
            f"{path}: waiting count stays {count}")
     _check(assertions, state["collapsed"], f"{path}: collapsed rail state persists")
+    _check(assertions, state["theme"] == "coforge", f"{path}: theme persists")
     _check(assertions, state["current"] == path, f"{path}: current-page marker updates")
     _check(assertions, state["title"] == f"{path_label(path)}, Nexuus Bot",
            f"{path}: document title updates")
@@ -214,6 +216,8 @@ def _run(page, desk, artifacts: list[str], assertions: list[str], spa_dir: Path)
     page.goto(desk.base + "/settings", wait_until="domcontentloaded")
     page.wait_for_selector("#main-rail", timeout=30000)
     page.locator("[data-settings-bar] a[href='#preferences']").click()
+    page.wait_for_selector("[data-theme-option='coforge']", timeout=30000)
+    page.locator(".theme-tile[data-theme-option='coforge']").click()
     page.locator(f"{_rail_selector(page)} a[href='/']").click()
     page.wait_for_url(desk.base + "/")
     page.wait_for_selector("#main-rail", timeout=30000)

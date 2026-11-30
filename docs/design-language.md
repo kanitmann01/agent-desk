@@ -1,12 +1,12 @@
 # Design language: Nexuus Bot
 
-One bento language, one theme. This document describes the system the
+One bento language, three themes. This document describes the system the
 code ships; when it disagrees with the code, the code wins and this file
 gets fixed. The truth lives in three places, and the tests hold them
 together:
 
-- `frontend/src/index.css`: the SPA stylesheet, one semantic token set.
-  No component carries a hex.
+- `frontend/src/index.css`: the SPA stylesheet, one semantic token set per
+  theme. No component carries a hex.
 - `src/nexuusbot/server/pages.py` (`STYLES`): the server-rendered
   fallback's own statement of the same system (the same palette, radii and
   rules under the coarser bg/surface/ink names), so the no-JavaScript
@@ -19,7 +19,7 @@ together:
 ## Thesis
 
 A quiet instrument, dark by default: near-black canvas, 1px rules, Geist
-and Geist Mono, one accent doing all the pointing. Hierarchy
+and Geist Mono, one accent per theme doing all the pointing. Hierarchy
 comes from spacing, weight and a four-level ink ramp, never from shadow or
 glass. The work is louder than the chrome.
 
@@ -35,32 +35,32 @@ glass. The work is louder than the chrome.
 }
 ```
 
-## Theme
+## Themes
 
-One token block ships in the public tree, and the user does not choose a
-theme in Settings. `theme-boot.js` applies it before first paint (the
-server pages carry a byte-identical copy of that script, pinned by a test).
+A theme is one token block; the user picks it in Settings from three
+tiles, and `theme-boot.js` applies it before first paint (the server pages
+carry a byte-identical copy of that script, pinned by a test).
 
 - **Unkey** (default, dark): near-black canvas `#060609`, surfaces
   `#0C0C0F`/`#101014`/`#16161A`, text `#FBFBFB`, one yellow-green
-  highlighter accent `#E1F56A`. It carries the dot cell texture and the
-  radial light on the hero.
+  highlighter accent `#E1F56A`. The only theme with the dot cell texture
+  and the radial light on the hero.
+- **Coforge** (dark): navy canvas `#082340`, coral accent `#F15840`, the
+  brand gray ramp for muted text. Flat.
+- **Momentuum** (light): light canvas `#F3F6FA`, white cells, navy
+  headings `#082340`, brand blue `#2470B0` as the one accent; orange
+  `#F75C1F` appears only as the live dot.
 
-A private install may supply its own theme through the overlay hook in
-`DESIGN.md`; the public repo names no client. The overlay loader reads an
-optional file outside the tree and leaves this default unchanged when the
-file is absent.
-
-The one theme declares its `color-scheme`; text, rules and focus are
+Every theme declares its `color-scheme`; text, rules and focus are
 readable by construction because components read only the semantic tokens
 (canvas, surface, rule, text, muted, accent, focus, heading and their
 derived steps).
 
 ## Type
 
-- Words: **Geist** (self-hosted via Fontsource, 400 to 600). Fallbacks
-  are local system faces (`Segoe UI`); nothing is fetched from the
-  network.
+- Words: **Geist** (self-hosted via Fontsource, 400 to 600); Momentuum
+  headings switch to **Montserrat** 700. Fallbacks are local system faces
+  (`Segoe UI`); nothing is fetched from the network.
 - Numerals: **Geist Mono**, tabular, everywhere a value is compared
   (counts, times, deltas).
 - Fixed sizes, no `clamp()`: the greeting is 40px, the one dashboard

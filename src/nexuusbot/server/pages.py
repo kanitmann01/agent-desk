@@ -26,7 +26,7 @@ ICON_OPTIONS = (
 )
 
 # The design language tokens: the server sheet's statement of the
-# one-theme system in docs/design-language.md. Font families resolve
+# three-theme system in docs/design-language.md. Font families resolve
 # locally: the named faces when installed, otherwise the OS fallbacks.
 # Nothing is fetched from the network.
 STYLES = """
@@ -40,6 +40,28 @@ STYLES = """
   --good:#E1F56A; --bad:#E5484D;
   --attention-bg:#16161A; --attention-ink:#E1F56A;
  --chevron:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%238E8E93' stroke-width='1.5' stroke-linecap='round'/></svg>");
+}
+:root[data-theme="coforge"],[data-theme-preview="coforge"]{
+  color-scheme:dark;
+  --bg:#082340; --surface:#0C2A4A; --surface-2:#10315A;
+  --ink-1:#FFFFFF; --ink-2:#EBEBEB; --ink-3:#A0A1A2; --ink-4:#787A7A;
+  --hairline:#1E4472; --heading:#FFFFFF;
+  --primary:#FFFFFF; --primary-ink:#082340; --primary-soft:#153A68;
+  --accent:#F15840; --accent-text:#F68076; --on-accent:#082340; --focus:#F68076;
+  --good:#F68076; --bad:#FF6B6B;
+  --attention-bg:#10315A; --attention-ink:#F68076;
+ --chevron:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23A0A1A2' stroke-width='1.5' stroke-linecap='round'/></svg>");
+}
+:root[data-theme="momentuum"],[data-theme-preview="momentuum"]{
+  color-scheme:light;
+  --bg:#F3F6FA; --surface:#FFFFFF; --surface-2:#EDF1F7;
+  --ink-1:#082340; --ink-2:#3A4A63; --ink-3:#5B6B82; --ink-4:#A9B6C8;
+  --hairline:#D5DDE8; --heading:#082340;
+  --primary:#1F6BA8; --primary-ink:#FFFFFF; --primary-soft:#EDF1F7;
+  --accent:#2470B0; --accent-text:#1F6BA8; --on-accent:#FFFFFF; --focus:#2470B0;
+  --good:#1F6BA8; --bad:#B42318;
+  --attention-bg:#EDF1F7; --attention-ink:#1F6BA8;
+ --chevron:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%235B6B82' stroke-width='1.5' stroke-linecap='round'/></svg>");
 }
 :root{
   --shadow-card:none;
@@ -265,6 +287,12 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
 .rail-collapsed .brand b,.rail-collapsed .brand-name{display:none}
 .rail-collapsed .rail .user{justify-content:center;padding:10px 0}
 .rail-collapsed .rail .user > div{display:none}
+.rail-collapsed .rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}
+.rail-collapsed .rail-theme-label{display:none}
+.rail-collapsed .rail .theme-strip{flex-direction:column;align-items:center;gap:8px}
+.rail-collapsed .sh-rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}
+.rail-collapsed .sh-rail-theme-label{display:none}
+.rail-collapsed .sh-rail .theme-strip{flex-direction:column;align-items:center;gap:8px}
 }
 main{padding:28px 36px 60px;max-width:1200px;width:100%;min-width:0;margin:0 auto}
 .topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
@@ -456,6 +484,19 @@ table.rows td.neg{color:var(--bad)}
   .btn-stack.is-busy .btn-label-busy::before{animation:none;background:var(--accent-text);opacity:1}
 }
 
+/* Appearance: three theme tiles. Each swatch is drawn from the tile's
+   own theme scope, so no colour is written here. */
+.theme-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,200px));gap:12px;margin:8px 0 4px}
+.theme-tile{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:10px;border:1px solid var(--hairline);border-radius:var(--r-card);background:var(--surface);color:var(--ink-1);text-align:left}
+.theme-tile:hover{border-color:var(--ink-3)}
+.theme-tile[aria-checked="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.theme-tile .tile-sw{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:38px 14px;gap:4px;padding:8px;border-radius:var(--r-inner);background:var(--bg);border:1px solid var(--hairline)}
+.theme-tile .tile-sw i{border-radius:2px;background:var(--surface)}
+.theme-tile .tile-sw i:first-child{grid-row:span 2;border:1px solid var(--hairline)}
+.theme-tile .tile-sw i:last-child{background:var(--accent)}
+.theme-tile b{font-size:13px;font-weight:650;color:var(--ink-1)}
+.theme-tile small{font-size:12px;color:var(--ink-3);font-weight:400}
+.theme-tile .tile-sw,.theme-tile .tile-sw i{transition:none}
 select,.cardform select{appearance:none;-webkit-appearance:none;padding-right:30px;background:var(--surface) var(--chevron) no-repeat right 10px center;cursor:pointer}
 input[type="checkbox"],input[type="radio"]{appearance:none;-webkit-appearance:none;width:16px;height:16px;margin:0;display:inline-grid;place-items:center;border:1px solid var(--ink-4);border-radius:3px;background:var(--surface);vertical-align:middle;cursor:pointer}
 input[type="radio"]{border-radius:50%}
@@ -463,6 +504,7 @@ input[type="checkbox"]:checked{background:var(--accent);border-color:var(--accen
 input[type="checkbox"]:checked::after{content:"";width:8px;height:4px;border-left:2px solid var(--on-accent);border-bottom:2px solid var(--on-accent);transform:translateY(-1px) rotate(-45deg)}
 input[type="radio"]:checked{border-color:var(--accent)}
 input[type="radio"]:checked::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
+@media (max-width:560px){.theme-tiles{grid-template-columns:1fr}}
 
 /* Settings: one card per concern, a single width and one gap rhythm, so
    the page reads as a stack of live state rather than a pile of forms.
@@ -519,7 +561,7 @@ input[type="radio"]:checked::after{content:"";width:8px;height:8px;border-radius
    cause under it is plain text, not part of the pill. The failure
    token (bad) stays a chromatic step apart from every quiet ink of
    its theme and 4.5:1 on the surface, so error, unknown and ok read
-   as three colors in the public theme and any private overlay. */
+   as three colors in all three themes (spec 019). */
 .conn-status{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--hairline);color:var(--ink-3)}
 /* The status cell's lines stay whole; the table scrolls inside its own
    wrapper when the columns cannot share the reading width. */
@@ -551,56 +593,26 @@ input[type="radio"]:checked::after{content:"";width:8px;height:8px;border-radius
 # frontend/public/theme-boot.js (a test holds them equal), so pages work
 # with or without a built SPA.
 THEME_BOOT_JS = """\
-// Applies the desk theme before the first paint, so a page never flashes
-// the default theme first. Loaded as a plain blocking script in <head>
-// (the CSP allows scripts from 'self' only, never inline). After paint it
-// reads the optional private overlay the server offers from outside this
-// tree (see DESIGN.md); when that file is absent the default theme stands.
+// Applies the stored desk theme before the first paint, so a page never
+// flashes the default theme first. Loaded as a plain blocking script in
+// <head> (the CSP allows scripts from 'self' only, never inline).
 (function () {
-  var root = document.documentElement;
-  var idPattern = /^[a-z0-9][a-z0-9-]{0,39}$/i;
-  var tokenPattern = /^--[a-z0-9-]+$/i;
-  var valuePattern = /^[^;{}<>]+$/;
-  root.setAttribute('data-theme', 'unkey');
-  root.setAttribute('data-scripted', '');
+  var themes = { unkey: 1, coforge: 1, momentuum: 1 };
+  var id = 'unkey';
   try {
-    root.classList.toggle('rail-collapsed',
+    var stored = window.localStorage.getItem('agentdesk.theme');
+    if (stored && Object.prototype.hasOwnProperty.call(themes, stored)) id = stored;
+  } catch (e) {
+    // Storage unavailable: the default theme.
+  }
+  document.documentElement.setAttribute('data-theme', id);
+  document.documentElement.setAttribute('data-scripted', '');
+  try {
+    document.documentElement.classList.toggle('rail-collapsed',
       window.localStorage.getItem('agentdesk.railCollapsed') === '1');
   } catch (e) {
     // Storage unavailable: the expanded rail.
   }
-  function apply(overlay) {
-    if (!overlay || typeof overlay.id !== 'string' || !idPattern.test(overlay.id)) return;
-    var tokens = overlay.tokens;
-    if (tokens && typeof tokens === 'object') {
-      var rules = [];
-      Object.keys(tokens).forEach(function (name) {
-        var value = tokens[name];
-        if (tokenPattern.test(name) && typeof value === 'string'
-            && valuePattern.test(value)) {
-          rules.push(name + ':' + value + ';');
-        }
-      });
-      if (rules.length) {
-        var style = document.createElement('style');
-        style.setAttribute('data-theme-overlay', '');
-        style.textContent = ':root[data-theme="' + overlay.id + '"]{' + rules.join('') + '}';
-        document.head.appendChild(style);
-      }
-    }
-    root.setAttribute('data-theme', overlay.id);
-    var meta = document.querySelector('meta[name="theme-color"]');
-    var canvas = getComputedStyle(root).getPropertyValue('--canvas').trim();
-    if (meta && canvas) meta.setAttribute('content', canvas);
-  }
-  fetch('/static/theme-overlay.json', {
-    credentials: 'same-origin',
-    headers: { Accept: 'application/json' },
-  }).then(function (response) {
-    return response.ok ? response.json() : null;
-  }).then(apply).catch(function () {
-    // No overlay (or it is unreadable): the default theme stands.
-  });
 })();
 """
 
@@ -1821,6 +1833,39 @@ document.querySelectorAll('[data-check]').forEach(function (el) {
     var open = rail.classList.toggle('rail-open');
     menu.setAttribute('aria-expanded', open ? 'true' : 'false');
     menu.textContent = open ? 'Close' : 'Menu';
+  });
+})();
+
+// Appearance: the three theme tiles on Settings. Same key and the same
+// attribute as the desk, so the choice holds on every page.
+(function () {
+  var tiles = Array.prototype.slice.call(document.querySelectorAll('[data-theme-option]'));
+  if (!tiles.length) return;
+  var KEY = 'agentdesk.theme';
+  function mark(id) {
+    tiles.forEach(function (t) {
+      var on = t.getAttribute('data-theme-option') === id;
+      t.setAttribute('aria-checked', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+    });
+  }
+  function choose(id, focus) {
+    document.documentElement.setAttribute('data-theme', id);
+    try { window.localStorage.setItem(KEY, id); } catch (e) { /* storage off: this page only */ }
+    mark(id);
+    if (focus) tiles.filter(function (t) { return t.getAttribute('data-theme-option') === id; })[0].focus();
+  }
+  mark(document.documentElement.getAttribute('data-theme') || 'unkey');
+  tiles.forEach(function (t, i) {
+    t.addEventListener('click', function () { choose(t.getAttribute('data-theme-option'), false); });
+    t.addEventListener('keydown', function (e) {
+      var step = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1
+        : (e.key === 'ArrowLeft' || e.key === 'ArrowUp') ? -1 : 0;
+      if (!step) return;
+      e.preventDefault();
+      var next = tiles[(i + step + tiles.length) % tiles.length];
+      choose(next.getAttribute('data-theme-option'), true);
+    });
   });
 })();
 """

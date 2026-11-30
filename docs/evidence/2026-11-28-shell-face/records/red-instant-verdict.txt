@@ -4,7 +4,7 @@ _____ test_pending_started_request_with_an_instant_page_change_is_instant _____
 
     def test_pending_started_request_with_an_instant_page_change_is_instant():
         """A request beside an immediate visible change is instant, not silent."""
-        control = {"text": "unkey theme", "tag": "button"}
+        control = {"text": "Coforge theme", "tag": "button"}
         state = {"control": {"disabled": False}, "indicators": [],
                  "labelChanged": False, "ariaBusy": False}
         verdict, evidence = audit._pending_verdict(

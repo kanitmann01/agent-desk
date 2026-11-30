@@ -204,6 +204,7 @@ describe('settings sections', () => {
     // Preferences.
     expect(screen.getByText('What the desk knows about you')).toBeInTheDocument();
     expect(screen.getByText('QUIET HOURS OFF')).toBeInTheDocument();
+    expect(screen.getByText('THIS BROWSER')).toBeInTheDocument();
     // Advanced.
     expect(screen.getByText('AUTONOMY ON')).toBeInTheDocument();
     expect(screen.getByText('1 TO CHECK')).toBeInTheDocument();
