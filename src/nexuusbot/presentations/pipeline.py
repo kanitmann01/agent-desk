@@ -16,6 +16,8 @@ from nexuusbot.llm import LlmUnavailable
 
 DEFAULT_TIMEOUT_S = 30.0
 _DIGITS = re.compile(r"\d(?:[\d,]*\d)?(?:\.\d+)?")
+# Calendar and period labels are not data: Q4, H1, FY2026, and years 1900-2100.
+_PERIOD = re.compile(r"(?<![A-Za-z0-9.,])(?:Q[1-4]|H[12]|FY\d{2,4}|19\d\d|20\d\d|2100)(?![A-Za-z0-9]|[.,]\d)")
 
 # Column headers that name a period, matched case- and spacing-insensitively.
 _PERIOD_HEADERS = ("period", "date", "month", "quarter", "week", "year")
@@ -198,12 +200,14 @@ def guard_numbers(text: str, sources: list[dict], cited: list[int]) -> str:
 
     def replace(match: re.Match) -> str:
         """Keep a number only when a cited source has that same number."""
+        if _PERIOD.fullmatch(match.group(0)):
+            return match.group(0)
         key = _number_key(match.group(0))
         if key and key in allowed:
             return match.group(0)
         return "[data needed]"
 
-    return _DIGITS.sub(replace, text)
+    return re.sub(f"{_PERIOD.pattern}|{_DIGITS.pattern}", replace, text)
 
 
 def _number_key(token: str) -> str:
