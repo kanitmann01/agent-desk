@@ -2212,7 +2212,7 @@ def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, dat
 def render_error_page(
     title: str, message: str, recovery_href: str = "",
 ) -> str:
-    """The minimal same-language page for 401/403/404 answers.
+    """The minimal same-language page for 401/403 answers.
 
     A 401 may carry one same-origin recovery link. The skip link still reaches a
     main region, so the error page obeys the same keyboard contract as every page.
@@ -2232,6 +2232,20 @@ def render_error_page(
 </body>
 </html>
 """
+
+
+def render_not_found_page(message: str, version: str) -> str:
+    """The 404 as a full app page: the shared shell keeps the navigation,
+    and one Home link gives a wrong address a way back.
+
+    `message` names what was not found; it is escaped here.
+    """
+    content = (
+        "<h1>Nothing here</h1>"
+        f"<p>{html.escape(message)}</p>"
+        '<p><a class="btn btn-primary" href="/">Home</a></p>'
+    )
+    return page_shell("Nothing here", "", content, version)
 
 
 def render_press_page(

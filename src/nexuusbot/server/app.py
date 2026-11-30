@@ -699,12 +699,23 @@ def workbook_path_problem(path_text: str) -> str:
         )
     return ""
 
-def calendar_document_problem(data: bytes) -> str:
-    """'' when the bytes parse as a calendar document; otherwise the cause."""
+def calendar_document_problem(data: bytes, path_text: str = "") -> str:
+    """'' when the bytes parse as a calendar document; otherwise the cause.
+
+    A file that is not JSON at all answers one plain sentence naming the
+    file and the next step: json's own "Expecting value: line 1 column 1"
+    is a parser offset, not something a person can act on.
+    """
     try:
         parse_calendar_document(json.loads(data))
-    except (CalendarUnreadable, ValueError) as exc:
+    except CalendarUnreadable as exc:
         return f"That file is not a calendar document: {exc}"
+    except ValueError:
+        named = path_text or "The uploaded file"
+        return (
+            f"{named} is not a calendar document; choose the "
+            "calendar_sync.json file your flow writes."
+        )
     return ""
 
 def calendar_path_problem(path_text: str) -> str:
@@ -721,7 +732,7 @@ def calendar_path_problem(path_text: str) -> str:
         data = candidate.read_bytes()
     except OSError:
         return f"The file could not be read (it may be locked by another program): {path_text}"
-    return calendar_document_problem(data)
+    return calendar_document_problem(data, path_text)
 
 def form_body_fields(raw: bytes) -> dict | None:
     """Form-urlencoded bytes as the dict the JSON handlers read: each
@@ -1685,7 +1696,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
     """GET for the shell, health and statics; POST for state changes."""
 
     protocol_version = "HTTP/1.1"
-    server_version = f"AgentDesk/{nexuusbot.__version__}"
+    server_version = f"{nexuusbot.PRODUCT_NAME}/{nexuusbot.__version__}"
     sys_version = ""  # never advertise the interpreter behind the app
 
     def log_message(self, format: str, *args: object) -> None:  # noqa: A002
@@ -8449,16 +8460,19 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
     ) -> None:
         """Send one HTML error page, optionally with a same-origin recovery action.
 
-        The action is supplied only after the Host/Origin guard and session check
-        pass, so an untrusted request never receives the bootstrap token.
+        A 404 renders as a full app page: the shared shell and a Home link,
+        so a wrong address is not a dead end. Every other status keeps the
+        minimal page. The action is supplied only after the Host/Origin guard
+        and session check pass, so an untrusted request never receives the
+        bootstrap token.
         """
-        self._send_bytes(
-            status,
-            pages.render_error_page(
+        if status == 404:
+            body = pages.render_not_found_page(message, nexuusbot.__version__)
+        else:
+            body = pages.render_error_page(
                 title, message, recovery_href=recovery_href,
-            ).encode("utf-8"),
-            "text/html; charset=utf-8",
-        )
+            )
+        self._send_bytes(status, body.encode("utf-8"), "text/html; charset=utf-8")
 
     def _send_bytes(self, status: int, body: bytes, content_type: str,
                     headers: dict | None = None) -> None:
