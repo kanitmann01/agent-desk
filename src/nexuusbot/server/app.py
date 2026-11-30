@@ -1890,7 +1890,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         """
         found = routes.match(method, path)
         if found is None:
-            self._send_error_page(404, "Nothing here", missing_message)
+            self._send_error_page(
+                404, "Nothing here", missing_message,
+                recovery_href="/", recovery_label="Back to the dashboard",
+            )
             return
         handler = getattr(self, found.route.handler)
         if found.route.arg == "rest":
@@ -8544,6 +8547,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
 
     def _send_error_page(
         self, status: int, title: str, message: str, recovery_href: str = "",
+        recovery_label: str = "Reconnect",
     ) -> None:
         """Send one HTML error page, optionally with a same-origin recovery action.
 
@@ -8554,6 +8558,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             status,
             pages.render_error_page(
                 title, message, recovery_href=recovery_href,
+                recovery_label=recovery_label,
             ).encode("utf-8"),
             "text/html; charset=utf-8",
         )

@@ -2210,7 +2210,7 @@ def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, dat
 
 
 def render_error_page(
-    title: str, message: str, recovery_href: str = "",
+    title: str, message: str, recovery_href: str = "", recovery_label: str = "Reconnect",
 ) -> str:
     """The minimal same-language page for 401/403/404 answers.
 
@@ -2221,7 +2221,7 @@ def render_error_page(
     if recovery_href:
         recovery = (
             f'<a class="btn btn-primary" href="{html.escape(recovery_href, quote=True)}">'
-            "Reconnect</a>"
+            f"{html.escape(recovery_label)}</a>"
         )
     return f"""{document_head(f"{title}, {PRODUCT_NAME}")}
 <main id="main" class="error-card">
