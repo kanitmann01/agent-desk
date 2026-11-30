@@ -3364,6 +3364,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         status = "ok"
         cause = ""
         endpoint = model = ""
+        prompt = ""
         request_bytes = 0
         try:
             if not self._source_allowed("endpoint_enabled"):
@@ -3399,7 +3400,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 if store is not None:
                     audit_store.record(
                         store, "llm.assistant", target=endpoint, status="ok",
-                        model=model, request_bytes=request_bytes)
+                        model=model, request_bytes=request_bytes, sent=prompt)
                 if sources:
                     self._stream_event({"type": "sources",
                                         "sources": sources})
@@ -3419,7 +3420,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 audit_store.record(
                     store, "llm.assistant", target=endpoint, status="error",
                     model=model, request_bytes=request_bytes,
-                    detail=cause[:200])
+                    detail=cause[:200], sent=prompt)
             if not reply:
                 stored = f"{UNANSWERED_MARKER} {cause}"
                 sources = []
@@ -7120,9 +7121,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         Two clients, like the settings page: a JSON reader gets the
         trail, its kind chips, the ledger and the asks as one document;
         a browser gets the SPA shell when the bundle exists, and this
-        rendered page only without one."""
+        rendered page only without one. The rows carry the text each
+        model call sent, for the trail's reveal."""
         entries = (
-            audit_store.entries(self.server.audit_conn, 300)  # type: ignore[attr-defined]
+            audit_store.entries(self.server.audit_conn, 300,  # type: ignore[attr-defined]
+                                with_sent=True)
             if self.server.audit_conn is not None else []  # type: ignore[attr-defined]
         )
         questions = (
@@ -7132,32 +7135,39 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         _, _sep, query = self.path.partition("?")
         parsed = parse_qs(query) if query else {}
         kind = parsed.get("kind", [""])[0] or None
+        q = parsed.get("q", [""])[0]
+        show = parsed.get("show", [""])[0]
         notice = parsed.get("notice", [""])[0]
         ledger = getattr(self.server, "ledger", None)  # type: ignore[attr-defined]
         ledger_entries = ledger.entries(limit=50) if ledger is not None else []
         if "application/json" in (self.headers.get("Accept", "") or "").lower():
-            # The known filter names a family; an unknown name shows the
-            # whole trail, exactly as the rendered page decides it.
-            known = {label for _prefix, label in audit_view.KINDS}
-            if kind not in known:
-                kind = None
-            counts: dict[str, int] = {}
-            for entry in entries:
-                label = audit_view.kind_for(entry.get("action", ""))
-                counts[label] = counts.get(label, 0) + 1
+            # The same window the rendered page shows, from one decision:
+            # quiet rows hidden by default, search on request. The kind
+            # stays the client's own filter, so the document keeps every
+            # row its chips count (the SPA narrows the same way the
+            # rendered page does).
+            _shown, base, quiet, kind, q = audit_view.trail_window(
+                entries, kind, q, show)
+            hidden = len(quiet) if (
+                quiet and not (show == "all" or q or kind)) else 0
             chips = [
-                {"label": label, "count": counts[label]}
-                for _prefix, label in audit_view.KINDS if counts.get(label)
+                {"label": label, "count": count}
+                for label, count in audit_view.kind_chips(base)
             ]
             stamps = {entry.id: entry.ts for entry in ledger_entries}
             self._send_json(200, {
                 "version": nexuusbot.__version__,
                 "notice": notice,
                 "noticeKind": "alert",
-                "entries": entries,
-                "entryCount": len(entries),
+                "entries": base,
+                "entryCount": len(base),
+                "trailCount": len(base),
                 "kind": kind,
                 "kindChips": chips,
+                "query": q,
+                "quietCount": hidden,
+                "quietNote": audit_view.quiet_note(quiet),
+                "showAll": show == "all",
                 "ledger": [
                     {
                         "id": entry.id,
@@ -7186,7 +7196,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                                  inbox_count=self._inbox_waiting_count(),
                                  kind=kind,
                                  ledger_entries=ledger_entries,
-                                 notice=notice)
+                                 notice=notice,
+                                 q=q, show=show)
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def _ledger_undo(self) -> None:
