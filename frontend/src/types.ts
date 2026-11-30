@@ -409,11 +409,11 @@ export interface SetupData {
   outlook?: OutlookStatus | null;
 }
 
-// One recent presentation run that wrote a deck file: what the Home
-// decks cell and the Installed page's decks section list. id is the run
-// id, and a row opens its file through the existing run download route
-// (/agents/runs/<id>/download). createdAt is epoch seconds, the unit the
-// dashboard payload uses for its stamps.
+// One recent presentation run that wrote a deck file, or is still running
+// (no file yet): what the Home decks cell and the Installed page's decks
+// section list. id is the run id, and a finished row opens its file through
+// the existing run download route (/agents/runs/<id>/download). createdAt is
+// epoch seconds, the unit the dashboard payload uses for its stamps.
 export interface DeckRun {
   id: number;
   title: string;
