@@ -211,6 +211,7 @@ from nexuusbot.server import pages
 from nexuusbot.server import routes
 from nexuusbot.server.auth import SessionStore, session_id_from_cookie
 from nexuusbot.server.capabilities_view import render_capabilities_page
+from nexuusbot.server.outlook_view import outlook_connect_html, outlook_status
 from nexuusbot.server.commitments import (
     render_commitments_unavailable,
     render_commitments_widget,
@@ -1915,7 +1916,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             pages.render_walkthrough(str(hint), explicit_path=explicit or "",
                                     version=nexuusbot.__version__,
                                     inbox_count=self._inbox_waiting_count(),
-                                    calendar_off=calendar_off).encode("utf-8"),
+                                    calendar_off=calendar_off,
+                                    outlook_html=outlook_connect_html(
+                                        outlook_status(self.server), time.time())).encode("utf-8"),
             "text/html; charset=utf-8",
         )
 
@@ -2902,9 +2905,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
     def _microsoft_disconnect(self) -> None:
         """Forget the account (keychain included) and fall back to the local sources."""
         server = self.server  # type: ignore[attr-defined]
+        body = self._read_json_body() or {}
         server.microsoft.disconnect()
         self._wire_microsoft(connected=False)
-        self._respond_form_or_json("/walkthrough/calendar", {"connected": False})
+        self._respond_form_or_json(self._form_return_to(body, "/walkthrough/calendar"),
+                                   {"connected": False})
 
     def _wire_microsoft(self, connected: bool) -> None:
         """Point the calendar and mail at the account (or away from it)
@@ -4708,6 +4713,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         )
         page = render_settings_page(
             entries, skills, histories, nexuusbot.__version__,
+            outlook=outlook_status(server),
             settings_values=self._settings_public_values(),
             endpoint_status=self._endpoint_status(),
             learned=learned,
@@ -9365,17 +9371,6 @@ def _calendar_feeder_for(settings_store, account: MicrosoftAccount | None, remin
     if not reminders and not (account is not None and account.connected()):
         return None
     return _default_calendar_feeder(settings_store, account, reminders).run_once
-
-
-def outlook_status(server) -> dict:
-    """The Connect Outlook card's facts: the account's own status plus
-    when its calendar last synced (the bridge's last Graph pass)."""
-    status = server.microsoft.status()
-    calendar = server.calendar
-    fetch = getattr(calendar, "_feeder_status", None) if calendar is not None else None
-    synced = (fetch or {}).get("lastRunTs") if (fetch or {}).get("collector") == "microsoft" \
-        and (fetch or {}).get("lastResult") == "ok" else None
-    return {**status, "syncedTs": synced}
 
 
 def _read_calendar_feeder_status() -> dict | None:

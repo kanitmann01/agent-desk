@@ -16,6 +16,7 @@ from nexuusbot.calendar.watcher import (
 )
 from nexuusbot.server.core import ATTENTION, FRESH, Freshness
 from nexuusbot.server.demo import Widget
+from nexuusbot.server.outlook_view import CONNECT_PATH
 
 WALKTHROUGH_PATH = "/walkthrough/calendar"
 
@@ -125,27 +126,25 @@ def render_commitments_widget(status: dict, now: datetime) -> Widget | None:
         )
     if state == STATE_HEALTHY:
         body = _healthy_body(status)
-        foot = "From your calendar via the OneDrive sync. Nothing leaves the machine but the meeting's name."
+        foot = "From your calendar. Nothing leaves the machine but the meeting's name."
         extra = ""
     elif state == STATE_CLEAR:
         body = '<div class="well"><p class="q">Your calendar is clear for the rest of today. Nothing needs preparing.</p></div>'
-        foot = "From your calendar via the OneDrive sync."
+        foot = "From your calendar."
         extra = ""
     elif state == STATE_EMPTY:
         body = (
-            f'<div class="well"><p class="q">No calendar data yet. {PRODUCT_NAME} watches '
-            '<span class="id-scroll"><code class="nowrap">agent-desk/calendar_sync.json'
-            "</code></span> in your OneDrive. A 3-step "
-            "browser walkthrough creates the flow that writes it.</p></div>"
-            f'<a class="btn btn-primary btn-start" href="{WALKTHROUGH_PATH}">Connect your calendar</a>'
+            f'<div class="well"><p class="q">No calendar data yet. Connect Outlook once and '
+            f"{PRODUCT_NAME} reads today's meetings itself, every 15 minutes.</p></div>"
+            f'<a class="btn btn-primary btn-start" href="{CONNECT_PATH}">Connect Outlook</a>'
         )
-        foot = "Setup happens in your browser. No terminal, no admin."
+        foot = "One sign-in with your work account. No flow, no files."
         extra = ""
     elif state == STATE_STALE:
         body = (
             f'<div class="alert"><span>{html.escape(status["cause"])}</span></div>'
             '<button class="btn btn-secondary btn-start" data-calendar-retest>Re-test now</button>'
-            f'<a class="btn btn-secondary btn-start" href="{WALKTHROUGH_PATH}">Open the walkthrough</a>'
+            f'<a class="btn btn-secondary btn-start" href="{WALKTHROUGH_PATH}">Connect Outlook</a>'
         )
         foot = "Stale data is labeled, never shown as current."
         extra = "amber"

@@ -547,8 +547,9 @@ class CalendarBridge:
         re-test refreshes the feed as well as the read."""
         return self.poll()
 
-    def start_polling(self, interval_s: float = 1800.0) -> None:
-        """Poll on a daemon timer; the file syncs itself, this just keeps up."""
+    def start_polling(self, interval_s: float = 900.0) -> None:
+        """Poll on a daemon timer every 15 minutes: the connected account's
+        sync rides this poll, and a synced file is simply re-read."""
         self.stop_polling()
         self._stop = threading.Event()
         self._timer = threading.Timer(interval_s, self._loop, args=(interval_s,))

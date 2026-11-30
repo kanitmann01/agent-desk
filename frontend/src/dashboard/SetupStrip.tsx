@@ -13,6 +13,7 @@ import { postJson } from '../api';
 import { PhaseLine } from '../components/feedback';
 import { useBusy } from '../components/useBusy';
 import type { WorkbookConnect } from './useWorkbookConnect';
+import OutlookConnect from './OutlookConnect';
 
 /** What the one click of each open step is called. */
 const STEP_VERBS: Record<SetupStep['id'], string> = { ai: 'Add', workbook: 'Open', calendar: 'Connect' };
@@ -100,6 +101,7 @@ export default function SetupStrip({ setup, onDismiss, onRefetch, onExpired, wor
         </Button>
       );
     }
+    if (step.id === 'calendar' && setup.outlook) return <OutlookConnect status={setup.outlook} />;
     return <Button tone="secondary" className="btn-sm" href={step.href}>{STEP_VERBS[step.id]}</Button>;
   }
 

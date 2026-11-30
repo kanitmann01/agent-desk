@@ -18,6 +18,7 @@ import TrackerCard from './TrackerCard';
 import PluginCardView from './PluginCardView';
 import SkillsCard from './SkillsCard';
 import SetupStrip from './SetupStrip';
+import OutlookConnect from './OutlookConnect';
 import { pluginKind, kindTag } from './pluginKind';
 import { useWorkbookConnect } from './useWorkbookConnect';
 import {
@@ -824,7 +825,9 @@ export default function Brief({
                   the cell keeps its own way in only while the strip is out
                   of the way. */}
               {!showSetup ? (
-                <Button tone="secondary" className="btn-sm" href={WALKTHROUGH}>Set up</Button>
+                data.setup?.outlook
+                  ? <OutlookConnect status={data.setup.outlook} />
+                  : <Button tone="secondary" className="btn-sm" href={WALKTHROUGH}>Set up</Button>
               ) : null}
             </div>
           )}

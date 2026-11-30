@@ -84,9 +84,8 @@ STYLES = """
    their own line instead. */
 body{font-family:var(--font-ui);background:var(--bg);color:var(--ink-1);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-wrap:anywhere}
 .nowrap{white-space:nowrap}
-/* An identifier that must stay whole, on a line that scrolls when the
-   identifier is longer than the card (the calendar file name). */
-.id-scroll{display:inline-block;max-width:100%;overflow-x:auto;vertical-align:bottom}
+/* The admin consent link stays selectable on one line in its card. */
+.outlook-connect input{width:100%;font-size:12px}
 /* One table per wrapper: the table may be wider than the reading column,
    so it scrolls inside its own box; the page never scrolls sideways. */
 .table-scroll{max-width:100%;overflow-x:auto}
@@ -2130,7 +2129,8 @@ def render_press_page(
     return page_shell(label, "/", content, version, inbox_count=inbox_count)
 
 
-def render_walkthrough(watch_hint: str, explicit_path: str, version: str, inbox_count: int = 0, calendar_off: bool = False) -> str:
+def render_walkthrough(watch_hint: str, explicit_path: str, version: str, inbox_count: int = 0,
+                       calendar_off: bool = False, outlook_html: str = "") -> str:
     """The calendar connection walkthrough: three browser steps, no terminal.
 
     The user creates the Power Automate flow themselves in their browser;
@@ -2169,7 +2169,10 @@ def render_walkthrough(watch_hint: str, explicit_path: str, version: str, inbox_
             '<button class="btn btn-secondary" data-calendar-reset>'
             "Reset to automatic discovery</button>"
         )
-    content = f"""<h1>Connect your calendar</h1>
+    content = (f"""<h1>Connect Outlook</h1>
+<p>Sign in once with your work account and {PRODUCT_NAME} reads your calendar
+and mail headers itself, every 15 minutes. Nothing to build, nothing to export.</p>
+{outlook_html}""" if outlook_html else "") + f"""<h2>Connect your calendar</h2>
 <p>{PRODUCT_NAME} reads one file that a small Power Automate flow keeps fresh
 in your OneDrive. You create that flow once, in your browser: no admin,
 no terminal, nothing installed.</p>

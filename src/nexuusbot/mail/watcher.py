@@ -39,7 +39,7 @@ STATE_UNCONFIGURED = "unconfigured"  # no folder chosen yet: the enable state
 STATE_WATCHING = "watching"          # the folder reads, cards are current
 STATE_ERROR = "error"                # the folder is missing or unreadable
 
-POLL_INTERVAL_S = 1800.0  # the calendar cadence: every half hour
+POLL_INTERVAL_S = 900.0  # the calendar cadence: every 15 minutes, the Graph sync
 
 DIGEST_ORIGIN = (
     "Threads with a message in the last 24 hours. Headers only: message"

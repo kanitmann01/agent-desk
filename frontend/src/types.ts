@@ -372,6 +372,21 @@ export interface SetupStep {
   done: boolean;
 }
 
+/** The connected Microsoft account behind Connect Outlook; never a token. */
+export interface OutlookStatus {
+  /** False until the desk has the app's client ID. */
+  configured: boolean;
+  connected: boolean;
+  /** The signed-in address, for display. */
+  account: string;
+  /** A safe sentence from the last failed sign-in, or ''. */
+  error: string;
+  /** The admin consent link when the organisation must approve the app once. */
+  adminConsentUrl: string;
+  /** Epoch seconds of the last good calendar sync, or null. */
+  syncedTs: number | null;
+}
+
 /** The three steps between a fresh desk and the morning loop. */
 export interface SetupData {
   steps: SetupStep[];
@@ -381,6 +396,8 @@ export interface SetupData {
    *  workbook or calendar is connected. The AI key is not a source and
    *  does not withdraw the offer. */
   sampleOffer: boolean;
+  /** The Connect Outlook control's status; absent on older servers. */
+  outlook?: OutlookStatus | null;
 }
 
 // One recent presentation run that wrote a deck file: what the Home

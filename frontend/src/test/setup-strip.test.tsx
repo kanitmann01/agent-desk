@@ -119,6 +119,17 @@ describe('the Get started strip (R24)', () => {
     expect(strip.querySelector('.btn-primary')).toBeNull();
   });
 
+  it('offers Connect Outlook on the calendar step when the server sends its status', () => {
+    const setup = { ...setupData([false, false, false]), outlook: {
+      configured: true, connected: false, account: '', error: '', adminConsentUrl: '', syncedTs: null,
+    } };
+    render(<Dashboard data={desk(setup)} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
+    const strip = screen.getByRole('region', { name: STRIP_NAME });
+    expect(within(strip).getByRole('link', { name: 'Connect Outlook' }))
+      .toHaveAttribute('href', '/sources/calendar-bridge/microsoft/connect');
+    expect(within(strip).queryByRole('link', { name: 'Connect' })).toBeNull();
+  });
+
   it('marks a done step and moves the current mark to the next open one', () => {
     render(<Dashboard data={desk(setupData([true, false, false]))} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
     const strip = screen.getByRole('region', { name: STRIP_NAME });

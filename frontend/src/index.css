@@ -664,6 +664,9 @@ table.rows td.neg{color:var(--text-2)}
 .gs-why{grid-area:why;font-size:12.5px;color:var(--muted);line-height:1.4}
 .gs-action{flex:none;max-width:100%}
 .gs-state{font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;color:var(--muted)}
+.outlook-connect{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.outlook-consent{display:inline-flex;gap:6px;align-items:center}
+.outlook-consent input{min-width:16rem;font-size:12px}
 .gs-foot{
   display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;margin:0;
   padding-top:12px;border-top:1px solid var(--rule);font-size:13px;color:var(--muted);
