@@ -41,6 +41,7 @@ export interface GridPreview {
   headers: string[];
   rows: string[][];
   sheet?: string;
+  sheets?: string[];
 }
 
 interface RowSelectGridProps {

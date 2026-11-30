@@ -6,7 +6,7 @@
 // acceptance; this file only adapts the dashboard's API envelope onto
 // its answers.
 import { useEffect, useRef, useState } from 'react';
-import { postFile, postJson, type ApiResult } from '../api';
+import { getJson, postFile, postJson, type ApiResult } from '../api';
 import Button from '../components/Button';
 import InstanceWalk, {
   type ChooseCtx,
@@ -27,6 +27,7 @@ interface Preview {
   headers: string[];
   rows: string[][];
   sheet: string;
+  sheets?: string[];
 }
 
 interface Proposal {
@@ -187,8 +188,18 @@ export default function TrackerSetup({
     return { ok: false, message: (res.data as { message?: string }).message || 'The choice was not saved.' };
   }
 
+  /** Another sheet of the staged workbook, through the same preview envelope. */
+  async function sheet(name: string): Promise<WalkOpen> {
+    try {
+      return openAnswer(await getJson(`${base}/preview?sheet=${encodeURIComponent(name)}`));
+    } catch {
+      return { ok: false, message: 'The dashboard could not reach its own server; the sheet was not read.' };
+    }
+  }
+
   const requests: InstanceWalkRequests = {
     open,
+    sheet,
     confirm: async (choice) => {
       try {
         const res = await postJson(confirmUrl, {
@@ -362,6 +373,14 @@ export default function TrackerSetup({
       }}
       chooseLead={(ctx) => (
         <>
+          {/* The sheet select appears only when the workbook has more than one tab. */}
+          {(ctx.preview.sheets ?? []).length > 1 ? (
+            <label className="setup-field">Sheet
+              <select aria-label="Sheet" value={ctx.preview.sheet} disabled={ctx.busy} onChange={(event) => ctx.chooseSheet(event.target.value)}>
+                {(ctx.preview.sheets ?? []).map((name) => <option key={name} value={name}>{name}</option>)}
+              </select>
+            </label>
+          ) : null}
           {/* The working line leads the step, above the toolbar and the
             * grid, so it is visible while the headers are being scanned. */}
           {suggesting ? (

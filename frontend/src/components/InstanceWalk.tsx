@@ -44,6 +44,8 @@ export interface InstanceWalkRequests {
   open: (way: OpenWay) => Promise<WalkOpen>;
   confirm: (choice: WalkChoice) => Promise<WalkSave>;
   acceptOutside: () => Promise<WalkSave>;
+  /** Read the staged workbook on another sheet; optional for apps that have one sheet. */
+  sheet?: (name: string) => Promise<WalkOpen>;
 }
 
 /** A guarded request whose failure lands in the shared error slot. */
@@ -56,6 +58,8 @@ export type WalkTry = <T>(request: () => Promise<T>) => Promise<T | undefined>;
 /** What the choose step's footer may drive. */
 export interface ChooseCtx {
   busy: boolean;
+  /** Re-read the workbook on another sheet and replace the grid. */
+  chooseSheet: (name: string) => void;
   // The 100 ms gate: false before the wait has visibly lasted.
   busyShown: boolean;
   // The request that started the wait, so one control can say so on itself.
@@ -369,6 +373,17 @@ export default function InstanceWalk({
   const ready = Boolean(labelColumn) && Boolean(valueColumn) && (allowEmptyRows || picked.length > 0);
   // The generic guarded request: the suggestion is its one caller today.
   const tryRequest: WalkTry = <T,>(request: () => Promise<T>) => tryRun('ask', request);
+  /** Replace the grid with another sheet of the same workbook; the picks and columns reset. */
+  async function chooseSheet(name: string) {
+    if (!requests.sheet || name === preview?.sheet) return;
+    const answer = await tryRun('ask', () => requests.sheet!(name));
+    if (answer === undefined) { setError(unreachable); return; }
+    if (!answer.ok) { setError(answer.message || 'The sheet could not be read.'); return; }
+    setPreview(answer.preview);
+    setPicked(answer.preview.rows.map((_row, index) => index));
+    setValueColumn('');
+    setLabelColumn('');
+  }
 
   return (
     <ModalSheet open title={title} onClose={onClose} busy={busy} error={error} face={face}>
@@ -450,7 +465,7 @@ export default function InstanceWalk({
       {phase === 'choose' && preview ? (
         <section className="setup-choose">
           {chooseLead?.({
-            busy, busyShown, action, failed: error, ready, preview, choice, toConfirm: () => setPhase('confirm'), adopt, ask, try: tryRequest,
+            busy, busyShown, action, failed: error, ready, preview, choice, toConfirm: () => setPhase('confirm'), adopt, ask, try: tryRequest, chooseSheet: (name) => void chooseSheet(name),
           })}
           <div className="setup-toolbar">
             <div className="seg" role="radiogroup" aria-label="A click on a column header assigns">
@@ -474,6 +489,7 @@ export default function InstanceWalk({
           {chooseFooter({
             busy,
             busyShown,
+            chooseSheet: (name) => void chooseSheet(name),
             action,
             failed: error,
             ready,
