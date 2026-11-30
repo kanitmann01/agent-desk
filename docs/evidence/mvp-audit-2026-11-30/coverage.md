@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 43 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Closed by spec 038: 10 / 91. Dropped by owner decision: 1. Inherited: 11. Open and assigned: 21. Unassigned: 0.**
+**Counter: closed by spec 037: 43 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Closed by spec 038: 11 / 91. Dropped by owner decision: 1. Inherited: 11. Open and assigned: 20. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -162,7 +162,7 @@ Verified on the live React Settings surface, `frontend/src/settings/SettingsApp.
 | 50 | "Learned from 0 interactions" | Open | Real count |
 | 52 | Nothing refers to what you just did | Open | "What I noticed" card |
 | 53 | No visible self-heal with diff and rollback | Closed by 038-8 | `23c55b07`; `test_a_fix_shows_its_change_and_undo_in_activity`, `test_a_staged_update_shows_its_diff_and_roll_back`, `test_roll_back_is_hidden_when_no_earlier_version_exists` |
-| 54 | No offer to save a repeated workflow | Open | Offer after 3 repeats |
+| 54 | No offer to save a repeated workflow | Closed by 038-7 | `ea28a6fc`; `test_three_similar_asks_propose_exactly_once`, `test_three_similar_asks_propose_from_normal_use_without_the_endpoint` |
 | 55 | Day 2 does not reference day 1 | Open | Day 2 card names day 1 |
 
 ## Wave 4: it connects and proves it
