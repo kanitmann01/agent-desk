@@ -2,11 +2,11 @@
 
 The metric for spec 037. One row per pointer from the Grok audit ("A harsh manager's grade for Nexuus Bot 0.1.1", main at `97d148cc`, re-verified on `9a449ff8`).
 
-A row closes only when its test or recorded proof is on the integration branch. Closed (code evidence) means the fix was already on main when the spec was written; its test is named where one exists. Open means the named ticket owns it.
+A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: 11 closed / 91. 80 assigned / 91. 0 unassigned.**
+**Counter: closed by spec 037: 0 / 91. Inherited fixed on main after the audit, before this wave: 11 / 91, not this wave's work. Open and assigned: 80 / 91. Unassigned: 0.**
 
-## Closed before this spec (11)
+## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
 | # | Pointer | Proof |
 |---|---|---|
