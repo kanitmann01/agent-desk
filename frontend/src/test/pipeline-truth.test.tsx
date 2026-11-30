@@ -71,8 +71,9 @@ describe('pipeline baseline truth', () => {
     render(<Brief data={dataWith(status)} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
 
     expect(document.querySelector('.hero-figure .value')).toHaveTextContent('0');
-    expect(Array.from(document.querySelectorAll('.hero-stats dd')).map((node) => node.textContent))
-      .toEqual(['0', '12', '0']);
+    expect(document.querySelector('.pipeline-sentence')).toHaveTextContent(
+      'Net pipeline did not change: 12 added.',
+    );
     expect(screen.getAllByText(/No change.*12 deals/i)).toHaveLength(2);
     expect(screen.queryByRole('table', { name: /moves/i })).toBeNull();
     expect(screen.getByRole('button', { name: /Discovery/ })).toBeInTheDocument();
@@ -83,6 +84,71 @@ describe('pipeline baseline truth', () => {
   it('shows a clear no-change state for an unchanged workbook', () => {
     render(<Brief data={dataWith({ ...STATUS, delta: { added: [], removed: [], unchanged: 2 } })} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
     expect(screen.getByText('No change in the last 24 hours.')).toBeInTheDocument();
+  });
+});
+
+describe('pipeline reading and move filters', () => {
+  it('states the net change and exact counts as a plain sentence', () => {
+    render(<Brief data={dataWith(STATUS)} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
+    expect(screen.getByText('Net pipeline rose $70: 1 changed, 1 added.')).toBeInTheDocument();
+    expect(document.querySelector('.hero-stats')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Refresh from workbook' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retest' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Change workbook (file)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change data (mapping)' })).toBeInTheDocument();
+  });
+
+  it('uses singular grammar for one digest item', () => {
+    const data = dataWith(STATUS);
+    data.commitments = {
+      enabled: true,
+      mode: 'live',
+      status: {
+        state: 'healthy',
+        keyEvent: {
+          id: 'evt-1', subject: 'Q4 review', start: '2026-11-29T19:05:00',
+          end: '2026-11-29T20:00:00', location: 'Room 1', attendees: 2,
+        },
+        generatedAt: '2026-11-29T18:00:00',
+      },
+    };
+    render(<Brief data={data} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
+    expect(screen.getByText('1 item')).toBeInTheDocument();
+    expect(screen.queryByText('1 items')).toBeNull();
+  });
+
+  it('filters Added, Removed and Changed without losing the deal drilldown', async () => {
+    const user = userEvent.setup();
+    const status: SalesStatus = {
+      ...STATUS,
+      delta: {
+        added: [
+          ['Acme', 'AMER', 'Discovery', 120, '2027-01-15'],
+          ['New deal', 'EMEA', 'Proposal', 80, '2027-03-01'],
+        ],
+        removed: [
+          ['Acme', 'AMER', 'Discovery', 100, '2027-01-15'],
+          ['Lost deal', 'APAC', 'Qualify', 40, '2027-04-01'],
+        ],
+        unchanged: 0,
+      },
+    };
+    render(<Brief data={dataWith(status)} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
+    const moves = screen.getByRole('table', { name: 'Deal moves' });
+    expect(within(moves).getByRole('columnheader', { name: 'Stage' })).toBeInTheDocument();
+    expect(within(moves).getByRole('columnheader', { name: 'Account' })).toBeInTheDocument();
+    expect(within(moves).getByText('Discovery').closest('td')).toHaveTextContent(/^Discovery$/);
+
+    await user.click(screen.getByRole('button', { name: 'Added', pressed: false }));
+    expect(within(moves).getByText('New deal')).toBeInTheDocument();
+    expect(within(moves).queryByText('Lost deal')).toBeNull();
+    expect(within(moves).queryByText('Acme')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Changed', pressed: false }));
+    expect(within(moves).getByText('Acme')).toBeInTheDocument();
+    expect(within(moves).queryByText('New deal')).toBeNull();
+    await user.click(within(moves).getByRole('button', { name: 'Acme' }));
+    expect(screen.getByRole('dialog', { name: 'Acme' })).toBeInTheDocument();
   });
 });
 
@@ -153,7 +219,7 @@ describe('sales mapping truth', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<Brief data={dataWith(STATUS)} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
 
-    await user.click(screen.getByRole('button', { name: 'Change workbook' }));
+    await user.click(screen.getByRole('button', { name: 'Change workbook (file)' }));
 
     await waitFor(() => expect(screen.getByRole('dialog', { name: 'Change sales data' })).toBeInTheDocument());
     expect(fetchMock.mock.calls.some(([url]) => String(url) === '/sources/excel-watch')).toBe(true);

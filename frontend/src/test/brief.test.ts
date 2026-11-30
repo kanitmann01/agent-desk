@@ -1,8 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { agentCheckedLine, decisionsEmptyText, dealName, deskActionLine, deskCheckAlert, formatSigned, moversFromDelta, netByStage, netPipeline, recommendationRows } from '../dashboard/briefModel';
+import { agentCheckedLine, decisionsEmptyText, dealName, deskActionLine, deskCheckAlert, formatSigned, moversFromDelta, netByStage, netPipeline, pipelineChangeSentence, recommendationRows } from '../dashboard/briefModel';
+import { hhmmFromTs } from '../fmt';
 
 const atlas = (amount: number) => ['Harborlight Freight renewal', 'AMER', 'Prospect', amount];
 const field = (amount: number) => ['Kestrel Foods pilot', 'EMEA', 'Qualify', amount];
+
+describe('shared local time and pipeline copy', () => {
+  it('formats epoch seconds in the browser local timezone as HH:MM', () => {
+    const local = new Date(2026, 10, 29, 19, 5);
+    expect(hhmmFromTs(local.getTime() / 1000)).toBe('19:05');
+  });
+
+  it('states a fall and exact move counts in one sentence', () => {
+    expect(pipelineChangeSentence(-7_200_000, 0, 12, 100)).toBe(
+      'Net pipeline fell $7,200,000: 12 added, 100 removed.',
+    );
+  });
+});
 
 describe('the morning brief movers', () => {
   it('hides the sample row index and keeps the deal name', () => {

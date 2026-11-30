@@ -52,7 +52,8 @@ def derive(card: dict, payload: dict, context: InsightContext) -> InsightReading
                 "Only one column here reads as a number, so there is nothing to hold it against."
             )
         return _note(
-            "This range is too small or too flat to support a claim, so the card says nothing more."
+            "These rows do not yet show a clear difference or trend. "
+            "Try a wider date range or another column to compare."
         )
 
     elements = [

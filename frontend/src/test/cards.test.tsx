@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import PluginCardView from '../dashboard/PluginCardView';
 import SkillsCard from '../dashboard/SkillsCard';
-import { CellHead, DigestList, HealthMatrix, StageChart } from '../dashboard/cells';
+import { CellHead, DigestList, HealthMatrix, StageChart, TrackerFigure } from '../dashboard/cells';
 
 const NOOP_REFETCH = async () => {};
 const NOOP_EXPIRED = () => {};
@@ -255,7 +255,16 @@ describe('the cell text-fit markup', () => {
     expect(screen.getByText('never')).toBeInTheDocument();
   });
 
-  it('titles the stage axis labels, so the ellipsis has a reachable value', () => {
+  it('uses singular grammar for one workbook row', () => {
+    render(<TrackerFigure view={{
+      name: 'Pipeline', value: '100', unit: '', delta: 'First reading', direction: 'flat',
+      points: [], file: 'sales.xlsx', valueColumn: 'Amount', rowsSeen: 1,
+    }} />);
+    expect(screen.getByText(/sales\.xlsx · 1 row$/)).toBeInTheDocument();
+    expect(screen.queryByText(/1 rows/)).toBeNull();
+  });
+
+  it('titles stage labels and their deal counts', () => {
     render(<StageChart stages={[{ stage: 'Prospect', deals: 3, net: 4 }]} />);
     const span = document.querySelector('.stage-axis span');
     expect(span).toHaveAttribute('title', 'Prospect');

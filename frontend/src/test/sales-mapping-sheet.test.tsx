@@ -213,10 +213,10 @@ describe('the sales mapping sheet', () => {
     const user = userEvent.setup();
     render(<Brief data={BASE} onRefetch={NOOP_REFETCH} onExpired={NOOP} setupDismissed onDismissSetup={NOOP} />);
     const hero = document.querySelector('.cell-hero') as HTMLElement;
-    expect(within(hero).getByRole('button', { name: 'Change data' })).toBeInTheDocument();
-    await user.click(within(hero).getByRole('button', { name: 'Change data' }));
+    expect(within(hero).getByRole('button', { name: 'Change data (mapping)' })).toBeInTheDocument();
+    await user.click(within(hero).getByRole('button', { name: 'Change data (mapping)' }));
     expect(screen.getByRole('dialog', { name: 'Change sales data' })).toBeInTheDocument();
     // The workbook walk stays a separate control beside it.
-    expect(within(hero).getByRole('button', { name: 'Change workbook' })).toBeInTheDocument();
+    expect(within(hero).getByRole('button', { name: 'Change workbook (file)' })).toBeInTheDocument();
   });
 });

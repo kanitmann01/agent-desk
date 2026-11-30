@@ -25,6 +25,7 @@ from nexuusbot.inbox.budget import decide_budget
 from nexuusbot.inbox.core import UnknownCard
 from nexuusbot.inbox.service import evaluate
 from nexuusbot.inbox.store import InboxStore
+from nexuusbot.server.inbox_view import CLEAR_DISMISSED_ID
 
 MORNING = datetime(2026, 11, 11, 9, 0, 0).astimezone()      # outside quiet hours
 EVENING = datetime(2026, 11, 11, 20, 0, 0).astimezone()     # inside quiet hours
@@ -342,6 +343,24 @@ def test_dismissed_cards_recover_within_30_days_and_are_gone_after(env, auth):
     status, _h, body = env.post_json(f"/inbox/dismissed/{gone['id']}/restore", {}, auth)
     assert status == 410
     assert "30-day" in json.loads(body)["error"]
+
+
+def test_clear_all_dismissed_is_permanent_and_leaves_waiting_cards(env, auth):
+    dismissed = _add(env, auth, title="Dismiss me")
+    waiting = _add(env, auth, title="Keep me")
+    env.post_json(f"/inbox/cards/{dismissed['id']}/dismiss", {}, auth)
+
+    status, _h, body = env.post_json(
+        f"/inbox/dismissed/{CLEAR_DISMISSED_ID}/restore", {}, auth,
+    )
+
+    assert status == 200
+    assert json.loads(body) == {"cleared": 1}
+    assert [card.id for card in env.server.inbox.waiting()] == [waiting["id"]]
+    assert env.server.inbox.dismissed() == []
+    assert ("inbox.cleared", dismissed["id"]) in env.server.audit_conn.execute(
+        "SELECT action, target FROM audit"
+    ).fetchall()
 
 
 def test_empty_inbox_renders_the_good_empty_state(env, auth):

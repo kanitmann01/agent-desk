@@ -32,8 +32,10 @@ import {
   moversFromDelta,
   netByStage,
   netPipeline,
+  pipelineChangeSentence,
   recommendationRows,
   type Mover,
+  type MoverKind,
 } from './briefModel';
 import {
   CellHead,
@@ -131,7 +133,7 @@ function MoveDetail({ mover, status, onClose }: {
   const stamp = (at: number | null | undefined, label: string, missing: string) => at == null ? (
     <p>{label}: {missing}.</p>
   ) : (
-    <p>{label}: <time dateTime={new Date(at * 1000).toISOString()}>{new Date(at * 1000).toLocaleString()}</time></p>
+    <p>{label}: <time dateTime={new Date(at * 1000).toISOString()}>{clock(new Date(at * 1000))}</time></p>
   );
   return (
     <ModalSheet open title={mover.deal} onClose={onClose}>
@@ -186,6 +188,7 @@ export default function Brief({
 }: BriefProps) {
   const [movesOpen, setMovesOpen] = useState(false);
   const [selectedStage, setSelectedStage] = useState<string | null>(null);
+  const [moveKind, setMoveKind] = useState<MoverKind | 'all'>('all');
   const [selectedMover, setSelectedMover] = useState<Mover | null>(null);
   const [retestBusy, setRetestBusy] = useState(false);
   const [retestNote, setRetestNote] = useState('');
@@ -208,7 +211,7 @@ export default function Brief({
   // cards' gates, whose phase lines carry the face).
   const retestShown = useBusy(retestBusy, 100, {
     mood: 'reading',
-    label: 'Re-testing the workbook',
+    label: 'Refreshing from the workbook',
     failed: retestNote,
   });
 
@@ -242,6 +245,7 @@ export default function Brief({
   }, [workbook.mappingRequested, workbook.acknowledgeMapping, configured]);
   useEffect(() => {
     setSelectedStage(null);
+    setMoveKind('all');
     setSelectedMover(null);
   }, [status?.path]);
   // The stored layout is the truth: a plugin card the layout does not
@@ -364,12 +368,12 @@ export default function Brief({
       const res = await postJson('/sources/excel-watch/retest');
       if (res.status === 401) { onExpired(); return; }
       if (!res.ok) {
-        setRetestNote('The re-test did not run; try again in a moment.');
+        setRetestNote('The workbook refresh did not run; try again in a moment.');
         return;
       }
       await onRefetch();
     } catch {
-      setRetestNote('The dashboard could not reach its own server; the re-test did not run. Try again.');
+      setRetestNote('The dashboard could not reach its own server; the workbook refresh did not run. Try again.');
     } finally {
       setRetestBusy(false);
     }
@@ -677,10 +681,15 @@ export default function Brief({
   let narrowIndex = 0;
   const spans = lower.map((cell) => (cell.wide ? 12 : narrowSpans[narrowIndex++]));
 
-  const visibleMovers = selectedStage
-    ? movers.filter((mover) => mover.stage === selectedStage)
-    : movers;
+  const visibleMovers = movers.filter((mover) =>
+    (!selectedStage || mover.stage === selectedStage) && (moveKind === 'all' || mover.kind === moveKind));
   const shown = movesOpen ? visibleMovers : visibleMovers.slice(0, MOVER_CAP);
+  const moveFilters: Array<{ kind: MoverKind | 'all'; label: string }> = [
+    { kind: 'all', label: 'All' },
+    { kind: 'added', label: 'Added' },
+    { kind: 'removed', label: 'Removed' },
+    { kind: 'changed', label: 'Changed' },
+  ];
   const maxMove = Math.max(1, ...visibleMovers.map((m) => Math.abs(m.delta)));
 
   // Sales owns the pipeline and moves cells; commitments owns the
@@ -702,10 +711,10 @@ export default function Brief({
             meta={configured && status?.path ? <span className="mono">{status.path.split(/[\\/]/).pop()}</span> : undefined}
             action={configured && !showSetup ? (
               <>
-                {workbookButton('pipeline', 'Change workbook')}
+                {workbookButton('pipeline', 'Change workbook (file)')}
                 {/* 035-6: the sheet and columns feeding the tiles. */}
                 <Button tone="secondary" className="btn-sm" onClick={() => setMappingOpen(true)}>
-                  Change data
+                  Change data (mapping)
                 </Button>
               </>
             ) : undefined}
@@ -721,20 +730,9 @@ export default function Brief({
                   </div>
                   <p className="brief-label">{firstBaseline ? 'Net pipeline, new workbook baseline' : delta ? 'Net pipeline, last 24 hours' : 'Rows in the workbook'}</p>
                   {delta ? (
-                    <dl className="hero-stats">
-                      {[
-                        { label: 'Changed', count: changedCount },
-                        { label: 'Added', count: addedCount },
-                        { label: 'Removed', count: removedCount },
-                      ].map((stat) => (
-                        <div key={stat.label}>
-                          <dt>{stat.label}</dt>
-                          <dd title={`${stat.label}: ${stat.count.toLocaleString('en-US')}`}>
-                            {stat.count.toLocaleString('en-US')}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
+                    <p className="pipeline-sentence">
+                      {pipelineChangeSentence(net, changedCount, addedCount, removedCount)}
+                    </p>
                   ) : (
                     <p className="brief-quiet">First snapshot taken. The 24-hour change starts at the next read.</p>
                   )}
@@ -760,9 +758,9 @@ export default function Brief({
                   onClick={() => void retestWorkbook()}
                   disabled={retestBusy}
                   pending={retestShown}
-                  pendingLabel="Retesting..." quiet
+                  pendingLabel="Refreshing..." quiet
                 >
-                  Retest
+                  Refresh from workbook
                 </Button>
               </div>
               {workbookWalk('pipeline')}
@@ -798,14 +796,30 @@ export default function Brief({
           />
           {movers.length > 0 ? (
             <>
+              <div className="move-filters" role="group" aria-label="Filter deal moves">
+                {moveFilters.map((filter) => (
+                  <button
+                    type="button"
+                    key={filter.kind}
+                    aria-pressed={moveKind === filter.kind}
+                    onClick={() => {
+                      setMoveKind(filter.kind);
+                      setMovesOpen(false);
+                    }}
+                  >
+                    {filter.label}
+                  </button>
+                ))}
+              </div>
               <div className="table-scroll">
                 <table className="moves" aria-label="Deal moves">
                   <thead>
                     <tr>
                       <th scope="col">Deal</th>
                       <th scope="col">Stage</th>
+                      <th scope="col">Account</th>
                       <th scope="col" className="num">Close</th>
-                      <th scope="col" className="num">Was → now</th>
+                      <th scope="col" className="num">Before and after</th>
                       <th scope="col" className="num">Change</th>
                     </tr>
                   </thead>
@@ -818,7 +832,8 @@ export default function Brief({
                           </button>
                           {mover.previousName ? <span className="deal-was">was {mover.previousName}</span> : null}
                         </th>
-                        <td className="stage-cell">{mover.stage || '-'}<span className="region mono">{mover.region}</span></td>
+                        <td className="stage-cell">{mover.stage || '-'}</td>
+                        <td className="account-cell">{mover.region || '-'}</td>
                         <td className="num mono">{mover.close || '-'}</td>
                         <td className="num mono was-now">
                           {mover.kind === 'changed' ? (
@@ -837,6 +852,7 @@ export default function Brief({
                   </tbody>
                 </table>
               </div>
+              {visibleMovers.length === 0 ? <p className="empty">No moves match this filter.</p> : null}
               {visibleMovers.length > MOVER_CAP ? (
                 <button type="button" className="text-btn" onClick={() => setMovesOpen((open) => !open)}>
                   {movesOpen ? `Show top ${MOVER_CAP}` : `See all ${visibleMovers.length}`}
@@ -852,10 +868,10 @@ export default function Brief({
           ) : (
             <>
               <div className="moves-wire" aria-hidden="true">
-                <div className="mw-row mw-head"><span>Deal</span><span>Stage</span><span>Close</span><span>Was → now</span><span>Change</span></div>
+                <div className="mw-row mw-head"><span>Deal</span><span>Stage</span><span>Account</span><span>Close</span><span>Before and after</span><span>Change</span></div>
                 {[58, 72, 44, 66, 50].map((w, i) => (
                   <div className="mw-row" key={i}>
-                    <i style={{ width: `${w}%` }} /><i style={{ width: '60%' }} /><i style={{ width: '50%' }} /><i style={{ width: '70%' }} /><i style={{ width: '45%' }} />
+                    <i style={{ width: `${w}%` }} /><i style={{ width: '60%' }} /><i style={{ width: '50%' }} /><i style={{ width: '40%' }} /><i style={{ width: '70%' }} /><i style={{ width: '45%' }} />
                   </div>
                 ))}
               </div>
@@ -901,7 +917,7 @@ export default function Brief({
           </section>
         ) : null}
         <article className={digestItems.length > 0 ? 'cell cell-digest' : 'cell cell-digest is-empty'} aria-labelledby="cell-digest">
-          <CellHead id="cell-digest" tag="DIGEST" label={layoutTitleFor('commitments')} sample={digestIsSample} meta={digestItems.length > 0 ? <span className="mono">{digestItems.length} items</span> : undefined} />
+          <CellHead id="cell-digest" tag="DIGEST" label={layoutTitleFor('commitments')} sample={digestIsSample} meta={digestItems.length > 0 ? <span className="mono">{digestItems.length} {digestItems.length === 1 ? 'item' : 'items'}</span> : undefined} />
           {digestItems.length > 0 ? <DigestList items={digestItems} /> : (
             <div className="digest-empty">
               <p>Nothing on the calendar yet.</p>

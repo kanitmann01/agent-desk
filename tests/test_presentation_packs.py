@@ -635,7 +635,7 @@ def test_a_configured_run_records_the_template_variant_and_recipe():
         assert artifact["phase"] == "written"
         assert artifact["file"].endswith("/deck.pptx")
         status, _h, page = booted.request("GET", "/agents", auth)
-        assert b"recipe qbr" in page
+        assert b"outline qbr" in page
         assert b"Download .pptx" in page
     finally:
         booted.close()

@@ -9,12 +9,11 @@ import type { TrackerView } from '../types';
 import type { StageNet } from './briefModel';
 import { formatCompact, formatGrouped, formatSigned } from './briefModel';
 import type { DigestItem, WatchView } from './sampleDesk';
+import { hhmm } from '../fmt';
 
-const TIME = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-
-/** A local clock time in 24-hour "HH:MM", in the browser's locale. */
+/** A local clock time in zero-padded 24-hour "HH:MM". */
 export function clock(at: Date): string {
-  return TIME.format(at);
+  return hhmm(at);
 }
 
 /**
@@ -266,7 +265,7 @@ export function TrackerFigure({ view, action }: { view: TrackerView; action?: Re
       ) : view.paceNote ? <p className="pace-note">{view.paceNote}</p> : null}
       <p className="cell-foot mono">
         {view.file}
-        {typeof view.rowsSeen === 'number' ? ` · ${view.rowsSeen.toLocaleString('en-US')} rows` : ''}
+        {typeof view.rowsSeen === 'number' ? ` · ${view.rowsSeen.toLocaleString('en-US')} ${view.rowsSeen === 1 ? 'row' : 'rows'}` : ''}
         {view.readAt ? ` · read ${readAgo(view.readAt)}` : ''}
         {view.seriesNote ? ` · ${view.seriesNote}` : ''}
       </p>

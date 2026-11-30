@@ -224,6 +224,15 @@ def test_the_agents_page_renders_roster_and_history_as_plain_forms(env, auth):
     assert "used nothing" in page
 
 
+def test_presentation_primary_action_precedes_template_choices(env, auth):
+    status, _h, body = env.request("GET", "/agents", auth)
+    page = body.decode("utf-8")
+    assert status == 200
+    assert page.index("Run Presentation") < page.index('class="template-tiles"')
+    assert 'aria-label="Recipe for' not in page
+    assert 'aria-label="Slide outline for' in page
+
+
 def test_model_output_is_escaped_never_raw_html(env, auth):
     hostile = "See <script>alert(1)</script> and <img src=x>"
     env.server.llm = CaptureLlm(reply=hostile)
@@ -449,7 +458,7 @@ def test_a_form_post_with_an_unknown_template_lands_back_with_a_notice(env, auth
     assert status == 200
     assert "text/html" in headers_out.get("Content-Type", "")
     page = body.decode("utf-8")
-    assert "Choose a template, a variant and a recipe" in page
+    assert "Choose a template, a variant and a slide outline" in page
     assert "the Q3 review" in page  # the typed topic survives
     assert _runs(env) == []
 
