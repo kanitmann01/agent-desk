@@ -36,3 +36,10 @@ def test_a_saved_row_wins_over_env(monkeypatch):
 def test_an_unusable_env_value_falls_back_to_120(monkeypatch, raw):
     monkeypatch.setenv(ENV, raw)
     assert presentation_timeout(_store()) == 120.0
+
+
+def test_the_settings_form_shows_120_when_no_timeout_is_known():
+    from nexuusbot.server.settings_view import _esc_timeout
+
+    assert _esc_timeout({}) == "120"
+    assert _esc_timeout({"presentationTimeout": "45"}) == "45"

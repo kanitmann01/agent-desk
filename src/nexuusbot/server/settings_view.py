@@ -83,7 +83,7 @@ def _registry_section(status: dict | None) -> str:
 
 def _esc_timeout(status: dict) -> str:
     """The presentation timeout as the form shows it."""
-    return html.escape(str(status.get("presentationTimeout") or "30"))
+    return html.escape(str(status.get("presentationTimeout") or "120"))
 
 
 def _esc_assistant_timeout(status: dict) -> str:
@@ -123,7 +123,7 @@ def _endpoint_form(status: dict) -> str:
         f"value='{_esc_assistant_timeout(status)}' placeholder='60' autocomplete='off'>"
         "<label class='empty' for='presentation-timeout'>Presentation timeout (seconds)</label>"
         f"<input id='presentation-timeout' type='text' name='presentationTimeout' "
-        f"value='{_esc_timeout(status)}' placeholder='30' autocomplete='off'>"
+        f"value='{_esc_timeout(status)}' placeholder='120' autocomplete='off'>"
         "<button class='btn btn-secondary' type='submit'>Save timeouts</button>"
         "</form>"
         "<p class='empty'>Assistant and Research calls default to 60 seconds; "
@@ -1706,7 +1706,7 @@ section. Facts themselves have their own switches on the Memory card.</p>"""
 <label class='empty' for='assistant-timeout'>Assistant and Research timeout (seconds)</label>
 <input id='assistant-timeout' type='text' name='assistantTimeout' value='{_esc_assistant_timeout(endpoint_status)}' placeholder='60' autocomplete='off'>
 <label class='empty' for='presentation-timeout'>Presentation timeout (seconds)</label>
-<input id='presentation-timeout' type='text' name='presentationTimeout' value='{_esc_timeout(endpoint_status)}' placeholder='30' autocomplete='off'>
+<input id='presentation-timeout' type='text' name='presentationTimeout' value='{_esc_timeout(endpoint_status)}' placeholder='120' autocomplete='off'>
 <button class='btn btn-secondary' type='submit'>Save timeouts</button>
 </form>
 <p class='empty'>Assistant and Research calls default to 60 seconds;
