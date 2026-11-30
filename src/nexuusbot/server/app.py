@@ -100,6 +100,8 @@ from nexuusbot.keys.resolve import (
     resolve_job,
 )
 from nexuusbot.keys.secrets import KeychainSecrets
+from nexuusbot.microsoft.graph import GraphCalendarCollector
+from nexuusbot.microsoft.oauth import CALLBACK_PATH, MicrosoftAccount, SignInError
 from nexuusbot.keys.store import (
     Connection,
     JobBinding,
@@ -955,6 +957,7 @@ class NexuusBotServer(ThreadingHTTPServer):
         reflector=None,
         skills_snapshots_dir: Path | str | None = None,
         engine_runner=None,
+        microsoft: MicrosoftAccount | None = None,
     ) -> None:
         """Bind the ports the handler set shares, then start listening on address.
 
@@ -1061,6 +1064,9 @@ class NexuusBotServer(ThreadingHTTPServer):
         # keyring-backed one, tests pass the in-memory fake.
         self.keys = keys_store
         self.keychain = keychain if keychain is not None else KeychainSecrets()
+        # The connected Microsoft account (calendar and mail headers over
+        # Graph); its refresh token lives in the same keychain.
+        self.microsoft = microsoft if microsoft is not None else MicrosoftAccount(self.keychain)
         # The save-time key prober (spec 018 story 3): the free
         # model-list GET a save with a key performs. Injectable so a
         # hermetic boot answers instantly; the explicit Test, refresh
@@ -1818,6 +1824,16 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 self._send_error_page(403, *self._guard_refusal_copy(verdict))
                 return
             self._handle_auth(path[len("/auth/"):])
+            return
+        if path == CALLBACK_PATH:
+            # Microsoft sends the browser back to localhost, where the
+            # 127.0.0.1 session cookie does not travel; the single-use
+            # state minted behind the gate is what proves this sign-in.
+            verdict = self._guard_verdict()
+            if not verdict.allowed:
+                self._send_error_page(403, *self._guard_refusal_copy(verdict))
+                return
+            self._microsoft_callback()
             return
         if not self._gate():
             return
@@ -2858,6 +2874,54 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._send_notice_redirect(target, "The calendar JSON file is uploaded.")
             return
         self._send_json(200, calendar.status())
+
+    def _microsoft_connect(self) -> None:
+        """Connect Outlook: off to Microsoft's sign-in, or back to the
+        connect page, which names the missing setup, when no client ID is set."""
+        server = self.server  # type: ignore[attr-defined]
+        try:
+            url = server.microsoft.begin(f"http://localhost:{server.port}{CALLBACK_PATH}")
+        except SignInError:
+            self._send_redirect_302("/walkthrough/calendar")
+            return
+        self._send_redirect_302(url)
+
+    def _microsoft_callback(self) -> None:
+        """Finish the sign-in and land on the connect page at 127.0.0.1,
+        where the session lives; a failure is shown there, never here."""
+        server = self.server  # type: ignore[attr-defined]
+        query = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
+        try:
+            server.microsoft.finish(query)
+        except SignInError:
+            pass  # the account keeps the safe sentence; the page renders it
+        else:
+            self._wire_microsoft(connected=True)
+        self._send_redirect_302(f"http://127.0.0.1:{server.port}/walkthrough/calendar")
+
+    def _microsoft_disconnect(self) -> None:
+        """Forget the account (keychain included) and fall back to the local sources."""
+        server = self.server  # type: ignore[attr-defined]
+        server.microsoft.disconnect()
+        self._wire_microsoft(connected=False)
+        self._respond_form_or_json("/walkthrough/calendar", {"connected": False})
+
+    def _wire_microsoft(self, connected: bool) -> None:
+        """Point the calendar at the account (or away from it) without a restart.
+
+        Connecting turns the calendar on, the way the reminders switch
+        does, and runs one pass in the background so the card fills in.
+        """
+        server = self.server  # type: ignore[attr-defined]
+        settings = server.settings
+        if connected and settings is not None and not settings.get("calendar_enabled"):
+            settings.set("calendar_enabled", True)
+            self._apply_source_toggles("calendar_enabled", True)
+        if server.calendar is not None:
+            server.calendar.connected = server.microsoft.connected
+            reminders = bool(settings.get("calendar_feeder")) if settings is not None else False
+            server.calendar.set_feeder(_calendar_feeder_for(settings, server.microsoft, reminders))
+            threading.Thread(target=_poll_calendar_once, args=(server.calendar,), daemon=True).start()
 
     def _calendar_bridge_reset(self) -> None:
         """Clear the explicit calendar path, re-poll and return status or notice."""
@@ -5522,8 +5586,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 settings.set("calendar_feeder", False)
                 return False
         if server.calendar is not None and settings is not None:
-            feeder = _default_calendar_feeder(settings) if value else None
-            server.calendar.set_feeder(feeder.run_once if feeder is not None else None)
+            server.calendar.set_feeder(_calendar_feeder_for(settings, server.microsoft, bool(value)))
             if value:
                 # One pass now, inside the request, so the card the
                 # user just toggled answers with a real status; the
@@ -8448,6 +8511,7 @@ def create_server(
     skills_snapshots_dir: Path | str | None = None,
     engine_runner=None,
     learner_wake_delay: float = LOCAL_WAKE_SECONDS,
+    microsoft: MicrosoftAccount | None = None,
 ) -> NexuusBotServer:
     """Bind the app to the loopback and nothing else.
 
@@ -8487,8 +8551,14 @@ def create_server(
         # caller, who decides what its keys hold.
         if settings_store is not None:
             _store_memory_auto_approve_default(settings_store, folder_was_used)
+    # The account is built before the calendar so the default bridge can
+    # read its connected state and feed from it.
+    if keychain is None:
+        keychain = KeychainSecrets()
+    if microsoft is None:
+        microsoft = MicrosoftAccount(keychain)
     if calendar is None:
-        calendar = _default_calendar_bridge(settings_store)
+        calendar = _default_calendar_bridge(settings_store, microsoft)
     if audit_conn is None:
         audit_conn = _default_audit_conn()
     if ledger is None:
@@ -8600,6 +8670,7 @@ def create_server(
             reflector=reflector,
             skills_snapshots_dir=skills_snapshots_dir,
             engine_runner=engine_runner,
+            microsoft=microsoft,
         )
 
     if port is None:
@@ -9237,21 +9308,45 @@ def _read_feeder_status() -> dict | None:
         return None
     return data if isinstance(data, dict) else None
 
-def _default_calendar_feeder(settings_store) -> CalendarFeeder:
-    """The real calendar reminder feeder: the host's reminder collectors
-    writing the document the bridge reads as its last candidate, with
-    its own status and lock files beside the other data. No network
-    call, no model call, no new thread: the pass rides the calendar
-    watch's own polls.
+def _default_calendar_feeder(settings_store, account: MicrosoftAccount | None = None,
+                             reminders: bool = True) -> CalendarFeeder:
+    """The real calendar feeder: the connected Microsoft account first
+    (Graph, available only while signed in), then the host's reminder
+    collectors when their switch is on, writing the document the bridge
+    reads, with its own status and lock files beside the other data. No
+    new thread: the pass rides the calendar watch's own polls.
     """
+    graph = (
+        (GraphCalendarCollector(account.connected, account.get_json),)
+        if account is not None else ()
+    )
     return CalendarFeeder(
-        collectors=default_reminder_collectors(),
+        collectors=graph + (default_reminder_collectors() if reminders else ()),
         path=default_feeder_file(),
         clock=time.time,
         status_path=default_data_dir() / "calendar-feeder-status.json",
         lock_path=default_data_dir() / "calendar-feeder.lock",
         platform=current_platform(),
     )
+
+def _calendar_feeder_for(settings_store, account: MicrosoftAccount | None, reminders: bool):
+    """The calendar pass to wire, or None when neither a connected
+    account nor the reminders switch has anything to feed."""
+    if not reminders and not (account is not None and account.connected()):
+        return None
+    return _default_calendar_feeder(settings_store, account, reminders).run_once
+
+
+def outlook_status(server) -> dict:
+    """The Connect Outlook card's facts: the account's own status plus
+    when its calendar last synced (the bridge's last Graph pass)."""
+    status = server.microsoft.status()
+    calendar = server.calendar
+    fetch = getattr(calendar, "_feeder_status", None) if calendar is not None else None
+    synced = (fetch or {}).get("lastRunTs") if (fetch or {}).get("collector") == "microsoft" \
+        and (fetch or {}).get("lastResult") == "ok" else None
+    return {**status, "syncedTs": synced}
+
 
 def _read_calendar_feeder_status() -> dict | None:
     """The last persisted reminder pass, or None when there is none.
@@ -9949,7 +10044,7 @@ def default_calendar_hint(explicit: str | None = None) -> Path | None:
         return candidates[0]
     return None
 
-def _default_calendar_bridge(settings_store=None) -> CalendarBridge | None:
+def _default_calendar_bridge(settings_store=None, microsoft: MicrosoftAccount | None = None) -> CalendarBridge | None:
     """A real bridge over the persistent store, or None when it cannot open.
 
     The breakdown client resolves settings over env on every call, so an
@@ -9964,14 +10059,14 @@ def _default_calendar_bridge(settings_store=None) -> CalendarBridge | None:
         data_dir.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(data_dir / "calendar-bridge.sqlite3", check_same_thread=False)
         feeder = (
-            _default_calendar_feeder(settings_store)
-            if settings_store is not None and bool(settings_store.get("calendar_feeder"))
-            else None
+            _calendar_feeder_for(settings_store, microsoft, bool(settings_store.get("calendar_feeder")))
+            if settings_store is not None else None
         )
         bridge = CalendarBridge(
             conn,
-            feeder=feeder.run_once if feeder is not None else None,
+            feeder=feeder,
             fetch_status=_read_calendar_feeder_status() if feeder is not None else None,
+            connected=microsoft.connected if microsoft is not None else None,
         )
         if settings_store is not None:
             bridge.llm = settings_chat(settings_store)
