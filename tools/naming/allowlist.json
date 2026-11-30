@@ -239,7 +239,7 @@
     {
       "category": "environment-and-tooling",
       "identifier": "AGENTDESK_REGISTRY",
-      "context_paths": ["src/*", "tools/*", "scripts/*", "docs/ops/*", "docs/known-limitations.md", ".github/workflows/enterprise.yml"],
+      "context_paths": ["src/*", "tools/*", "scripts/*", "docs/ops/*", "docs/known-limitations.md", ".github/workflows/enterprise.yml", "frontend/src/*"],
       "context": "The registry path override variable: name and precedence kept.",
       "purpose": "Existing environments keep working.",
       "owner": "Spec 032 story 36, out-of-scope item 2",

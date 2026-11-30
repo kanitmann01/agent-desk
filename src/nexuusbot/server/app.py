@@ -204,6 +204,7 @@ from nexuusbot.repetition.service import Consolidator, PROPOSAL_THRESHOLD
 from nexuusbot.recommend.builder import RecommendationBuilder
 from nexuusbot.repetition.skills import SkillError, SkillStore
 from nexuusbot.repetition.wake import LearnerWake
+from nexuusbot.server import audit_view
 from nexuusbot.server.audit_view import render_audit_page
 from nexuusbot.server.agents_view import render_agents_page
 from nexuusbot.server import pages
@@ -226,6 +227,7 @@ from nexuusbot.server.research import (
     render_research_disabled,
     render_research_widget,
 )
+from nexuusbot.server.settings_kit import SETTINGS_SECTIONS
 from nexuusbot.server.settings_view import (
     joined_job_labels,
     mask_llm_key,
@@ -4656,6 +4658,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         Every store is optional, so each block falls back to the empty form the page
         renders when nothing opened. The audit block reads the newest 60 entries plus a
         total count, because the page shows a sample and the true size side by side.
+
+        The surface is one document with two clients (spec 036, the assistant's
+        pattern): a fetch client reading Accept: application/json gets the same
+        reads as one JSON document; a browser gets the SPA shell when the committed
+        bundle exists, and this rendered page only when it does not.
         """
         server = self.server  # type: ignore[attr-defined]
         entries = (server.activity_log.entries(kinds=ASK_KINDS)
@@ -4681,10 +4688,84 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             server.learned_profile.document()
             if server.learned_profile is not None else None
         )
+        ai = _ai_summary(server)
+        endpoint_status = self._endpoint_status()
+        settings_values = self._settings_public_values()
+        agent_loop = (server.agent_loop.status()
+                      if getattr(server, "agent_loop", None) is not None else None)
+        update = update_payload(server)
+        query = parse_qs(self.path.partition("?")[2])
+        accept = self.headers.get("Accept", "")
+        if "application/json" in accept.lower():
+            ai_document = dict(ai)
+            # A saved AI whose last call failed never reads as healthy.
+            ai_document["lastCallFailed"] = endpoint_status.get("last") == "error"
+            self._send_json(200, {
+                "version": nexuusbot.__version__,
+                "sections": [key for key, _title, _href in SETTINGS_SECTIONS],
+                "notice": query.get("notice", [""])[0],
+                "noticeKind": query.get("notice_kind", ["status"])[0],
+                "ai": ai_document,
+                "presets": [
+                    {
+                        "id": preset.id,
+                        "name": preset.name,
+                        "baseUrl": preset.base_url,
+                        "consoleUrl": preset.console_url,
+                        "keyOptional": preset.key_optional,
+                        "defaultModel": preset.default_model,
+                        "local": preset.local,
+                    }
+                    for preset in PRESETS
+                ],
+                "jobLabels": dict(JOB_LABELS),
+                "connections": connections,
+                "connectionsNotice": self._connections_notice(),
+                "keychainAvailable": bool(server.keychain.available()),
+                "editingConnection": editing,
+                "bindings": bindings,
+                "mailFolder": (server.settings.get("mail_folder")
+                               if server.settings is not None else ""),
+                "mailSelfAddress": (server.settings.get("mail_self_address")
+                                    if server.settings is not None else ""),
+                "mailFetch": (server.mail.status().get("fetch")
+                              if server.mail is not None else None),
+                "calendarFetch": (server.calendar.status().get("fetch")
+                                  if server.calendar is not None else None),
+                "excelStatus": self._excel_status_for_settings(),
+                "calendarStatus": (server.calendar.status() if server.calendar is not None
+                                   else None),
+                "settings": settings_values,
+                "endpointStatus": endpoint_status,
+                "preferences": self._stored_preferences_document(),
+                "preferenceNotice": self._preference_notice(),
+                "learned": learned,
+                "deskCheck": self._desk_check_for_page(server),
+                "agentLoop": agent_loop,
+                "update": update,
+                "registryStatus": self._registry_status_for_settings(),
+                "extraHosts": (server.settings.get("extra_allowed_hosts")
+                               if server.settings is not None else ""),
+                "serverPort": server.port,
+                "auditEntries": audit_entries,
+                "auditTotal": audit_total,
+                "asks": entries,
+                "skills": [
+                    {**skill, "history": histories.get(skill["id"], [])}
+                    for skill in skills
+                ],
+                "curatorLastRun": (server.skills.curator_state_value("last_run_at")
+                                   if server.skills is not None else None),
+            })
+            return
+        index = spa_index_path()
+        if index.is_file():
+            self._send_bytes(200, index.read_bytes(), "text/html; charset=utf-8")
+            return
         page = render_settings_page(
             entries, skills, histories, nexuusbot.__version__,
-            settings_values=self._settings_public_values(),
-            endpoint_status=self._endpoint_status(),
+            settings_values=settings_values,
+            endpoint_status=endpoint_status,
             learned=learned,
             mail_folder=server.settings.get("mail_folder") if server.settings is not None else "",
             mail_self_address=(server.settings.get("mail_self_address")
@@ -4707,20 +4788,22 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             bindings=bindings,
             keychain_available=bool(server.keychain.available()),
             connections_notice=self._connections_notice(),
-            agent_loop=(server.agent_loop.status()
-                        if getattr(server, "agent_loop", None) is not None else None),
-            update=update_payload(server),
+            agent_loop=agent_loop,
+            update=update,
             curator_last_run=(server.skills.curator_state_value("last_run_at")
                               if server.skills is not None else None),
-            ai=_ai_summary(server),
+            ai=ai,
             excel_status=self._excel_status_for_settings(),
             calendar_status=(server.calendar.status() if server.calendar is not None
                              else None),
-            notice=parse_qs(self.path.partition("?")[2]).get("notice", [""])[0],
-            notice_kind=parse_qs(self.path.partition("?")[2]).get(
-                "notice_kind", ["status"])[0],
+            notice=query.get("notice", [""])[0],
+            notice_kind=query.get("notice_kind", ["status"])[0],
         )
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
+
+    def _stored_preferences_document(self) -> dict:
+        """The stored preference document, exactly the server page renders it."""
+        return PreferenceStore(default_data_dir()).read()
 
     def _connections_notice(self) -> str:
         """A connection save's refusal, or the store's unavailability."""
@@ -6166,7 +6249,12 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         """The one activity trail inside Settings: every audit row,
         newest first, plus the questions typed into research and the
         assistant. The page's window is larger than the store's default
-        because it is the screen behind the CSV export."""
+        because it is the screen behind the CSV export.
+
+        Two clients, like the settings page: a JSON reader gets the
+        trail, its kind chips, the ledger and the asks as one document;
+        a browser gets the SPA shell when the bundle exists, and this
+        rendered page only without one."""
         entries = (
             audit_store.entries(self.server.audit_conn, 300)  # type: ignore[attr-defined]
             if self.server.audit_conn is not None else []  # type: ignore[attr-defined]
@@ -6177,13 +6265,57 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         )
         _, _sep, query = self.path.partition("?")
         parsed = parse_qs(query) if query else {}
-        kind = parsed.get("kind", [""])[0]
+        kind = parsed.get("kind", [""])[0] or None
         notice = parsed.get("notice", [""])[0]
         ledger = getattr(self.server, "ledger", None)  # type: ignore[attr-defined]
         ledger_entries = ledger.entries(limit=50) if ledger is not None else []
+        if "application/json" in (self.headers.get("Accept", "") or "").lower():
+            # The known filter names a family; an unknown name shows the
+            # whole trail, exactly as the rendered page decides it.
+            known = {label for _prefix, label in audit_view.KINDS}
+            if kind not in known:
+                kind = None
+            counts: dict[str, int] = {}
+            for entry in entries:
+                label = audit_view.kind_for(entry.get("action", ""))
+                counts[label] = counts.get(label, 0) + 1
+            chips = [
+                {"label": label, "count": counts[label]}
+                for _prefix, label in audit_view.KINDS if counts.get(label)
+            ]
+            stamps = {entry.id: entry.ts for entry in ledger_entries}
+            self._send_json(200, {
+                "version": nexuusbot.__version__,
+                "notice": notice,
+                "noticeKind": "alert",
+                "entries": entries,
+                "entryCount": len(entries),
+                "kind": kind,
+                "kindChips": chips,
+                "ledger": [
+                    {
+                        "id": entry.id,
+                        "ts": entry.ts,
+                        "actor": entry.actor,
+                        "action": entry.action,
+                        "subject": entry.subject,
+                        "why": entry.why,
+                        "undoable": entry.undoable,
+                        "undoneBy": entry.undone_by,
+                        "undoneWhen": stamps.get(entry.undone_by),
+                    }
+                    for entry in ledger_entries
+                ],
+                "asks": questions,
+            })
+            return
+        index = spa_index_path()
+        if index.is_file():
+            self._send_bytes(200, index.read_bytes(), "text/html; charset=utf-8")
+            return
         page = render_audit_page(entries, questions, nexuusbot.__version__,
                                  inbox_count=self._inbox_waiting_count(),
-                                 kind=kind or None,
+                                 kind=kind,
                                  ledger_entries=ledger_entries,
                                  notice=notice)
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
@@ -6765,9 +6897,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 try:
                     patch["prepMinutes"] = int(typed)
                 except ValueError:
-                    self._send_redirect(
-                        "/settings?preferences_error=" + quote(
-                            "Preparation minutes must be a whole number from 0 to 120."))
+                    sentence = ("Preparation minutes must be a whole number"
+                                " from 0 to 120.")
+                    self._respond_form_or_json(
+                        "/settings?preferences_error=" + quote(sentence),
+                        {"error": sentence}, 400)
                     return
         try:
             document = PreferenceStore(default_data_dir()).write(patch)
@@ -7723,22 +7857,31 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             + str(result.get('version', '')) + ' to the registry.')}", result)
 
     def _registry_path_save(self) -> None:
-        """Save or clear the registry checkout path (the settings form)."""
+        """Save or clear the registry checkout path (the settings form).
+
+        A form post lands on the marketplace's plugins redirect as before;
+        a fetch client gets the outcome here, so the surface that posted it
+        can show the sentence in place."""
         settings = self._require_store(self.server.settings, "settings store")
         if settings is None:
             return
         body = self._read_json_body() or {}
         chosen = str(body.get("path", "")).strip()
         if chosen and not (Path(chosen) / "index.json").is_file():
-            self._send_notice_redirect(
-                "/plugins",
-                "That folder has no registry index (index.json). "
-                "Nothing was saved.")
+            sentence = ("That folder has no registry index (index.json). "
+                        "Nothing was saved.")
+            if self._is_form_submit():
+                self._send_notice_redirect("/plugins", sentence)
+                return
+            self._send_json(400, {"error": sentence})
             return
         settings.set(registry_source.SETTINGS_KEY, chosen)
         self._audit("settings.registry", target="registry_path",
                     detail="cleared" if not chosen else "updated")
-        self._send_redirect("/plugins")
+        if self._is_form_submit():
+            self._send_redirect("/plugins")
+            return
+        self._send_json(200, {"ok": True, "saved": chosen})
 
     def _extra_hosts_save(self) -> None:
         """The settings form for the guard's extra allowed hosts: the

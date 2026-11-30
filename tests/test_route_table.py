@@ -271,7 +271,10 @@ EXPECTED_POST_STATUS = {
     "/settings/mail/fetch-now": 200,
     "/settings/calendar/fetch-now": 200,
     "/settings/preferences": 200,
-    "/settings/registry/path": 303,
+    # 036-1: a JSON client reading the settings surface gets the save's
+    # outcome in place (the empty-body post saves the automatic path);
+    # the form post keeps its 303 to /plugins.
+    "/settings/registry/path": 200,
     "/settings/toggle": 400,
     "/sources/calendar-bridge/path": 400,
     "/sources/calendar-bridge/reset": 200,
