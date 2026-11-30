@@ -34,7 +34,7 @@ from nexuusbot.probe.gates import (
     gate_embeddings,
     gate_exec_user_space,
     gate_onedrive,
-    gate_power_automate,
+    gate_microsoft_graph,
     gate_uv_tls_bootstrap,
 )
 
@@ -247,44 +247,40 @@ class TestGateUvTlsBootstrap:
 
 
 # ---------------------------------------------------------------------------
-# Gate 3: power-automate-flows
+# Gate 3: microsoft-graph (the Connect Outlook path)
 # ---------------------------------------------------------------------------
 
 
-class TestGatePowerAutomateFlows:
-    def test_reachable_endpoint_is_unknown_with_manual_steps(self):
+class TestGateMicrosoftGraph:
+    def test_both_endpoints_reachable_passes(self):
         reach = FakeReacher(status=200)
-        result = gate_power_automate(reach)
+        result = gate_microsoft_graph(reach)
 
-        assert result.status == UNKNOWN
-        assert result.key == "power-automate-flows"
+        assert result.status == PASS
+        assert result.key == "microsoft-graph"
         assert result.number == 3
-        assert any("make.powerautomate.com" in line for line in reach.urls)
-        assert any("HTTP 200" in line for line in result.evidence)
-        assert "manual" in result.note.lower()
+        assert reach.urls == ["https://login.microsoftonline.com", "https://graph.microsoft.com"]
+        assert "approve the app once" in result.note
 
     def test_proxy_denial_status_still_counts_as_reachable(self):
-        # Any HTTP status (even 403 from a proxy) proves network reachability;
-        # only a browser session can decide license and connector policy.
-        reach = FakeReacher(status=403)
-        result = gate_power_automate(reach)
+        # Any HTTP status (even 403 from a proxy) proves network reachability.
+        result = gate_microsoft_graph(FakeReacher(status=403))
 
-        assert result.status == UNKNOWN
+        assert result.status == PASS
         assert any("HTTP 403" in line for line in result.evidence)
 
     def test_unreachable_endpoint_fails_with_error_evidence(self):
-        reach = FakeReacher(error="connection refused by proxy")
-        result = gate_power_automate(reach)
+        result = gate_microsoft_graph(FakeReacher(error="connection refused by proxy"))
 
         assert result.status == FAIL
         assert any("connection refused by proxy" in line for line in result.evidence)
-        assert result.note  # remediation hint present
+        assert "graph.microsoft.com" in result.note
 
     def test_reacher_exception_is_a_network_level_failure(self):
         def exploding_reach(url):
             raise OSError("no such interface")
 
-        result = gate_power_automate(exploding_reach)
+        result = gate_microsoft_graph(exploding_reach)
 
         assert result.status == FAIL
         assert any("no such interface" in line for line in result.evidence)

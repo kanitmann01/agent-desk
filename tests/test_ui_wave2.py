@@ -39,7 +39,7 @@ SHELL_PAGES = [
     ("/mail", "Mail"),
     ("/capabilities", "Capabilities"),
     ("/settings", "Settings"),
-    ("/walkthrough/calendar", "Connect your calendar"),
+    ("/walkthrough/calendar", "Connect Outlook"),
     ("/what-this-touches", "What this app touches"),
 ]
 

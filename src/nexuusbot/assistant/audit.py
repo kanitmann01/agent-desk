@@ -52,7 +52,7 @@ FOLD_TITLE = "Previous conversation"
 VOCABULARY: list[tuple[str, str, str]] = [
     ("excel.register", "file", "You choose a workbook through a file picker; its name is remembered so the app can watch it."),
     ("excel.poll", "file", "The watched workbook is copied to a temp file and read there, read-only, never opened in place."),
-    ("calendar.ingest", "file", "The calendar JSON your own Power Automate flow writes to OneDrive is read, read-only."),
+    ("calendar.ingest", "file", "Your calendar is read, read-only: from your connected Outlook account (Microsoft Graph, meeting times, subjects, places and attendee names) or from a calendar file you chose."),
     ("calendar.poll", "file", "The calendar file is checked for updates, read-only."),
     ("llm.research", "endpoint", "Research questions are sent to the company LLM endpoint, as derived text only."),
     ("llm.assistant", "endpoint", "Assistant questions are sent to the company LLM endpoint, with widget context attached."),

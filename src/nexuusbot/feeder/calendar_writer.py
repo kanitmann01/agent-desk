@@ -1,8 +1,8 @@
 """The one calendar serializer: the document the bridge already reads.
 
 The calendar bridge parses calendar_sync.json, the shape the cloud flow
-writes, and nothing else. The reminder feeder therefore writes exactly
-that shape: a generatedAt and an events list, each event carrying id,
+writes, and nothing else. The connected-account and reminder feeders
+therefore write exactly that shape: a generatedAt and an events list, each event carrying id,
 subject, start, end, location and attendees. Reminders carry none of
 the fields the flow has and they do not get here, so location stays
 empty, attendees stays zero and end equals start rather than being

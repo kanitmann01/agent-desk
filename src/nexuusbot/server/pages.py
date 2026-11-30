@@ -2131,14 +2131,14 @@ def render_press_page(
 
 def render_walkthrough(watch_hint: str, explicit_path: str, version: str, inbox_count: int = 0,
                        calendar_off: bool = False, outlook_html: str = "") -> str:
-    """The calendar connection walkthrough: three browser steps, no terminal.
+    """The Connect Outlook page, with the older ways folded under it.
 
-    The user creates the Power Automate flow themselves in their browser;
-    this page says exactly what to click, what the app expects to find,
-    and where it watches. The source section below the steps is for the
-    days automatic discovery is not enough: pick a file, paste a path,
-    upload the JSON by hand, or go back to automatic. The Check-now
-    button re-reads, so the moment data arrives, the dashboard confirms.
+    `outlook_html` is the one Connect Outlook control (sign in once, the
+    desk reads the calendar and mail headers itself). "Other ways" keeps
+    what still works without a sign-in: the Power Automate flow file, a
+    calendar file picked, pasted or uploaded by hand, and saved .eml mail.
+    The Check-now button re-reads, so the moment data arrives, the
+    dashboard confirms.
 
     `calendar_off` is the boot pinned to no calendar: the page says
     reading is off and names the path the app will use once reading is
@@ -2172,7 +2172,12 @@ def render_walkthrough(watch_hint: str, explicit_path: str, version: str, inbox_
     content = (f"""<h1>Connect Outlook</h1>
 <p>Sign in once with your work account and {PRODUCT_NAME} reads your calendar
 and mail headers itself, every 15 minutes. Nothing to build, nothing to export.</p>
-{outlook_html}""" if outlook_html else "") + f"""<h2>Connect your calendar</h2>
+{outlook_html}""" if outlook_html else "") + f"""<h2>Other ways</h2>
+<p>For a desk that cannot sign in (no client ID, or the organisation will not
+approve the app), these still work. Mail: save messages with Save as into the
+mail folder chosen in <a href="/settings#sources">Settings</a>; only their
+headers are read.</p>
+<h3>A Power Automate flow</h3>
 <p>{PRODUCT_NAME} reads one file that a small Power Automate flow keeps fresh
 in your OneDrive. You create that flow once, in your browser: no admin,
 no terminal, nothing installed.</p>
@@ -2198,7 +2203,7 @@ from the previous step. Save the flow.</li>
      "location": "Room Beaufort", "attendees": 6}
   ]
 }</pre>
-<h2>Use a different calendar file</h2>
+<h3>A calendar file</h3>
 <p>If your data lands somewhere else, choose the file here: pick it with
 the file dialog, paste its full path, or upload the JSON by hand. Your
 choice wins over automatic discovery, survives restarts, and the card
@@ -2227,4 +2232,4 @@ aria-label="Calendar JSON file to upload">
 technical owner: the same file can be produced any way IT prefers. The
 app only ever reads it.</p>
 """
-    return page_shell("Connect your calendar", "", content, version, inbox_count=inbox_count)
+    return page_shell("Connect Outlook", "", content, version, inbox_count=inbox_count)
