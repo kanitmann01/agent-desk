@@ -1,0 +1,41 @@
+Spec 036 verification, 2026-11-29
+
+Pinned audit base:
+00cbda7cbe51b8006a29f215073e2c4865250982
+2026-11-29 21:15:28 -0500
+Merge pull request #494 from kanitmann01/ticket/035-21-hint-icon
+
+Newer origin/main:
+6688f010e84d48c835eb41c07d76534f1a03bad2
+2026-11-29 21:30:01 -0500
+Merge pull request #495 from kanitmann01/docs/spec-036
+
+Spec commit:
+6628a5c28b567ed664d4358fbeed3174d68d0fae
+2026-11-29 20:15:11 -0500
+spec 036: one surface, one kit; retire the no-script rule
+
+Pinned base still has the old F7 requirement:
+"Pages must keep working with the script off."
+It has no specs/036-one-surface.md and no docs/tickets/2026-11-29-one-surface directory.
+
+origin/main has:
+- docs/design-language.md F7: "The no-script requirement is retired (owner decision, 2026-11-29)"
+- specs/036-one-surface.md
+- docs/tickets/2026-11-29-one-surface/01-settings-surface.md
+- docs/tickets/2026-11-29-one-surface/02-list-surfaces.md
+- docs/tickets/2026-11-29-one-surface/03-working-surfaces.md
+- docs/tickets/2026-11-29-one-surface/04-delete-second-kit.md
+
+GitHub issue checks:
+#488 OPEN 036-1: Settings is one React surface
+#489 OPEN 036-2: The list surfaces render in the kit
+#490 OPEN 036-3: The working surfaces render in the kit
+#491 OPEN 036-4: Delete the second kit
+
+The spec says the assistant is already React. It names Settings, Mail, Inbox, Activity,
+Skills, Peers, Agents and Memory as the remaining server-rendered product surfaces.
+It also says: "Until a surface migrates, its server-rendered page remains the product.
+Nothing is half-migrated inside one surface." The four tickets are open, so those
+remaining surfaces are still server-rendered at the pinned base, as expected until 036
+lands. Settings is the first migration ticket, not an implemented migration.
