@@ -192,8 +192,8 @@ def test_capture_settings_read_the_settings_store():
     settings = SettingsStore(sqlite3.connect(":memory:"))
     read = loop.capture_settings(settings)
     assert read.enabled is True
-    # Spec 016 flipped the stored default: a fresh folder auto-approves.
-    assert read.auto_approve is True
+    # A fresh folder asks first: learn automatically defaults off.
+    assert read.auto_approve is False
     settings.set("memory_auto_approve", False)
     settings.set("memory_capture_research", False)
     read = loop.capture_settings(settings)
