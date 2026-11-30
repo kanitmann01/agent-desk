@@ -21,6 +21,7 @@ from nexuusbot.server.settings_kit import (
     settings_links,
     settings_table,
 )
+from nexuusbot.update.stage import describe_diff
 
 # Every action prefix the audit vocabulary uses, and the plain word the
 # trail calls it. Order is stable: the summary line follows it.
@@ -170,6 +171,52 @@ def _filter_bar(entries: list[dict], kind: str | None) -> str:
     return settings_links("".join(links))
 
 
+def _ledger_what(entry) -> str:
+    """What a change did: its sentence, its subject, and an update's diff.
+
+    A staged update carries the files it changes in its detail, so the row
+    says what the new version contains instead of only that it arrived.
+    """
+    why = html.escape(entry.why)
+    subject = (
+        f"<br><span class='empty mono'>{html.escape(entry.subject)} · "
+        f"{html.escape(entry.action)}</span>"
+    )
+    if entry.action != "update.applied":
+        return why + subject
+    diff = entry.detail.get("diff") if isinstance(entry.detail, dict) else None
+    if not isinstance(diff, dict):
+        return why + subject
+    return (
+        f"{why}{subject}<br><span class='empty'>"
+        f"{html.escape(describe_diff(diff))}</span>"
+    )
+
+
+def undo_word(entry) -> str:
+    """The row's one action word: Roll back only for an update."""
+    return "Roll back" if entry.action == "update.applied" else "Undo"
+
+
+def undone_word(entry) -> str:
+    """The row's past form once its action has run."""
+    return "Rolled back" if entry.action == "update.applied" else "Undone"
+
+
+def can_undo(entry) -> bool:
+    """Whether the page offers the row's action, not only the ledger.
+
+    An update that captured no earlier program has nothing to return to,
+    so it shows no Roll back even though the ledger can reverse its row.
+    """
+    if not entry.undoable:
+        return False
+    if entry.action != "update.applied":
+        return True
+    detail = entry.detail if isinstance(entry.detail, dict) else {}
+    return detail.get("canRollBack") is not False
+
+
 def _ledger_section(ledger_entries: list) -> str:
     """The ledger section of the page, rendered as a stamped card.
 
@@ -181,7 +228,8 @@ def _ledger_section(ledger_entries: list) -> str:
     """
     intro = (
         "<p>Every change the desk made on its own is listed here, newest "
-        "first, with the state it replaced so Undo can put it back.</p>"
+        "first, with the state it replaced so Undo or Roll back can put it "
+        "back.</p>"
     )
     if not ledger_entries:
         return settings_card(
@@ -193,26 +241,30 @@ def _ledger_section(ledger_entries: list) -> str:
     for entry in ledger_entries:
         cells = [
             f"<td class='mono'>{html.escape(when_text(entry.ts))}</td>",
-            f"<td>{html.escape(entry.why)}<br><span class='empty mono'>"
-            f"{html.escape(entry.subject)} · {html.escape(entry.action)}</span></td>",
+            f"<td>{_ledger_what(entry)}</td>",
         ]
-        if entry.undoable:
+        is_update = entry.action == "update.applied"
+        if can_undo(entry):
+            label = undo_word(entry)
             cells.append(
                 '<td><form method="post" action="/api/ledger/undo">'
                 f'<input type="hidden" name="id" value="{html.escape(entry.id, quote=True)}">'
                 '<input type="hidden" name="return_to" value="/settings/activity">'
-                '<button class="btn btn-secondary" type="submit">Undo</button>'
+                f'<button class="btn btn-secondary" type="submit">{label}</button>'
                 "</form></td>"
             )
         elif entry.undone_by:
             when = stamps.get(entry.undone_by)
+            verb = undone_word(entry)
             cells.append(
-                f"<td>Undone{(' ' + when_text(when)) if when is not None else ''}</td>"
+                f"<td>{verb}{(' ' + when_text(when)) if when is not None else ''}</td>"
             )
+        elif is_update:
+            cells.append("<td class='empty'>No earlier version</td>")
         else:
             cells.append("<td class='empty'>-</td>")
         rows.append("<tr>" + "".join(cells) + "</tr>")
-    undoable = sum(1 for entry in ledger_entries if entry.undoable)
+    undoable = sum(1 for entry in ledger_entries if can_undo(entry))
     stamp = f"{undoable} UNDOABLE" if undoable else f"{len(ledger_entries)} CHANGES"
     return settings_card(
         "changes", "Changes the desk made by itself", stamp,
