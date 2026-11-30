@@ -8,7 +8,10 @@ import json
 import sqlite3
 import sys
 import threading
+from datetime import date, datetime
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -228,6 +231,37 @@ def test_workbook_rows_become_facts_written_from_the_cells():
         "Old Mill was removed from the tracker.",
     ]
     assert found[0].entities == (("Harborlight Freight", "org"),) or found[0].entities[0][0] == "Harborlight Freight"
+
+
+@pytest.mark.parametrize(
+    "header,row",
+    [
+        (["Daily pay", "Date", "Hours"],
+         ["2026-07-05", 0, "2026-07-20", "1899-12-30"]),
+        (["Deal", "Daily pay", "Date", "Hours"],
+         ["2026-07-05", 0, "2026-07-20", "1899-12-30"]),
+        (["Deal", "Daily pay", "Date", "Hours"],
+         [date(2026, 7, 5), 0, "2026-07-20", 8]),
+        (["Deal", "Daily pay", "Hours"],
+         ["Lumen Bank", 0, datetime(1899, 12, 30)]),
+        (["Deal", "Daily pay", "Hours"], ["Lumen Bank", 0, 1899]),
+    ],
+    ids=["date-as-name", "typed-date-as-name", "date-object-as-name",
+         "epoch-as-hours", "implausible-hours"],
+)
+def test_workbook_drops_malformed_numeric_and_date_tuples(header, row):
+    assert loop.workbook_candidates(header, [row], []) == []
+
+
+def test_workbook_keeps_a_well_typed_tracker_row():
+    found = loop.workbook_candidates(
+        ["Deal", "Daily pay", "Date", "Hours"],
+        [["Lumen Bank", 500, "2026-07-20", 8]],
+        [],
+    )
+    assert [candidate.text for candidate in found] == [
+        "Lumen Bank was added to the tracker with Daily pay 500, Date 2026-07-20, Hours 8."
+    ]
 
 
 def test_workbook_capture_stages_cards_and_does_not_repropose_rejected_ones():

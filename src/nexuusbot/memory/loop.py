@@ -41,11 +41,13 @@ import secrets
 import threading
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
+from math import isfinite
 
 from nexuusbot.memory.core import Fact, UnknownEntity, UnknownFact, normalize_fact_text
 from nexuusbot.memory.extract import (
     CandidateFact,
+    auto_facts_to_retain,
     facts_to_retain,
     model_json_object,
 )
@@ -758,31 +760,34 @@ def capture(
     speaker: str = "You",
     draft_kind: str = "memory_draft",
     candidates: list[CandidateFact] | None = None,
+    forgotten_texts: Iterable[str] = (),
 ) -> CaptureOutcome | None:
     """Run one capture. `extract` is the endpoint extractor's call (None
     when endpoint calls are off); when it is missing or raises, the
     rules read `own_words` (the user's text only, never a model reply).
-    Returns None when the channel is off. `stage_card(candidate,
-    source_id, channel, method)` makes the review card."""
+    `forgotten_texts` blocks exact facts removed by Forget everything for the
+    rest of this server session. Returns None when the channel is off.
+    `stage_card(candidate, source_id, channel, method)` makes the review card."""
     if not settings.captures(channel) or not (excerpt or "").strip():
         return None
     method, cause = METHOD_RULES, ""
     if candidates is not None:
         # The channel wrote its own candidates (the workbook's cells).
-        candidates = facts_to_retain(list(candidates))
+        candidates = auto_facts_to_retain(list(candidates))
         extract = None
     else:
         candidates = []
     if extract is not None:
         try:
-            candidates = facts_to_retain(list(extract(excerpt)))
+            candidates = auto_facts_to_retain(list(extract(excerpt)))
             method = METHOD_MODEL
         except Exception as exc:  # noqa: BLE001 - the classified extractor errors and anything else fall back
             cause = str(exc)[:200] or "The AI did not answer."
             candidates = []
     if method == METHOD_RULES and not candidates:
-        candidates = rule_candidates(own_words)
+        candidates = auto_facts_to_retain(rule_candidates(own_words))
     known = _known_texts(memory, inbox, draft_kind)
+    known.update(normalize_fact_text(text) for text in forgotten_texts if text)
     fresh: list[CandidateFact] = []
     for candidate in candidates:
         key = normalize_fact_text(candidate.text)
@@ -838,55 +843,143 @@ def _cell(value) -> str:
     return " ".join(str(value).split())
 
 
+@dataclass(frozen=True)
+class _WorkbookRow:
+    """One validated tracker row: a textual identity and typed cells."""
+
+    name: str
+    cells: tuple[str, ...]
+
+
+def _cell_kind(value) -> str:
+    """The semantic type of one workbook value, before display formatting."""
+    if isinstance(value, datetime):
+        return "date"
+    if isinstance(value, date):
+        return "date"
+    text = _cell(value)
+    if not text:
+        return "empty"
+    try:
+        datetime.fromisoformat(text.replace("Z", "+00:00"))
+        return "date"
+    except ValueError:
+        pass
+    try:
+        date.fromisoformat(text)
+        return "date"
+    except ValueError:
+        pass
+    return "number" if _number(text) is not None else "text"
+
+
+def _number(value) -> float | None:
+    """A finite number from a numeric cell or a plain numeric string."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        number = float(value)
+        return number if isfinite(number) else None
+    text = _cell(value).replace(",", "").strip()
+    if not re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)", text):
+        return None
+    number = float(text)
+    return number if isfinite(number) else None
+
+
+def _header_kind(label: str) -> str:
+    """The expected type carried by a tracker column label."""
+    tokens = set(re.findall(r"[a-z]+", label.lower()))
+    if tokens & {"date", "day", "deadline", "due"}:
+        return "date"
+    if tokens & {"hour", "hours", "hr", "hrs", "duration"}:
+        return "duration"
+    if tokens & {"pay", "amount", "revenue", "value", "price", "cost", "budget", "arr", "mrr"}:
+        return "money"
+    return "text"
+
+
+def _read_workbook_row(row: list, columns: list[str]) -> _WorkbookRow | None:
+    """Validate a row as an identity plus header-compatible typed cells.
+
+    A date or numeric measure cannot be a deal name. An Excel epoch date, a
+    date in a numeric column, or an implausible duration invalidates the whole
+    row rather than producing a partial fact from a malformed tuple.
+    """
+    if not row:
+        return None
+    cells = tuple(_cell(value) for value in row)
+    name = cells[0]
+    name_kind = _cell_kind(row[0])
+    first_kind = _header_kind(columns[0]) if columns else "text"
+    if (
+        not name
+        or name_kind != "text"
+        or first_kind != "text"
+        or not re.search(r"[A-Za-z]", name)
+    ):
+        return None
+    for index in range(1, len(cells)):
+        value = row[index]
+        text = cells[index]
+        if not text:
+            continue
+        kind = _cell_kind(value)
+        if kind == "date" and text[:10] == "1899-12-30":
+            return None
+        expected = _header_kind(columns[index]) if index < len(columns) and columns[index] else "text"
+        if expected == "date" and kind != "date":
+            return None
+        if expected == "duration":
+            hours = _number(value)
+            if hours is None or not 0 <= hours <= 168:
+                return None
+        if expected == "money" and kind == "date":
+            return None
+        if expected == "text" and kind in {"date", "number"}:
+            return None
+    return _WorkbookRow(name=name, cells=cells)
+
+
 def workbook_candidates(header: list, added: list, removed: list) -> list[CandidateFact]:
-    """Facts from one workbook poll delta, written from the cells: the
-    first column names the row (a deal, an account), the header names the
-    columns. An edited row (same name in removed and added) gives one fact
-    per changed column; a new row, what it was added with; a row that
-    went, that it left the tracker. The row's name is the entity."""
+    """Facts from one validated workbook poll delta.
+
+    The first column is the row identity and the header supplies each cell's
+    expected type. An edited row gives one fact per changed column; a new row
+    keeps its typed details; a removed row says that it left the tracker.
+    Malformed numeric/date tuples never become narrative facts.
+    """
     columns = [_cell(cell) for cell in (header or [])]
     head_key = [cell.lower() for cell in columns]
 
     def is_header(row) -> bool:
-        """True when the row's cells equal the header's, case-insensitively.
-
-        A delta list can repeat the header row; read as data it would become a
-        row named after the first column title.
-        """
         return [_cell(cell).lower() for cell in row] == head_key
 
-    def name_of(row) -> str:
-        """The row's name: its first cell, blank for an empty row.
-
-        The name is the fact's subject and the entity it is filed under, so a
-        row without one is skipped instead of becoming a fact about nothing.
-        """
-        return _cell(row[0]) if row else ""
+    def read(row) -> _WorkbookRow | None:
+        return None if is_header(row) else _read_workbook_row(row, columns)
 
     def column(index: int) -> str:
-        """The header label for a column, or "Column N" when the header is
-        shorter than the row or that cell is blank.
-        """
         return columns[index] if index < len(columns) and columns[index] else f"Column {index + 1}"
 
-    old_rows = {name_of(row): row for row in removed if row and not is_header(row) and name_of(row)}
+    old_rows = {
+        row.name: row for row in (read(raw) for raw in removed) if row is not None
+    }
     out: list[CandidateFact] = []
     seen_names: set[str] = set()
-    for row in added:
-        if not row or is_header(row):
+    for raw in added:
+        row = read(raw)
+        if row is None:
             continue
-        name = name_of(row)
-        if not name:
-            continue
+        name = row.name
         seen_names.add(name)
         entities = names_in(name) or ((name, "other"),)
         entities = ((name, entities[0][1]),)
         old = old_rows.get(name)
         if old is not None:
             changes = 0
-            for index in range(1, max(len(row), len(old))):
-                before = _cell(old[index]) if index < len(old) else ""
-                after = _cell(row[index]) if index < len(row) else ""
+            for index in range(1, max(len(row.cells), len(old.cells))):
+                before = old.cells[index] if index < len(old.cells) else ""
+                after = row.cells[index] if index < len(row.cells) else ""
                 if before == after or changes >= MAX_WORKBOOK_COLUMNS:
                     continue
                 changes += 1
@@ -899,12 +992,12 @@ def workbook_candidates(header: list, added: list, removed: list) -> list[Candid
                 out.append(CandidateFact(text=text, kind="world", entities=entities))
         else:
             details = [
-                f"{column(index)} {_cell(row[index])}"
-                for index in range(1, len(row)) if _cell(row[index])
+                f"{column(index)} {row.cells[index]}"
+                for index in range(1, len(row.cells)) if row.cells[index]
             ][:MAX_WORKBOOK_COLUMNS]
             text = f"{name} was added to the tracker" + (f" with {', '.join(details)}." if details else ".")
             out.append(CandidateFact(text=text, kind="world", entities=entities))
-    for name, _row in old_rows.items():
+    for name in old_rows:
         if name not in seen_names:
             out.append(CandidateFact(
                 text=f"{name} was removed from the tracker.", kind="world",

@@ -1165,6 +1165,9 @@ class NexuusBotServer(ThreadingHTTPServer):
         self.memory_capture_lock = threading.Lock()
         self.memory_capture_runner = _background_runner
         self.memory_last_capture: dict | None = None
+        # Exact facts forgotten in this server session. Capture checks these
+        # before writing so a delayed or repeated turn cannot undo a wipe.
+        self.memory_forgotten_texts: set[str] = set()
         # The removal previews just shown (their observation text), so the
         # removal writes what the user read; and the model pass's flag.
         self.memory_previews = memory_loop.PreviewCache(time.time)
