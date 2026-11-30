@@ -23,6 +23,51 @@ function response(data: unknown, status = 200): Response {
   } as Response;
 }
 
+/** One NDJSON stream: the first chunks now, the rest after release(). */
+function gatedStream(first: string[], rest: string[]) {
+  let releaseRest: () => void = () => {};
+  const gate = new Promise<void>((resolve) => { releaseRest = resolve; });
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      for (const chunk of first) controller.enqueue(encoder.encode(chunk));
+      await gate;
+      for (const chunk of rest) controller.enqueue(encoder.encode(chunk));
+      controller.close();
+    },
+  });
+  return {
+    response: {
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/x-ndjson; charset=utf-8' }),
+      body,
+    } as unknown as Response,
+    release: () => releaseRest(),
+  };
+}
+
+/** One NDJSON stream that never ends on its own, so Stop owns the cancel. */
+function hangingStream(chunks: string[], onCancel: () => void): Response {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+    },
+    cancel() { onCancel(); },
+  });
+  return {
+    ok: true,
+    status: 200,
+    headers: new Headers({ 'content-type': 'application/x-ndjson; charset=utf-8' }),
+    body,
+  } as unknown as Response;
+}
+
+function event(payload: Record<string, unknown>): string {
+  return JSON.stringify(payload) + '\n';
+}
+
 function documentFor(active = 1, empty = false): AssistantDocument {
   return {
     chats: [
@@ -219,7 +264,7 @@ describe('assistant composer and conversation', () => {
       && element.textContent === 'First line\nSecond line')).toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Nexuus Bot is working' })).toBeInTheDocument();
     expect(composer).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled();
     expect(scroll).toHaveBeenCalled();
 
     await act(async () => answer.release(response({
@@ -239,6 +284,95 @@ describe('assistant composer and conversation', () => {
     expect(await screen.findByText('The server answer.')).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'Nexuus Bot is working' })).toBeNull();
     expect(composer).toBeEnabled();
+  });
+
+  it('shows the read steps before the answer and the sources under it, live', async () => {
+    const stream = gatedStream(
+      [
+        event({ type: 'step', text: 'Reading the Moves sheet' }),
+        event({ type: 'step', text: "Checking today's calendar" }),
+        event({ type: 'step', text: 'Remembering your preferences' }),
+        event({ type: 'delta', text: 'The board ' }),
+      ],
+      [
+        event({ type: 'delta', text: 'meets at nine.' }),
+        event({
+          type: 'sources',
+          sources: ['Moves sheet, row 3', 'Calendar: Board meeting at 9:00 AM'],
+        }),
+        event({
+          type: 'done', chat: 1, title: 'what is today?', status: 'ok', cause: '',
+          turns: [
+            { ts: 1, role: 'user', text: 'what is today?' },
+            {
+              ts: 2, role: 'assistant', text: 'The board meets at nine.',
+              sources: ['Moves sheet, row 3', 'Calendar: Board meeting at 9:00 AM'],
+            },
+          ],
+        }),
+      ],
+    );
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/assistant/ask') return stream.response;
+      return response(documentFor(1));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    render(<AssistantApp />);
+    const composer = await screen.findByRole('textbox', { name: 'Message Nexuus Bot' });
+    await user.type(composer, 'what is today?');
+    await user.keyboard('{Enter}');
+
+    const firstDelta = await screen.findByText('The board');
+    const article = firstDelta.closest('article') as HTMLElement;
+    const step = await screen.findByText('Reading the Moves sheet');
+    expect(article.contains(step)).toBe(true);
+    expect(article.textContent!.indexOf('Reading the Moves sheet'))
+      .toBeLessThan(article.textContent!.indexOf('The board'));
+    expect(screen.getByText("Checking today's calendar")).toBeInTheDocument();
+    expect(screen.getByText('Remembering your preferences')).toBeInTheDocument();
+    expect(screen.queryByText('meets at nine.')).toBeNull();
+
+    await act(async () => stream.release());
+    expect(await screen.findByText('The board meets at nine.')).toBeInTheDocument();
+    expect(screen.getByText(/Moves sheet, row 3/)).toBeInTheDocument();
+    expect(screen.getByText(/Calendar: Board meeting at 9:00 AM/)).toBeInTheDocument();
+  });
+
+  it('stops a streamed answer and keeps the words that had arrived', async () => {
+    let cancelled = false;
+    let signal: AbortSignal | undefined;
+    let asked: Record<string, unknown> = {};
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/assistant/ask') {
+        signal = init?.signal ?? undefined;
+        asked = requestBody(init);
+        return hangingStream(
+          [
+            event({ type: 'step', text: 'Reading the Moves sheet' }),
+            event({ type: 'delta', text: 'First words.' }),
+          ],
+          () => { cancelled = true; },
+        );
+      }
+      return response(documentFor(1));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    render(<AssistantApp />);
+    const composer = await screen.findByRole('textbox', { name: 'Message Nexuus Bot' });
+    await user.type(composer, 'stop this');
+    await user.keyboard('{Enter}');
+    await screen.findByText('First words.');
+    expect(asked).toMatchObject({ chat: 1, question: 'stop this', stream: true });
+
+    await user.click(screen.getByRole('button', { name: 'Stop' }));
+    await waitFor(() => expect(cancelled).toBe(true));
+    expect(signal?.aborted).toBe(true);
+    expect(await screen.findByText('Stopped.')).toBeInTheDocument();
+    expect(screen.getByText('First words.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await waitFor(() => expect(composer).toBeEnabled());
   });
 
   it('keeps a failed question visible and offers an honest retry', async () => {

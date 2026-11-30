@@ -30,6 +30,7 @@ from nexuusbot.llm import (
     auth_headers,
     chat,
     chat_client,
+    chat_stream,
     settings_chat,
     transport_cause,
     uses_azure_api_key,
@@ -112,6 +113,96 @@ class ScriptedEndpoint:
         self.server.server_close()
 
 
+class StreamingEndpoint:
+    """A loopback endpoint that answers one request with SSE deltas.
+
+    Every delta is one `data:` line written and flushed on its own, so a
+    reader that consumes the stream sees the first one long before the
+    last. `pad` adds an ignorable comment line per delta, which fills the
+    socket buffer so a reader that closes is detected by the next write;
+    `broken` is that detection.
+    """
+
+    def __init__(self, deltas, delay=0.0, pad=0, status=200,
+                 content_type="text/event-stream", initial_delay=0.0) -> None:
+        self.deltas = list(deltas)
+        self.delay = delay
+        self.pad = pad
+        self.status = status
+        self.content_type = content_type
+        self.initial_delay = initial_delay
+        self.requests: list[str] = []
+        self.sent = 0
+        self.broken = threading.Event()
+        self.done = threading.Event()
+        self.finished_at: float | None = None
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen(1)
+        self.base_url = f"http://127.0.0.1:{self.sock.getsockname()[1]}"
+        self.thread = threading.Thread(target=self._serve, daemon=True)
+        self.thread.start()
+
+    def _serve(self) -> None:
+        try:
+            conn, _addr = self.sock.accept()
+        except OSError:
+            return
+        try:
+            request = b""
+            while b"\r\n\r\n" not in request:
+                piece = conn.recv(4096)
+                if not piece:
+                    return
+                request += piece
+            head, _, body = request.partition(b"\r\n\r\n")
+            length = 0
+            for header in head.split(b"\r\n"):
+                if header.lower().startswith(b"content-length:"):
+                    length = int(header.split(b":", 1)[1])
+            while len(body) < length:
+                piece = conn.recv(4096)
+                if not piece:
+                    break
+                body += piece
+            self.requests.append(
+                (head + b"\r\n\r\n" + body).decode("latin-1"))
+            conn.sendall(
+                f"HTTP/1.1 {self.status} OK\r\n"
+                f"Content-Type: {self.content_type}\r\n"
+                "Connection: close\r\n\r\n".encode("latin-1"))
+            if self.initial_delay:
+                time.sleep(self.initial_delay)
+            for delta in self.deltas:
+                if self.pad:
+                    conn.sendall((": " + " " * self.pad + "\n\n").encode("latin-1"))
+                line = "data: " + json.dumps(
+                    {"choices": [{"delta": {"content": delta}}]}) + "\n\n"
+                conn.sendall(line.encode("utf-8"))
+                self.sent += 1
+                if self.delay:
+                    time.sleep(self.delay)
+            conn.sendall(b"data: [DONE]\n\n")
+        except OSError:
+            self.broken.set()
+        finally:
+            self.finished_at = time.monotonic()
+            self.done.set()
+            try:
+                conn.shutdown(socket.SHUT_WR)
+            except OSError:
+                pass
+            time.sleep(0.05)
+            try:
+                conn.close()
+            except OSError:
+                pass
+
+    def close(self):
+        self.sock.close()
+
+
 def chat_answer(base: str, **kwargs) -> str:
     """chat() or the raised cause, so each case is one assert pair."""
     try:
@@ -135,6 +226,86 @@ def test_a_valid_answer_returns_the_message_content():
     try:
         assert chat(stub.base_url, "k", "m", "ping") == "pong"
         assert stub.requests[0]["path"] == "/chat/completions"
+    finally:
+        stub.close()
+
+
+def test_the_stream_asks_for_streamed_deltas_and_yields_them_as_they_arrive():
+    """The first delta reaches the reader before the provider finishes
+    sending the rest: the whole point of the stream is that the words
+    start early."""
+    stub = StreamingEndpoint(["One ", "Two ", "Three."], delay=0.25)
+    try:
+        started = time.monotonic()
+        first_at = None
+        deltas = []
+        for delta in chat_stream(stub.base_url, "k", "m", "ping"):
+            if first_at is None:
+                first_at = time.monotonic() - started
+            deltas.append(delta)
+        assert "".join(deltas) == "One Two Three."
+        sent = json.loads(stub.requests[0].split("\r\n\r\n", 1)[1])
+        assert sent["stream"] is True
+        assert first_at is not None and first_at < 0.2
+        assert stub.done.wait(2)
+        assert stub.finished_at is not None
+        assert first_at < (stub.finished_at - started) - 0.3
+    finally:
+        stub.close()
+
+
+def test_closing_the_stream_closes_the_provider_call():
+    """Stop closes the reader; the next provider write fails, so no late
+    text is produced for an answer nobody is reading."""
+    stub = StreamingEndpoint(["x" * 4096] * 64, delay=0.01, pad=65536)
+    try:
+        stream = chat_stream(stub.base_url, "k", "m", "ping", timeout=10)
+        assert next(stream).startswith("x")
+        stream.close()
+        assert stub.broken.wait(5), "the provider kept writing after the reader closed"
+        sent = stub.sent
+        time.sleep(0.2)
+        assert stub.sent == sent
+    finally:
+        stub.close()
+
+
+def test_a_stream_reads_a_provider_that_ignores_stream():
+    stub = ScriptedEndpoint(body=valid_body("pong"))
+    try:
+        assert list(chat_stream(stub.base_url, "k", "m", "ping")) == ["pong"]
+    finally:
+        stub.close()
+
+
+def test_a_stream_keeps_the_pinned_causes():
+    cases = [
+        (ScriptedEndpoint(status=401, body=b"{}"), "rejected the API key"),
+        (ScriptedEndpoint(status=302, body=b"",
+                          extra_headers={"Location": "/sso/login"}),
+         "redirect"),
+        (ScriptedEndpoint(content_type="text/html",
+                          body=b"<html>Sign in</html>"), "web page"),
+    ]
+    for stub, phrase in cases:
+        try:
+            with pytest.raises(LlmUnavailable) as raised:
+                next(chat_stream(stub.base_url, "k", "m", "ping"))
+            assert phrase in str(raised.value)
+        finally:
+            stub.close()
+    with pytest.raises(LlmUnavailable) as raised:
+        next(chat_stream("", "k", "m", "ping"))
+    assert "no AI connection is saved" in str(raised.value)
+
+
+def test_a_stream_honours_the_explicit_timeout():
+    stub = StreamingEndpoint(["late"], initial_delay=1.5)
+    try:
+        with pytest.raises(LlmUnavailable) as raised:
+            next(chat_stream(stub.base_url, "k", "m", "ping", timeout=0.25))
+        assert "did not answer within" in str(raised.value)
+        assert "0.25" in str(raised.value)
     finally:
         stub.close()
 

@@ -1197,6 +1197,10 @@ table.rows td.neg{color:var(--text-2)}
 .assistant-copy{min-height:28px;margin-top:4px;padding:2px 4px;color:var(--muted);font-size:12px;font-weight:600}
 .assistant-copy:hover{color:var(--heading)}
 .assistant-copy-error{margin:0;color:var(--muted);font-size:12px}
+.assistant-steps{display:flex;flex-direction:column;gap:4px;align-items:flex-start;margin-bottom:8px}
+.assistant-sources{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0;color:var(--muted);font-size:12px}
+.assistant-sources-label{color:var(--text-2);font-weight:600}
+.assistant-stopped{margin:4px 0 0;color:var(--muted);font-size:12px}
 .assistant-message.is-working .assistant-bubble{display:flex;align-items:center;gap:10px;color:var(--text-2)}
 .assistant-typing{display:inline-flex;align-items:center;gap:4px}
 .assistant-typing i{width:5px;height:5px;border-radius:50%;background:var(--accent);animation:setup-pick .9s ease-in-out infinite}
