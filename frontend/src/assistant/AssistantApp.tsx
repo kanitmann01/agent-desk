@@ -8,13 +8,20 @@ import ChatSidebar from './ChatSidebar';
 import Composer from './Composer';
 import Conversation from './Conversation';
 import { assistantPath, useAssistantRouter } from './router';
-import { chatTitle, type AssistantAnswer, type AssistantChat, type AssistantDocument } from './types';
+import { chatTitle, type AssistantAnswer, type AssistantChat, type AssistantDocument, type AssistantTurn } from './types';
 import { UNANSWERED_MARKER, isUnansweredTurn } from './markers';
 
 interface AskError {
   message: string;
   retryText: string;
 }
+
+/** One event of the ask's NDJSON stream (038-1, ticket #529). */
+type AskEvent =
+  | { type: 'step'; text: string }
+  | { type: 'delta'; text: string }
+  | { type: 'sources'; sources: string[] }
+  | ({ type: 'done' } & AssistantAnswer);
 
 /** The assistant SPA: one read document, client-side chat history, existing POST mutations. */
 export default function AssistantApp() {
@@ -33,6 +40,10 @@ export default function AssistantApp() {
   const [reload, setReload] = useState(0);
   const readNumber = useRef(0);
   const activeRef = useRef<number | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const readerRef = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null);
+  const stoppedRef = useRef(false);
+  const streamGeneration = useRef(0);
   activeRef.current = data?.activeChat ?? null;
   const working = sending || mutating || loading;
   const mutationWaitId = useId();
@@ -176,11 +187,118 @@ export default function AssistantApp() {
     }
   }
 
-  /** Append the question optimistically, then replace it with the server's turns. */
+  /** Replace the live (streaming) turn in place, leaving the rest alone. */
+  function updateStreaming(mutate: (turn: AssistantTurn) => AssistantTurn) {
+    setData((current) => {
+      if (!current) return current;
+      const index = current.turns.findIndex((turn) => turn.streaming);
+      if (index < 0) return current;
+      const turns = current.turns.slice();
+      turns[index] = mutate(turns[index]);
+      return { ...current, turns };
+    });
+  }
+
+  /** Keep the server's turns when an answer finishes, or say why it did not. */
+  function applyAnswer(answer: AssistantAnswer, target: number, question: string) {
+    if (activeRef.current !== target) return;
+    const received = answer.turns?.length ? answer.turns : [
+      { ts: Date.now() / 1000, role: 'user' as const, text: question },
+      {
+        ts: Date.now() / 1000 + 1,
+        role: 'assistant' as const,
+        text: answer.reply || `${UNANSWERED_MARKER} ${answer.cause}`,
+        sources: answer.sources,
+      },
+    ];
+    const turns = received.filter((turn) => !isUnansweredTurn(turn));
+    setData((current) => current ? {
+      ...current,
+      turns,
+      chats: current.chats.map((chat) => chat.id === target ? {
+        ...chat,
+        title: answer.title || chat.title || question.replace(/\s+/g, ' ').slice(0, 60),
+      } : chat),
+    } : current);
+    if (answer.status === 'degraded') {
+      setAskError({
+        message: `The AI could not answer: ${answer.cause || 'the endpoint is unavailable'}. Your question is kept above.`,
+        retryText: question,
+      });
+    }
+  }
+
+  /** Apply one stream event to the live turn; done reconciles the thread. */
+  function applyEvent(event: AskEvent, target: number, question: string) {
+    if (event.type === 'step') {
+      updateStreaming((turn) => ({ ...turn, steps: [...(turn.steps ?? []), event.text] }));
+      return;
+    }
+    if (event.type === 'delta') {
+      updateStreaming((turn) => ({ ...turn, text: turn.text + event.text }));
+      return;
+    }
+    if (event.type === 'sources') {
+      updateStreaming((turn) => ({ ...turn, sources: event.sources }));
+      return;
+    }
+    applyAnswer(event, target, question);
+  }
+
+  /** Read the NDJSON body line by line, so each step and delta lands as it arrives. */
+  async function consume(
+    stream: ReadableStream<Uint8Array>, target: number, question: string, generation: number,
+  ) {
+    const reader = stream.getReader();
+    readerRef.current = reader;
+    const decoder = new TextDecoder();
+    let buffer = '';
+    const live = () => generation === streamGeneration.current && !stoppedRef.current;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let newline = buffer.indexOf('\n');
+        while (newline >= 0) {
+          const line = buffer.slice(0, newline).trim();
+          buffer = buffer.slice(newline + 1);
+          newline = buffer.indexOf('\n');
+          if (!line || !live()) continue;
+          applyEvent(JSON.parse(line) as AskEvent, target, question);
+        }
+      }
+      const tail = buffer.trim();
+      if (tail && live()) applyEvent(JSON.parse(tail) as AskEvent, target, question);
+    } finally {
+      if (readerRef.current === reader) readerRef.current = null;
+    }
+  }
+
+  /** Stop the live answer: close the request and keep the words that arrived. */
+  function stop() {
+    if (!sending) return;
+    stoppedRef.current = true;
+    abortRef.current?.abort();
+    readerRef.current?.cancel().catch(() => {});
+    setData((current) => current ? {
+      ...current,
+      turns: current.turns.map((turn) => turn.streaming
+        ? { ...turn, streaming: false, stopped: true }
+        : turn),
+    } : current);
+    setSending(false);
+  }
+
+  /** Append the question and a live answer turn, then stream the reply in. */
   async function send(raw: string) {
     const text = raw.trim();
     const target = data?.activeChat ?? null;
     if (!text || sending || target === null) return;
+    const generation = ++streamGeneration.current;
+    stoppedRef.current = false;
+    const controller = new AbortController();
+    abortRef.current = controller;
     setSending(true);
     setAskError(null);
     setData((current) => current ? {
@@ -188,41 +306,48 @@ export default function AssistantApp() {
       turns: [
         ...current.turns.filter((turn) => !turn.optimistic),
         { ts: Date.now() / 1000, role: 'user', text, optimistic: true },
+        {
+          ts: Date.now() / 1000 + 0.001,
+          role: 'assistant',
+          text: '',
+          streaming: true,
+          steps: [],
+          sources: [],
+        },
       ],
     } : current);
     setDraft('');
     try {
-      const result = await postJson('/assistant/ask', { chat: target, question: text });
-      if (!result.ok) throw new Error('ask failed');
-      const answer = result.data as AssistantAnswer;
-      if (activeRef.current !== target) return;
-      const received = answer.turns?.length ? answer.turns : [
-        { ts: Date.now() / 1000, role: 'user' as const, text },
-        { ts: Date.now() / 1000 + 1, role: 'assistant' as const, text: answer.reply || `${UNANSWERED_MARKER} ${answer.cause}` },
-      ];
-      const turns = received.filter((turn) => !isUnansweredTurn(turn));
-      setData((current) => current ? {
-        ...current,
-        turns,
-        chats: current.chats.map((chat) => chat.id === target ? {
-          ...chat,
-          title: answer.title || chat.title || text.replace(/\s+/g, ' ').slice(0, 60),
-        } : chat),
-      } : current);
-      if (answer.status === 'degraded') {
-        setAskError({
-          message: `The AI could not answer: ${answer.cause || 'the endpoint is unavailable'}. Your question is kept above.`,
-          retryText: text,
-        });
+      const response = await fetch('/assistant/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
+        body: JSON.stringify({ chat: target, question: text, stream: true }),
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error('ask failed');
+      const contentType = response.headers?.get?.('content-type') ?? '';
+      if (response.body && contentType.includes('application/x-ndjson')) {
+        await consume(response.body, target, text, generation);
+      } else {
+        applyAnswer((await response.json()) as AssistantAnswer, target, text);
       }
     } catch {
-      if (activeRef.current !== target) return;
+      if (generation !== streamGeneration.current) return;
+      if (controller.signal.aborted || stoppedRef.current) return;
+      setData((current) => current ? {
+        ...current,
+        turns: current.turns.flatMap((turn) => {
+          if (!turn.streaming) return [turn];
+          return turn.text ? [{ ...turn, streaming: false }] : [];
+        }),
+      } : current);
       setAskError({
         message: `The answer did not arrive. Your question is still here: ${text}`,
         retryText: text,
       });
     } finally {
-      setSending(false);
+      if (abortRef.current === controller) abortRef.current = null;
+      if (generation === streamGeneration.current) setSending(false);
     }
   }
 
@@ -275,6 +400,7 @@ export default function AssistantApp() {
               focusToken={focusToken}
               onChange={setDraft}
               onSend={() => void send(draft)}
+              onStop={stop}
             />
           </div>
         )}

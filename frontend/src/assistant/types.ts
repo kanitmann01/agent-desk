@@ -10,6 +10,14 @@ export interface AssistantTurn {
   role: 'user' | 'assistant';
   text: string;
   optimistic?: boolean;
+  /** The read steps shown before a live answer (038-1, ticket #529). */
+  steps?: string[];
+  /** The Sources line under an answer, kept with the turn. */
+  sources?: string[];
+  /** True while this turn is still being streamed into the conversation. */
+  streaming?: boolean;
+  /** True when the reader stopped the answer before it finished. */
+  stopped?: boolean;
 }
 
 export interface AssistantDocument {

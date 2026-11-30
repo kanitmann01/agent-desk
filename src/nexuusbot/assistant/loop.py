@@ -85,6 +85,18 @@ def research(
                 summary_mode=True, timeout=timeout)
 
 
+def assistant_prompt(question: str, context: str) -> str:
+    """The one assistant prompt, shared by the blocking and streamed asks."""
+    return (
+        f"{context}\n\n"
+        "The user asks (they will not restate their context; use it):\n"
+        f"{question}\n\n"
+        "Answer in two short parts at most. Be concrete; if the context "
+        "does not cover it, say so plainly. When a workbook query result "
+        "answers the question, name its source and value."
+    )
+
+
 def assistant_reply(
     question: str,
     context: str,
@@ -96,14 +108,7 @@ def assistant_reply(
     timeout: float | None = None,
 ) -> Answer:
     """One assistant turn: an answer that may lean on widget context."""
-    prompt = (
-        f"{context}\n\n"
-        "The user asks (they will not restate their context; use it):\n"
-        f"{question}\n\n"
-        "Answer in two short parts at most. Be concrete; if the context "
-        "does not cover it, say so plainly. When a workbook query result "
-        "answers the question, name its source and value."
-    )
+    prompt = assistant_prompt(question, context)
     return _ask(prompt, kind="assistant", llm=llm, audit_conn=audit_conn,
                 endpoint=endpoint, model=model, clock=clock,
                 summary_mode=False, timeout=timeout)
