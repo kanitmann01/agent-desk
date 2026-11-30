@@ -117,8 +117,8 @@ def test_card_copy_quotes_the_fact_and_says_when_it_was_saved():
     candidate = deadline_candidates([fact], set(), {}, NOV_20, 30)[0]
     assert candidate.body == '"Renewal due December 15."\nSaved Nov 3'
     assert candidate.rule == "deadline"
-    assert candidate.href == "/agents"
-    assert candidate.action_label == "Open Agents"
+    assert candidate.href.startswith("/assistant?question=")
+    assert candidate.action_label == "Prep in Assistant"
     assert candidate.sample is False
 
 
