@@ -1361,3 +1361,92 @@ def test_without_the_tracker_no_figure_reaches_the_deck(tmp_path):
             booted.close()
     finally:
         mock.shutdown()
+
+
+def _fill_with(llm, recipe_id, tmp, ids=("context",), slides=None):
+    """Drive the fill loop on the starter pack with a stub model.
+
+    `slides` plans those slides in every section and lets the recipe carry
+    their roles, so a table slide can be planned on the starter recipe."""
+    pack = next(item for item in load_packs(registry_root=ROOT / "registry", user_dir=tmp / "t")
+                if item.id == "starter")
+    recipe = pack.recipe(recipe_id)
+    planned = [{"id": i, "title": i.title(), **({"slides": slides} if slides else {})} for i in ids]
+    for row in slides or []:
+        recipe["slides"].append({"role": row["role"]})
+    return run_fill(
+        pack, "dark", recipe, planned, [], "the Q3 review", "Q3 Review", llm, 30,
+        tmp / "decks", runner=lambda _argv, _timeout: SimpleNamespace(returncode=1),
+    )
+
+
+def _shape_in(prompt):
+    """The JSON shape line the fill prompt carries, or None."""
+    line = next((row for row in prompt.splitlines() if row.startswith('{"role"')), None)
+    return json.loads(line) if line else None
+
+
+def _echo_the_shape(prompts):
+    def llm(prompt, timeout=30):
+        prompts.append(prompt)
+        return json.dumps({**_shape_in(prompt), "citations": []})
+    return llm
+
+
+_TABLE = [{"role": "table", "title": "The quarter in one table", "section": "Context"}]
+
+
+def _wrong_shape(prompt, timeout=30):
+    return json.dumps({"role": "table", "title": "The quarter in one table",
+                       "bullets": ["No table here."], "citations": []})
+
+
+def test_the_first_fill_prompt_carries_the_roles_exact_shape():
+    from nexuusbot.presentations.writer import _sample_slide
+
+    for role in ("content", "table", "metrics", "timeline"):
+        slide = {"role": role, "title": "The slide", "section": "Context"}
+        prompt = fill_prompt(slide, [], "the Q3 review")
+        expected = {**_sample_slide(role, "the Q3 review", 1), "title": "The slide"}
+        expected.pop("notes")
+        assert json.dumps(expected) in prompt
+        assert "replace it with content from the cited sources" in prompt
+    assert "Exact JSON body shape" not in fill_prompt({"role": "closing", "title": "T"}, [], "b")
+
+
+def test_a_rejected_fill_is_retried_once_with_the_cleaner_error(tmp_path):
+    prompts = []
+
+    def llm(prompt, timeout=30):
+        prompts.append(prompt)
+        return _wrong_shape(prompt)
+
+    _fill_with(llm, "briefing", tmp_path, slides=_TABLE)
+    assert len(prompts) == 2
+    assert prompts[1] != prompts[0]
+    assert prompts[1].startswith(prompts[0])
+    assert "rejected" in prompts[1]
+    assert "needs a table body" in prompts[1].split("rejected")[1]
+
+
+def test_a_stub_that_always_answers_wrong_ends_in_the_bullets_fallback(tmp_path):
+    delivered, cause = _fill_with(_wrong_shape, "briefing", tmp_path, slides=_TABLE)
+    assert cause == ""
+    assert any("The quarter in one table" in note and "wrong shape; shown as bullets" in note
+               for note in delivered["fit"])
+
+
+def test_a_stub_answering_right_first_time_makes_one_call_per_slide(tmp_path):
+    prompts = []
+    delivered, cause = _fill_with(_echo_the_shape(prompts), "briefing", tmp_path,
+                                  ids=("context", "findings", "next"))
+    assert cause == ""
+    assert len(prompts) == 3
+    assert not any("wrong shape" in note for note in delivered["fit"])
+
+
+@pytest.mark.parametrize("recipe_id", ["briefing", "qbr", "competitor-brief"])
+def test_each_recipe_fills_with_no_fallback_note_under_the_stub(tmp_path, recipe_id):
+    delivered, cause = _fill_with(_echo_the_shape([]), recipe_id, tmp_path, ids=RECIPES[recipe_id])
+    assert cause == ""
+    assert not any("wrong shape" in note for note in delivered["fit"])
