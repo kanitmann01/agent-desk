@@ -48,6 +48,9 @@ export interface SalesStatus {
   /** The workbook's declared sheet names, from the last good read. */
   sheets?: string[];
   grid?: SalesGrid;
+  /** Current workbook stages and deal counts, with blank stages omitted. */
+  stages?: { stage: string; deals: number }[];
+  reference_ts?: number | null;
   last_ok_ts?: number | null;
 }
 
@@ -151,6 +154,10 @@ export interface TrackerView {
   sample?: boolean;
   paceNote?: string;
   goal?: { value: string; unit: string } | null;
+  /** The workbook columns this tracker and its insight read. */
+  labelColumn?: string;
+  valueColumn?: string;
+  table?: { headers: string[]; rows: string[][] };
 }
 
 // One bounded provenance entry a receipts block may carry: what the
@@ -189,6 +196,8 @@ export interface InsightPress {
   thread?: { subject: string; sender?: string; last?: string };
   /** The one sentence an explanation explains, or the stored answer and criterion a check tests. */
   text?: string;
+  /** Local interpretation used if a model only repeats the finding. */
+  guidance?: string;
 }
 
 // payload.insight: the reading behind a card's extra elements, its resolved
@@ -210,7 +219,7 @@ export interface InsightReading {
 export interface InsightAnswer {
   status: 'draft' | 'empty';
   text: string;
-  source: 'model' | 'template' | 'none';
+  source: 'model' | 'template' | 'local' | 'none';
   disclosure: string[];
   note: string;
   thread?: { id: string; to: string; subject: string };

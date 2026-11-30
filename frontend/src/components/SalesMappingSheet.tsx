@@ -42,6 +42,20 @@ function cellText(value: string | number | undefined): string {
   return value == null ? '' : String(value);
 }
 
+/** The unmapped watch reads the first five columns positionally. */
+function positionalAssignments(grid: SalesGrid): Assignments {
+  const assignments: Assignments = {};
+  const used = new Set<string>();
+  ROLES.forEach((role, index) => {
+    const name = cellText(grid.columns[index]);
+    if (name && !used.has(name)) {
+      assignments[role.key] = name;
+      used.add(name);
+    }
+  });
+  return assignments;
+}
+
 /**
  * The mapping sheet over the bounded grid: pick the sheet, click a
  * header to assign each role, save. The save route validates against
@@ -55,7 +69,7 @@ export default function SalesMappingSheet({ status, onClose, onSaved, onExpired 
     status.mapping?.sheet ?? (status.sheets && status.sheets.length > 0 ? status.sheets[0] : ''));
   const [grid, setGrid] = useState<SalesGrid>(status.grid ?? { columns: [], rows: [] });
   const [assignments, setAssignments] = useState<Assignments>(
-    status.mapping ? { ...status.mapping.columns } : {});
+    status.mapping ? { ...status.mapping.columns } : positionalAssignments(status.grid ?? { columns: [], rows: [] }));
   // The role the next header click assigns (Deal first, in reading order).
   const [activeRole, setActiveRole] = useState<RoleKey>('deal');
   const [busy, setBusy] = useState(false);
@@ -64,7 +78,8 @@ export default function SalesMappingSheet({ status, onClose, onSaved, onExpired 
   const busyShown = useBusy(busy, 100, { quiet: true });
 
   const headers = grid.columns.map(cellText);
-  const complete = sheetName !== '' && ROLES.every((role) => Boolean(assignments[role.key]));
+  const chosen = ROLES.map((role) => assignments[role.key]).filter(Boolean) as string[];
+  const complete = sheetName !== '' && chosen.length === ROLES.length && new Set(chosen).size === ROLES.length;
 
   /** Drop assignments the probed sheet's headers cannot honor. */
   function keepKnown(next: Assignments, knownHeaders: string[]): Assignments {
@@ -82,7 +97,6 @@ export default function SalesMappingSheet({ status, onClose, onSaved, onExpired 
    */
   async function chooseSheet(name: string) {
     if (name === sheetName) return;
-    setSheetName(name);
     setError('');
     setBusy(true);
     try {
@@ -95,8 +109,12 @@ export default function SalesMappingSheet({ status, onClose, onSaved, onExpired 
       const payload = res.data as { grid?: SalesGrid };
       const nextGrid = payload.grid ?? { columns: [], rows: [] };
       const knownHeaders = nextGrid.columns.map(cellText);
+      setSheetName(name);
       setGrid(nextGrid);
-      setAssignments((current) => keepKnown(current, knownHeaders));
+      setAssignments((current) => keepKnown(
+        Object.keys(current).length ? current : positionalAssignments(nextGrid),
+        knownHeaders,
+      ));
     } catch {
       setError('The dashboard could not reach its own server; the sheet was not read. Try again.');
     } finally {

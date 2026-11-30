@@ -47,27 +47,21 @@ def build_suggestion_request(*, job, sheet, headers, rows, headers_only, path) -
 
 
 def heuristic(headers: list, rows: list) -> dict:
-    """Pick a value column and a label column without calling a model.
+    """Pick a meaningful value column and a label column without a model.
 
-    The value is the numeric column with the greatest variance. The label
-    is the text column with the fewest distinct values.
+    Amount-like columns win before variance is considered. Probability and
+    percentage columns are not additive tracker dimensions, so a column with
+    a wider spread cannot beat the workbook's actual amounts.
     """
     headers = [str(cell) for cell in headers]
     if not headers:
         raise ConfigError("config:suggest-failed", "The file has no columns to suggest.")
-    best_index = 0
-    best_score = (-1.0, -1)
-    numeric_at = []
-    for index, _header in enumerate(headers):
-        series = [_number(row[index]) for row in rows if index < len(row)]
-        series = [number for number in series if number is not None]
-        numeric_at.append(series)
-        if not series:
-            continue
-        score = (_variance(series), len(series))
-        if score > best_score:
-            best_score = score
-            best_index = index
+    candidates = _numeric_candidates(headers, rows)
+    if not candidates:
+        raise ConfigError("config:suggest-failed", "The file has no numeric column to track.")
+    best_index, _series = max(
+        candidates, key=lambda candidate: _candidate_score(candidate, headers)
+    )
     label_index = _label_index(headers, rows, best_index)
     chosen_rows = [
         index for index, row in enumerate(rows)
@@ -87,6 +81,36 @@ def heuristic(headers: list, rows: list) -> dict:
         "reason": f"{value_name} looks like the amount; {label_name} groups rows.",
         "source": "heuristic",
     }
+
+
+def _probability_name(name: object) -> bool:
+    """Whether a header names a non-additive probability or percentage."""
+    text = str(name or "").strip().lower().replace("_", " ")
+    return any(word in text for word in ("probability", "percent", "percentage"))
+
+
+def _numeric_candidates(headers: list, rows: list) -> list:
+    """Each readable numeric column and its values, excluding probabilities."""
+    candidates = []
+    for index, header in enumerate(headers):
+        if _probability_name(header):
+            continue
+        series = [_number(row[index]) for row in rows if index < len(row)]
+        series = [number for number in series if number is not None]
+        if series:
+            candidates.append((index, series))
+    return candidates
+
+
+def _candidate_score(candidate: tuple, headers: list) -> tuple:
+    """Amount-like meaning first, then spread and coverage."""
+    index, series = candidate
+    name = str(headers[index]).strip().lower()
+    meaningful = any(word in name for word in (
+        "amount", "revenue", "booked", "sales", "value", "total", "cost",
+        "price", "units", "quantity", "count", "points",
+    ))
+    return (1 if meaningful else 0, _variance(series), len(series), -index)
 
 
 def _number(value):
@@ -325,17 +349,13 @@ def heuristic_proposals(headers: list, rows: list) -> list:
     names = [str(cell) for cell in headers]
     value_name = base["valueColumn"]
 
-    ranked = []
-    for index, name in enumerate(names):
-        if name == value_name:
-            continue
-        series = [_number(row[index]) for row in rows if index < len(row)]
-        series = [number for number in series if number is not None]
-        if series:
-            ranked.append((_variance(series), len(series), index))
-    ranked.sort(reverse=True)
+    ranked = [
+        candidate for candidate in _numeric_candidates(names, rows)
+        if names[candidate[0]] != value_name
+    ]
+    ranked.sort(key=lambda candidate: _candidate_score(candidate, names), reverse=True)
     if ranked:
-        index = ranked[0][2]
+        index = ranked[0][0]
         other = names[index]
         label_name = names[_label_index(names, rows, index)]
         date_index = _date_index(rows, index)
@@ -400,6 +420,8 @@ def _validated_proposal(entry, headers: set, by_lower: dict) -> dict | None:
     label = str(entry.get("labelColumn") or "")
     value = str(entry.get("valueColumn") or "")
     if not label or not value:
+        return None
+    if _probability_name(value):
         return None
     if headers and (label not in headers or value not in headers):
         return None

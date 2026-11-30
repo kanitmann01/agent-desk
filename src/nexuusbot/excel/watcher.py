@@ -21,6 +21,7 @@ from nexuusbot.excel.core import (
     STATE_HEALTHY,
     STATE_LOCKED,
     STATE_UNREADABLE,
+    Delta,
     PollResult,
     WorkbookLocked,
     WorkbookUnreadable,
@@ -84,6 +85,16 @@ def _project_rows(rows: list, mapping: dict) -> list:
     ]
 
 
+def _stage_counts(rows: list) -> list:
+    """Current deal count per real stage, in workbook order, skipping blanks."""
+    counts: dict[str, int] = {}
+    for row in rows:
+        stage = _grid_cell(row[2]) if len(row) > 2 else ""
+        if stage:
+            counts[stage] = counts.get(stage, 0) + 1
+    return [{"stage": stage, "deals": count} for stage, count in counts.items()]
+
+
 @dataclass
 class Adapters:
     """The side effects a poll needs; swap for fakes in tests.
@@ -135,6 +146,7 @@ class ExcelWatch:
         self._last_ok_ts: float | None = None
         self._last_reference_ts: float | None = None
         self._last_rows: list = []
+        self._last_data_rows: list = []
         # The saved sheet/column mapping (035-6): which sheet to parse and
         # which named columns feed the five positional roles. None reads
         # the first sheet positionally, byte-identical to before mappings
@@ -184,11 +196,14 @@ class ExcelWatch:
         return mapping if isinstance(mapping, dict) else None
 
     def set_mapping(self, mapping: dict | None) -> None:
-        """Persist the mapping (None clears it) without polling.
+        """Persist the mapping (None clears it) and invalidate the old baseline.
 
-        The next poll reads through it; an unsaved change in the mapping
-        sheet never reaches this method, so it never re-tests.
+        The projected columns are the delta's identity. Comparing rows read
+        through a new mapping with rows read through the old one would invent
+        moves, so the next poll starts a fresh baseline for this workbook.
         """
+        if mapping == self._mapping:
+            return
         if mapping is None:
             store.clear_meta(self.conn, store.SALES_MAPPING_KEY)
         else:
@@ -196,6 +211,10 @@ class ExcelWatch:
                 self.conn, store.SALES_MAPPING_KEY,
                 json.dumps(mapping, ensure_ascii=False))
         self._mapping = mapping
+        store.clear_source(self.conn, self._source)
+        self._last_result = None
+        self._last_reference_ts = None
+        self._last_data_rows = []
 
     def validate_mapping(self, mapping) -> str | None:
         """A mapping's own shape, then its names against the live workbook.
@@ -297,16 +316,21 @@ class ExcelWatch:
     def clear_registered_path(self) -> None:
         """Forget the registered workbook and go back to not configured.
 
-        Undo of a source wiring uses this: the stored path is removed, the
-        poll timer stops, and the last result is reset, so status() tells the
-        truth (not_configured) instead of describing a workbook nobody watches.
+        Undo of a source wiring uses this: the stored path, mapping and
+        snapshots are removed, the poll timer stops, and the last result is
+        reset. A later workbook can never inherit this workbook's baseline.
         """
         with self._lock:
             self._path = None
             self.stop_polling()
             self._last_result = None
             self._last_rows = []
+            self._last_data_rows = []
             self._last_ok_ts = None
+            self._last_reference_ts = None
+            self._last_sheets = []
+            self.set_mapping(None)
+            store.clear_source(self.conn, self._source)
             store.clear_meta(self.conn, store.WORKBOOK_PATH_KEY)
 
     def register(self, path: str) -> PollResult:
@@ -317,10 +341,22 @@ class ExcelWatch:
     def _register_locked(self, path: str) -> PollResult:
         """Point the watch at a path, persist it, and poll once.
 
-        The path is stored before the first poll so a restart resumes a workbook
+        Registering is an explicit source change. Its baseline starts empty,
+        and a different workbook drops the previous workbook's mapping. The
+        path is stored before the first poll so a restart resumes a workbook
         whose first read fails; the caller already holds the lock.
         """
+        previous = self._path
+        if previous is not None and previous != path:
+            self.set_mapping(None)
         self._path = path
+        self._last_result = None
+        self._last_rows = []
+        self._last_data_rows = []
+        self._last_ok_ts = None
+        self._last_reference_ts = None
+        self._last_sheets = []
+        store.clear_source(self.conn, self._source)
         # Persisted before the poll so a restart resumes this workbook
         # even when the first poll finds the file locked or unreadable.
         store.set_meta(self.conn, store.WORKBOOK_PATH_KEY, path)
@@ -342,7 +378,8 @@ class ExcelWatch:
         The hook receives the workbook's file name, not its path. A hook that
         raises is logged and swallowed: the watch outlives whatever listens to it.
         """
-        if self.change_hook is None or result.delta is None or result.delta.is_empty:
+        if (self.change_hook is None or result.state != STATE_HEALTHY
+                or result.delta is None or result.delta.is_empty):
             return
         name = str(path or "").replace("\\", "/").rsplit("/", 1)[-1]
         try:
@@ -377,8 +414,9 @@ class ExcelWatch:
             )
             # The delta and the snapshot read the projected layout; the grid
             # and the examples keep the sheet's own rows, so header clicks
-            # map by the workbook's names.
-            rows = _project_rows(rows_raw, mapping) if isinstance(mapping, dict) else rows_raw
+            # map by the workbook's names. The header is never a deal.
+            rows = (_project_rows(rows_raw, mapping) if isinstance(mapping, dict)
+                    else rows_raw[1:])
         except WorkbookLocked:
             self._last_reference_ts = None
             result = PollResult(
@@ -406,7 +444,11 @@ class ExcelWatch:
             reference = store.load_reference(self.conn, self._source, ts)
             if reference is None:
                 self._last_reference_ts = None
-                result = PollResult(STATE_FIRST_SNAPSHOT, rows_seen=len(rows))
+                result = PollResult(
+                    STATE_FIRST_SNAPSHOT,
+                    delta=Delta(added=list(rows)),
+                    rows_seen=len(rows),
+                )
             else:
                 self._last_reference_ts, reference_rows = reference
                 result = PollResult(
@@ -417,6 +459,7 @@ class ExcelWatch:
             store.save_snapshot(self.conn, self._source, ts, rows, row_hash)
             self._last_ok_ts = ts
             self._last_rows = rows_raw
+            self._last_data_rows = rows
             self._audit("excel.poll", "ok")
         finally:
             if shadow_path is not None:
@@ -486,6 +529,7 @@ class ExcelWatch:
                 "cause": "",
                 "delta": None,
                 "rowsSeen": 0,
+                "stages": [],
                 "last_ok_ts": None,
                 "reference_ts": None,
             }
@@ -500,6 +544,7 @@ class ExcelWatch:
             "cause": result.cause,
             "delta": result.delta.to_json() if result.delta is not None else None,
             "rowsSeen": result.rows_seen,
+            "stages": _stage_counts(self._last_data_rows),
             "examples": [list(r[:4]) for r in self._last_rows[:3]],
             "grid": self._grid_locked(),
             "mapping": self._mapping,

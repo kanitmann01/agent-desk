@@ -50,6 +50,11 @@ describe('the morning brief movers', () => {
     ]);
   });
 
+  it('does not invent a stage for a row with no stage', () => {
+    const movers = moversFromDelta({ added: [['No stage', 'AMER', '', 100]], removed: [] });
+    expect(netByStage(movers)).toEqual([]);
+  });
+
   it('signs the net figure', () => {
     expect(formatSigned(2670)).toBe('+2,670');
     expect(formatSigned(-4940)).toBe('−4,940');

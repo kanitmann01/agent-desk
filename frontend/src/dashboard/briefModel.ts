@@ -25,6 +25,9 @@ export interface Mover {
   oldAmount: number | null;
   newAmount: number | null;
   delta: number;
+  /** Projected workbook rows behind the before and after values. */
+  before: unknown[] | null;
+  after: unknown[] | null;
 }
 
 export const MOVER_CAP = 5;
@@ -165,6 +168,8 @@ function pair(next: unknown[], prev: unknown[]): Mover {
     oldAmount,
     newAmount,
     delta: (newAmount ?? 0) - (oldAmount ?? 0),
+    before: prev,
+    after: next,
   };
 }
 
@@ -203,6 +208,8 @@ export function moversFromDelta(delta: DeltaPayload): Mover[] {
       oldAmount: null,
       newAmount: amount,
       delta: amount ?? 0,
+      before: null,
+      after: row,
     });
   }
 
@@ -218,6 +225,8 @@ export function moversFromDelta(delta: DeltaPayload): Mover[] {
       oldAmount: amount,
       newAmount: null,
       delta: amount == null ? 0 : -amount,
+      before: row,
+      after: null,
     });
   });
 
@@ -271,13 +280,14 @@ export interface StageNet {
 /**
  * The net change per pipeline stage, in the order the stages first
  * appear in the movers (largest move first). A deal that changed stage
- * counts where it sits now. Rows without a stage group under "Other".
+ * counts where it sits now. Rows without a stage do not invent a stage.
  */
 export function netByStage(movers: Mover[]): StageNet[] {
   const order: string[] = [];
   const totals = new Map<string, StageNet>();
   for (const mover of movers) {
-    const stage = mover.stage || 'Other';
+    const stage = mover.stage.trim();
+    if (!stage) continue;
     let entry = totals.get(stage);
     if (!entry) {
       entry = { stage, net: 0, deals: 0 };

@@ -56,11 +56,13 @@ def make_watch(tmp_path, rows_by_poll: list, clock: FakeClock | None = None) -> 
     return ExcelWatch(conn, adapters), clock
 
 
-def test_register_takes_the_first_snapshot_without_inventing_a_delta(tmp_path):
+def test_register_takes_the_first_snapshot_with_data_rows_as_added(tmp_path):
     watch, _clock = make_watch(tmp_path, [BASE])
     result = watch.register("Q4-sales.xlsx")
     assert result.state == "first"
-    assert result.delta is None
+    assert result.delta.added == BASE[1:]
+    assert result.delta.removed == []
+    assert result.rows_seen == 2
     assert store.snapshot_count(watch.conn, "excel-watch") == 1
 
 
@@ -73,7 +75,7 @@ def test_poll_after_24h_diffs_against_the_t24h_snapshot(tmp_path):
     # The Atlas edit is one removed row plus one added row; Care is new.
     assert result.delta.added == [["Atlas", 44.0], ["Care", 7.0]]
     assert result.delta.removed == [["Atlas", 41.0]]
-    assert result.delta.unchanged == 2
+    assert result.delta.unchanged == 1
 
 
 def test_poll_before_24h_still_reports_first_view(tmp_path):

@@ -116,14 +116,14 @@ RESEARCH_WINDOW_NOTE = (
 )
 
 
-def _delta_summary(delta: dict | None) -> str:
+def _delta_summary(delta: dict | None, state: str = "") -> str:
     """Describe the snapshot delta as the one sentence a card shows.
 
-    None means there is no earlier snapshot yet, which is not the same as no
-    change: the first read says that changes show on the next refresh. Zero added
-    and zero removed is reported as no change in the last 24 hours.
+    A first read is a baseline, not a change, even though its payload carries
+    the baseline rows as additions. Zero added and zero removed is reported as
+    no change in the last 24 hours.
     """
-    if delta is None:
+    if delta is None or state == "first":
         return "First snapshot taken; changes show on the next refresh."
     added = len(delta.get("added", []))
     removed = len(delta.get("removed", []))
@@ -137,13 +137,13 @@ def _delta_summary(delta: dict | None) -> str:
     return ", ".join(parts) + " rows."
 
 
-def _window_note(delta: dict | None) -> str:
+def _window_note(delta: dict | None, state: str = "") -> str:
     """Say what the delta was compared against, as the card's footnote.
 
-    None means this snapshot is the baseline, so the note explains that the next
-    poll is the one that diffs.
+    A first read is the baseline, so the note explains that the next poll is
+    the one that diffs.
     """
-    if delta is None:
+    if delta is None or state == "first":
         return "The first snapshot is the baseline; the next poll diffs against it."
     return "Compared with the snapshot from about 24 hours ago."
 
@@ -1064,20 +1064,22 @@ class PluginWidgetRunner:
         file_name = status.get("file", "")
         added = len(delta.get("added", [])) if delta else 0
         removed = len(delta.get("removed", [])) if delta else 0
-        if added > removed:
+        if status.get("state") == "first":
+            direction = "flat"
+        elif added > removed:
             direction = "up"
         elif added < removed:
             direction = "down"
         else:
             direction = "flat"
         return {
-            "delta24h": _delta_summary(delta),
+            "delta24h": _delta_summary(delta, str(status.get("state") or "")),
             "addedCount": added,
             "removedCount": removed,
             "unchangedCount": delta.get("unchanged", 0) if delta else 0,
             "direction": direction,
             "rowsSeen": status.get("rowsSeen", 0),
-            "windowNote": _window_note(delta),
+            "windowNote": _window_note(delta, str(status.get("state") or "")),
             "file": file_name,
             "value": status.get("rowsSeen", 0),
             "rows": [],
