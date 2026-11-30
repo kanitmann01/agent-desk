@@ -10,6 +10,7 @@ never carries prompt text or raw file contents.
 import csv
 import io
 import sqlite3
+import threading
 import time
 from collections.abc import Callable
 
@@ -252,6 +253,9 @@ def _fold_pre_chat_rows(conn: sqlite3.Connection,
     conn.execute("UPDATE assistant_log SET chat = ? WHERE chat = 0", (chat_id,))
 
 
+_WRITE_LOCK = threading.Lock()
+
+
 def record(
     conn: sqlite3.Connection,
     action: str,
@@ -268,7 +272,8 @@ def record(
     ACTOR: the store describes calls made by this app, never by anyone else.
     detail is stored verbatim, so the caller decides how much to keep.
     """
-    with conn:
+    # One connection is shared by the server threads; their transactions must not interleave.
+    with _WRITE_LOCK, conn:
         conn.execute(
             "INSERT INTO audit (ts, actor, action, target, status, model, request_bytes, detail)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
