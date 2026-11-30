@@ -1,0 +1,173 @@
+# The counter: every audit pointer, 91 rows
+
+The metric for spec 037. One row per pointer from the Grok audit ("A harsh manager's grade for Nexuus Bot 0.1.1", main at `97d148cc`, re-verified on `9a449ff8`).
+
+A row closes only when its test or recorded proof is on the integration branch. Closed (code evidence) means the fix was already on main when the spec was written; its test is named where one exists. Open means the named ticket owns it.
+
+**Counter: 11 closed / 91. 80 assigned / 91. 0 unassigned.**
+
+## Closed before this spec (11)
+
+| # | Pointer | Proof |
+|---|---|---|
+| 4 | 401 page points to a shortcut that does not exist | Start links survive restarts (`tests/test_server_auth.py`) |
+| 20 | Tracker Continue disabled with no hint | `InstanceWalk.tsx:340` |
+| 22 | Tracker card titled with the internal id "main" | `runtime.py:878` (inferred) |
+| 24 | Accept gives no confirmation | "The card was accepted." (`tests/test_ui_feedback.py`) |
+| 25 | Dismiss gives no confirmation | Notice with Undo |
+| 37 | Rename and Delete unlabelled | `AssistantApp.tsx:109` |
+| 56 | Mail empty state has no link | `mail_view.py:39` |
+| 74 | Activity opens with different chrome | `audit_view.py:92` |
+| 80 | Widget menu overlaps its button | `pages.py:118` |
+| 82 | Collapsed rail has no labels | `app.py:1929` |
+| 87 | "She said the renewals..." | `insight/press.py:43` |
+
+## 037-1 Workbook Open never dead-ends
+
+| # | Pointer | Status | Proof |
+|---|---|---|---|
+| 10 | Workbook Open is a dead end with no fallback | Open | Walk step 4, dialog-unavailable variant |
+
+## 037-2 Tracker setup tells the truth
+
+| # | Pointer | Status | Proof |
+|---|---|---|---|
+| 19 | Tracker modal offers only the first sheet | Open | Sheet picker test |
+| 21 | Second click silently swaps Value and accepts text | Open | Refusal sentence test |
+| 23 | Unstyled native file input | Open | House control in the walk |
+
+## 037-3 Remove client themes
+
+| # | Pointer | Status | Proof |
+|---|---|---|---|
+| 79 | Client themes in the public repo | Open | Brand-leak gate, zero occurrences |
+
+## 037-4 One workbook across the desk
+
+| # | Pointer | Status | Proof |
+|---|---|---|---|
+| 11 | Two workbook concepts (tracker reads its own) | Open | Strip counts a tracker workbook |
+| 51 | No real card from real behaviour | Open | Walk step 5 and 8 with a real workbook |
+
+## 037-5 The Ask bar shows its answer
+
+| # | Pointer | Status | Proof |
+|---|---|---|---|
+| 12 | Ask bar answer not shown | Open | Answer region follows the bar |
+
+## 037-6 Inbox and calendar actions speak
+
+| # | Pointer | Status | Proof |
+|---|---|---|---|
+| 26 | Snooze gives no confirmation | Open | Form post returns with a sentence |
+| 27 | Empty "Ask for more info" is raw JSON 400 | Open | Inline alert, never JSON |
+| 28 | "Ask for more info" with text shows no reply | Open | Stored instruction rendered on the card |
+| 29 | No "add your AI key" prompt without a key | Open | Alert names the key and links the form |
+| 60 | Calendar buttons give no feedback | Open | Same notice helper |
+
+## 037-7 Errors stay inside the app
+
+| # | Pointer | Status | Proof |
+|---|---|---|---|
+| 61 | Bad calendar file shows a parser trace | Open | One plain sentence |
+| 90 | 404 has no nav and no way home | Open | Shell and a Home link |
+| 91 | Server header does not say Nexuus Bot | Open | Header test |
+
+## 037-8a The screen tells the truth
+
+| # | Pointer | Status | Proof |
+|---|---|---|---|
+| 1 | README says `python` | Open | README test or doc check |
+| 2 | Two install recipes | Open | One recipe |
+| 5 | No live key check | Open | Pre-save test |
+| 6 | Keychain copy contradicts itself | Open | One sentence |
+| 7 | Environment key shows NONE SAVED | Open | One key state |
+| 8 | Get started never ticks | Open | Tracker workbook ticks it |
+| 9 | No first-run wizard | By design (GLOSSARY bans one) | Strip and Settings do its four jobs |
+| 13 | Sample tile 13:53, clock 01:06 | Open | One clock |
+| 14 | Same meeting 04:06 and 03:06 | Open | One clock |
+| 15 | "0 of 3 sources live" beside sample rows | Open | Value from real state |
+| 16 | Page watch shows a diff it cannot read | Open | Value from real state |
+| 17 | Pipeline headline "101 Rows" | Open | Value from real state |
+| 18 | Digest loses its SAMPLE tag | Open | Tag survives |
+| 35 | New chat makes an empty thread each click | Open | Reuses the empty thread |
+| 36 | Chips fill a disabled input | Open | Chips disabled with the box |
+| 49 | "Memory is empty" under a saved fact | Open | Control inside the island |
+| 81 | Focus ring on a heading at load | Open | Keyboard-only focus |
+| 84 | "model on" beside "AI key" | Open | Copy grep |
+| 85 | The word "degraded" on screen | Open | Copy grep |
+| 86 | Error with an unlinked URL | Open | Linked or plain sentence |
+| 88 | "Contacts example.com" | Open | Copy grep |
+| 89 | Mix of desk, agent, Nexuus Bot, AgentDesk | Open | Copy grep |
+
+## 037-8b Settings surface truth (blocked by #488)
+
+| # | Pointer | Status | Proof |
+|---|---|---|---|
+| 70 | "More options" labels overlap fields | Open | Label above field |
+| 71 | Edit controls are not buttons | Open | Real buttons |
+| 72 | Advanced shows developer side-car text | Open | Plain sentence or removed |
+| 73 | Long Outlook instruction walls | Open | One sentence and a disclosure |
+| 83 | "Your tools" tab stays highlighted | Open | One owner for the current tab |
+
+## 037-9 Decks never ship placeholders
+
+| # | Pointer | Status | Proof |
+|---|---|---|---|
+| 38 | 10 of 17 slides are placeholders | Open | A recorded bad reply never yields the sentence |
+| 39 | Title overlaps the first bullet | Open | Title clamp test |
+| 43 | No regenerate one slide | Open | Basic redo; in-place redo in Wave 2 |
+| 44 | Feedback form under a failed run | Open | Only a delivered run asks |
+
+## 037-10 Memory write gate
+
+| # | Pointer | Status | Proof |
+|---|---|---|---|
+| 45 | Junk facts auto-saved | Open | Refusals and definitions never stored |
+| 46 | Junk facts cited in deck and worksheet runs | Open | No junk among a run's sources |
+| 47 | Preference saved in the third person | Open | First person |
+
+## Wave 2: the agent feels alive
+
+| # | Pointer | Status | Proof |
+|---|---|---|---|
+| 31 | No streaming, no Stop | Open | First delta before the full reply |
+| 32 | No tool steps | Open | Step line before the answer |
+| 33 | No citations | Open | Sources under the reply |
+| 34 | No approval gate on a send | Open | Send arrives as a card |
+| 40 | 100 s behind "Building..." with no steps | Open | Phase line advances |
+| 41 | Topic and recipe reset after the run | Open | Values persist |
+| 42 | One variant only | Open | Two looks from one fill |
+
+## Wave 3: it learns you
+
+| # | Pointer | Status | Proof |
+|---|---|---|---|
+| 30 | Outcomes do not tune suggestions | Open | Two dismissals lower that reason |
+| 48 | Saved preference not applied | Open | Bullets preference changes the reply |
+| 50 | "Learned from 0 interactions" | Open | Real count |
+| 52 | Nothing refers to what you just did | Open | "What I noticed" card |
+| 53 | No visible self-heal with diff and rollback | Open | Activity shows the diff and Undo |
+| 54 | No offer to save a repeated workflow | Open | Offer after 3 repeats |
+| 55 | Day 2 does not reference day 1 | Open | Day 2 card names day 1 |
+
+## Wave 4: it connects and proves it
+
+| # | Pointer | Status | Proof |
+|---|---|---|---|
+| 3 | No Linux launcher | Open | Launcher test |
+| 57 | Mail cannot be enabled without a folder | Open | Sample mail in one click |
+| 58 | Calendar not in the rail | Open | Rail entry |
+| 59 | Linux defaults to a OneDrive path | Open | .ics on any OS |
+| 62 | No .ics upload | Open | Calendar path test |
+| 63 | No Configure action | Open | Configure in the marketplace |
+| 64 | Roll back offered with no earlier version | Open | Hidden without a prior version |
+| 65 | "Verified" beside "unsigned" | Open | Signed only |
+| 66 | Re-test leaves the validator at "Not checked" | Open | Re-test runs the validator |
+| 67 | "Up to date" while disabled | Open | State from the plugin |
+| 68 | "Attention" unexplained; pilot hint | Open | Explained |
+| 69 | Placeholder art, fake meters, empty categories | Open | Removed |
+| 75 | registry.read and old rows flood Activity | Open | Hidden by default with a count |
+| 76 | Activity does not show what was sent | Open | Sent text sealed and shown |
+| 77 | No filters or search | Open | Search |
+| 78 | Tiny inner scrollbars | Open | One scroller |
