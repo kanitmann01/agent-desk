@@ -4234,11 +4234,12 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         ))
         # Answer with the row as it stands now: running on a real thread, or
         # the settled state when the worker already finished.
-        current = server.agents.get(run_id) or {}
+        current = server.agents.get(run_id)
+        if current is None:
+            current = {"status": "running", "cause": "", "artifact": planning, "facts": []}
         self._finish_agent_run(
-            run_id, "presentation", current.get("status") or "running",
-            current.get("cause") or "", "", current.get("artifact") or planning,
-            current.get("facts") or [],
+            run_id, "presentation", current["status"], current["cause"], "",
+            current["artifact"], current["facts"] or [],
         )
 
 
