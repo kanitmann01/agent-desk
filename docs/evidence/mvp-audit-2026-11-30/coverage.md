@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 3 / 91. Inherited: 11. Open and assigned: 77. Unassigned: 0.**
+**Counter: closed by spec 037: 4 / 91. Inherited: 11. Open and assigned: 76. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -22,11 +22,11 @@ A row closes only when its test or recorded proof is on the integration branch. 
 | 82 | Collapsed rail has no labels | `app.py:1929` |
 | 87 | "She said the renewals..." | `insight/press.py:43` |
 
-## 037-1 Workbook Open never dead-ends
+## 037-1 Workbook Open never dead-ends (landed, `a8a7a285`)
 
 | # | Pointer | Status | Proof |
 |---|---|---|---|
-| 10 | Workbook Open is a dead end with no fallback | Open | Walk step 4, dialog-unavailable variant |
+| 10 | Workbook Open is a dead end with no fallback | Closed by 037-1 | `a8a7a285`; walk step 4 `result.json` (the unavailable dialog showed the server sentence, upload and path; the upload connected and took its first snapshot; the picker variant connected a changed workbook); `tests/test_server_excel_api.py`, `frontend/src/test/workbook-fallback.test.tsx` |
 
 ## 037-2 Tracker setup tells the truth (landed, `bc535ebc`)
 

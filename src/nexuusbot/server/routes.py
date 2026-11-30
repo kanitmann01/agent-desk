@@ -211,6 +211,7 @@ POST_ROUTES: tuple[Route, ...] = (
     Route("POST", "/api/insight/draft", "_insight_draft"),
     Route("POST", "/insight/press", "_insight_press_page"),
     Route("POST", "/sources/excel-watch/pick", "_excel_watch_pick"),
+    Route("POST", "/sources/excel-watch/upload", "_excel_watch_upload"),
     Route("POST", "/sources/excel-watch", "_excel_watch_register"),
     Route("POST", "/sources/excel-watch/retest", "_excel_watch_retest"),
     Route("POST", "/sources/excel-watch/mapping", "_excel_mapping_save"),
