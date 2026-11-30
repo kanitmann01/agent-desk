@@ -87,7 +87,12 @@ from nexuusbot.insight.reading import press_label
 from nexuusbot.insight.service import attach_cards
 from nexuusbot.insight.snapshots import SnapshotStore
 from nexuusbot.insight.types import InsightError
-from nexuusbot.inbox.snooze import SNOOZE_CHOICES, snooze_until
+from nexuusbot.inbox.snooze import (
+    SNOOZE_CHOICES,
+    SNOOZE_TOMORROW,
+    TOMORROW_HOUR,
+    snooze_until,
+)
 from nexuusbot.inbox.store import InboxStore
 from nexuusbot.keys import health
 from nexuusbot.keys.migrate import MIGRATED_CONNECTION_IDS, migrate_legacy_settings
@@ -3309,16 +3314,33 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         return "application/x-www-form-urlencoded" in (self.headers.get("Content-Type") or "")
 
     def _respond_form_or_json(self, page: str, payload: dict,
-                              status: int = 200) -> None:
+                              status: int = 200, notice: str = "") -> None:
         """The one form-versus-JSON answer.
 
         A plain HTML form post (no JavaScript) gets the 303 back to the
-        page it came from, a refusal riding the query as a ?notice=
-        sentence; a fetch client gets the JSON payload at `status`. The
-        no-JS half is an accessibility commitment, never cut.
+        page it came from, carrying a sentence where the reader lands:
+        the caller's `notice`, or the payload's own error. A fetch client
+        gets the JSON payload at `status`. The no-JS half is an
+        accessibility commitment, never cut.
         """
         if self._is_form_submit():
-            self._send_redirect(page)
+            if "notice=" in page:
+                # The caller already wrote its sentence into the page.
+                self._send_redirect(page)
+                return
+            sentence = notice
+            kind = "alert" if status >= 400 else "status"
+            if not sentence:
+                error = payload.get("error")
+                message = payload.get("message")
+                sentence = (message if isinstance(message, str) and message
+                            else error if isinstance(error, str) else "")
+                if sentence:
+                    kind = "alert"
+            if not sentence:
+                self._send_redirect(page)
+                return
+            self._send_notice_redirect(page, sentence, kind)
             return
         self._send_json(status, payload)
 
@@ -5954,7 +5976,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                                  nexuusbot.__version__, now_ts,
                                  sample_data_on=sample_on,
                                  notice=query.get("notice", [""])[0],
-                                 notice_kind=query.get("notice_kind", ["status"])[0])
+                                 notice_kind=query.get("notice_kind", ["status"])[0],
+                                 notice_href=query.get("notice_href", [""])[0],
+                                 notice_label=query.get("notice_label", [""])[0])
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def _inbox_waiting_count(self) -> int:
@@ -6165,7 +6189,15 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._audit("insight.press", target=card.id,
                         detail=exc.code, status="error")
             if self._is_form_submit():
-                self._send_notice_redirect("/inbox", exc.message, "alert")
+                if exc.code == "insight:model-off":
+                    self._send_notice_redirect(
+                        "/inbox",
+                        "Drafting a reply needs your AI key. Add one in "
+                        "Settings, then try again.",
+                        "alert", href="/settings#ai",
+                        label="Add your AI key")
+                else:
+                    self._send_notice_redirect("/inbox", exc.message, "alert")
             else:
                 self._send_json(exc.status, {"error": exc.message, "code": exc.code})
             return
@@ -6215,7 +6247,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         body = self._read_json_body() or {}
         draft = body.get("draft")
         if not isinstance(draft, str):
-            self._send_json(400, {"error": 'expected {"draft": "..."}'})
+            sentence = "Type the draft first: the box was empty, so nothing was saved."
+            self._respond_form_or_json("/inbox", {"error": sentence}, 400,
+                                       notice=sentence)
             return
         try:
             card = inbox.get(card_id)
@@ -6224,9 +6258,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 self._audit("inbox.edited", target=card.id,
                             detail=plain_preview(draft) or "Edited the draft")
         except UnknownCard as exc:
-            self._send_json(404, {"error": str(exc)})
+            self._inbox_card_missing(exc)
             return
-        self._respond_form_or_json("/inbox", card.to_json(inbox.now_ts()))
+        self._respond_form_or_json("/inbox", card.to_json(inbox.now_ts()),
+                                   notice="The draft is saved.")
 
     def _inbox_snooze(self, card_id: str) -> None:
         """Hide the card for one hour or until the next morning. The
@@ -6237,7 +6272,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         body = self._read_json_body() or {}
         choice = body.get("choice")
         if choice not in SNOOZE_CHOICES:
-            self._send_json(400, {"error": "expected a snooze choice: 1h or tomorrow"})
+            sentence = "Choose one hour or tomorrow morning; nothing was snoozed."
+            self._respond_form_or_json("/inbox", {"error": sentence}, 400,
+                                       notice=sentence)
             return
         until = snooze_until(datetime.fromtimestamp(inbox.now_ts()).astimezone(),
                              str(choice))
@@ -6246,7 +6283,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             if card is None:
                 current = inbox.get(card_id)
         except UnknownCard as exc:
-            self._send_json(404, {"error": str(exc)})
+            self._inbox_card_missing(exc)
             return
         if card is None:
             self._respond_form_or_json("/inbox", {
@@ -6257,7 +6294,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         self._audit("inbox.snoozed", target=card.id,
                     detail="until " + datetime.fromtimestamp(until).strftime("%Y-%m-%d %H:%M"))
         self._log_activity("inbox.snoozed", card.title)
-        self._respond_form_or_json("/inbox", card.to_json(inbox.now_ts()))
+        when = (f"tomorrow morning, {TOMORROW_HOUR:02d}:00"
+                if choice == SNOOZE_TOMORROW
+                else datetime.fromtimestamp(until).strftime("%H:%M"))
+        self._respond_form_or_json("/inbox", card.to_json(inbox.now_ts()),
+                                   notice="Snoozed until " + when + ".")
 
     def _inbox_more_info(self, card_id: str) -> None:
         """Attach the user's instruction; the card stays waiting for the
@@ -6268,16 +6309,22 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         body = self._read_json_body() or {}
         instruction = body.get("instruction")
         if not isinstance(instruction, str) or not instruction.strip():
-            self._send_json(400, {"error": 'expected {"instruction": "..."}'})
+            sentence = ("Type the clarification first: the box was empty, "
+                        "so nothing was sent.")
+            self._respond_form_or_json("/inbox", {"error": sentence}, 400,
+                                       notice=sentence)
             return
         instruction = instruction.strip()
         try:
             card = inbox.more_info(card_id, instruction)
         except UnknownCard as exc:
-            self._send_json(404, {"error": str(exc)})
+            self._inbox_card_missing(exc)
             return
         self._audit("inbox.more-info", target=card.id, detail=instruction[:200])
-        self._respond_form_or_json("/inbox", card.to_json(inbox.now_ts()))
+        self._respond_form_or_json(
+            "/inbox", card.to_json(inbox.now_ts()),
+            notice="The card now asks for more info; your instruction is "
+                   "on the card.")
 
     def _send_audit_page(self) -> None:
         """The one activity trail inside Settings: every audit row,
@@ -6822,7 +6869,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         # The wire shape mirrors the mail route: `fetch` is the pass's
         # own status, not the whole bridge payload that carries it.
         fetch = result.get("fetch") if isinstance(result, dict) else None
-        self._respond_form_or_json(target, {"ran": True, "fetch": fetch})
+        self._respond_form_or_json(
+            target, {"ran": True, "fetch": fetch},
+            notice="Fetched the calendar reminders just now.")
 
     def _mail_address_save(self) -> None:
         """The settings page's mail address field, next to the folder.
@@ -8194,8 +8243,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             # shows the state the session is really in (the approved
             # screen after an approval, the preview and its button
             # otherwise). Nothing installs twice.
-            self._respond_form_or_json(f"/wizard/{session_id}",
-                                       {"error": "wizard:not-in-preview"}, 409)
+            self._respond_form_or_json(
+                f"/wizard/{session_id}",
+                {"error": "wizard:not-in-preview"}, 409,
+                notice="This walk is not at its preview step, so nothing "
+                       "was installed.")
             return
         # An AI-authored session's install rides the same reversibility
         # rule as the desk's own authoring (spec 035-12): maker recorded,
@@ -8450,18 +8502,25 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         self.end_headers()
 
     def _send_notice_redirect(self, target: str, notice: str,
-                              kind: str = "status") -> None:
+                              kind: str = "status", href: str = "",
+                              label: str = "") -> None:
         """Redirect to `target` with an outcome notice in its query.
 
         The query goes before any fragment: `/settings#updates?notice=x`
         never sends the query at all, so the sentence is lost. The target's
         own query, if any, is kept, and its fragment is put back last.
+        `href` and `label` carry the notice's one next step; pages that
+        show it draw the link, and status_line refuses anything but a
+        same-desk path.
         """
         base, hash_sep, fragment = target.partition("#")
         joiner = "&" if "?" in base else "?"
         query = "notice=" + quote(notice)
         if kind == "alert":
             query = "notice_kind=alert&" + query
+        if href and label:
+            query += ("&notice_href=" + quote(href)
+                      + "&notice_label=" + quote(label))
         location = base + joiner + query
         if hash_sep:
             location += "#" + fragment
