@@ -43,6 +43,9 @@ BROWSER
 - Collapsed overflow proof: server light rail width 68px, no descendant extended beyond the rail bounds, document horizontal overflow false.
 - Keyboard Enter activated each collapse/expand control in both renderers. CSS transition endpoints were settled with the Web Animations API before deterministic screenshots.
 - The runtime exposed screenshots as files but omitted their pixels from model input. Visual artifacts are supplied; arrow direction and fit were verified with browser computed styles and geometry rather than human visual review.
+- Built-bundle proof: after the single npm run build, http://127.0.0.1:18765/ loaded the new index-ac2HWjrz.js and Shell-BWcQcYFl.js directly from Python, with no Vite server involved. The collapsed rail held eight icons, zero letter marks, width 68px and transform:matrix(-1, 0, 0, -1, 0, 0).
+- Post-build npm test -- src/test/tokens.test.ts src/test/server-shell-contract.test.tsx: 65 passed.
+- Post-build python -m pytest tests/test_server_shell_island.py -q: 39 passed.
 
 SCREENSHOTS
 - 18-rail-icons-spa-dark-expanded.png
@@ -54,3 +57,4 @@ SCREENSHOTS
 - 18-rail-icons-server-light-expanded.png
 - 18-rail-icons-server-light-collapsed.png
 - 18-rail-icons-server-light-collapsed-68px-no-overflow.png
+- 18-rail-icons-built-spa-light-collapsed.png
