@@ -348,6 +348,114 @@ def chat(
         raise LlmUnavailable(transport_cause(exc, host=host, timeout=timeout)) from exc
 
 
+def chat_stream(
+    base_url: str,
+    api_key: str,
+    model: str,
+    prompt: str,
+    timeout: float = REQUEST_TIMEOUT_S,
+    max_tokens: int | None = None,
+    extra_headers: dict | None = None,
+):
+    """One completion, yielding content deltas as the provider sends them.
+
+    The same request `chat` makes, with ``stream: true`` and the same
+    headers, causes and timeout. Closing the generator closes the
+    provider connection, which is how Stop ends the call: the provider's
+    next write fails instead of producing text nobody reads. A provider
+    that ignores the stream flag (one plain JSON reply) still answers
+    once, through the same tolerant parse.
+    """
+    if not base_url:
+        raise LlmUnavailable(NO_ENDPOINT_CAUSE)
+    problem = base_url_problem(base_url)
+    if problem:
+        raise LlmUnavailable(problem)
+    payload = {
+        "model": model,
+        "temperature": 0,
+        "messages": [{"role": "user", "content": prompt}],
+        "stream": True,
+    }
+    if max_tokens is not None:
+        payload["max_tokens"] = max_tokens
+    headers = auth_headers(base_url, api_key)
+    if extra_headers:
+        headers.update(extra_headers)
+    parts = urlsplit(base_url)
+    host = parts.hostname or ""
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    path = (parts.path.rstrip("/") or "") + "/chat/completions"
+    connection_class = (
+        http.client.HTTPSConnection if parts.scheme == "https"
+        else http.client.HTTPConnection
+    )
+    conn = None
+    try:
+        conn = connection_class(host, port, timeout=timeout)
+        conn.request("POST", path, body=json.dumps(payload).encode("utf-8"),
+                     headers=headers)
+        response = conn.getresponse()
+        if response.status != 200:
+            raise LlmUnavailable(_http_cause(response.status))
+        content_type = response.getheader("Content-Type", "")
+        if "html" in content_type.lower():
+            raise LlmUnavailable(WEB_PAGE_CAUSE)
+        if "application/json" in content_type.lower():
+            raw = response.read().decode("utf-8", "replace")
+            yield _reply_text(raw, content_type)
+            return
+        while True:
+            line = response.readline()
+            if not line:
+                break
+            text = line.decode("utf-8", "replace").strip()
+            if not text or text.startswith(":"):
+                continue
+            if not text.startswith("data:"):
+                # The endpoint ignored the stream flag: one whole JSON body.
+                rest = response.read().decode("utf-8", "replace")
+                yield _reply_text(text + "\n" + rest, content_type)
+                return
+            data = text[5:].strip()
+            if data == "[DONE]":
+                break
+            if not data:
+                continue
+            try:
+                body = json.loads(data)
+            except ValueError:
+                raise LlmUnavailable(BAD_SHAPE_CAUSE) from None
+            choices = body.get("choices") if isinstance(body, dict) else None
+            choice = (
+                choices[0]
+                if isinstance(choices, list) and choices
+                and isinstance(choices[0], dict) else None
+            )
+            if choice is None:
+                continue
+            delta = choice.get("delta")
+            content = delta.get("content") if isinstance(delta, dict) else None
+            if content is None:
+                message = choice.get("message")
+                content = message.get("content") if isinstance(message, dict) else None
+            if isinstance(content, str) and content:
+                yield content
+    except LlmUnavailable:
+        raise
+    except http.client.HTTPException as exc:
+        raise LlmUnavailable(
+            transport_cause(exc, host=_host_of(base_url), timeout=timeout)
+        ) from exc
+    except OSError as exc:
+        raise LlmUnavailable(
+            transport_cause(exc, host=_host_of(base_url), timeout=timeout)
+        ) from exc
+    finally:
+        if conn is not None:
+            conn.close()
+
+
 def chat_client(base_url: str, api_key: str, model: str,
                 extra_headers: dict | None = None):
     """A prompt-to-text callable bound to one endpoint config."""
@@ -361,6 +469,17 @@ def chat_client(base_url: str, api_key: str, model: str,
                     extra_headers=extra_headers)
 
     return complete
+
+
+def chat_stream_client(base_url: str, api_key: str, model: str,
+                       extra_headers: dict | None = None):
+    """A prompt-to-deltas callable bound to one endpoint config."""
+    def stream(prompt: str, timeout: float = REQUEST_TIMEOUT_S):
+        """Yield one completion's deltas against this client's endpoint."""
+        yield from chat_stream(base_url, api_key, model, prompt,
+                               timeout=timeout, extra_headers=extra_headers)
+
+    return stream
 
 
 def env_chat():

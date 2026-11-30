@@ -119,21 +119,40 @@ export default function Conversation({
               const user = turn.role === 'user';
               const copyIndex = user ? -1 : assistantIndex++;
               return (
-                <article key={`${turn.ts}-${index}`} className={`assistant-message ${user ? 'is-user' : 'is-assistant'}`} data-optimistic={turn.optimistic || undefined}>
-                  <div className="assistant-bubble"><MessageText text={turn.text} /></div>
-                  {!user && (
+                <article key={`${turn.ts}-${index}`} className={`assistant-message ${user ? 'is-user' : 'is-assistant'}${turn.streaming ? ' is-working' : ''}`} data-optimistic={turn.optimistic || undefined}>
+                  {!user && turn.steps && turn.steps.length > 0 && (
+                    <div className="assistant-steps" aria-label={`What ${AGENT_NAME} read`}>
+                      {turn.steps.map((step, stepIndex) => (
+                        <p className="phase-line" key={`${step}-${stepIndex}`}>
+                          <span className="btn-busy-dot" aria-hidden="true" />
+                          <span>{step}</span>
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                  {user || turn.text ? (
+                    <div className="assistant-bubble"><MessageText text={turn.text} /></div>
+                  ) : turn.stopped ? null : (
+                    <div className="assistant-bubble" role="status" aria-label={`${AGENT_NAME} is working`}>
+                      <span className="assistant-typing" aria-hidden="true"><i /><i /><i /></span>
+                      <span>{AGENT_NAME} is working</span>
+                    </div>
+                  )}
+                  {!user && !turn.streaming && turn.text && (
                     <button type="button" className="assistant-copy" onClick={() => void copy(turn.text, copyIndex)} aria-label={`Copy ${AGENT_NAME} message ${copyIndex + 1}`}>
                       {copied === copyIndex ? 'Copied' : 'Copy'}
                     </button>
                   )}
+                  {!user && turn.sources && turn.sources.length > 0 && (
+                    <p className="assistant-sources">
+                      <span className="assistant-sources-label">Sources</span>
+                      <span>{turn.sources.join(' · ')}</span>
+                    </p>
+                  )}
+                  {!user && turn.stopped && <p className="assistant-stopped" role="status">Stopped.</p>}
                 </article>
               );
             })}
-            {sending && (
-              <div className="assistant-message is-assistant is-working" role="status" aria-label={`${AGENT_NAME} is working`}>
-                <div className="assistant-bubble"><span className="assistant-typing" aria-hidden="true"><i /><i /><i /></span><span>{AGENT_NAME} is working</span></div>
-              </div>
-            )}
             {error && (
               <ErrorNote
                 what="The answer did not arrive"

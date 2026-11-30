@@ -16,6 +16,7 @@ import ntpath
 import os
 import re
 import secrets
+import select
 import socket
 import sqlite3
 import subprocess
@@ -25,7 +26,7 @@ import threading
 import time
 import webbrowser
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from email.parser import BytesParser
 from email.policy import default as email_policy
@@ -50,8 +51,19 @@ from nexuusbot.agents.store import AgentRunStore
 from nexuusbot.assistant import UNANSWERED_MARKER, audit as audit_store
 from nexuusbot.briefs import generate_briefs
 from nexuusbot.assistant import threadlog
-from nexuusbot.assistant.context import build_context, build_conversation_block
-from nexuusbot.assistant.loop import STATUS_OK, assistant_reply, research
+from nexuusbot.assistant.context import (
+    build_context,
+    build_conversation_block,
+    read_sources,
+    read_steps,
+)
+from nexuusbot.assistant.loop import (
+    DEGRADED_CAUSE,
+    STATUS_OK,
+    assistant_prompt,
+    assistant_reply,
+    research,
+)
 from nexuusbot.assistant.research_store import ResearchStore
 from nexuusbot.assistant.sessions import ChatStore
 from nexuusbot.calendar.core import (
@@ -148,6 +160,7 @@ from nexuusbot.llm import (
     base_url_problem,
     chat,
     chat_client,
+    chat_stream_client,
     effective_llm_config,
     env_chat,
     env_config,
@@ -3165,6 +3178,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._send_json(400, {"error": "expected a question"})
             return
         chat_id = self._resolve_chat(requested)
+        if not self._is_form_submit() and body.get("stream"):
+            # The streamed answer (038-1, ticket #529): one chunked
+            # response, read as the steps and the words arrive.
+            self._assistant_ask_stream(question, chat_id)
+            return
         self._log_activity("assistant", question)
         answer = self._run_llm_turn(question, summary_mode=False, chat_id=chat_id)
         reply = answer.reply if answer.status == "ok" else ""
@@ -3179,7 +3197,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                              chat=chat_id)  # type: ignore[attr-defined]
             text = answer.reply if answer.status == "ok" else f"{UNANSWERED_MARKER} {answer.cause}"
             threadlog.append(self.server.audit_conn, "assistant", text,
-                             chat=chat_id)  # type: ignore[attr-defined]
+                             chat=chat_id,
+                             sources=answer.sources)  # type: ignore[attr-defined]
             chats = self.server.chats  # type: ignore[attr-defined]
             if chats is not None:
                 chats.touch(chat_id)
@@ -3214,6 +3233,184 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             else []
         )
         self._send_json(200, payload)
+
+    def _assistant_ask_stream(self, question: str,
+                              chat_id: int | None) -> None:
+        """Answer one assistant question as one chunked event stream.
+
+        The read steps go first, then the answer text as the provider
+        sends it, then the Sources line and the finished turn. Stop
+        closes the connection: the write after it fails, which ends the
+        provider call, and an answer that did not finish is never stored.
+        The question itself is stored before the model is asked, so a
+        stopped ask is still in the chat when the reader returns.
+        """
+        server = self.server  # type: ignore[attr-defined]
+        store = server.audit_conn
+        self._log_activity("assistant", question)
+        if store is not None and chat_id is not None:
+            threadlog.append(store, "user", question, chat=chat_id)
+        self._stream_start()
+        reply = ""
+        sources: list[str] = []
+        status = "ok"
+        cause = ""
+        endpoint = model = ""
+        request_bytes = 0
+        try:
+            if not self._source_allowed("endpoint_enabled"):
+                status = "degraded"
+                cause = (
+                    "Company endpoint calls are turned off in settings, so "
+                    "this surface is paused. Everything else keeps working.")
+            else:
+                context, steps, sources = self._assistant_inputs(
+                    question, chat_id, summary_mode=False)
+                for step in steps:
+                    self._stream_event({"type": "step", "text": step})
+                prompt = assistant_prompt(question, context)
+                request_bytes = len(prompt.encode("utf-8"))
+                stream, endpoint, model = _job_llm_stream_parts(
+                    server, "assistant")
+                timeout = assistant_timeout_seconds(server.settings)
+                deltas = stream(prompt, timeout=timeout)
+                try:
+                    for delta in deltas:
+                        if self._reader_is_gone():
+                            # Stop closed the connection; end the provider
+                            # call before the next chunk is read.
+                            raise BrokenPipeError("the reader stopped")
+                        if not isinstance(delta, str) or not delta:
+                            continue
+                        reply += delta
+                        self._stream_event({"type": "delta", "text": delta})
+                finally:
+                    close = getattr(deltas, "close", None)
+                    if callable(close):
+                        close()
+                if store is not None:
+                    audit_store.record(
+                        store, "llm.assistant", target=endpoint, status="ok",
+                        model=model, request_bytes=request_bytes)
+                if sources:
+                    self._stream_event({"type": "sources",
+                                        "sources": sources})
+        except (BrokenPipeError, ConnectionResetError,
+                ConnectionAbortedError):
+            # The reader pressed Stop: nothing more is written and no
+            # half-finished answer is kept.
+            return
+        except LlmUnavailable as exc:
+            status, cause = "degraded", str(exc)
+        except Exception:  # noqa: BLE001 - the stream still ends honestly
+            LOG.exception("the streamed assistant answer failed")
+            status, cause = "degraded", DEGRADED_CAUSE
+        stored = reply
+        if status == "degraded":
+            if store is not None:
+                audit_store.record(
+                    store, "llm.assistant", target=endpoint, status="error",
+                    model=model, request_bytes=request_bytes,
+                    detail=cause[:200])
+            if not reply:
+                stored = f"{UNANSWERED_MARKER} {cause}"
+                sources = []
+        self._store_stream_turn(chat_id, question, stored, sources,
+                                use_model=status == "ok")
+        try:
+            self._stream_event(
+                self._stream_done_payload(chat_id, status, cause))
+        except (BrokenPipeError, ConnectionResetError,
+                ConnectionAbortedError):
+            return
+        finally:
+            try:
+                self._stream_end()
+            except OSError:
+                pass
+
+    def _store_stream_turn(self, chat_id: int | None, question: str,
+                           text: str, sources: list[str], *,
+                           use_model: bool) -> None:
+        """Keep one streamed answer: its turn, sources, title and the
+        memory capture offer, on the same terms as the JSON ask."""
+        server = self.server  # type: ignore[attr-defined]
+        if server.audit_conn is not None and chat_id is not None:
+            threadlog.append(server.audit_conn, "assistant", text,
+                             chat=chat_id, sources=sources)
+            chats = server.chats  # type: ignore[attr-defined]
+            if chats is not None:
+                chats.touch(chat_id)
+                chats.auto_title(chat_id, question)
+        self._capture_memory(
+            "assistant",
+            f"You: {question}" + (f"\nAssistant: {text}" if use_model else ""),
+            question,
+            use_model=use_model,
+        )
+
+    def _stream_done_payload(self, chat_id: int | None, status: str,
+                             cause: str) -> dict:
+        """The last event: the chat, its title, the kept turns and the
+        answer's status, so the surface reconciles in one step."""
+        server = self.server  # type: ignore[attr-defined]
+        chats = server.chats  # type: ignore[attr-defined]
+        chat_row = chats.get(chat_id) if chat_id is not None and chats is not None else None
+        return {
+            "type": "done",
+            "chat": chat_id,
+            "title": str(chat_row.get("title") or "") if chat_row else "",
+            "status": status,
+            "cause": cause,
+            "turns": (
+                threadlog.turns(server.audit_conn, chat=chat_id)
+                if chat_id is not None and server.audit_conn is not None
+                else []
+            ),
+        }
+
+    def _stream_start(self) -> None:
+        """Start the one chunked response this connection carries.
+
+        No Content-Length: the body is framed as HTTP chunks by
+        _stream_event and closed by _stream_end, and the connection names
+        its close because the request ends with the answer.
+        """
+        self._responded = True
+        self._close_with_response = True
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self._common_headers()
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+
+    def _stream_event(self, payload: dict) -> None:
+        """Write one NDJSON event as one HTTP chunk and flush it, so the
+        reader sees each step and delta without waiting for the next."""
+        data = (json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8")
+        self.wfile.write(f"{len(data):X}\r\n".encode("ascii") + data + b"\r\n")
+        self.wfile.flush()
+
+    def _reader_is_gone(self) -> bool:
+        """Whether Stop closed this request's connection.
+
+        A write usually finds out by failing, but a peer that closed
+        gracefully can still absorb writes for a while; this peeks for
+        the request's end instead, so the provider call ends promptly.
+        """
+        try:
+            readable, _, _ = select.select([self.connection], [], [], 0)
+            if not readable:
+                return False
+            return self.connection.recv(1, socket.MSG_PEEK) == b""
+        except (OSError, ValueError):
+            return True
+
+    def _stream_end(self) -> None:
+        """Close the chunked body with its zero-length chunk."""
+        self.wfile.write(b"0\r\n\r\n")
+        self.wfile.flush()
 
     def _resolve_chat(self, requested: int | None) -> int | None:
         """The chat an ask or a page view lands on.
@@ -3425,18 +3622,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         excel_status = excel.status() if excel is not None else None
         rows_reader = getattr(excel, "context_rows", None)
         workbook_rows = rows_reader() if callable(rows_reader) else None
-        conversation = ""
-        if not summary_mode and chat_id is not None and server.audit_conn is not None:
-            conversation = build_conversation_block(
-                threadlog.turns(server.audit_conn, chat=chat_id, limit=8))
-        context = build_context(
-            excel_status,
-            server.calendar.status() if server.calendar is not None else None,
-            facts_block=self._facts_block(question) if not summary_mode else "",
-            conversation_block=conversation,
-            question=question,
-            workbook_rows=workbook_rows,
-        )
+        context, _steps, sources = self._assistant_inputs(
+            question, chat_id, summary_mode=summary_mode,
+            excel_status=excel_status, workbook_rows=workbook_rows)
         llm, endpoint, model = self._effective_llm("assistant")
         common = {
             "llm": llm,
@@ -3456,7 +3644,52 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 # A research tile set to "when it changes" follows the save.
                 _refresh_plugins_on(server, "research")
             return answer
-        return assistant_reply(question, context, **common)
+        answer = assistant_reply(question, context, **common)
+        if answer.status == STATUS_OK:
+            # The Sources line under the reply, from the same reads the
+            # context block was built from (038-1, ticket #529).
+            answer = replace(answer, sources=sources)
+        return answer
+
+    def _assistant_inputs(self, question: str, chat_id, *, summary_mode: bool,
+                          excel_status=None, workbook_rows=None,
+                          facts_block: str | None = None):
+        """(context, step lines, source names) for one assistant turn.
+
+        The steps and sources describe what the context block read, never
+        what the model happened to say: the connected workbook, today's
+        calendar and the recalled facts. The caller may hand in the reads
+        it already made so a turn builds them once.
+        """
+        server = self.server  # type: ignore[attr-defined]
+        excel = server.excel
+        if excel_status is None:
+            excel_status = excel.status() if excel is not None else None
+        if workbook_rows is None:
+            rows_reader = getattr(excel, "context_rows", None)
+            workbook_rows = rows_reader() if callable(rows_reader) else None
+        calendar_status = (
+            server.calendar.status() if server.calendar is not None else None)
+        if facts_block is None:
+            facts_block = self._facts_block(question) if not summary_mode else ""
+        conversation = ""
+        if not summary_mode and chat_id is not None and server.audit_conn is not None:
+            conversation = build_conversation_block(
+                threadlog.turns(server.audit_conn, chat=chat_id, limit=8))
+        context = build_context(
+            excel_status,
+            calendar_status,
+            facts_block=facts_block,
+            conversation_block=conversation,
+            question=question,
+            workbook_rows=workbook_rows,
+        )
+        return (
+            context,
+            read_steps(excel_status, calendar_status, facts_block),
+            read_sources(excel_status, calendar_status, facts_block,
+                        question=question, workbook_rows=workbook_rows),
+        )
 
     def _facts_block(self, question: str) -> str:
         """The bounded recalled-facts block for the assistant prompt,
@@ -10345,13 +10578,46 @@ def _connection_client(server, connection: Connection, api_key: str,
                         timeout=timeout,
                         extra_headers=connection.headers or None)
         finally:
-            try:
-                server.keys.record_use(connection.id)
-            except Exception:  # noqa: BLE001 - bookkeeping, never the call
-                LOG.debug("could not stamp last_used_at for %s",
-                          connection.id, exc_info=True)
+            _stamp_connection_use(server, connection)
 
     return complete
+
+
+def _stamp_connection_use(server, connection) -> None:
+    """Record one live call on a connection; bookkeeping never fails it."""
+    try:
+        server.keys.record_use(connection.id)
+    except Exception:  # noqa: BLE001 - bookkeeping, never the call
+        LOG.debug("could not stamp last_used_at for %s",
+                  connection.id, exc_info=True)
+
+
+def _connection_stream_client(server, connection: Connection, api_key: str,
+                              model: str):
+    """One connection's prompt-to-deltas client, stamped like its
+    blocking twin once the stream ends, whichever way it ends."""
+    def stream(prompt: str, timeout: float = REQUEST_TIMEOUT_S):
+        """Yield one completion's deltas on the resolved connection."""
+        try:
+            yield from chat_stream(
+                connection.base_url, api_key, model, prompt,
+                timeout=timeout,
+                extra_headers=connection.headers or None)
+        finally:
+            _stamp_connection_use(server, connection)
+
+    return stream
+
+
+def _whole_reply_stream(llm):
+    """Adapt an injected prompt-to-text client to the stream seam: one
+    delta carrying the whole answer, so an injected test client keeps
+    serving the streamed route without a second seam to learn."""
+    def stream(prompt: str, timeout: float = REQUEST_TIMEOUT_S):
+        """Yield the injected client's whole answer as one delta."""
+        yield llm(prompt)
+
+    return stream
 
 
 def _unbound_client(job: str):
@@ -10367,7 +10633,7 @@ def _unbound_client(job: str):
     return complete
 
 
-def _job_llm_parts(server, job: str) -> tuple:
+def _job_llm_parts(server, job: str, stream: bool = False) -> tuple:
     """(client, serving_name, model) for one job on one server: the whole
     hub in one place, so the request handler and the calendar's audited
     wrapper can never drift apart.
@@ -10380,15 +10646,30 @@ def _job_llm_parts(server, job: str) -> tuple:
     a client was injected: at construction, or later by assignment to
     server.llm (the injection seam several suites and callers use), which
     is why the startup client is remembered and compared by identity.
+
+    `stream` answers the same resolution with prompt-to-deltas clients;
+    server.llm_stream is the stream twin of the server.llm injection.
     """
+    if stream:
+        injected_stream = getattr(server, "llm_stream", None)
+        if injected_stream is not None:
+            return (injected_stream, server.llm_endpoint, server.llm_model)
     resolved = _server_resolution(server, job)
     if resolved is not None and resolved.connection is not None:
         connection = resolved.connection
         api_key = server.keychain.fetch(connection.id) or ""
-        return (_connection_client(server, connection, api_key,
-                                   resolved.model),
-                connection.label, resolved.model)
+        client = (
+            _connection_stream_client(server, connection, api_key,
+                                      resolved.model)
+            if stream else
+            _connection_client(server, connection, api_key, resolved.model)
+        )
+        return client, connection.label, resolved.model
     if resolved is not None:
+        if stream:
+            return (chat_stream_client(resolved.base_url, resolved.api_key,
+                                       resolved.model),
+                    resolved.base_url, resolved.model)
         settings = server.settings
         if settings is not None and settings.get("llm_base"):
             return (chat_client(resolved.base_url, resolved.api_key,
@@ -10400,8 +10681,16 @@ def _job_llm_parts(server, job: str) -> tuple:
         or server.llm is not getattr(server, "_startup_llm", None)
     )
     if injected:
+        if stream:
+            return (_whole_reply_stream(server.llm), server.llm_endpoint,
+                    server.llm_model)
         return server.llm, server.llm_endpoint, server.llm_model
     return _unbound_client(job), "", ""
+
+
+def _job_llm_stream_parts(server, job: str) -> tuple:
+    """The stream twin of _job_llm_parts: (stream, serving_name, model)."""
+    return _job_llm_parts(server, job, stream=True)
 
 
 # The connections API's field whitelist (the endpoint-save pattern: an
