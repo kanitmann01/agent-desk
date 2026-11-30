@@ -1125,6 +1125,7 @@ class NexuusBotServer(ThreadingHTTPServer):
         # with its receipt. None means the store could not open, and
         # the agents page says so while the roster still renders.
         self.agents = agents_store
+        _recover_interrupted_decks(agents_store)
         self.outbox_dir = Path(outbox_dir) if outbox_dir is not None else _default_outbox_dir()
 
         def _record_skill_created(skill: dict) -> None:
@@ -1206,6 +1207,8 @@ class NexuusBotServer(ThreadingHTTPServer):
         self.memory_undo = memory_loop.UndoBuffer(time.time)
         self.memory_capture_lock = threading.Lock()
         self.memory_capture_runner = _background_runner
+        # A deck run's plan and fill run on this worker; a test swaps in an inline call.
+        self.presentation_spawn = _background_runner
         self.memory_last_capture: dict | None = None
         # Exact facts forgotten in this server session. Capture checks these
         # before writing so a delayed or repeated turn cannot undo a wipe.
@@ -4221,30 +4224,66 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         )
         timeout = presentation_timeout(server.settings)
         llm = self._effective_llm("presentations")[0]
-        delivered = None
-        cause = ""
+        use_research = str(body.get("use_research", "")).lower() in ("1", "true", "on")
+        planning = deck_artifact(pack, variant, recipe, phase="planning",
+                                 sources=receipt_lines(sources), timeout=timeout)
+        run_id = server.agents.record("presentation", brief, "running", artifact=planning)
+        server.presentation_spawn(lambda: self._presentation_job(
+            server, run_id, brief, pack, variant, recipe, recipe_doc, sources,
+            llm, timeout, use_research,
+        ))
+        self._finish_agent_run(run_id, "presentation", "running", "", "", planning, [])
+
+
+    def _presentation_job(self, server, run_id, brief, pack, variant, recipe, recipe_doc,
+                          sources, llm, timeout, use_research) -> None:
+        """Plan and fill one recorded deck run on the worker thread.
+
+        No request is waiting here, so nothing is answered: each step writes
+        the run's row through update_outcome, and the Agents page and Home
+        read that row. A worker always settles its row, even on an error it
+        did not expect, so no run is left running.
+        """
+        inflight = self._presentation_fill_slot(server, run_id)
+        if inflight is None:
+            return
+        inflight.add(run_id)
         try:
-            parsed = parse_plan(call_model(llm, plan_prompt(brief, recipe_doc), timeout), recipe_doc)
-            if not parsed:
-                raise ValueError("malformed plan")
-            deck_title, planned = parsed
-            if str(body.get("use_research", "")).lower() in ("1", "true", "on"):
-                self._pause_for_research(
-                    server, brief, pack, variant, recipe, planned, sources, timeout, deck_title,
+            delivered, cause, planned, deck_title = None, "", [], ""
+            try:
+                parsed = parse_plan(call_model(llm, plan_prompt(brief, recipe_doc), timeout),
+                                    recipe_doc)
+                if not parsed:
+                    raise ValueError("malformed plan")
+                deck_title, planned = parsed
+                if use_research:
+                    self._pause_for_research(
+                        server, run_id, brief, pack, variant, recipe, planned, sources,
+                        timeout, deck_title,
+                    )
+                    return
+                server.agents.update_outcome(run_id, "running", deck_artifact(
+                    pack, variant, recipe, phase="filling", sources=receipt_lines(sources),
+                    timeout=timeout, title=deck_title, plan=planned), "")
+                delivered, cause = run_fill(
+                    pack, variant, recipe_doc, planned, sources, brief, deck_title,
+                    llm, timeout, self._presentation_dir(),
+                    runner=getattr(server, "presentation_runner", None),
                 )
-                return
-            delivered, cause = run_fill(
-                pack, variant, recipe_doc, planned, sources, brief, deck_title,
-                llm, timeout, self._presentation_dir(),
-                runner=getattr(server, "presentation_runner", None),
-            )
-        except (OSError, ValueError, LlmUnavailable) as exc:
-            cause = fill_cause(exc)
+            except Exception as exc:  # noqa: BLE001 - the worker must settle its row
+                cause = fill_cause(exc)
+            self._settle_deck(server, run_id, brief, pack, variant, recipe, sources, planned,
+                              deck_title, timeout, delivered, cause)
+        finally:
+            inflight.discard(run_id)
+
+    def _settle_deck(self, server, run_id, brief, pack, variant, recipe, sources, planned,
+                     deck_title, timeout, delivered, cause) -> None:
+        """Write a finished plan-and-fill to its run row, with the audit line."""
         if delivered is None:
-            run_id = server.agents.record("presentation", brief, "degraded", cause=cause)
+            server.agents.update_outcome(run_id, "degraded", None, cause)
             self._audit("agents.run", target="presentation", status="error",
                         detail=f"did not finish; {cause}")
-            self._finish_agent_run(run_id, "presentation", "degraded", cause, "", None, [])
             return
         if not delivered.get("folder"):
             cause = "No planned slide could be filled, so no deck was written."
@@ -4254,38 +4293,28 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 failures=delivered["failures"], fills=delivered["fills"],
                 plan=planned, timeout=timeout, title=deck_title,
             )
-            run_id = server.agents.record(
-                "presentation", brief, "degraded", cause=cause, artifact=artifact,
-            )
+            server.agents.update_outcome(run_id, "degraded", artifact, cause)
             self._audit("agents.run", target="presentation", status="error",
                         detail=f"status degraded; {cause}")
-            self._finish_agent_run(
-                run_id, "presentation", "degraded", cause, "", artifact, [])
             return
-        fit_notes = delivered["fit"]
-        rendered = delivered["rendered"]
-        prefix = delivered["folder"]
         artifact = deck_artifact(
-            pack, variant, recipe, phase="written", folder=prefix, rendered=rendered,
-            sources=receipt_lines(sources), fit=fit_notes,
-            failures=delivered["failures"], fills=delivered["fills"],
-            plan=planned, timeout=timeout, title=deck_title,
+            pack, variant, recipe, phase="written", folder=delivered["folder"],
+            rendered=delivered["rendered"], sources=receipt_lines(sources),
+            fit=delivered["fit"], failures=delivered["failures"],
+            fills=delivered["fills"], plan=planned, timeout=timeout, title=deck_title,
         )
         facts = [
             {"id": row["id"], "text": row["text"]}
             for row in sources if row["kind"] == "memory"
         ]
-        run_id = server.agents.record(
-            "presentation", brief, "ok", artifact=artifact, facts=facts,
-        )
+        server.agents.update_outcome(run_id, "ok", artifact, "", facts)
         used = ", ".join(f"{row['kind']}:{row['id']}" for row in sources) or "none"
         self._audit(
             "agents.run", target="presentation", status="ok",
             detail=(f"status ok; template {pack.id}@{pack.version}; "
                     f"variant {variant}; recipe {recipe}; sources {used}; "
-                    f"renderer {rendered['renderer']}"),
+                    f"renderer {delivered['rendered']['renderer']}"),
         )
-        self._finish_agent_run(run_id, "presentation", "ok", "", "", artifact, facts)
 
     def _presentation_fill_slot(self, server, run_id: int) -> set | None:
         """Return the run's in-flight latch, or None when it is already filling.
@@ -4300,9 +4329,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             server.presentation_filling = inflight
         return None if run_id in inflight else inflight
 
-    def _pause_for_research(self, server, brief, pack, variant, recipe, planned, sources, timeout,
-                            deck_title: str = "") -> None:
-        """Store the gathered web sources and wait. The request is not held.
+    def _pause_for_research(self, server, run_id, brief, pack, variant, recipe, planned, sources,
+                            timeout, deck_title: str = "") -> None:
+        """Gather the web sources, then write the row to wait for review.
+
+        Runs on the worker thread: the row is written, nothing is answered.
 
         The provider rides the research-web job's resolution (spec 018):
         a bound connection serves with its own base URL and key, and only
@@ -4326,10 +4357,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         titles = [section["title"] for section in planned]
         if fetch is None and not url:
             cause = "Web research needs a provider URL in settings."
-            run_id = server.agents.record("presentation", brief, "degraded", cause=cause)
+            server.agents.update_outcome(run_id, "degraded", None, cause)
             self._audit("agents.run", target="presentation", status="error",
                         detail=f"did not finish; research unconfigured")
-            self._finish_agent_run(run_id, "presentation", "degraded", cause, "", None, [])
             return
         base = deck_artifact(
             pack, variant, recipe, plan=planned, title=deck_title,
@@ -4343,24 +4373,18 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         except Exception as exc:  # noqa: BLE001 - a failed gather is a named state
             cause = f"Web research failed: {exc}"
             artifact = {**base, "phase": "research-failed", "webSources": []}
-            run_id = server.agents.record(
-                "presentation", brief, "degraded", cause=cause, artifact=artifact,
-            )
+            server.agents.update_outcome(run_id, "degraded", artifact, cause)
             self._audit("agents.run", target="presentation", status="error",
                         detail="did not finish; research failed")
-            self._finish_agent_run(run_id, "presentation", "degraded", cause, "", artifact, [])
             return
         web = as_sources(rows, len(sources) + 1)
         artifact = {**base, "phase": "awaiting-review", "webSources": web, "research": True}
-        run_id = server.agents.record(
-            "presentation", brief, "awaiting-review", artifact=artifact,
-        )
+        server.agents.update_outcome(run_id, "awaiting-review", artifact, "")
         self._audit(
             "agents.run", target="presentation", status="ok",
             detail=(f"status awaiting-review; template {pack.id}@{pack.version}; "
                     f"recipe {recipe}; research on; sources {len(web)}"),
         )
-        self._finish_agent_run(run_id, "presentation", "awaiting-review", "", "", artifact, [])
 
     def _agents_sources(self, rest: str) -> None:
         """Confirm a paused research run and build the deck from the kept sources."""
@@ -4583,6 +4607,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if self._is_form_submit():
             if status == "ok":
                 notice = "Your deck is at the top of the run history."
+                kind_word = "status"
+            elif status == "running":
+                notice = ("Building your deck. Its row is at the top of the run history, "
+                          "and Home shows it when the file is ready.")
                 kind_word = "status"
             else:
                 notice = (f"The run did not finish: {cause} Its row is at "
@@ -9093,6 +9121,22 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
 def _background_runner(job) -> None:
     """Run a memory capture off the request thread."""
     threading.Thread(target=job, name="memory-capture", daemon=True).start()
+
+
+def _recover_interrupted_decks(store) -> None:
+    """Degrade the deck rows a closed app left running.
+
+    A worker dies with the process, so a presentation row still running at
+    start can never finish. It keeps its artifact and says why.
+    """
+    if store is None:
+        return
+    for run in store.recent(limit=1000):
+        if run.get("agentId") == "presentation" and run.get("status") == "running":
+            store.update_outcome(
+                run["id"], "degraded", run.get("artifact"),
+                "the app was closed before the deck finished.",
+            )
 
 
 # Ticket H4 (#442): one interaction asks the local learners to run soon;
