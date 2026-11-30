@@ -276,13 +276,24 @@ class RecommendationBuilder:
         return found[0] if found else None
 
     def _add_candidates(self, live: list, candidates: list[Candidate]) -> int:
-        """Add cards for kept candidates until the pending cap is reached."""
-        taken = {self._key(card) for card in live}
+        """Add cards for kept candidates until the pending cap is reached.
+
+        A candidate whose key is already live adds no second card, but its
+        rule may have learned a better href since the card was written (a
+        Prep card once stored a bare /assistant that carried no question).
+        That stored href is repaired in place, so an old card recovers the
+        composed ask without waiting for the fact behind it to change.
+        """
+        taken = {self._key(card): card for card in live}
         added = 0
         for candidate in candidates:
             if len(live) >= MAX_PENDING:
                 break
-            if candidate.key in taken or self._ledger.latched(LATCH_PREFIX + candidate.key):
+            existing = taken.get(candidate.key)
+            if existing is not None:
+                self._repair_href(existing, candidate)
+                continue
+            if self._ledger.latched(LATCH_PREFIX + candidate.key):
                 continue
             card = self._inbox.add(
                 kind=KIND_SUGGESTION,
@@ -300,10 +311,33 @@ class RecommendationBuilder:
                 "The desk added a recommendation built from facts you saved.",
                 undo_kind="card-added",
             )
-            taken.add(candidate.key)
+            taken[candidate.key] = card
             live.append(card)
             added += 1
         return added
+
+    def _repair_href(self, card, candidate: Candidate) -> None:
+        """Give a live card the href its rule composes today, when it differs.
+
+        Only a card whose stored href is a bare page is repaired: one that
+        names no query carries no ask, so the rule's composed href is
+        strictly better. A card already pointing at a specific page keeps
+        it, so a rule that changes its destination cannot rewrite history.
+        """
+        meta = card.meta if isinstance(card.meta, dict) else {}
+        stored = meta.get("recommendation")
+        if not isinstance(stored, dict):
+            return
+        current = str(stored.get("href") or "")
+        wanted = str(candidate.href or "")
+        if not wanted or wanted == current or "?" in current:
+            return
+        if current not in ("", "/assistant", "/inbox"):
+            return
+        try:
+            self._inbox.update_meta(card.id, {**meta, "recommendation": {**stored, "href": wanted}})
+        except (ValueError, KeyError):  # a card withdrawn mid-pass is not a failure
+            return
 
     def _withdraw_stale(self, cards: list, candidates: list[Candidate]) -> tuple[int, list]:
         """Remove derived cards whose source or rendered content is stale.

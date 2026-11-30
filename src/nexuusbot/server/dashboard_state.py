@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass
+from urllib.parse import urlencode
 
 import nexuusbot
 from nexuusbot.assistant import audit as audit_store
@@ -225,10 +226,18 @@ def recommendation_payload(card) -> dict:
     serves; this payload names the card, the rule's own copy and the fact ids
     only, so no memory text leaks through the dashboard. A card with no page
     of its own (the notice) points at the inbox, where Accept and Dismiss are.
+
+    A card that carries a draft is an ask the assistant can answer, so its
+    button opens the composer already holding that text. The rule's own href
+    still wins where it names a different page.
     """
     meta = getattr(card, "meta", None) or {}
     recommendation = meta.get("recommendation") or {}
     due_ts = recommendation.get("dueTs")
+    href = recommendation.get("href")
+    draft = str(getattr(card, "draft", "") or "").strip()
+    if not href and draft:
+        href = "/assistant?" + urlencode({"question": draft})
     return {
         "cardId": card.id,
         "title": card.title,
@@ -236,7 +245,7 @@ def recommendation_payload(card) -> dict:
         "whySource": recommendation.get("whySource") or "rule",
         "score": recommendation.get("score"),
         "due": dt.datetime.fromtimestamp(due_ts).date().isoformat() if due_ts else None,
-        "href": recommendation.get("href") or "/inbox",
+        "href": href or "/inbox",
         "actionLabel": card.action_label,
         "sample": bool(recommendation.get("sample")),
         "cites": [int(fact_id) for fact_id in (recommendation.get("cites") or ())],
