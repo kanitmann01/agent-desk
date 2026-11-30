@@ -96,6 +96,53 @@ describe('installed plugins', () => {
     expect(budget).toHaveAttribute('title', expect.stringContaining('At zero, the Pilot badge ends'));
   });
 
+  it('offers Roll back only when a prior version exists', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(
+      installedResponse([installed({ rollbackAvailable: false })]))));
+    render(<MarketplaceApp />);
+
+    await screen.findByRole('heading', { level: 2, name: 'AR Aging' });
+    expect(screen.queryByRole('button', { name: 'Roll back' })).not.toBeInTheDocument();
+  });
+
+  it('never says Up to date while the plugin is disabled', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(
+      installedResponse([installed({ enabled: false })]))));
+    render(<MarketplaceApp />);
+
+    await screen.findByRole('heading', { level: 2, name: 'AR Aging' });
+    expect(screen.queryByText('Up to date. No update is waiting.')).not.toBeInTheDocument();
+    expect(screen.getByText('Updates pause while this plugin is disabled.'))
+      .toBeInTheDocument();
+  });
+
+  it('explains an attention state that names no cause', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(installedResponse([
+      installed({ status: { status: 'attention', cause: '', checked_at: '' } }),
+    ]))));
+    render(<MarketplaceApp />);
+
+    await screen.findByRole('heading', { level: 2, name: 'AR Aging' });
+    expect(screen.getByText("The plugin's last check did not pass. Re-test shows what it finds."))
+      .toBeInTheDocument();
+  });
+
+  it('offers Configure only where the plugin has settings', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(
+      installedResponse([installed({ configBacked: true })]))));
+    const first = render(<MarketplaceApp />);
+
+    await screen.findByRole('heading', { level: 2, name: 'AR Aging' });
+    const configure = screen.getByRole('link', { name: 'Configure' });
+    expect(configure).toHaveAttribute('href', '/marketplace/plugin/ar-aging/manage');
+    first.unmount();
+
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(installedResponse())));
+    render(<MarketplaceApp />);
+    await screen.findByRole('heading', { level: 2, name: 'AR Aging' });
+    expect(screen.queryByRole('link', { name: 'Configure' })).not.toBeInTheDocument();
+  });
+
   it('marks Purge and Uninstall as destructive without changing their confirmations', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(installedResponse())));
     const user = userEvent.setup();

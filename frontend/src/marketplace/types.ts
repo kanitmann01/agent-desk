@@ -86,6 +86,12 @@ export interface InstalledSummary {
   shared: boolean;
   enabled: boolean;
   dataDirSize: number;
+  // True only when a recorded version exists before the active one, which is
+  // what makes Roll back a real action rather than a button that then fails.
+  rollbackAvailable: boolean;
+  // True when the plugin's manifest declares settings the desk can edit, so
+  // the page offers Configure only where it leads somewhere.
+  configBacked: boolean;
   /** Present only on a plugin the desk authored (spec 034). */
   madeBy?: 'desk';
 }
@@ -100,6 +106,9 @@ export interface CatalogResponse {
   entries: MarketCard[];
   total: number;
   sources: { source: string; count: number }[];
+  // Every category the desk holds, counted before filtering. Absent on older
+  // servers, which must not be read as an empty catalog.
+  categories?: { category: string; count: number }[];
   policy: MarketPolicy;
   // True only when the plugin runner carries an HTTP transport. Absent on
   // older servers, which must not be read as false.
