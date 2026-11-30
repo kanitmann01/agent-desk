@@ -124,7 +124,7 @@ def test_every_setting_has_a_default_and_toggles(env, auth):
         # Assistant and Research calls wait long enough for a real model.
         "assistant_timeout_s": "60",
         # Presentation calls keep their own explicit timeout contract.
-        "presentation_timeout_s": "30",
+        "presentation_timeout_s": "120",
         "research_provider_url": "",
         "research_provider_key": "",
         "mail_self_address": "",
@@ -217,7 +217,7 @@ def test_the_assistant_timeout_is_visible_settable_and_independent(env, auth):
     assert status == 200
     assert json.loads(body) == {"ok": True, "assistantTimeout": "90"}
     assert env.server.settings.get("assistant_timeout_s") == "90"
-    assert env.server.settings.get("presentation_timeout_s") == "30"
+    assert env.server.settings.get("presentation_timeout_s") == "120"
 
     for raw in ("4", "301", "soon"):
         status, _h, body = env.post_json(

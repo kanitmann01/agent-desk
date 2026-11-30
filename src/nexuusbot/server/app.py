@@ -173,8 +173,10 @@ from nexuusbot.presentations.pipeline import (
     call_model,
     fill_cause,
     gather,
+    DEFAULT_TIMEOUT_S,
     parse_plan,
     plan_prompt,
+    presentation_timeout,
     receipt_lines,
     run_fill,
     timeout_seconds,
@@ -4217,9 +4219,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._page_watch() if "competitor-watch" in enabled else None,
             enabled,
         )
-        timeout = timeout_seconds(
-            server.settings.get("presentation_timeout_s") if server.settings is not None else "30"
-        )
+        timeout = presentation_timeout(server.settings)
         llm = self._effective_llm("presentations")[0]
         delivered = None
         cause = ""
@@ -4425,7 +4425,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if recipe_doc is None or shell_path is None:
             self._send_json(400, {"error": "the template for that run is no longer installed"})
             return
-        timeout = timeout_seconds(artifact.get("timeout") or 30)
+        timeout = timeout_seconds(artifact.get("timeout") or DEFAULT_TIMEOUT_S)
         llm = self._effective_llm("assistant")[0]
         try:
             delivered, cause = run_fill(
@@ -4511,7 +4511,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if inflight is None:
             self._redo_refusal("That deck is already being built.", 409)
             return
-        timeout = timeout_seconds(artifact.get("timeout") or 30)
+        timeout = timeout_seconds(artifact.get("timeout") or DEFAULT_TIMEOUT_S)
         llm = self._effective_llm("presentations")[0]
         inflight.add(run_id)
         try:
@@ -5216,7 +5216,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             else:
                 target = getattr(server, "llm_endpoint", "")
         call = _model_call_status(server, target or None)
-        presentation = settings.get("presentation_timeout_s") if settings is not None else "30"
+        presentation = settings.get("presentation_timeout_s") if settings is not None else "120"
         assistant = settings.get("assistant_timeout_s") if settings is not None else "60"
         # A refused timeout comes back in the query so the form shows the
         # typed value beside its cause instead of the last saved one.

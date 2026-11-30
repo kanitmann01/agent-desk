@@ -7,6 +7,7 @@ Numbers that no kept source contains are replaced with a data-needed marker.
 from __future__ import annotations
 
 import json
+import os
 import re
 import secrets
 from datetime import datetime, timezone
@@ -14,7 +15,9 @@ from pathlib import Path
 
 from nexuusbot.llm import LlmUnavailable
 
-DEFAULT_TIMEOUT_S = 30.0
+DEFAULT_TIMEOUT_S = 120.0
+# Read only while no presentation timeout has been saved (a saved row wins).
+PRESENTATION_TIMEOUT_ENV = "AGENTDESK_PRESENTATION_TIMEOUT_S"
 _DIGITS = re.compile(r"\d(?:[\d,]*\d)?(?:\.\d+)?")
 
 # Column headers that name a period, matched case- and spacing-insensitively.
@@ -118,8 +121,20 @@ _ROLE_EXAMPLES = {
 }
 
 
+def presentation_timeout(settings_store=None) -> float:
+    """The presentation timeout for the next call.
+
+    A saved settings row wins. Only an unset row reads the environment,
+    and an unusable value falls back to the default, never to no limit.
+    """
+    raw = settings_store.saved("presentation_timeout_s") if settings_store is not None else None
+    if raw in (None, ""):
+        raw = os.environ.get(PRESENTATION_TIMEOUT_ENV, "")
+    return timeout_seconds(raw)
+
+
 def timeout_seconds(raw) -> float:
-    """The presentation timeout. A blank or unusable value is the 30s default."""
+    """The presentation timeout. A blank or unusable value is the 120s default."""
     try:
         value = float(str(raw).strip())
     except (TypeError, ValueError):
