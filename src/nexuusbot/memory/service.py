@@ -23,6 +23,38 @@ _BLOCK_HEADER = (
 )
 
 
+def bounded_facts(
+    ranked: list[tuple[float, Fact]],
+    max_facts: int = MAX_FACTS,
+    max_chars: int = MAX_CHARS,
+) -> list[Fact]:
+    """The facts the bounded block carries, best first.
+
+    One definition of the bounds, so the block a prompt reads and the ids
+    a Sources line names are always the same facts: at most `max_facts`,
+    and at most `max_chars` characters of fact payload together. A fact
+    that does not fit is dropped whole (later, shorter facts may still
+    fit; nothing is ever cut in half). No recall, no facts.
+    """
+    facts: list[Fact] = []
+    used = 0
+    for _score, fact in ranked[:max_facts]:
+        line = f"- {fact.text}"
+        cost = len(line) + (1 if facts else 0)
+        if used + cost > max_chars:
+            continue
+        facts.append(fact)
+        used += cost
+    return facts
+
+
+def render_facts_block(facts: list[Fact]) -> str:
+    """The prompt block over facts already bounded: no facts, no block."""
+    if not facts:
+        return ""
+    return "\n".join([_BLOCK_HEADER] + [f"- {fact.text}" for fact in facts])
+
+
 def build_facts_block(
     ranked: list[tuple[float, Fact]],
     max_facts: int = MAX_FACTS,
@@ -35,17 +67,4 @@ def build_facts_block(
     (later, shorter facts may still fit; nothing is ever cut in half).
     No recall, no block: the prompt gains nothing.
     """
-    if not ranked:
-        return ""
-    lines: list[str] = []
-    used = 0
-    for _s, fact in ranked[:max_facts]:
-        line = f"- {fact.text}"
-        cost = len(line) + (1 if lines else 0)
-        if used + cost > max_chars:
-            continue
-        lines.append(line)
-        used += cost
-    if not lines:
-        return ""
-    return "\n".join([_BLOCK_HEADER] + lines)
+    return render_facts_block(bounded_facts(ranked, max_facts, max_chars))

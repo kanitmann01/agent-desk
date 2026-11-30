@@ -13,6 +13,7 @@ against the single-thread build.
 
 import http.client
 import json
+import os
 import sqlite3
 import sys
 import time
@@ -803,4 +804,123 @@ def test_a_send_request_without_an_ai_still_files_the_users_own_words(
     assert len(cards) == 1
     assert cards[0].draft == "we are on track"
     assert cards[0].meta["mailDraft"]["to"] == "priya@example.com"
+
+
+# -- preferences applied and named (038-5, ticket #547) --------------------
+#
+# The stored style preferences ride the assistant prompt, so a saved
+# short-bullets preference changes the next reply, and the Sources line
+# names a recalled fact with its id so the surface can Correct or Forget
+# it through the memory routes that already exist.
+
+
+class StyleLlm:
+    """Answers short bullets only when the prompt carries the saved style."""
+
+    def __init__(self) -> None:
+        """Record every prompt and answer extraction with no facts."""
+        self.prompts: list[str] = []
+
+    def __call__(self, prompt: str, timeout=None) -> str:
+        """The style rule changes the reply; extraction stays empty."""
+        self.prompts.append(prompt)
+        if "durable memory facts" in prompt:
+            return '{"facts": []}'
+        if "Replies: direct tone, short bullet answers." in prompt:
+            return "- Renewal is due Friday."
+        return "The renewal is due Friday, and it is the only thing open right now."
+
+
+def test_a_saved_short_bullets_preference_changes_the_next_reply(
+        booted, auth):
+    from nexuusbot.insight.preferences import PreferenceStore
+    from nexuusbot.server.app import default_data_dir
+
+    style = StyleLlm()
+    booted.server.llm = style
+    chat = new_chat(booted, auth)
+    status, _headers, body = booted.post_json(
+        "/assistant/ask", {"chat": chat, "question": "What is due?"}, auth)
+    assert status == 200
+    assert json.loads(body)["reply"].startswith("The renewal is due Friday,")
+    assert all("Replies:" not in prompt for prompt in style.prompts)
+
+    PreferenceStore(default_data_dir()).write({"replyLength": "short"})
+    status, _headers, body = booted.post_json(
+        "/assistant/ask", {"chat": chat, "question": "What is due?"}, auth)
+    assert status == 200
+    answer = json.loads(body)
+    assert answer["reply"] == "- Renewal is due Friday."
+    assert any("Replies: direct tone, short bullet answers." in prompt
+               for prompt in style.prompts)
+    assert ("Preference: Replies: direct tone, short bullet answers."
+            in answer["sources"])
+
+
+def test_a_reply_names_the_fact_it_used_and_both_actions_save(
+        booted, auth):
+    from nexuusbot.memory import loop as memory_loop
+    from nexuusbot.memory.store import UnknownFact
+
+    booted.server.llm = lambda prompt, timeout=None: (
+        '{"facts": []}' if "durable memory facts" in prompt
+        else "The renewal is due Friday.")
+    fact = memory_loop.store_fact(
+        booted.server.memory, "The Acme renewal is due Friday.",
+        source="page", entities=[("Acme", "org")]).fact
+    chat = new_chat(booted, auth)
+    status, _headers, body = booted.post_json(
+        "/assistant/ask",
+        {"chat": chat, "question": "When is the Acme renewal due?"}, auth)
+    assert status == 200
+    answer = json.loads(body)
+    entry = {"id": fact.id, "text": "The Acme renewal is due Friday."}
+    assert "Remembered: The Acme renewal is due Friday." in answer["sources"]
+    assert entry in answer["sourceFacts"]
+    # The turn keeps the fact's id, so the actions survive a reload.
+    assert answer["turns"][-1]["sourceFacts"] == [entry]
+
+    # Correct goes through the memory edit route, by the id the line named.
+    status, _headers, _body = booted.post_json(
+        f"/memory/{entry['id']}/edit",
+        {"text": "The Acme renewal is due Monday."}, auth)
+    assert status == 200
+    assert booted.server.memory.get(entry["id"]).text == \
+        "The Acme renewal is due Monday."
+
+    # Forget goes through the memory delete route, same id.
+    status, _headers, _body = booted.post_json(
+        f"/memory/{entry['id']}/delete", {}, auth)
+    assert status == 200
+    with pytest.raises(UnknownFact):
+        booted.server.memory.get(entry["id"])
+
+
+def test_the_streamed_reply_carries_the_fact_it_used(streamed, streamed_auth):
+    from nexuusbot.memory import loop as memory_loop
+
+    fact = memory_loop.store_fact(
+        streamed.server.memory, "The Acme renewal is due Friday.",
+        source="page").fact
+    stub = StreamingEndpoint(["It is due Friday."], delay=0)
+    stub_stream(stub, streamed)
+    try:
+        chat = new_chat(streamed, streamed_auth)
+        conn, response = stream_post(
+            streamed, streamed_auth,
+            {"chat": chat, "question": "When is the Acme renewal due?",
+             "stream": True})
+        try:
+            events = []
+            while not events or events[-1]["type"] != "done":
+                events.append(read_event(response))
+        finally:
+            conn.close()
+        sources_event = next(e for e in events if e["type"] == "sources")
+        entry = {"id": fact.id, "text": "The Acme renewal is due Friday."}
+        assert entry in sources_event["sourceFacts"]
+        assert events[-1]["turns"][-1]["sourceFacts"] == \
+            sources_event["sourceFacts"]
+    finally:
+        stub.close()
 

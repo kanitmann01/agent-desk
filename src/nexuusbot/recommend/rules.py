@@ -1,10 +1,11 @@
-"""The deadline rule: a date saved in a fact becomes a recommendation.
+"""The recommendation rules: facts, meetings and the last action become cards.
 
-A rule is a pure function: facts in, candidate rows out. The date grammar is
-the same one recall parses with, imported from memory/hybrid.py rather than
-copied, so a date the desk can recall is a date it can recommend from.
-Resolution is forward: a bare month and day means the next occurrence on or
-after today, because a recommendation is about what is still ahead.
+A rule is a pure function: its source rows in, candidate rows out. The
+deadline rule's date grammar is the same one recall parses with, imported
+from memory/hybrid.py rather than copied, so a date the desk can recall is a
+date it can recommend from. Resolution is forward: a bare month and day
+means the next occurrence on or after today, because a recommendation is
+about what is still ahead.
 """
 
 import calendar
@@ -13,6 +14,7 @@ from datetime import date, datetime, time as dt_time, timedelta
 from urllib.parse import urlencode
 
 from nexuusbot.memory import hybrid
+from nexuusbot.server.core import SRC_CALENDAR, SRC_EXCEL, SRC_MAIL
 from nexuusbot.server.demo_data import SAMPLE_MEMORY_SOURCE
 
 
@@ -148,6 +150,115 @@ def meeting_candidates(
         )
     candidates.sort(key=lambda candidate: (candidate.due_ts or 0.0, candidate.key))
     return candidates
+
+
+# The activity kinds a notice may quote: the work the person did in the
+# desk. A memory edit or removal logs a fact id rather than an action, so
+# housekeeping is not said back as something the desk noticed.
+NOTICED_KINDS = (
+    "research", "assistant", "skill.run", "insight.press",
+    "plugin.run", "plugin.refresh",
+)
+
+# One day: yesterday's action is what the next morning names.
+NOTICED_MAX_AGE_DAYS = 1
+NOTICED_TITLE_LIMIT = 96
+
+# How each quoted kind reads in the source line.
+_NOTICED_LABELS = {
+    "research": "an ask",
+    "assistant": "an ask",
+    "skill.run": "a skill run",
+    "insight.press": "an insight",
+    "plugin.run": "a plugin run",
+    "plugin.refresh": "a source refresh",
+}
+
+# The source ids a refresh names, in the glossary's own words.
+_NOTICED_SOURCES = {
+    SRC_EXCEL: "the sales workbook",
+    SRC_CALENDAR: "the calendar",
+    SRC_MAIL: "the mail folder",
+}
+
+
+def noticed_candidates(entries: list[dict], now: datetime,
+                       digest: dict | None = None) -> list[Candidate]:
+    """One candidate naming the newest real action in the activity log.
+
+    The notice is what the person did in the desk, said back to them with
+    the reason it is offered and the log line that proves it (rows 52 and
+    55). Only the actions that read as a sentence are quoted: a memory
+    edit's log row names a fact id, not an action, so housekeeping stays
+    out. The window is one day, so opening the desk the next day names a
+    day-1 action and a desk left closed longer does not nag with an old
+    one. The previous digest row is quoted beside the action when it is
+    that day's row, so the surface shows both stores behind the finding.
+    """
+    if not entries:
+        return []
+    entry = entries[-1]
+    kind = str(entry.get("kind") or "")
+    if kind not in NOTICED_KINDS:
+        return []
+    try:
+        stamp = datetime.fromtimestamp(float(entry["ts"]))
+    except (KeyError, TypeError, ValueError):
+        return []
+    day = stamp.date()
+    today = now.date()
+    if day > today:
+        # A clock that ran ahead cannot make the action tomorrow's.
+        day = today
+    if (today - day).days > NOTICED_MAX_AGE_DAYS:
+        return []
+    text = str(entry.get("text") or "").strip()
+    # The title opens a sentence: today's notice has no day phrase, so the
+    # first word is capitalised rather than carrying a stray "Today".
+    phrase = "" if day == today else "Yesterday "
+    title = f"{phrase}you {_noticed_action(kind, text)}"
+    title = title[:1].upper() + title[1:]
+    body = (
+        f"From your activity log: {_NOTICED_LABELS.get(kind, 'an action')} on "
+        f"{day.strftime('%b')} {day.day} at {stamp.strftime('%H:%M')}."
+    )
+    if digest and str(digest.get("day") or "") == day.isoformat() and digest.get("text"):
+        body += f"\nYour digest for that day: {digest['text']}"
+    return [
+        Candidate(
+            rule="noticed",
+            key=f"noticed:{today.isoformat()}",
+            title=title,
+            why="The desk noticed what you did; this comes from your activity log.",
+            body=body,
+            cites=(),
+            href="",
+            action_label="Got it",
+            due_ts=None,
+            sample=False,
+        )
+    ]
+
+
+def _noticed_action(kind: str, text: str) -> str:
+    """The action phrase the title carries, cut to one readable line."""
+    if kind in ("research", "assistant"):
+        return f"asked the desk: {_cut(text)}"
+    if kind == "skill.run":
+        return f"ran the skill: {_cut(text)}"
+    if kind == "insight.press":
+        return f"opened an insight: {_cut(text)}"
+    if kind == "plugin.run":
+        return "ran a plugin"
+    if kind == "plugin.refresh":
+        return "refreshed " + _NOTICED_SOURCES.get(text, "a source")
+    return f"used the desk: {_cut(text)}"
+
+
+def _cut(text: str, limit: int = NOTICED_TITLE_LIMIT) -> str:
+    """One line of the action, no longer than the title can hold."""
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 3].rstrip() + "..."
 
 
 def _matching_entity(subject: str, entity_names: dict[int, str]) -> tuple[int | None, str]:

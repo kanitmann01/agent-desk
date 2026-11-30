@@ -8,7 +8,14 @@ import ChatSidebar from './ChatSidebar';
 import Composer from './Composer';
 import Conversation from './Conversation';
 import { assistantPath, useAssistantRouter } from './router';
-import { chatTitle, type AssistantAnswer, type AssistantChat, type AssistantDocument, type AssistantTurn } from './types';
+import {
+  chatTitle,
+  type AssistantAnswer,
+  type AssistantChat,
+  type AssistantDocument,
+  type AssistantTurn,
+  type SourceFact,
+} from './types';
 import { UNANSWERED_MARKER, isUnansweredTurn } from './markers';
 
 interface AskError {
@@ -20,7 +27,7 @@ interface AskError {
 type AskEvent =
   | { type: 'step'; text: string }
   | { type: 'delta'; text: string }
-  | { type: 'sources'; sources: string[] }
+  | { type: 'sources'; sources: string[]; sourceFacts?: SourceFact[] }
   | ({ type: 'done' } & AssistantAnswer);
 
 /** The assistant SPA: one read document, client-side chat history, existing POST mutations. */
@@ -209,6 +216,7 @@ export default function AssistantApp() {
         role: 'assistant' as const,
         text: answer.reply || `${UNANSWERED_MARKER} ${answer.cause}`,
         sources: answer.sources,
+        sourceFacts: answer.sourceFacts,
       },
     ];
     const turns = received.filter((turn) => !isUnansweredTurn(turn));
@@ -239,7 +247,11 @@ export default function AssistantApp() {
       return;
     }
     if (event.type === 'sources') {
-      updateStreaming((turn) => ({ ...turn, sources: event.sources }));
+      updateStreaming((turn) => ({
+        ...turn,
+        sources: event.sources,
+        sourceFacts: event.sourceFacts ?? [],
+      }));
       return;
     }
     applyAnswer(event, target, question);

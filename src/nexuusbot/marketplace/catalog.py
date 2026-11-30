@@ -494,6 +494,23 @@ def merge_catalogs(bundled, org, peer, installed=None) -> list:
     return merged
 
 
+def release_verified(entry: dict) -> bool:
+    """True only when the release is signed and names the builder that made it.
+
+    The publisher flag alone is not enough: the audit found "Verified" printed
+    beside "unsigned / Unknown builder". A card may carry the mark only when
+    all three facts hold, so the word never outruns the proof beside it."""
+    signature = entry.get("signature")
+    signature = signature if isinstance(signature, dict) else {}
+    status = str(signature.get("status") or "")
+    provenance = entry.get("provenance")
+    provenance = provenance if isinstance(provenance, dict) else {}
+    builder = str(provenance.get("builder") or "").strip()
+    return (bool(entry.get("publisherVerified"))
+            and status in ("signed", "verified")
+            and bool(builder))
+
+
 def card(entry: dict) -> dict:
     """The catalog list card: the discovery fields only."""
     return {
@@ -501,7 +518,7 @@ def card(entry: dict) -> dict:
         "name": entry.get("name", ""),
         "version": entry.get("version", ""),
         "publisher": entry.get("publisher", ""),
-        "publisherVerified": bool(entry.get("publisherVerified")),
+        "publisherVerified": release_verified(entry),
         "category": entry.get("category", ""),
         "tags": list(entry.get("tags") or []),
         "summary": entry.get("summary", ""),

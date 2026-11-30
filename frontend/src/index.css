@@ -1198,8 +1198,18 @@ table.rows td.neg{color:var(--text-2)}
 .assistant-copy:hover{color:var(--heading)}
 .assistant-copy-error{margin:0;color:var(--muted);font-size:12px}
 .assistant-steps{display:flex;flex-direction:column;gap:4px;align-items:flex-start;margin-bottom:8px}
-.assistant-sources{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0;color:var(--muted);font-size:12px}
+.assistant-sources{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 0;color:var(--muted);font-size:12px}
 .assistant-sources-label{color:var(--text-2);font-weight:600}
+.assistant-fact{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
+.assistant-fact-edit{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
+.assistant-fact-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.assistant-fact-edit input{
+  min-width:220px;padding:4px 8px;border:1px solid var(--rule-strong);border-radius:var(--r-control);
+  background:var(--surface-2);color:var(--text);font:inherit;font-size:12px;
+}
+.assistant-fact-edit input:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.assistant-fact-result{color:var(--text-2)}
+.assistant-fact-error{color:var(--danger-text)}
 .assistant-stopped{margin:4px 0 0;color:var(--muted);font-size:12px}
 .assistant-message.is-working .assistant-bubble{display:flex;align-items:center;gap:10px;color:var(--text-2)}
 .assistant-typing{display:inline-flex;align-items:center;gap:4px}

@@ -34,28 +34,32 @@ class Answer:
     status: str
     summary: str = ""
     sources: list = None  # type: ignore[assignment]
+    source_facts: list = None  # type: ignore[assignment]
     reply: str = ""
     cause: str = ""
 
     def __post_init__(self) -> None:
-        """Give the frozen dataclass a real list when sources was omitted.
+        """Give the frozen dataclass real lists when either was omitted.
 
-        The None default exists only because a mutable default would be shared
-        between instances; this replaces it per instance.
+        The None defaults exist only because a mutable default would be shared
+        between instances; this replaces them per instance.
         """
         if self.sources is None:
             object.__setattr__(self, "sources", [])
+        if self.source_facts is None:
+            object.__setattr__(self, "source_facts", [])
 
     def to_json(self) -> dict:
         """Return the wire shape the research and assistant views render.
 
-        The key set is the contract those views read; sources is always a list
-        by the time this runs.
+        The key set is the contract those views read; sources and sourceFacts
+        are always lists by the time this runs.
         """
         return {
             "status": self.status,
             "summary": self.summary,
             "sources": self.sources,
+            "sourceFacts": self.source_facts,
             "reply": self.reply,
             "cause": self.cause,
         }

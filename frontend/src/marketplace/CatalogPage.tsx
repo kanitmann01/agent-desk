@@ -182,6 +182,18 @@ export function CatalogPage({ route }: { route: { name: string; params: Record<s
     : onSearch
       ? 'Results match names, summaries, tags, publishers and the words in a plugin\'s summary.'
       : 'Install work plugins that read only what they declare. Every card shows the publisher, risk tier and source.';
+  // A server that reports its categories has already counted them before
+  // filtering; the chips then offer only categories that hold a plugin. An
+  // older payload without the field keeps the full list rather than an
+  // empty one.
+  const categoryCounts = new Map(
+    (load.kind === 'ready' ? load.data.categories ?? [] : [])
+      .map((item) => [item.category, item.count] as const),
+  );
+  const offeredCategories = load.kind === 'ready' && load.data.categories
+    ? CATEGORIES.filter((slug) => slug === category
+        || (categoryCounts.get(slug) ?? 0) > 0)
+    : CATEGORIES;
 
   return (
     <div className="mkt-page">
@@ -234,7 +246,7 @@ export function CatalogPage({ route }: { route: { name: string; params: Record<s
                     onClick={() => navigate(onSearch && committedQ ? `/marketplace/search?q=${encodeURIComponent(committedQ)}` : '/marketplace')}>
               All
             </button>
-            {CATEGORIES.map((slug) => (
+            {offeredCategories.map((slug) => (
               <button
                 key={slug}
                 type="button"

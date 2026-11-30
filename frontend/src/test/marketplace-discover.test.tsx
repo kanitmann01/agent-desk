@@ -139,6 +139,29 @@ describe('the marketplace catalog surface', () => {
     expect(screen.getByText('No plugins')).toBeInTheDocument();
   });
 
+  it('offers only the categories the catalog has plugins in', async () => {
+    stubCatalog({ ...catalog([card()]), categories: [{ category: 'finance', count: 1 }] });
+    render(<MarketplaceApp />);
+    await screen.findByText('AR Aging');
+
+    const group = screen.getByRole('group', { name: 'Category' });
+    expect(within(group).getByRole('button', { name: 'Finance' })).toBeInTheDocument();
+    expect(within(group).queryByRole('button', { name: 'Time' })).not.toBeInTheDocument();
+    expect(within(group).queryByRole('button', { name: 'Command' })).not.toBeInTheDocument();
+  });
+
+  it('draws no invented miniature art on a featured plugin', async () => {
+    stubCatalog(catalog());
+    render(<MarketplaceApp />);
+    await screen.findByText('AR Aging');
+
+    // The featured row used to draw a fake pace meter and fake time bars.
+    expect(screen.queryByText('68%')).not.toBeInTheDocument();
+    expect(screen.queryByText(/day 17 of 30/)).not.toBeInTheDocument();
+    expect(screen.queryByText('09:12')).not.toBeInTheDocument();
+    expect(screen.queryByText('− old line')).not.toBeInTheDocument();
+  });
+
   it('shows the error, then recovers on retry without inventing rows', async () => {
     const fetchMock = vi.fn()
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
