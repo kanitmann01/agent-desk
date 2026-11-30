@@ -8,7 +8,7 @@ and the walkthrough are exercised the way the manager will meet them.
 import json
 import sqlite3
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -45,6 +45,48 @@ STUB_LLM = lambda prompt: (  # noqa: E731 - a fixture, not behavior
     '{"subtasks": ["Read the agenda", "Prep two questions", "Decide the ask"],'
     ' "followups": [{"text": "Send notes to Marco", "deadline": "16:00"}]}'
 )
+
+
+def ics_document(now: datetime) -> str:
+    """A real .ics export: two overlapping meetings today, one tomorrow."""
+    stamp = (now - timedelta(hours=1)).astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    today_start = now.replace(hour=14, minute=0, second=0, microsecond=0)
+    tomorrow = (now + timedelta(days=1)).replace(
+        hour=10, minute=0, second=0, microsecond=0)
+
+    def local(moment: datetime) -> str:
+        return moment.strftime("%Y%m%dT%H%M%S")
+
+    return "\r\n".join([
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Example//Calendar//EN",
+        "BEGIN:VEVENT",
+        "UID:evt-1@example",
+        f"DTSTAMP:{stamp}",
+        f"DTSTART:{local(today_start)}",
+        f"DTEND:{local(today_start + timedelta(hours=1))}",
+        "SUMMARY:Q4 pipeline review",
+        "LOCATION:Room Beaufort",
+        "ATTENDEE;CN=Marco Rossi:mailto:marco@example.com",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:evt-2@example",
+        f"DTSTAMP:{stamp}",
+        f"DTSTART:{local(today_start + timedelta(minutes=30))}",
+        f"DTEND:{local(today_start + timedelta(minutes=90))}",
+        "SUMMARY:Budget sign-off",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:evt-3@example",
+        f"DTSTAMP:{stamp}",
+        f"DTSTART:{local(tomorrow)}",
+        f"DTEND:{local(tomorrow + timedelta(hours=1))}",
+        "SUMMARY:Vendor call",
+        "END:VEVENT",
+        "END:VCALENDAR",
+        "",
+    ])
 
 
 def make_bridge(db_path: Path, calendar_file: Path | None) -> CalendarBridge:
@@ -86,7 +128,9 @@ def test_endpoints_require_a_session(env):
     assert status == 401
 
 
-def test_absent_file_renders_the_designed_empty_state(env, auth):
+def test_absent_file_renders_the_designed_empty_state(env, auth, monkeypatch):
+    # This pins the Windows OneDrive copy; the .ics offer is tested below.
+    monkeypatch.setattr(server_app, "current_platform", lambda: "win32")
     env.post_json("/sources/calendar-bridge/retest", {}, auth)
     status, _h, body = env.request("GET", "/widgets/commitments", auth)
     payload = json.loads(body)
@@ -153,7 +197,9 @@ def test_stale_calendar_data_is_marked_stale_with_a_refresh_path(env, auth, watc
     assert "/walkthrough/calendar" in page
 
 
-def test_walkthrough_is_reachable_and_browser_only(env, auth):
+def test_walkthrough_is_reachable_and_browser_only(env, auth, monkeypatch):
+    # The Power Automate walkthrough is the Windows offer.
+    monkeypatch.setattr(server_app, "current_platform", lambda: "win32")
     status, resp_headers, body = env.request("GET", "/walkthrough/calendar", auth)
     page = body.decode("utf-8")
     assert status == 200
@@ -216,7 +262,7 @@ def test_walkthrough_offers_the_source_controls_and_the_settings_link(env, auth)
     assert "data-calendar-upload" in page
     assert "data-calendar-reset" in page
     assert 'id="calendar-note" hidden' in page
-    assert 'accept=".json' in page  # the file input filters JSON
+    assert 'accept=".ics,.json,text/calendar,application/json"' in page
     # Settings edits in the row and keeps the walkthrough as documentation.
     settings_page = env.request("GET", "/settings", auth)[2].decode("utf-8")
     assert "href='/walkthrough/calendar'>Setup guide</a>" in settings_page
@@ -366,6 +412,84 @@ def test_upload_validates_writes_and_takes_effect(env, auth, tmp_path, monkeypat
     assert env.server.calendar.explicit_path() == str(written)
 
 
+def test_ics_upload_connects_the_calendar_without_onedrive(
+        env, auth, tmp_path, monkeypatch):
+    """The Mac or Linux path in: one .ics upload fills today and the week."""
+    monkeypatch.setattr(server_app, "current_platform", lambda: "linux")
+    data_dir = tmp_path / "data"
+    monkeypatch.setenv("AGENTDESK_DATA", str(data_dir))
+    document = ics_document(NOW).encode("utf-8")
+
+    status, headers, _body = post_multipart(
+        env, auth, "/sources/calendar-bridge/upload",
+        {"return_to": "/calendar"}, "work.ics", document)
+    assert status == 303
+    assert headers["Location"].startswith("/calendar?notice=")
+    written = data_dir / "calendar.ics"
+    assert written.read_bytes() == document
+    assert env.server.calendar.explicit_path() == str(written)
+
+    payload = env.server.calendar.status()
+    assert payload["state"] == "healthy"
+    assert payload["keyEvent"]["subject"] == "Q4 pipeline review"
+
+    page = env.request("GET", headers["Location"], auth)[2].decode("utf-8")
+    assert "The calendar file is connected." in page
+    assert 'href="/calendar"' in page
+    assert "Today" in page and "This week" in page
+    assert "Q4 pipeline review" in page
+    assert "Budget sign-off" in page
+    assert "Vendor call" in page
+    assert "Overlaps another meeting" in page  # the two 14:00 meetings
+    assert "Prep" in page
+    assert "Confirm with Marco Rossi" in page
+
+
+def test_a_bad_ics_upload_answers_one_plain_sentence(env, auth, tmp_path, monkeypatch):
+    data_dir = tmp_path / "data"
+    monkeypatch.setenv("AGENTDESK_DATA", str(data_dir))
+    status, headers, _body = post_multipart(
+        env, auth, "/sources/calendar-bridge/upload",
+        {"return_to": "/calendar"}, "shopping-list.ics",
+        b"eggs and milk, not a calendar\r\n")
+    assert status == 303
+    assert headers["Location"].startswith("/calendar?notice_kind=alert&notice=")
+    page = env.request("GET", headers["Location"], auth)[2].decode("utf-8")
+    assert "not a calendar document" in page
+    assert ".ics" in page, "the sentence says what to choose instead"
+    assert "Traceback" not in page
+    assert "Expecting value" not in page
+    assert "line 1 column" not in page
+    assert env.server.calendar.explicit_path() is None
+    assert not (data_dir / "calendar.ics").exists()
+
+
+def test_onedrive_is_offered_only_on_windows(env, auth, monkeypatch):
+    monkeypatch.setattr(server_app, "current_platform", lambda: "darwin")
+    page = env.request("GET", "/walkthrough/calendar", auth)[2].decode("utf-8")
+    assert ".ics" in page
+    assert "OneDrive" not in page
+    assert "make.powerautomate.com" not in page
+    assert 'accept=".ics,.json,text/calendar,application/json"' in page
+
+    monkeypatch.setattr(server_app, "current_platform", lambda: "win32")
+    page = env.request("GET", "/walkthrough/calendar", auth)[2].decode("utf-8")
+    assert "OneDrive" in page
+    assert "make.powerautomate.com" in page
+    assert ".ics" in page
+
+
+def test_the_dashboard_offers_ics_off_windows(env, auth, monkeypatch):
+    monkeypatch.setattr(server_app, "current_platform", lambda: "linux")
+    page = env.request("GET", "/", auth)[2].decode("utf-8")
+    assert ".ics" in page
+    assert "OneDrive" not in page
+
+    monkeypatch.setattr(server_app, "current_platform", lambda: "win32")
+    page = env.request("GET", "/", auth)[2].decode("utf-8")
+    assert "OneDrive" in page
+
+
 def test_upload_rejects_anything_that_is_not_a_calendar_document(env, auth):
     status, _h, body = post_raw(env, auth, "/sources/calendar-bridge/upload", "")
     assert status == 400
@@ -398,11 +522,13 @@ def test_picker_endpoint_and_snippet(env, auth):
     finally:
         env.server.pick_calendar = old
 
-    # The dialog filters JSON and is parented and raised like the
-    # workbook picker, so it cannot open invisibly behind the browser.
+    # The dialog takes both calendar shapes and is parented and raised
+    # like the workbook picker, so it cannot open invisibly behind the
+    # browser.
     snippet = server_app.CALENDAR_PICK_SNIPPET
+    assert "*.ics" in snippet
     assert "*.json" in snippet
-    assert "Calendar JSON" in snippet
+    assert "Calendar files" in snippet
     assert "parent=root" in snippet
     assert "root.lift()" in snippet
 

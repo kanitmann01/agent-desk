@@ -161,6 +161,7 @@ GET_ROUTES: tuple[Route, ...] = (
     Route("GET", "/agents/runs/", "_agents_download", prefix=True, arg="rest",
           suffix="/download"),
     Route("GET", "/inbox", "_send_inbox_page"),
+    Route("GET", "/calendar", "_send_calendar_page"),
     Route("GET", "/activity", "_send_activity_redirect"),
     Route("GET", "/memory", "_send_memory_page"),
     Route("GET", "/memory/graph", "_memory_graph_page"),
