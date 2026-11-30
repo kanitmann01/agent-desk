@@ -49,3 +49,33 @@ def test_preferences_are_read_from_the_store_when_not_passed(tmp_path, monkeypat
 def test_missing_store_reads_as_defaults(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENTDESK_DATA", str(tmp_path))
     assert _context() == EMPTY_PROMPT
+
+
+class _CaptureLlm:
+    """The stub model: records each prompt and answers in one line."""
+
+    def __init__(self) -> None:
+        self.prompts: list[str] = []
+
+    def __call__(self, prompt: str) -> str:
+        self.prompts.append(prompt)
+        return '{"summary": "ok", "sources": ["your AI"]}'
+
+
+def test_a_research_turn_prompt_carries_the_recalled_facts():
+    import server_harness
+
+    llm = _CaptureLlm()
+    booted = server_harness.Booted(llm=llm)
+    auth = booted.exchange()
+    try:
+        status, _h, _b = booted.post_json(
+            "/memory/add", {"text": "The Berlin office has 40 people."}, auth)
+        assert status == 201
+        status, _h, _b = booted.post_json(
+            "/research", {"question": "how many people work in Berlin?"}, auth)
+        assert status == 200
+        [prompt] = [p for p in llm.prompts if "Research request" in p]
+        assert "The Berlin office has 40 people." in prompt
+    finally:
+        booted.close()

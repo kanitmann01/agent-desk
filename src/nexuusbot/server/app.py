@@ -3510,7 +3510,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         context = build_context(
             excel_status,
             server.calendar.status() if server.calendar is not None else None,
-            facts_block=self._facts_block(question) if not summary_mode else "",
+            facts_block=self._facts_block(question),
             conversation_block=conversation,
             question=question,
             workbook_rows=workbook_rows,
