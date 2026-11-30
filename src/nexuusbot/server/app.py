@@ -2175,10 +2175,16 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             outcome = apply_fix(ctx, finding)
             payload = {"fixed": outcome.fixed, "entry": outcome.entry_id,
                        "cause": outcome.cause}
+            audit_detail = outcome.cause or ""
+            if outcome.fixed and outcome.entry_id:
+                ledger = getattr(server, "ledger", None)
+                entry = ledger.get(outcome.entry_id) if ledger is not None else None
+                if entry is not None:
+                    audit_detail = entry.why
             self._audit(
                 "deskcheck.fixed" if outcome.fixed else "deskcheck.fix-failed",
                 target=finding_id,
-                detail=(outcome.entry_id or outcome.cause or ""),
+                detail=audit_detail,
             )
         if self._is_form_submit():
             if payload.get("fixed"):
@@ -7160,7 +7166,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                         "action": entry.action,
                         "subject": entry.subject,
                         "why": entry.why,
-                        "undoable": entry.undoable,
+                        "detail": entry.detail,
+                        "undoable": audit_view.can_undo(entry),
+                        "undoLabel": audit_view.undo_word(entry),
+                        "undoneLabel": audit_view.undone_word(entry),
                         "undoneBy": entry.undone_by,
                         "undoneWhen": stamps.get(entry.undone_by),
                     }
