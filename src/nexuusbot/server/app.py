@@ -219,7 +219,7 @@ from nexuusbot.server.commitments import (
     render_commitments_widget,
 )
 from nexuusbot.server.dashboard_state import build_dashboard_state
-from nexuusbot.server.inbox_view import render_inbox_page
+from nexuusbot.server.inbox_view import CLEAR_DISMISSED_ID, render_inbox_page
 from nexuusbot.server.mail_view import render_mail_page
 from nexuusbot.server.research import (
     render_assistant_page,
@@ -3955,14 +3955,14 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 })
                 self._send_json(
                     400,
-                    {"error": "choose a template, a variant and a recipe from the"
+                    {"error": "choose a template, a variant and a slide outline from the"
                               " /agents page",
                      "templates": sorted(packs), "recipes": known},
                 )
                 return
             self._send_json(400, {"error": notice})
 
-        choose_notice = ("Choose a template, a variant and a recipe from the picker; "
+        choose_notice = ("Choose a template, a variant and a slide outline from the picker; "
                          "the page lists what is installed.")
         if pack is None or not isinstance(variant, str) or variant not in pack.variants:
             if pack is not None and isinstance(variant, str) and variant not in pack.variants:
@@ -6875,6 +6875,18 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         """
         inbox = self._require_store(self.server.inbox, "inbox")
         if inbox is None:
+            return
+        # The reserved id keeps Clear all on the existing dismissed action
+        # route. The reserved value is outside the generated card id shape.
+        if card_id == CLEAR_DISMISSED_ID:
+            cards = inbox.dismissed()
+            inbox.delete_rows([card.id for card in cards])
+            for card in cards:
+                self._audit("inbox.cleared", target=card.id, detail=card.title)
+            if self._is_form_submit():
+                self._send_notice_redirect("/inbox", "Dismissed cards cleared.")
+                return
+            self._send_json(200, {"cleared": len(cards)})
             return
         try:
             card = inbox.restore(card_id)

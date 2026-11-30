@@ -222,13 +222,9 @@ describe('the headline figure prints in full and the layout makes room', () => {
     expect(decl(css, '.stage-chart', 'min-width')).toBe('0');
   });
 
-  it('lets the hero stats wrap when their counts are wide', () => {
-    expect(decl(css, '.hero-stats', 'flex-wrap')).toBe('wrap');
-    // A stat takes its content width so a nine-character count cannot be
-    // squeezed under the next one; the row wraps instead.
-    expect(decl(css, '.hero-stats div', 'flex')).toBe('0 0 auto');
-    expect(decl(css, '.hero-stats div', 'min-width')).toBe('0');
-    expect(decl(css, '.hero-stats dd', 'white-space')).toBe('nowrap');
+  it('lets the pipeline sentence wrap without squeezing the figure', () => {
+    expect(decl(css, '.pipeline-sentence', 'max-width')).toBe('36ch');
+    expect(decl(css, '.pipeline-sentence', 'line-height')).toBe('1.5');
   });
 
   it('keeps the tracker figure and its unit on one line with no scroll well', () => {
@@ -316,17 +312,17 @@ describe('fixed tracks scroll inside themselves', () => {
     expect(decl(css, '.gs-action', 'max-width')).toBe('100%');
   });
 
-  it('ellipsizes the stage axis in its fixed tracks', () => {
+  it('wraps readable stage labels and scrolls only the axis when needed', () => {
+    expect(decl(css, '.stage-axis', 'grid-auto-columns')).toBe('minmax(72px,1fr)');
+    expect(decl(css, '.stage-axis', 'overflow-x')).toBe('auto');
     expect(decl(css, '.stage-axis span', 'min-width')).toBe('0');
-    expect(decl(css, '.stage-axis span', 'white-space')).toBe('nowrap');
-    expect(decl(css, '.stage-axis span', 'text-overflow')).toBe('ellipsis');
-    expect(decl(css, '.stage-axis small', 'max-width')).toBe('100%');
-    expect(decl(css, '.stage-axis small', 'text-overflow')).toBe('ellipsis');
-    // The name is its own block so the ellipsis trims the end of the word,
-    // not the middle of a centred flex line.
+    expect(decl(css, '.stage-axis span', 'white-space')).toBe('normal');
+    expect(decl(css, '.stage-axis span', 'font-size')).toBe('13px');
+    expect(decl(css, '.stage-axis small', 'font-size')).toBe('12px');
+    expect(decl(css, '.stage-axis small', 'color')).toBe('var(--text-2)');
     expect(decl(css, '.stage-axis .stage-name', 'display')).toBe('block');
     expect(decl(css, '.stage-axis .stage-name', 'max-width')).toBe('100%');
-    expect(decl(css, '.stage-axis .stage-name', 'text-overflow')).toBe('ellipsis');
+    expect(decl(css, '.stage-axis .stage-name', 'overflow-wrap')).toBe('anywhere');
   });
 });
 
@@ -400,6 +396,15 @@ describe('the dashboard gives the lower cards room', () => {
     expect(decl(css, '.table-scroll', 'margin')).toBe('0');
     expect(decl(css, '.table-scroll', 'padding')).toBe('0');
     expect(decl(css, '.table-scroll', 'overflow-x')).toBe('auto');
+  });
+});
+
+describe('interactive targets stay at least 44px tall', () => {
+  it('raises small buttons, text actions, move filters and stage columns', () => {
+    for (const selector of ['.btn-sm', '.text-btn', '.move-filters button', '.stage-col', '.deal']) {
+      expect(decl(css, selector, 'min-height'), selector).toBe('44px');
+    }
+    expect(decl(shellCss, '.sh-rail a', 'min-height')).toBe('44px');
   });
 });
 

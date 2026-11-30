@@ -15,6 +15,7 @@ DECISIONS = {
     "inbox.more-info": "more-info",
     "inbox.pending": "pending",
     "inbox.restored": "restored",
+    "inbox.cleared": "cleared",
     "demo.seeded": "sample on",
     "demo.cleared": "sample off",
 }

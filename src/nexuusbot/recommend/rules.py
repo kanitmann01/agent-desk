@@ -128,7 +128,10 @@ def meeting_candidates(
             Candidate(
                 rule="meeting-prep",
                 key=f"meeting-prep:{getattr(event, 'id', '')}:{day.isoformat()}",
-                title=f"Prep for {subject}: {len(facts)} things you know about {entity_name}",
+                title=(
+                    f"Prep for {subject}: {len(facts)} "
+                    f"{'thing' if len(facts) == 1 else 'things'} you know about {entity_name}"
+                ),
                 why=(
                     f"The meeting starts {start.strftime('%b %d, %H:%M')}, and you saved "
                     f"{len(facts)} {'thing' if len(facts) == 1 else 'things'} about {entity_name}."

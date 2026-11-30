@@ -31,7 +31,7 @@
 .sh-rail-icon{display:none;width:16px;height:16px;flex:none}
 .sh-phone-bar{display:none}
 .sh-rail a{
-  display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-control);
+  display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 10px;border-radius:var(--r-control);
   color:var(--sh-text-2);font-weight:600;font-size:14px;text-decoration:none;min-width:0;
   transition:background var(--dur) ease,color var(--dur) ease;
 }

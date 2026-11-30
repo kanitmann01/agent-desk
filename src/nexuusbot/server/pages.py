@@ -129,7 +129,7 @@ svg{display:block;flex:none}
 .brand b,.brand-name{font-family:var(--font-display);font-size:20px;font-weight:560;letter-spacing:-.02em;min-width:0}
 .sh-rail-icon{display:none;width:16px;height:16px;flex:none}
 .phone-bar{display:none}
-.rail a,.rail .nav-off{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-control);color:var(--ink-2);text-decoration:none;font-weight:600;transition:background var(--dur) ease,color var(--dur) ease;min-width:0}
+.rail a,.rail .nav-off{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 10px;border-radius:var(--r-control);color:var(--ink-2);text-decoration:none;font-weight:600;transition:background var(--dur) ease,color var(--dur) ease;min-width:0}
 /* A rail entry's name is an identifier a person matches exactly, so it
    keeps one line and gives way inside the rail rather than breaking; the
    link's own aria-label is the reachable full name, and the waiting
@@ -184,27 +184,24 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
    (the same release the inbox grid gives its consent checkbox). */
 .cardform input[type="checkbox"],.cardform input[type="radio"]{min-height:0;padding:0}
 .cardform input:focus,.cardform select:focus,.cardform textarea:focus{outline:2px solid var(--focus);outline-offset:1px}
-/* The inbox card's quick actions: one shared grid so the three forms
-   keep proportional columns and land their labels, controls and buttons
-   on the same three baselines. The audit measured natural-width columns
-   (162/132/175px), a native 17px select, and buttons on y=501/521/541;
-   the subgrid rows answer all three. The .doc prefix outranks
-   .doc .cardrow's flex, which would otherwise win on specificity and
-   source order. */
-.doc .cardrow.cardforms{display:grid;grid-template-columns:1.4fr 1fr 1.2fr;gap:12px;margin:12px 0 0;align-items:stretch}
-.cardforms .subhead{grid-column:1/-1}
-.cardforms .cardform{margin:0;max-width:none;display:grid;grid-template-rows:subgrid;grid-row:span 3;gap:8px}
-.cardforms .cardform-wide{grid-column:1/-1;grid-row:span 2}
+/* Inbox follow-up actions stay in a native disclosure. The forms wrap
+   into readable columns and keep their own labels, fields and buttons. */
+.card-secondary{margin-top:4px;border-top:1px solid var(--hairline);padding-top:4px}
+.card-secondary summary{display:flex;align-items:center;min-height:44px;cursor:pointer;color:var(--ink-2);font-weight:600}
+.doc .cardrow.cardforms{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:12px 0 0;align-items:start}
+.cardforms .cardform{margin:0;max-width:none;display:flex;flex-direction:column;gap:8px}
+.cardforms .cardform-wide{grid-column:1/-1}
 .cardforms input,.cardforms textarea,.cardforms select{width:100%}
-/* The consent checkbox rides inside a label: it keeps its 18px system
-   size, never the column width. */
 .cardforms input[type="checkbox"]{width:18px;height:18px;min-height:0;accent-color:var(--primary);margin:0 4px 0 0;vertical-align:middle}
 .cardforms textarea{field-sizing:content;min-height:60px}
 .cardforms .btn{width:100%;justify-content:center}
-@supports not (grid-template-rows: subgrid){
-  .cardforms .cardform{display:flex;flex-direction:column}
-  .cardforms .cardform .btn{margin-top:auto}
-}
+.card-source{display:inline-flex;align-items:center;min-height:44px;color:var(--ink-2);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.inbox-count{color:var(--ink-2);font-weight:600}
+.dismissed-pile{margin-top:24px;border-top:1px solid var(--hairline);padding-top:12px}
+.dismissed-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.dismissed-head h2{margin:0}
+.dismissed-pile .ask{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--hairline)}
+.dismissed-pile .ask form{margin:0}
 /* Waiting inbox cards rest in a spaced stack: the audit measured 0px
    between consecutive cards, so they read as one merged block. */
 .card-stack{display:flex;flex-direction:column;gap:16px}
@@ -304,7 +301,7 @@ main{padding:28px 36px 60px;max-width:1200px;width:100%;min-width:0;margin:0 aut
 .dot{width:7px;height:7px;border-radius:999px;background:var(--good);display:inline-block}
 .dot.amber{background:var(--attention-ink)}
 .dot.sample{background:var(--ink-4)}
-.btn{display:inline-flex;align-items:center;gap:8px;border-radius:var(--r-control);padding:8px 14px;font-weight:700;white-space:nowrap;max-width:100%;overflow-x:auto;transition:background var(--dur) ease,box-shadow var(--dur) ease,color var(--dur) ease;min-height:36px}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:var(--r-control);padding:8px 14px;font-weight:700;white-space:nowrap;max-width:100%;overflow-x:auto;transition:background var(--dur) ease,box-shadow var(--dur) ease,color var(--dur) ease;min-height:44px}
 /* F1, the server pages: a pressed submit button keeps its box and says
    what it is doing. The idle and busy labels sit in one grid cell, and
    the busy label is in the layout from load, so the box is the same
@@ -359,7 +356,7 @@ main{padding:28px 36px 60px;max-width:1200px;width:100%;min-width:0;margin:0 aut
 .btn-primary{background:var(--accent);color:var(--on-accent);box-shadow:none;border:1px solid var(--accent)}
 .btn-secondary{background:var(--surface);color:var(--ink-1);box-shadow:inset 0 0 0 1px var(--hairline)}
 .btn-secondary:hover:not(:disabled){background:var(--surface-2)}
-.btn-danger{background:var(--surface);color:var(--bad);box-shadow:inset 0 0 0 1px var(--hairline)}
+.btn-danger{background:var(--surface);color:var(--bad);border:1px solid var(--bad)}
 .btn-danger:hover:not(:disabled){background:var(--surface-2)}
 .icon-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:var(--r-inner);color:var(--ink-3);transition:background var(--dur) ease,color var(--dur) ease}
 .icon-btn:hover{background:var(--surface-2);color:var(--ink-1)}
@@ -374,7 +371,7 @@ main{padding:28px 36px 60px;max-width:1200px;width:100%;min-width:0;margin:0 aut
    its one line inside its own scroller instead of widening the header. */
 .w-head .origin-line{flex:1 1 120px;min-width:0;overflow-wrap:anywhere}
 .origin-line.nowrap{overflow-x:auto}
-.stamp{margin-left:auto;display:flex;align-items:center;gap:7px;flex:none;max-width:100%;overflow-x:auto;white-space:nowrap;font-size:12px;color:var(--ink-3);font-weight:600}
+.stamp{margin-left:auto;display:flex;align-items:center;gap:7px;flex:none;max-width:100%;overflow-x:auto;white-space:nowrap;font-size:13px;color:var(--ink-2);font-weight:600}
 .w-head .badge-pilot,.w-head .icon-btn{flex:none;max-width:100%}
 .w-foot{display:flex;align-items:flex-start;gap:10px;border-top:1px solid var(--hairline);padding-top:12px;font-size:12px;line-height:1.5;color:var(--ink-3)}
 .kpi{display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -437,7 +434,7 @@ table.rows td.neg{color:var(--bad)}
 .decision-why{font-size:12.5px;color:var(--ink-3);line-height:1.4}
 .decision-actions{display:flex;flex:0 0 auto;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin-left:auto;max-width:100%}
 .decision-actions form{margin:0}
-.btn-sm{min-height:28px;padding:4px 10px;font-size:12.5px}
+.btn-sm{min-height:44px;padding:8px 10px;font-size:12.5px}
 .doc{max-width:720px;margin:32px auto;padding:0 16px}
 .doc.doc-wide{max-width:1160px}
 .doc h1{font-size:20px;font-weight:700;margin-bottom:6px;letter-spacing:-.01em}
@@ -1228,9 +1225,110 @@ document.querySelectorAll('[data-accept]').forEach(function (btn) {
   inboxDecision(btn, '/inbox/cards/' + btn.dataset.accept + '/accept',
     'The card was accepted.');
 });
+function syncInboxCount() {
+  var cards = document.querySelectorAll('.card-stack > article.widget');
+  var count = cards.length;
+  document.querySelectorAll('[data-inbox-count]').forEach(function (line) {
+    line.textContent = count + ' waiting ' + (count === 1 ? 'card' : 'cards');
+  });
+  document.querySelectorAll('.sh-rail a[href="/inbox"],.rail a[href="/inbox"]').forEach(function (link) {
+    link.setAttribute('aria-label', count ? 'Inbox, ' + count + ' waiting' : 'Inbox');
+    link.querySelectorAll('.sh-count').forEach(function (badge) {
+      badge.textContent = String(count);
+      badge.hidden = count === 0;
+    });
+  });
+}
+function inboxNotice(message, undoId) {
+  document.querySelectorAll('[data-inbox-undo-note]').forEach(function (note) { note.remove(); });
+  var note = document.createElement('div');
+  note.className = 'page-status';
+  note.setAttribute('data-inbox-undo-note', '1');
+  note.setAttribute('role', 'status');
+  note.appendChild(document.createTextNode(message + ' '));
+  if (undoId) {
+    var undo = document.createElement('button');
+    undo.type = 'button';
+    undo.className = 'btn btn-secondary';
+    undo.setAttribute('data-undo-dismiss', undoId);
+    undo.textContent = 'Undo';
+    note.appendChild(undo);
+  }
+  var heading = document.querySelector('.doc > h1');
+  if (heading) heading.insertAdjacentElement('afterend', note);
+}
+document.querySelectorAll('[data-inbox-time]').forEach(function (time) {
+  var at = new Date(Number(time.getAttribute('data-created-ts')) * 1000);
+  if (!Number.isFinite(at.getTime())) return;
+  var hh = String(at.getHours()).padStart(2, '0');
+  var mm = String(at.getMinutes()).padStart(2, '0');
+  var expired = time.closest('article') && time.closest('article').classList.contains('amber');
+  time.textContent = 'Waiting since ' + hh + ':' + mm + (expired ? ', window passed' : '');
+});
 document.querySelectorAll('[data-dismiss]').forEach(function (btn) {
-  inboxDecision(btn, '/inbox/cards/' + btn.dataset.dismiss + '/dismiss',
-    'The card moved to Dismissed at the bottom of the inbox. Restore it there for 30 days.');
+  btn.addEventListener('click', function (event) {
+    event.preventDefault();
+    if (btn.getAttribute('aria-disabled') === 'true') return;
+    var card = btn.closest('article.widget');
+    var id = btn.getAttribute('data-dismiss');
+    beginControl(btn);
+    postResult('/inbox/cards/' + id + '/dismiss')
+      .then(function (res) {
+        setButtonBusy(btn, false);
+        if (!res.ok || res.data.error) {
+          showNote(causeOf(res));
+          return;
+        }
+        if (card) card.remove();
+        syncInboxCount();
+        inboxNotice('Card dismissed.', id);
+      })
+      .catch(function () {
+        setButtonBusy(btn, false);
+        showNote('The dashboard could not reach its own server; nothing changed.');
+      });
+  });
+});
+document.addEventListener('click', function (event) {
+  var undo = event.target.closest && event.target.closest('[data-undo-dismiss]');
+  if (!undo) return;
+  event.preventDefault();
+  var id = undo.getAttribute('data-undo-dismiss');
+  beginControl(undo);
+  postResult('/inbox/dismissed/' + id + '/restore')
+    .then(function (res) {
+      setButtonBusy(undo, false);
+      if (!res.ok || res.data.error) {
+        showNote(causeOf(res));
+        return;
+      }
+      location.assign('/inbox?notice=' + encodeURIComponent('The card is back in your inbox.'));
+    })
+    .catch(function () {
+      setButtonBusy(undo, false);
+      showNote('The dashboard could not reach its own server; nothing changed.');
+    });
+});
+document.querySelectorAll('[data-clear-dismissed]').forEach(function (btn) {
+  btn.addEventListener('click', function (event) {
+    event.preventDefault();
+    if (!window.confirm('Permanently delete all dismissed cards? Waiting cards are not affected.')) return;
+    if (btn.getAttribute('aria-disabled') === 'true') return;
+    beginControl(btn);
+    postResult(btn.form.action)
+      .then(function (res) {
+        setButtonBusy(btn, false);
+        if (!res.ok || res.data.error) {
+          showNote(causeOf(res));
+          return;
+        }
+        location.assign('/inbox?notice=' + encodeURIComponent('Dismissed cards cleared.'));
+      })
+      .catch(function () {
+        setButtonBusy(btn, false);
+        showNote('The dashboard could not reach its own server; nothing changed.');
+      });
+  });
 });
 document.querySelectorAll('[data-restore]').forEach(function (btn) {
   inboxDecision(btn, '/inbox/dismissed/' + btn.dataset.restore + '/restore',

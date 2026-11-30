@@ -16,7 +16,7 @@ if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
 from nexuusbot.memory.core import Fact
-from nexuusbot.recommend.rules import Candidate, deadline_candidates
+from nexuusbot.recommend.rules import Candidate, deadline_candidates, meeting_candidates
 from nexuusbot.server.demo_data import SAMPLE_MEMORY_SOURCE
 
 NOV_20 = datetime(2026, 11, 20, 9, 0)
@@ -131,6 +131,19 @@ def test_sample_source_marks_the_candidate():
     }
     assert candidates[11].sample is True
     assert candidates[12].sample is False
+
+
+def test_meeting_card_uses_singular_grammar_for_one_saved_fact():
+    from types import SimpleNamespace
+
+    start = NOV_20.replace(hour=14)
+    [candidate] = meeting_candidates(
+        [SimpleNamespace(id="meeting-1", subject="Acme review", start=start)],
+        {1: "Acme"}, {1: [_fact(1, "Acme renews in December.")]}, NOV_20,
+    )
+    assert candidate.title == "Prep for Acme review: 1 thing you know about Acme"
+    assert "1 thing about Acme" in candidate.why
+    assert "1 things" not in candidate.title + candidate.why
 
 
 def test_undated_facts_emit_nothing():

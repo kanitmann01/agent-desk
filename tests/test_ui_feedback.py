@@ -301,7 +301,7 @@ def test_every_declared_wait_on_memory_inbox_and_settings_names_a_result_region(
         booted, path):
     booted.server.memory.add("Priya owns the Acme renewal.", source="page")
     booted.server.inbox.add(
-        kind="suggestion", origin="a test", title="Follow up",
+        kind="mail_follow_up", origin="a test", title="Follow up",
         body="A card", action_label="Do it")
     page = _get(booted, path)
     forms = re.findall(
