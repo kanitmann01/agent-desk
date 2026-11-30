@@ -735,3 +735,72 @@ def test_a_stream_that_cannot_reach_the_provider_names_its_cause(
         assert done["turns"][-1]["text"].startswith("[not answered]")
     finally:
         conn.close()
+
+
+# -- a send is a card (038-2, ticket #531) ---------------------------------
+#
+# The streamed ask keeps its shape: the steps arrive, then one confirmation
+# sentence instead of the email's text, then the finished turn. The draft
+# and the recipient sit on one waiting suggestion card; nothing reaches the
+# outbox until the card is accepted there.
+
+COMPOSED_EMAIL = '{"subject": "Board deck", "body": "The deck is ready for Monday."}'
+
+
+def proposal_cards(booted):
+    """The waiting cards the assistant proposed for a send."""
+    return [
+        card for card in booted.server.inbox.waiting()
+        if isinstance(card.meta.get("mailDraft"), dict)
+    ]
+
+
+def test_a_send_request_files_a_card_and_streams_no_email_text(
+        streamed, streamed_auth):
+    streamed.server.llm = lambda prompt, timeout=None: COMPOSED_EMAIL
+    chat = new_chat(streamed, streamed_auth)
+    conn, response = stream_post(
+        streamed, streamed_auth,
+        {"chat": chat,
+         "question": "Email priya@example.com that the deck is ready",
+         "stream": True})
+    try:
+        events = []
+        while not events or events[-1]["type"] != "done":
+            events.append(read_event(response))
+        steps = [event["text"] for event in events if event["type"] == "step"]
+        assert any("Drafting the email to priya@example.com" in step
+                   for step in steps)
+        done = events[-1]
+        assert done["status"] == "ok"
+        assert "Inbox" in done["turns"][-1]["text"]
+        assert "Nothing is sent" in done["turns"][-1]["text"]
+        # The email body itself never rides the stream; it is on the card.
+        assert all("The deck is ready for Monday." not in event.get("text", "")
+                   for event in events)
+        assert not list(streamed.server.outbox_dir.glob("*.eml"))
+        cards = proposal_cards(streamed)
+        assert len(cards) == 1
+        assert cards[0].draft == "The deck is ready for Monday."
+        assert "priya@example.com" in cards[0].body
+    finally:
+        conn.close()
+
+
+def test_a_send_request_without_an_ai_still_files_the_users_own_words(
+        booted, auth):
+    chat = new_chat(booted, auth)
+    status, _headers, body = booted.post_json(
+        "/assistant/ask",
+        {"chat": chat,
+         "question": "Email priya@example.com that we are on track"},
+        auth)
+    assert status == 200
+    answer = json.loads(body)
+    assert answer["status"] == "ok"
+    assert "did not answer" in answer["reply"]
+    cards = proposal_cards(booted)
+    assert len(cards) == 1
+    assert cards[0].draft == "we are on track"
+    assert cards[0].meta["mailDraft"]["to"] == "priya@example.com"
+

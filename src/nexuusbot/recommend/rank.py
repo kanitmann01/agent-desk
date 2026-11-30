@@ -32,6 +32,44 @@ PROMPT = """You rank decisions for a small business desk. Score each candidate f
 MAX_WHY = 140
 STEP_NAME = "rank"
 
+# The decision outcomes that tune the next card (row 30, #546): an accept
+# lifts its reason and a dismissal lowers it. The counts come from the
+# ledger the decisions are already recorded in, so no second store or
+# service exists, and the tune runs with the model ranker off.
+OUTCOME_ACCEPTED = "recommend.accepted"
+OUTCOME_DISMISSED = "recommend.dismissed"
+OUTCOME_ACCEPT_BONUS = 1
+OUTCOME_DISMISS_PENALTY = 1
+OUTCOME_WINDOW = 500
+
+
+def outcome_scores(ledger) -> dict[str, int]:
+    """Each reason's score from the decisions recorded in the ledger.
+
+    Accepts add one point and dismissals take one away, so two dismissals
+    put a reason at -2 and one accept at +1. A reason with no decisions
+    scores 0. A missing or unreadable ledger leaves every reason at 0, so
+    learning never hides a card or breaks the dashboard.
+    """
+    if ledger is None:
+        return {}
+    try:
+        entries = ledger.entries(limit=OUTCOME_WINDOW)
+    except Exception:  # noqa: BLE001 - a broken ledger must not hide cards
+        return {}
+    scores: dict[str, int] = {}
+    for entry in entries:
+        step = {
+            OUTCOME_ACCEPTED: OUTCOME_ACCEPT_BONUS,
+            OUTCOME_DISMISSED: -OUTCOME_DISMISS_PENALTY,
+        }.get(entry.action)
+        if step is None:
+            continue
+        rule = str((entry.detail or {}).get("rule") or "")
+        if rule:
+            scores[rule] = scores.get(rule, 0) + step
+    return scores
+
 
 def rank_enabled(settings) -> bool:
     """The rank step runs only when all three switches agree."""
