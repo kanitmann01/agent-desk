@@ -22,3 +22,6 @@ tools/brand_leak.local.txt
 # Autoresearch session state (the experiment ledger is not code)
 .auto/
 autoresearch-dashboard.html
+
+# Python build metadata (created by an editable install or a test boot)
+src/nexuus_bot.egg-info/
