@@ -1,6 +1,6 @@
 """The consolidation run: activity in, at most one proposal out.
 
-A pattern that has reached about five similar interactions proposes once; a
+A pattern that has reached three similar interactions proposes once; a
 dismissed pattern stays quiet for its cooldown while a genuinely new
 pattern can still propose. Asks can activate a skill or plugin directly;
 completed skill runs, insight presses and memory edits or deletes stay
@@ -34,7 +34,7 @@ from nexuusbot.repetition.skills import SkillStore
 
 LOG = logging.getLogger(__name__)
 
-PROPOSAL_THRESHOLD = 5
+PROPOSAL_THRESHOLD = 3
 COOLDOWN_DAYS = 14.0
 _SEED_SIMILARITY = 0.6
 
@@ -122,24 +122,24 @@ class Consolidator:
                 if skill is not None:
                     sample = skill["prompt"].strip()
                     name = skill["name"]
-                origin = (f"Pattern noticed, {count}th time: you ran "
+                origin = (f"Pattern noticed, {_ordinal(count)} time: you ran "
                           f"{seed_text.strip()[:80]} {count} times")
                 lead = (f"You ran this {count} times. The repeated skill was "
                         f"{seed_text.strip()[:80]}. ")
             elif seed["kind"] == "insight.press":
-                origin = (f"Pattern noticed, {count}th time: you pressed "
+                origin = (f"Pattern noticed, {_ordinal(count)} time: you pressed "
                           f"{sample[:80]} {count} times")
                 lead = f"You pressed this {count} times. "
             elif seed["kind"] == "memory.edit":
-                origin = (f"Pattern noticed, {count}th time: you edited "
+                origin = (f"Pattern noticed, {_ordinal(count)} time: you edited "
                           f"{sample[:80]} {count} times")
                 lead = f"You edited this {count} times. "
             elif seed["kind"] == "memory.delete":
-                origin = (f"Pattern noticed, {count}th time: you deleted "
+                origin = (f"Pattern noticed, {_ordinal(count)} time: you deleted "
                           f"{sample[:80]} {count} times")
                 lead = f"You deleted this {count} times. "
             else:
-                origin = (f"Pattern noticed, {count}th time: you keep asking to "
+                origin = (f"Pattern noticed, {_ordinal(count)} time: you keep asking to "
                           f"{sample[:80]}")
                 lead = ""
             if (seed["kind"] in ASK_KINDS
@@ -183,7 +183,7 @@ class Consolidator:
         """
         description = (
             f"Turn this into one click? ({count} times): Pattern noticed,"
-            f" {count}th time: you keep asking to {sample[:80]}"
+            f" {_ordinal(count)} time: you keep asking to {sample[:80]}"
         )[:1024]
         skill = self.skills.activate(
             name=name, description=description, prompt=sample, created_by="agent"
@@ -265,6 +265,15 @@ class Consolidator:
                 and self.plugin_maker.already_made(sample):
             return True
         return False
+
+
+def _ordinal(count: int) -> str:
+    """The count as an ordinal: 1st, 2nd, 3rd, 11th, 23rd."""
+    if 10 <= count % 100 <= 20:
+        suffix = "th"
+    else:
+        suffix = {1: "st", 2: "nd", 3: "rd"}.get(count % 10, "th")
+    return f"{count}{suffix}"
 
 
 def _skill_name(sample: str) -> str:

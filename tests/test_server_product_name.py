@@ -104,7 +104,7 @@ def test_the_commitments_copy_names_the_product():
     assert f"{APPROVED_NAME} usually brings it back." in paused.body_html
     _assert_old_name_absent(paused.body_html, "commitments unavailable")
     empty = commitments.render_commitments_widget(
-        {"state": commitments.STATE_EMPTY}, datetime(2026, 11, 27))
+        {"state": commitments.STATE_EMPTY}, datetime(2026, 11, 27), platform="win32")
     assert empty is not None
     assert f"Connect Outlook once and {APPROVED_NAME} reads" in empty.body_html
     _assert_old_name_absent(empty.body_html, "commitments empty")

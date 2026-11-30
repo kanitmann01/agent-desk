@@ -399,3 +399,135 @@ def test_inbox_page_ages_cards_by_the_store_clock_not_the_wall_clock(env, auth):
     env.clock.advance(24 * 401 * 3600)
     page = env.request("GET", "/inbox", auth)[2].decode("utf-8")
     assert "window passed" in page
+
+
+# -- the assistant proposes a send (038-2, ticket #531) --------------------
+#
+# The assistant's one write is a proposal: a send or write ask becomes one
+# waiting suggestion card carrying the recipient and the draft. Nothing is
+# written to the outbox until the card is accepted, and accepting reuses
+# the mail card's own decision path.
+
+COMPOSED_EMAIL = '{"subject": "Board deck", "body": "The deck is ready for Monday."}'
+
+
+def _proposal_cards(booted):
+    """The waiting cards the assistant proposed for a send."""
+    return [
+        card for card in booted.server.inbox.waiting()
+        if isinstance(card.meta.get("mailDraft"), dict)
+    ]
+
+
+def _send_llm(prompt, timeout=None):
+    """A model that answers the compose prompt with one JSON draft."""
+    return COMPOSED_EMAIL
+
+
+def test_a_send_request_files_one_card_with_the_recipient_and_the_draft():
+    """Red first (038-2): the ask becomes one card, never a send."""
+    from nexuusbot.assistant.propose import file_send_card, send_request, with_composed
+
+    request = send_request("Email priya@example.com that the deck is ready")
+    assert request is not None
+    assert request.to == "priya@example.com"
+    proposal = with_composed(request, COMPOSED_EMAIL)
+    store = _store(FakeClock(MORNING))
+
+    card = file_send_card(store, proposal, drafted_by_ai=True)
+
+    assert card.kind == "suggestion"
+    assert card.status == "waiting"
+    assert card.draft == "The deck is ready for Monday."
+    assert "priya@example.com" in card.body
+    assert card.meta["mailDraft"] == {
+        "messageId": "",
+        "to": "priya@example.com",
+        "subject": "Board deck",
+        "thread": "",
+    }
+    # The origin says where accepting writes and that sending stays yours.
+    assert "outbox" in card.origin
+    assert "sending it stays yours" in card.origin
+
+
+def test_a_question_that_is_not_a_send_request_never_proposes():
+    from nexuusbot.assistant.propose import send_request
+
+    assert send_request("What did Priya send me yesterday?") is None
+    assert send_request("Write a summary of the board meeting") is None
+    assert send_request("Where is the deck?") is None
+    assert send_request("Email the deck to Priya") is not None
+    team = send_request("Email the team that we are on track")
+    assert team is not None
+    assert team.to == "the team"
+    assert team.draft == "we are on track"
+
+
+def test_accepting_a_proposed_send_stages_it_once_and_dismissing_stages_nothing(
+        tmp_path):
+    booted = server_harness.Booted(llm=_send_llm)
+    outbox = booted.server.outbox_dir
+    try:
+        auth = booted.exchange()
+        status, _headers, body = booted.post_json(
+            "/assistant/ask",
+            {"question": "Email priya@example.com that the deck is ready"},
+            auth)
+        assert status == 200
+        answer = json.loads(body)
+        assert "Inbox" in answer["reply"]
+        assert "Nothing is sent" in answer["reply"]
+
+        cards = _proposal_cards(booted)
+        assert len(cards) == 1
+        card = cards[0]
+        assert card.draft == "The deck is ready for Monday."
+        assert "priya@example.com" in card.body
+        # The inbox page names the recipient and shows the exact draft.
+        page = booted.request("GET", "/inbox", auth)[2].decode("utf-8")
+        assert "Send email to priya@example.com" in page
+        assert "The deck is ready for Monday." in page
+        assert f"action='/inbox/cards/{card.id}/edit'" in page
+        # Nothing has left the desk yet.
+        assert list(outbox.glob("*.eml")) == []
+
+        # The words are editable, and the accepted text is what is staged.
+        status, _headers, _body = booted.post_json(
+            f"/inbox/cards/{card.id}/edit",
+            {"draft": "The deck is ready for Tuesday."}, auth)
+        assert status == 200
+
+        status, _headers, _body = booted.post_json(
+            f"/inbox/cards/{card.id}/accept", {}, auth)
+        assert status == 200
+        files = list(outbox.glob("*.eml"))
+        assert len(files) == 1
+        text = files[0].read_bytes().decode("utf-8")
+        headers = text.split("\r\n\r\n", 1)[0]
+        assert "To: priya@example.com" in headers
+        assert "Subject: Board deck" in headers
+        # A new message is not a reply: no empty In-Reply-To header.
+        assert "In-Reply-To" not in headers
+        assert "The deck is ready for Tuesday." in text
+        assert "Monday" not in text
+
+        # Decide once: a second accept writes no second file.
+        status, _headers, _body = booted.post_json(
+            f"/inbox/cards/{card.id}/accept", {}, auth)
+        assert status == 409
+        assert len(list(outbox.glob("*.eml"))) == 1
+
+        # A dismissed proposal leaves no file behind.
+        status, _headers, _body = booted.post_json(
+            "/assistant/ask",
+            {"question": "Email priya@example.com about the same deck"},
+            auth)
+        assert status == 200
+        other = _proposal_cards(booted)[0]
+        assert booted.post_json(
+            f"/inbox/cards/{other.id}/dismiss", {}, auth)[0] == 200
+        assert len(list(outbox.glob("*.eml"))) == 1
+    finally:
+        booted.close()
+

@@ -21,6 +21,7 @@ import server_harness
 # no rail entry's page).
 SHELL_PAGES = [
     ("/inbox", "Inbox", "/inbox"),
+    ("/calendar", "Calendar", "/calendar"),
     ("/assistant", "Assistant", "/assistant"),
     ("/settings/activity", "Activity", "/settings"),
     ("/memory", "Memory", "/memory"),

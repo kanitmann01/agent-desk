@@ -565,3 +565,35 @@ def test_a_fetch_with_no_folder_configures_no_audit_target(monkeypatch, tmp_path
     case.watch.feeder = lambda: {"lastResult": "ok"}
     case.watch.fetch_now()
     assert case.audit == []
+
+
+def test_the_seeded_sample_mail_folder_files_a_sample_digest(tmp_path):
+    """The sample data's mail folder works through this same watcher.
+
+    The seed writes header-only .eml files dated from its own clock, so a
+    poll with that clock sees every thread and files one digest whose
+    rows all keep the word Sample.
+    """
+    from nexuusbot.server import demo_data
+
+    now = time.time()
+    inbox = InboxStore(sqlite3.connect(":memory:", check_same_thread=False), lambda: now)
+    store = MailStore(sqlite3.connect(":memory:", check_same_thread=False), lambda: now)
+    demo_data.seed(inbox, tmp_path)
+    folder = demo_data.sample_mail_folder(tmp_path)
+    watch = MailWatch(
+        inbox=inbox,
+        store=store,
+        adapters=Adapters(read_folder=read_eml_folder_reported, clock=lambda: now),
+        folder_provider=lambda: str(folder),
+        self_address="employee@example.com",
+    )
+    status = watch.poll()
+    assert status["state"] == STATE_WATCHING
+    assert status["messageCount"] == 3
+    digest = next(c for c in inbox.waiting() if c.kind == KIND_MAIL_DIGEST)
+    assert sorted(digest.meta["threads"]) == [
+        "Sample: Care plan pricing",
+        "Sample: Field services rollout",
+        "Sample: Q4 plan",
+    ]

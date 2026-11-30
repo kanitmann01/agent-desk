@@ -78,7 +78,7 @@ function pinClock() {
 }
 
 describe('the rail', () => {
-  it('renders the brand as plain text and the eight daily entries', () => {
+  it('renders the brand as plain text and the nine daily entries', () => {
     render(<Shell inboxWaiting={2} />);
     // The brand carries no gradient: a plain span in the ink.
     const brand = document.querySelector<HTMLElement>('.sh-brand-name');
@@ -87,6 +87,7 @@ describe('the rail', () => {
     const nav = screen.getByRole('navigation', { name: 'Main' });
     expect(nav).toHaveTextContent('Dashboard');
     expect(nav).toHaveTextContent('Inbox');
+    expect(nav).toHaveTextContent('Calendar');
     expect(nav).toHaveTextContent('Assistant');
     expect(nav).toHaveTextContent('Agents');
     expect(nav).toHaveTextContent('Settings');
@@ -111,7 +112,7 @@ describe('the rail', () => {
 
   it('keeps every entry label in its own span and names the avatar', () => {
     render(<Shell inboxWaiting={2} />);
-    expect(document.querySelectorAll('.sh-rail-label')).toHaveLength(8);
+    expect(document.querySelectorAll('.sh-rail-label')).toHaveLength(9);
     // The avatar is a 30px square: its initials can be elided, so the
     // same name the user line carries is the reachable title, and the
     // initials are the approved ones.
@@ -252,7 +253,8 @@ describe('the collapsed rail reads at a glance', () => {
 
   it('pins the shared navigation order used by the server fallback', () => {
     expect(navigation.map((entry) => entry.href)).toEqual([
-      '/', '/inbox', '/assistant', '/agents', '/memory', '/mail', '/marketplace', '/settings',
+      '/', '/inbox', '/calendar', '/assistant', '/agents', '/memory', '/mail',
+      '/marketplace', '/settings',
     ]);
     expect(serverPages).toContain('with_name("static") / "navigation.json"');
     expect(serverPages).toContain('for item in _NAVIGATION:');

@@ -223,7 +223,8 @@ def recommendation_payload(card) -> dict:
 
     The quoted fact text stays on the card body, which the inbox route already
     serves; this payload names the card, the rule's own copy and the fact ids
-    only, so no memory text leaks through the dashboard.
+    only, so no memory text leaks through the dashboard. A card with no page
+    of its own (the notice) points at the inbox, where Accept and Dismiss are.
     """
     meta = getattr(card, "meta", None) or {}
     recommendation = meta.get("recommendation") or {}
@@ -235,7 +236,7 @@ def recommendation_payload(card) -> dict:
         "whySource": recommendation.get("whySource") or "rule",
         "score": recommendation.get("score"),
         "due": dt.datetime.fromtimestamp(due_ts).date().isoformat() if due_ts else None,
-        "href": recommendation.get("href") or "/agents",
+        "href": recommendation.get("href") or "/inbox",
         "actionLabel": card.action_label,
         "sample": bool(recommendation.get("sample")),
         "cites": [int(fact_id) for fact_id in (recommendation.get("cites") or ())],

@@ -102,8 +102,13 @@ def render_commitments_unavailable(now: datetime) -> Widget:
     )
 
 
-def render_commitments_widget(status: dict, now: datetime) -> Widget | None:
-    """The connected commitments widget in whichever state the bridge is in."""
+def render_commitments_widget(status: dict, now: datetime,
+                              platform: str | None = None) -> Widget | None:
+    """The connected commitments widget in whichever state the bridge is in.
+
+    `platform` stays in the signature for the callers that pass it; the
+    Connect Outlook copy reads the same on every OS, so it is not used.
+    """
     state = status["state"]
     # The file's own generatedAt is the freshness truth.
     generated = (

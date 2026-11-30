@@ -177,6 +177,83 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+# How many names one change category shows in Activity. The counts stay
+# exact, so a large bundle still says how much changed without a wall.
+DIFF_NAMES = 8
+
+
+def _files_by_path(folder: Path | None) -> dict[str, str]:
+    """Every file under one version folder by posix path, with its digest.
+
+    manifest.json is the bundle's own record, not a program file the update
+    changes, so it is left out of the diff.
+    """
+    if folder is None or not Path(folder).is_dir():
+        return {}
+    root = Path(folder)
+    files: dict[str, str] = {}
+    for path in sorted(root.rglob("*")):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(root).as_posix()
+        if relative == "manifest.json":
+            continue
+        files[relative] = _sha256(path)
+    return files
+
+
+def file_diff(previous: Path | None, staged: Path) -> dict:
+    """What the update changes, file by file, from the version it replaces.
+
+    A missing previous folder means nothing was staged from the update share
+    before, so every file in the bundle is new. Names are capped for the
+    Activity row; the counts stay exact.
+    """
+    before = _files_by_path(previous)
+    after = _files_by_path(staged)
+    added = sorted(set(after) - set(before))
+    removed = sorted(set(before) - set(after))
+    changed = sorted(
+        path for path in set(before) & set(after)
+        if before[path] != after[path]
+    )
+    return {
+        "added": added[:DIFF_NAMES],
+        "changed": changed[:DIFF_NAMES],
+        "removed": removed[:DIFF_NAMES],
+        "addedCount": len(added),
+        "changedCount": len(changed),
+        "removedCount": len(removed),
+    }
+
+
+def describe_diff(diff: dict) -> str:
+    """One plain sentence naming what a staged bundle changes.
+
+    Changed files come first: a version that only swaps a program still
+    names it before the files the build adds.
+    """
+    parts: list[str] = []
+    for key, verb, count_key in (
+        ("changed", "Changed", "changedCount"),
+        ("added", "Added", "addedCount"),
+        ("removed", "Removed", "removedCount"),
+    ):
+        names = diff.get(key) if isinstance(diff, dict) else None
+        names = [str(name) for name in names] if isinstance(names, list) else []
+        total = diff.get(count_key) if isinstance(diff, dict) else None
+        if not isinstance(total, int) or isinstance(total, bool):
+            total = len(names)
+        if total <= 0:
+            continue
+        text = f"{verb} {', '.join(names)}" if names else verb
+        hidden = total - len(names)
+        if hidden > 0:
+            text += f" and {hidden} more"
+        parts.append(text)
+    return ". ".join(parts) + "." if parts else "No files changed."
+
+
 def verify(folder: Path, manifest: dict) -> list[str]:
     """Every file the manifest names matches; nothing else is present.
 

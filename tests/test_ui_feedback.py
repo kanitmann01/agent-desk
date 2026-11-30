@@ -38,6 +38,7 @@ from nexuusbot.server import pages, wizard_view
 # Every page this ticket owns, with the rail label the shell carries.
 PAGES = [
     "/inbox",
+    "/calendar",
     "/assistant",
     "/agents",
     "/memory",

@@ -28,6 +28,8 @@ from nexuusbot.calendar.watcher import (
     default_read_calendar,
 )
 import server_harness
+from nexuusbot.server import app as server_app
+from nexuusbot.server import pages
 from nexuusbot.server.app import default_calendar_hint
 
 
@@ -215,6 +217,25 @@ class TestExplicitPathPrecedence:
         assert default_calendar_hint(str(explicit)) == explicit
 
 
+def test_the_walkthrough_leads_with_ics_off_windows_and_onedrive_on_windows():
+    """One page, two offers: the .ics upload everywhere, the flow on Windows."""
+    mac = pages.render_walkthrough("hint", "", "0.1.0", platform="darwin")
+    assert ".ics" in mac
+    assert "OneDrive" not in mac
+    assert "make.powerautomate.com" not in mac
+    assert 'accept=".ics,.json,text/calendar,application/json"' in mac
+
+    linux = pages.render_walkthrough("hint", "", "0.1.0", platform="linux")
+    assert ".ics" in linux
+    assert "OneDrive" not in linux
+    assert "make.powerautomate.com" not in linux
+
+    windows = pages.render_walkthrough("hint", "", "0.1.0", platform="win32")
+    assert ".ics" in windows
+    assert "OneDrive" in windows
+    assert "make.powerautomate.com" in windows
+
+
 def test_the_walkthrough_says_reading_is_off_when_the_calendar_is_pinned_off(monkeypatch):
     """The demo and test boot with an empty pin must show the honest page.
 
@@ -223,6 +244,7 @@ def test_the_walkthrough_says_reading_is_off_when_the_calendar_is_pinned_off(mon
     desk and names the plain path it will use once reading is turned on,
     instead of claiming the app watches a file the pin ignores.
     """
+    monkeypatch.setattr(server_app, "current_platform", lambda: "win32")
     monkeypatch.setenv("AGENTDESK_CALENDAR_FILE", "")
     booted = server_harness.Booted()
     try:

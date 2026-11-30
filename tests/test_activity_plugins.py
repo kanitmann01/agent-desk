@@ -19,7 +19,9 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
         sys.path.insert(0, _p)
 
 import server_harness
+import test_update_rollback as update_fixtures
 from excel_fixtures import base_workbook
+from nexuusbot import update
 from nexuusbot.calendar.watcher import Adapters as CalendarAdapters
 from nexuusbot.calendar.watcher import CalendarBridge
 from nexuusbot.excel.core import WorkbookLocked
@@ -28,6 +30,7 @@ from nexuusbot.excel.watcher import ExcelWatch
 from nexuusbot.excel.xlsx import parse_workbook_bytes
 from nexuusbot.plugins.runtime import PluginRuntime
 from nexuusbot.repetition.activity import INTERACTION_KINDS
+from nexuusbot.update import stage
 from plugins_fixtures import valid_zip  # noqa: E402
 
 PLUGIN_ID = "sales-delta-widget"
@@ -253,3 +256,76 @@ def test_the_dashboard_why_line_stays_quiet_below_the_threshold(excel_env):
 def test_interaction_kinds_include_the_plugin_kinds():
     assert "plugin.run" in INTERACTION_KINDS
     assert "plugin.refresh" in INTERACTION_KINDS
+
+
+def _stage_update(tmp_path, monkeypatch, *, with_earlier):
+    """Boot a desk with a share holding one newer version and stage it."""
+    channel = tmp_path / "share"
+    update_fixtures._publish(channel)
+    booted = update_fixtures._boot(tmp_path, monkeypatch, channel=channel, auto=True)
+    data_dir = tmp_path / "desk-data"
+    if with_earlier:
+        earlier = data_dir / "update" / "versions" / update_fixtures.CURRENT_VERSION
+        earlier.mkdir(parents=True)
+        (earlier / update_fixtures.EXE).write_text("an older exe", encoding="utf-8")
+        (earlier / "README.txt").write_text("an older build", encoding="utf-8")
+        stage.write_pointer(
+            data_dir, update_fixtures.CURRENT_VERSION,
+            earlier / update_fixtures.EXE)
+    result = update.run_update(
+        booted.server, health_runner=lambda exe, data: (True, ""))
+    assert result["result"] == "staged"
+    entries = [row for row in booted.server.ledger.entries(limit=10)
+               if row.action == "update.applied"]
+    assert len(entries) == 1
+    return booted, data_dir, entries[0]
+
+
+def test_a_staged_update_shows_its_diff_and_roll_back(tmp_path, monkeypatch):
+    """The update row names the changed files and rolls back through Undo."""
+    booted, data_dir, entry = _stage_update(
+        tmp_path, monkeypatch, with_earlier=True)
+    try:
+        diff = entry.detail["diff"]
+        assert diff["added"] == ["sbom.cdx.json"]
+        assert diff["changed"] == [update_fixtures.EXE, "README.txt"]
+        assert diff["removed"] == []
+        assert entry.detail["canRollBack"] is True
+
+        auth = booted.exchange()
+        page = booted.request("GET", "/settings/activity", auth)[2].decode("utf-8")
+        assert entry.id in page
+        assert "Added sbom.cdx.json" in page
+        assert f"Changed {update_fixtures.EXE}, README.txt" in page
+        assert "Roll back</button>" in page
+
+        status, _headers, body = booted.post_json(
+            "/api/ledger/undo", {"id": entry.id}, auth)
+        assert status == 200, body
+        pointer = stage.read_pointer(data_dir)
+        assert pointer["version"] == update_fixtures.CURRENT_VERSION
+        assert stage.UpdateState(data_dir).read()["lastResult"] == "rolled-back"
+        page = booted.request("GET", "/settings/activity", auth)[2].decode("utf-8")
+        assert "Rolled back" in page
+        assert "Roll back</button>" not in page
+    finally:
+        booted.close()
+
+
+def test_roll_back_is_hidden_when_no_earlier_version_exists(tmp_path, monkeypatch):
+    """A first staged version still shows its diff, with no Roll back offered."""
+    booted, _data_dir, entry = _stage_update(
+        tmp_path, monkeypatch, with_earlier=False)
+    try:
+        assert entry.detail["diff"]["added"] == [
+            update_fixtures.EXE, "README.txt", "sbom.cdx.json"]
+        assert entry.detail["canRollBack"] is False
+
+        auth = booted.exchange()
+        page = booted.request("GET", "/settings/activity", auth)[2].decode("utf-8")
+        assert f"update/{update_fixtures.NEXT_VERSION}" in page
+        assert "Added AgentDesk.exe, README.txt, sbom.cdx.json" in page
+        assert "Roll back</button>" not in page
+        assert "No earlier version" in page
+    finally:
+        booted.close()

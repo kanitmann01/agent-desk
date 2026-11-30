@@ -1138,10 +1138,8 @@ def test_an_unticked_form_source_stays_off_and_the_watch_file_is_read():
             body,
         )
         assert status == 303
-        row = booted.server.agents.conn.execute(
-            "SELECT artifact FROM agent_runs ORDER BY id DESC LIMIT 1"
-        ).fetchone()
-        artifact = json.loads(row[0])
+        run_id = booted.server.agents.recent()[0]["id"]
+        artifact = _wait_for_run(booted, run_id)["artifact"]
         kinds = [row["kind"] for row in artifact["sources"]]
         assert kinds == ["competitor-watch"]
         fill = next(prompt for prompt in seen if "Presentation fill" in prompt)
@@ -1479,10 +1477,22 @@ def test_receipt_timestamps_use_the_page_watch_utc_shape():
     assert at["competitor-watch"] == "2026-11-20T12:00:00Z"
 
 
+def _wait_for_run(booted, run_id, timeout: float = 10.0) -> dict:
+    """The run row once its off-request build has left the building phase."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        run = booted.server.agents.get(run_id)
+        if run is not None and run["status"] != "building":
+            return run
+        time.sleep(0.02)
+    raise AssertionError(f"run {run_id} stayed building past {timeout}s")
+
+
 def test_the_ticked_workbook_form_path_reaches_the_deck(tmp_path):
     """The form-encoded path (sources_form=1, workbook box ticked) reads
     the tracker and keeps its figure: JSON and form converge on the same
-    sources, and this pins the form branch (spec 031 #394)."""
+    sources, and this pins the form branch (spec 031 #394). The form
+    answers at once, so the row is followed to its finished phase."""
     seen = []
 
     def llm(prompt, timeout=30):
@@ -1514,10 +1524,8 @@ def test_the_ticked_workbook_form_path_reaches_the_deck(tmp_path):
             body,
         )
         assert status == 303
-        row = booted.server.agents.conn.execute(
-            "SELECT artifact FROM agent_runs ORDER BY id DESC LIMIT 1"
-        ).fetchone()
-        artifact = json.loads(row[0])
+        run_id = booted.server.agents.recent()[0]["id"]
+        artifact = _wait_for_run(booted, run_id)["artifact"]
         assert [source["kind"] for source in artifact["sources"]] == ["excel-report"]
         fill = next(prompt for prompt in seen if "Presentation fill" in prompt)
         assert NORTH_FACT in fill
@@ -1563,3 +1571,261 @@ def test_without_the_tracker_no_figure_reaches_the_deck(tmp_path):
             booted.close()
     finally:
         mock.shutdown()
+
+
+# -- deck progress, both looks, the redo in place, the kept form ----------
+
+STARTER_PLAN = json.dumps({"title": "Q3 Review", "sections": [
+    {"id": "context", "title": "Context",
+     "slides": [{"role": "content", "title": "Context"},
+                {"role": "content", "title": "Context, continued"}]},
+    {"id": "findings", "title": "Findings",
+     "slides": [{"role": "content", "title": "Findings"},
+                {"role": "content", "title": "Findings, continued"}]},
+    {"id": "next", "title": "What we do next",
+     "slides": [{"role": "content", "title": "What we do next"},
+                {"role": "content", "title": "Next, continued"}]},
+]})
+
+
+def _deck_form(booted, auth, **overrides):
+    """A browser-shaped deck post, urlencoded and with no JavaScript."""
+    fields = {
+        "agent": "presentation", "brief": "the Q3 review",
+        "template": "starter", "variant": "dark", "recipe": "briefing",
+        "sources_form": "1", "use_memory": "0", "use_workbook": "0",
+        "use_watch": "0",
+    }
+    fields.update(overrides)
+    body = urllib.parse.urlencode(fields).encode("utf-8")
+    return booted.request(
+        "POST", "/agents/run",
+        {**auth, "Content-Type": "application/x-www-form-urlencoded"}, body,
+    )
+
+
+def test_the_deck_form_answers_before_the_fill_and_its_phase_advances():
+    """The form returns while the fill is still blocked, and the run's
+    record moves planning, filling and writing before it is written."""
+    release = threading.Event()
+    phases = []
+
+    def llm(prompt, timeout=30):
+        if "Presentation plan" in prompt:
+            return STARTER_PLAN
+        release.wait(10)
+        return json.dumps({"role": "content", "title": "Context",
+                           "bullets": ["Agree the price change"], "citations": []})
+
+    booted = server_harness.Booted(llm=llm)
+    booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    booted.server.presentation_runner = lambda _argv, _timeout: SimpleNamespace(returncode=1)
+    original_record = booted.server.agents.record
+    original_update = booted.server.agents.update_outcome
+
+    def record_spy(*args, **kwargs):
+        artifact = kwargs.get("artifact")
+        if isinstance(artifact, dict) and artifact.get("phase"):
+            phases.append(artifact["phase"])
+        return original_record(*args, **kwargs)
+
+    def update_spy(run_id, status, artifact, cause=""):
+        if isinstance(artifact, dict) and artifact.get("phase"):
+            phases.append(artifact["phase"])
+        return original_update(run_id, status, artifact, cause)
+
+    booted.server.agents.record = record_spy
+    booted.server.agents.update_outcome = update_spy
+    try:
+        auth = booted.exchange()
+        started = time.time()
+        status, _headers, _page = _deck_form(booted, auth)
+        elapsed = time.time() - started
+        assert status == 303, _page
+        assert elapsed < 4, f"the form held the request for {elapsed:.1f}s"
+        run = booted.server.agents.recent()[0]
+        assert run["status"] == "building"
+        assert run["artifact"]["phase"] in ("planning", "filling")
+        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
+        assert 'data-run-live="1"' in page
+        assert 'class="wait-line"' in page
+        assert 'data-run-phase="' in page
+
+        release.set()
+        done = _wait_for_run(booted, run["id"])
+        assert done["status"] == "ok", done
+        assert done["artifact"]["phase"] == "written"
+        assert {"planning", "filling", "writing"} <= set(phases)
+        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
+        assert 'data-run-live="1"' not in page
+    finally:
+        release.set()
+        booted.close()
+
+
+def test_one_fill_renders_both_declared_looks():
+    """The pack's two looks are written from one fill: the same slide
+    text in both decks, one fill call per planned slide, no second ask."""
+    calls = []
+
+    def llm(prompt, timeout=30):
+        calls.append(prompt)
+        if "Presentation plan" in prompt:
+            return STARTER_PLAN
+        return json.dumps({"role": "content", "title": "Context",
+                           "bullets": ["Agree the price change"], "citations": []})
+
+    booted = server_harness.Booted(llm=llm)
+    booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    booted.server.presentation_runner = lambda _argv, _timeout: SimpleNamespace(returncode=1)
+    try:
+        auth = booted.exchange()
+        status, _headers, body = booted.post_json("/agents/run", {
+            "agent": "presentation", "brief": "the Q3 review",
+            "template": "starter", "variant": "dark", "recipe": "briefing",
+            "use_memory": "0", "use_workbook": "0", "use_watch": "0",
+        }, auth)
+        payload = json.loads(body)
+        assert status == 200 and payload["status"] == "ok", payload
+        artifact = payload["artifact"]
+        looks = artifact["looks"]
+        assert [row["variant"] for row in looks] == ["dark", "light"]
+        texts = []
+        for row in looks:
+            path = Path(booted.server.presentation_dir) / row["file"]
+            assert path.is_file(), row["file"]
+            texts.append(slide_texts(path.read_bytes()))
+        assert texts[0] == texts[1]
+        assert sum(1 for prompt in calls if "Presentation fill" in prompt) == 6
+
+        light = next(row for row in looks if row["variant"] == "light")
+        light_name = light["file"].rsplit("/", 1)[-1]
+        status, _headers, blob = booted.request(
+            "GET", f"/agents/runs/{payload['id']}/download?part={light_name}", auth)
+        assert status == 200
+        assert slide_texts(blob) == texts[0]
+        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
+        assert f"part={light_name}" in page
+        assert "Download the Light .pptx" in page
+    finally:
+        booted.close()
+
+
+def test_a_redo_rewrites_the_deck_in_its_own_run_folder():
+    """A failed slide's redo reuses the recorded fills, asks only for the
+    failed planned slide, and writes over the run's own folder."""
+    state = {"table_ok": False, "fills": []}
+
+    def llm(prompt, timeout=30):
+        if "Presentation plan" in prompt:
+            return json.dumps({"title": "Q3 Review", "sections": [
+                {"id": "context", "title": "Context", "slides": [
+                    {"role": "table", "title": "The quarter in one table"}]},
+                {"id": "findings", "title": "Findings", "slides": [
+                    {"role": "bullets", "title": "One move this week"}]},
+                {"id": "next", "title": "What we do next", "slides": [
+                    {"role": "bullets", "title": "Next"}]},
+            ]})
+        if "Shorten this" in prompt:
+            return prompt.split("\n", 1)[1]
+        state["fills"].append(prompt)
+        role = next(line.split("Role: ", 1)[1].strip()
+                    for line in prompt.splitlines() if line.startswith("Role: "))
+        if role == "table":
+            if not state["table_ok"]:
+                return BAD_TABLE_REPLY
+            return json.dumps({
+                "role": "table", "title": "The quarter in one table",
+                "table": {"header": ["Measure", "Reading"],
+                          "rows": [["Revenue", "1234.5"], ["Target", "1500"],
+                                   ["Gap", "265.5"]]},
+                "citations": [],
+            })
+        return json.dumps({"role": "bullets", "title": "One move this week",
+                           "bullets": ["Agree the price change", "Re-bid freight"],
+                           "citations": []})
+
+    booted = server_harness.Booted(llm=llm)
+    booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    booted.server.presentation_runner = lambda _argv, _timeout: SimpleNamespace(returncode=1)
+    try:
+        auth = booted.exchange()
+        status, _headers, body = booted.post_json("/agents/run", {
+            "agent": "presentation", "brief": "the Q3 review",
+            "template": "executive", "variant": "dark", "recipe": "executive-dark",
+            "use_memory": "0", "use_workbook": "0", "use_watch": "0",
+        }, auth)
+        payload = json.loads(body)
+        assert status == 200 and payload["status"] == "ok", payload
+        run_id = payload["id"]
+        before = payload["artifact"]
+        before_looks = {row["variant"]: row["file"] for row in before["looks"]}
+        assert "deck-light.pptx" in before_looks["light"]
+        folder_prefix = before["file"].rsplit("/", 1)[0]
+
+        state["table_ok"] = True
+        state["fills"].clear()
+        status, headers, _body = booted.request(
+            "POST", f"/agents/runs/{run_id}/redo",
+            {**auth, "Content-Type": "application/x-www-form-urlencoded"}, b"")
+        assert status == 303
+        assert headers["Location"].startswith("/agents")
+        assert state["fills"] and all("Role: table" in prompt for prompt in state["fills"])
+
+        done = booted.server.agents.get(run_id)
+        after = done["artifact"]
+        assert after["file"] == before["file"]
+        assert after["file"].rsplit("/", 1)[0] == folder_prefix
+        assert {row["variant"]: row["file"] for row in after["looks"]} == before_looks
+        root = Path(booted.server.presentation_dir) / folder_prefix
+        assert (root / "deck.pptx").is_file()
+        assert (root / "deck-light.pptx").is_file()
+        assert after["failures"] == []
+    finally:
+        booted.close()
+
+
+def test_the_topic_and_recipe_survive_the_run():
+    """After the run, the form is prefilled with the typed topic and the
+    chosen template, outline and variant, so a second run retypes none."""
+    def llm(prompt, timeout=30):
+        if "Presentation plan" in prompt:
+            return json.dumps({"title": "Q3 Review", "sections": [
+                {"id": "snapshot", "title": "Snapshot",
+                 "slides": [{"role": "content", "title": "Snapshot"},
+                            {"role": "content", "title": "Snapshot, continued"}]},
+                {"id": "performance", "title": "Performance",
+                 "slides": [{"role": "content", "title": "Performance"},
+                            {"role": "content", "title": "Performance, continued"}]},
+                {"id": "wins", "title": "Wins",
+                 "slides": [{"role": "content", "title": "Wins"},
+                            {"role": "content", "title": "Wins, continued"}]},
+                {"id": "risks", "title": "Risks",
+                 "slides": [{"role": "content", "title": "Risks"},
+                            {"role": "content", "title": "Risks, continued"}]},
+                {"id": "asks", "title": "Asks",
+                 "slides": [{"role": "content", "title": "Asks"},
+                            {"role": "content", "title": "Asks, continued"}]},
+            ]})
+        return json.dumps({"role": "content", "title": "Snapshot",
+                           "bullets": ["Agree the price change"], "citations": []})
+
+    booted = server_harness.Booted(llm=llm)
+    booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    booted.server.presentation_runner = lambda _argv, _timeout: SimpleNamespace(returncode=1)
+    try:
+        auth = booted.exchange()
+        status, _headers, _page = _deck_form(
+            booted, auth, recipe="qbr", variant="light",
+            brief="the Q3 review")
+        assert status == 303
+        run_id = booted.server.agents.recent()[0]["id"]
+        assert _wait_for_run(booted, run_id)["status"] == "ok"
+
+        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
+        assert ">the Q3 review</textarea>" in page
+        assert '<option value="qbr" selected>' in page
+        assert 'value="starter" aria-label="Starter" checked' in page
+        assert 'name="variant" value="light" checked' in page
+    finally:
+        booted.close()

@@ -1948,6 +1948,7 @@ def build_views() -> list[dict]:
         {"path": "/marketplace/nope", "kind": "spa", "state": "marketplace-notfound",
          "expected_error": True},
         {"path": "/inbox", "kind": "server", "state": "inbox"},
+        {"path": "/calendar", "kind": "server", "state": "calendar"},
         {"path": "/assistant", "kind": "server", "state": "assistant"},
         {"path": "/agents", "kind": "server", "state": "agents"},
         {"path": "/memory", "kind": "server", "state": "memory"},

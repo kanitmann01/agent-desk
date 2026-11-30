@@ -263,6 +263,62 @@ def test_catalog_filters_compose(booted):
     assert killed_card["ineligibleReasons"][0]["code"] == "policy:kill-switch"
 
 
+def test_catalog_names_only_categories_that_have_plugins(booted):
+    root = workspace(booted) / "fixtures"
+    clocked = make_plugin(root, "clocked", folder_name="clocked",
+                          category="time")
+    moneyed = make_plugin(root, "moneyed", folder_name="moneyed",
+                          category="finance")
+    write_org_catalog(booted, [
+        catalog_entry(clocked, "clocked", category="time"),
+        catalog_entry(moneyed, "moneyed", category="finance"),
+    ])
+    status, body = get_json(booted, "/api/marketplace/catalog?source=org")
+    assert status == 200
+    counts = {item["category"]: item["count"] for item in body["categories"]}
+    assert counts["time"] == 1
+    assert counts["finance"] == 1
+    # The filter chips must not offer a category with no plugins at all.
+    assert "operations" not in counts
+    assert "command" not in counts
+    # Counts are taken before filtering, so a category filter keeps naming
+    # every category the desk holds.
+    _status, filtered = get_json(
+        booted, "/api/marketplace/catalog?source=org&category=finance")
+    filtered_categories = {item["category"] for item in filtered["categories"]}
+    assert {"time", "finance", "research"} <= filtered_categories
+
+
+def test_verified_requires_a_signature_and_a_known_builder(booted):
+    root = workspace(booted) / "fixtures"
+    unsigned = make_plugin(root, "unsigned-built", folder_name="unsigned-built")
+    anonymous = make_plugin(root, "signed-anon", folder_name="signed-anon")
+    known = make_plugin(root, "signed-built", folder_name="signed-built")
+    unsigned_entry = catalog_entry(unsigned, "unsigned-built",
+                                   signature="bundled")
+    unsigned_entry["provenance"] = {"builder": "agent-desk"}
+    anonymous_entry = catalog_entry(anonymous, "signed-anon",
+                                    signature="signed")
+    known_entry = catalog_entry(known, "signed-built", signature="signed")
+    known_entry["provenance"] = {"builder": "agent-desk",
+                                 "sourceCommit": "abc123"}
+    write_org_catalog(booted, [unsigned_entry, anonymous_entry, known_entry])
+
+    status, body = get_json(booted, "/api/marketplace/catalog?source=org")
+    assert status == 200
+    marks = {entry["id"]: entry["publisherVerified"]
+             for entry in body["entries"]}
+    assert marks == {
+        "unsigned-built": False,
+        "signed-anon": False,
+        "signed-built": True,
+    }
+
+    _status, detail_body = get_json(
+        booted, "/api/marketplace/plugin/signed-anon")
+    assert detail_body["plugin"]["publisherVerified"] is False
+
+
 def test_missing_registry_falls_back_to_the_committed_bundle(booted):
     status, body = get_json(booted, "/api/marketplace/catalog")
     assert status == 200
@@ -656,6 +712,32 @@ def test_rollback_honours_an_explicit_prior_version(booted):
     assert body["error"] == "marketplace:invalid-request"
 
 
+def test_rollback_is_offered_only_with_a_prior_version(booted):
+    root = workspace(booted) / "fixtures"
+    v1 = make_plugin(root, "roll-once", version="1.0.0",
+                     folder_name="roll-once-v1")
+    write_org_catalog(booted, [catalog_entry(v1, "roll-once", version="1.0.0")])
+    status, _body = post_json(
+        booted, "/api/marketplace/install", {"id": "roll-once"})
+    assert status == 200
+    assert installed_plugins(booted)["roll-once"]["rollbackAvailable"] is False
+    _status, body = get_json(booted, "/api/marketplace/plugin/roll-once")
+    assert body["installed"]["rollbackAvailable"] is False
+
+    v2 = make_plugin(root, "roll-once", version="1.1.0",
+                     folder_name="roll-once-v2")
+    write_org_catalog(booted, [catalog_entry(v2, "roll-once", version="1.1.0")])
+    status, _body = post_json(
+        booted, "/api/marketplace/update", {"id": "roll-once"})
+    assert status == 200
+    assert installed_plugins(booted)["roll-once"]["rollbackAvailable"] is True
+
+    status, _body = post_json(
+        booted, "/api/marketplace/rollback", {"id": "roll-once"})
+    assert status == 200
+    assert installed_plugins(booted)["roll-once"]["rollbackAvailable"] is False
+
+
 # -- lifecycle ----------------------------------------------------------
 
 def test_purge_without_confirmation_returns_the_confirmation_error(booted):
@@ -832,6 +914,51 @@ def test_lifecycle_toggles_retest_uninstall_and_audit(booted, admin):
     actions = [event["action"] for event in body["events"]]
     assert "install" in actions
     assert "uninstall" in actions
+
+
+def test_retest_runs_the_validator_and_shows_its_new_result(booted):
+    root = workspace(booted) / "fixtures"
+    folder = make_plugin(root, "revalidated")
+    write_org_catalog(booted, [catalog_entry(folder, "revalidated")])
+    status, _body = post_json(
+        booted, "/api/marketplace/install", {"id": "revalidated"})
+    assert status == 200
+    _status, before = get_json(
+        booted, "/api/marketplace/plugin/revalidated")
+    assert before["plugin"]["validation"]["ok"] is None
+
+    status, body = post_json(
+        booted, "/api/marketplace/retest", {"id": "revalidated"})
+    assert status == 200
+    assert body["validation"]["ok"] is True
+    assert body["validation"]["checkedAt"]
+
+    _status, after = get_json(booted, "/api/marketplace/plugin/revalidated")
+    assert after["plugin"]["validation"]["ok"] is True
+    assert (after["plugin"]["validation"]["checkedAt"]
+            == body["validation"]["checkedAt"])
+
+
+def test_installed_summary_says_when_a_plugin_has_settings(booted):
+    root = workspace(booted) / "fixtures"
+    configurable = make_plugin(root, "configurable")
+    manifest_path = configurable / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["config"] = {"kinds": ["workbook"]}
+    manifest["contributes"]["widgets"][0]["dataSource"] = {"type": "excel-watch"}
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    plain = make_plugin(root, "plain")
+    write_org_catalog(booted, [
+        catalog_entry(configurable, "configurable"),
+        catalog_entry(plain, "plain"),
+    ])
+    for plugin_id in ("configurable", "plain"):
+        status, body = post_json(
+            booted, "/api/marketplace/install", {"id": plugin_id})
+        assert status == 200, body
+    records = installed_plugins(booted)
+    assert records["configurable"]["configBacked"] is True
+    assert records["plain"]["configBacked"] is False
 
 
 def test_installed_list_hides_an_uninstalled_tombstone(booted):

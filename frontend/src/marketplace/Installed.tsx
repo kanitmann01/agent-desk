@@ -563,6 +563,9 @@ export function InstalledPage() {
                 </div>
 
                 {record.status.cause && !blocked && <p className="mkt-attention">{record.status.cause}</p>}
+                {record.status.status === 'attention' && !record.status.cause && !blocked && (
+                  <p className="w-note">The plugin's last check did not pass. Re-test shows what it finds.</p>
+                )}
 
                 {instanceErrors[record.id] && (
                   <p className="mkt-error" role="alert">{instanceErrors[record.id]}</p>
@@ -662,12 +665,22 @@ export function InstalledPage() {
                       Review and update
                     </Button>
                   </div>
-                ) : (
+                ) : record.enabled ? (
                   <p className="w-note">Up to date. No update is waiting.</p>
+                ) : (
+                  // A disabled plugin is not receiving updates, so the row
+                  // never calls it up to date.
+                  <p className="w-note">Updates pause while this plugin is disabled.</p>
                 ))}
 
                 {!blocked && (
                   <div className="mkt-actions mkt-installed-actions">
+                    {record.configBacked && (
+                      <MarketLink className="btn btn-secondary"
+                                  to={`/marketplace/plugin/${encodeURIComponent(record.id)}/manage`}>
+                        Configure
+                      </MarketLink>
+                    )}
                     <Button tone="secondary" disabled={anyBusy} onClick={() => void toggle(record)}
                             pending={pendingFor(record.enabled ? 'disable' : 'enable')}
                             pendingLabel={record.enabled ? 'Disabling…' : 'Enabling…'}
@@ -681,10 +694,12 @@ export function InstalledPage() {
                             onClick={() => void toggleShare(record)}>
                       {record.shared ? 'Stop sharing' : 'Share with peers'}
                     </Button>
-                    <Button tone="secondary" disabled={anyBusy}
-                            onClick={() => { setConfirmError(''); setConfirm({ kind: 'rollback', record }); }}>
-                      Roll back
-                    </Button>
+                    {record.rollbackAvailable && (
+                      <Button tone="secondary" disabled={anyBusy}
+                              onClick={() => { setConfirmError(''); setConfirm({ kind: 'rollback', record }); }}>
+                        Roll back
+                      </Button>
+                    )}
                     <Button tone="danger" disabled={anyBusy}
                             onClick={() => { setPurgeError(''); setPurgeRecord(record); }}>
                       Purge data

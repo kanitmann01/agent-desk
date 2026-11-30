@@ -124,13 +124,13 @@ def test_pending_plan_reaches_every_page_the_rail_reaches():
     entries = json.loads(
         (ROOT / "src" / "nexuusbot" / "server" / "static"
          / "navigation.json").read_text(encoding="utf-8"))
-    assert len(entries) == 8
+    assert len(entries) == 9
     views = {view["path"]: view for view in audit.build_views()}
     for entry in entries:
         assert entry["href"] in views, entry["href"]
         assert views[entry["href"]]["kind"] in ("spa", "server")
-    for server_path in ("/inbox", "/assistant", "/agents", "/memory",
-                        "/mail", "/settings"):
+    for server_path in ("/inbox", "/calendar", "/assistant", "/agents",
+                        "/memory", "/mail", "/settings"):
         assert views[server_path]["kind"] == "server"
     combos = audit.build_combos(
         _args(conditions="fresh", widths="1280", themes="unkey"))

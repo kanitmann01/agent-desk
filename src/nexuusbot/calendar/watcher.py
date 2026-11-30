@@ -6,7 +6,6 @@ poll cycle: read the folder, parse, pick the key event, attach the
 breakdown (cache first, model second, generic fallback last).
 """
 
-import json
 import logging
 import os
 import threading
@@ -18,6 +17,7 @@ from pathlib import Path
 
 from nexuusbot.calendar import store
 from nexuusbot.calendar.breakdown import (
+    FALLBACK_SUBTASKS,
     breakdown_prompt,
     env_llm_adapter,
     generic_breakdown,
@@ -26,9 +26,9 @@ from nexuusbot.calendar.breakdown import (
 from nexuusbot.calendar.core import (
     DEFAULT_STALE_S,
     CalendarUnreadable,
-    parse_calendar_document,
     pick_key_event,
 )
+from nexuusbot.calendar.ics import load_calendar_document
 
 LOG = logging.getLogger("nexuusbot.calendar")
 
@@ -82,6 +82,48 @@ def _event_meta(event) -> str:
         plural = "s" if event.attendees != 1 else ""
         return f"{event.attendees} attendee{plural}"
     return str(event.location or "")
+
+
+def _prep_for(event) -> list[str]:
+    """Prep for one meeting: the people to confirm, then the generic steps."""
+    items = [
+        f"Confirm with {name}"
+        for name in event.attendee_names
+        if str(name).strip()
+    ]
+    items += list(FALLBACK_SUBTASKS)
+    return items[:MAX_PREP_ITEMS]
+
+
+def _conflict_ids(events: list) -> set[str]:
+    """Ids of timed events that overlap another timed event, for the flag."""
+    flagged: set[str] = set()
+    timed = [event for event in events if not getattr(event, "all_day", False)]
+    for index, first in enumerate(timed):
+        for second in timed[index + 1:]:
+            if first.start < second.end and second.start < first.end:
+                flagged.add(first.id)
+                flagged.add(second.id)
+    return flagged
+
+
+def _event_row(event, conflict: bool) -> dict:
+    """One event as the Calendar page renders it."""
+    if getattr(event, "all_day", False):
+        when = "All day"
+    else:
+        when = f"{event.start:%H:%M} to {event.end:%H:%M}"
+    return {
+        "id": event.id,
+        "subject": _event_title(event),
+        "start": event.start.isoformat(),
+        "end": event.end.isoformat(),
+        "time": when,
+        "location": str(event.location or ""),
+        "attendees": event.attendees,
+        "conflict": conflict,
+        "prep": _prep_for(event),
+    }
 
 
 @dataclass
@@ -243,7 +285,7 @@ class CalendarBridge:
         self._source_path = path
         self._last_read_ts = now
         try:
-            document = parse_calendar_document(json.loads(data))
+            document = load_calendar_document(data)
         except (CalendarUnreadable, ValueError) as exc:
             self._state = STATE_UNREADABLE
             self._cause = f"Can't read the calendar file: {exc}"
@@ -493,6 +535,53 @@ class CalendarBridge:
                 for name in names[:MAX_PREP_ITEMS]
             ]
             return view
+
+    def calendar_days(self) -> dict:
+        """Today and the next seven days for the Calendar page.
+
+        No model call: Prep is the generic checklist plus the names the
+        file carries, and a timed meeting is flagged when another timed
+        meeting overlaps it. Events are shown only in a state that still
+        describes them, so a broken file never renders as current data.
+        """
+        with self._lock:
+            now_dt = _now_from_clock(self.adapters.clock)
+            showable = self._state in (STATE_HEALTHY, STATE_CLEAR, STATE_STALE)
+            events = (list(self._document.events)
+                      if self._document is not None and showable else [])
+            flagged = _conflict_ids(events)
+            today = sorted(
+                (event for event in events if event.start.date() == now_dt.date()),
+                key=lambda event: event.start,
+            )
+            week = []
+            for offset in range(WORK_WEEK_DAYS):
+                day = (now_dt + timedelta(days=offset)).date()
+                rows = [
+                    _event_row(event, event.id in flagged)
+                    for event in sorted(
+                        (event for event in events
+                         if event.start.date() == day),
+                        key=lambda event: event.start,
+                    )
+                ]
+                if rows:
+                    week.append({
+                        "date": day.isoformat(),
+                        "label": day.strftime("%A, %d %B"),
+                        "events": rows,
+                    })
+            return {
+                "configured": True,
+                "state": self._state,
+                "cause": self._cause,
+                "path": self._source_path,
+                "generatedAt": (self._document.generated_at.isoformat()
+                                if self._document is not None else None),
+                "today": [_event_row(event, event.id in flagged)
+                          for event in today],
+                "week": week,
+            }
 
     def _todays_locked(self, now_dt: datetime) -> list:
         """Today's events, soonest first; empty before the first poll."""

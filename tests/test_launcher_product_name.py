@@ -8,7 +8,9 @@ module invocation at the canonical package (issue 356's scoped launcher
 question), so the launchers start `python -m nexuusbot.server` and
 `python -m nexuusbot.probe`; the old `python -m agentdesk.*` spellings
 keep working through the alias and stay pinned by
-tests/test_module_commands.py.
+tests/test_module_commands.py. Ticket 038-13 (issue 555) adds the Linux
+launcher, `tools/agent-desk.sh`, which mirrors the macOS one and prints
+the server's one-time start link in its terminal.
 
 The files are read as text and asserted by content, never executed, the
 way tests/test_agent_desk_cmd.py reads the Windows launcher.
@@ -47,6 +49,27 @@ def test_agent_desk_command_prints_the_new_name():
     _assert_cleared("agent-desk.command")
 
 
+def test_agent_desk_sh_names_the_product():
+    assert f"# {APPROVED_NAME}: run me from a terminal." in _text(
+        "agent-desk.sh")
+    _assert_cleared("agent-desk.sh")
+
+
+def test_agent_desk_sh_mirrors_the_macos_launcher():
+    """The Linux launcher finds the repo from its own path, gates on the
+    Python version, starts the same module, reaches uv last, and stays in
+    the terminal so the server prints the one-time start link there."""
+    text = _text("agent-desk.sh")
+    assert 'DIR="$(cd "$(dirname "$0")" && pwd)"' in text
+    assert 'export PYTHONPATH="$DIR/../src:$PYTHONPATH"' in text
+    assert "version_info >= (3, 10)" in text
+    assert "exec python3 -m nexuusbot.server" in text
+    assert "UV_NATIVE_TLS=1" in text
+    assert "exec uv run --no-project python -m nexuusbot.server" in text
+    assert "nohup" not in text
+    _assert_cleared("agent-desk.sh")
+
+
 def test_probe_cmd_comments_name_the_product():
     assert f"REM {APPROVED_NAME} P0 probe: double-click me." in \
         _text("probe.cmd")
@@ -77,7 +100,7 @@ def test_the_launchers_start_the_canonical_module():
     canonical package: every rung starts `nexuusbot` modules, and no
     launcher spells the old module any more (the old spellings keep
     working through the alias for external users)."""
-    for name in ("agent-desk.cmd", "agent-desk.command",
+    for name in ("agent-desk.cmd", "agent-desk.command", "agent-desk.sh",
                  "start.cmd", "start.command"):
         text = _text(name)
         assert "-m nexuusbot.server" in text, name

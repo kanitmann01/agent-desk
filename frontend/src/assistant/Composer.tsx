@@ -8,10 +8,12 @@ interface ComposerProps {
   focusToken: number;
   onChange: (value: string) => void;
   onSend: () => void;
+  onStop: () => void;
 }
 
-/** The pinned, growing composer. Enter sends; Shift+Enter keeps a newline. */
-export default function Composer({ value, busy, disabled, focusToken, onChange, onSend }: ComposerProps) {
+/** The pinned, growing composer. Enter sends; Shift+Enter keeps a newline.
+ * While an answer streams, Stop takes Send's place and ends the request. */
+export default function Composer({ value, busy, disabled, focusToken, onChange, onSend, onStop }: ComposerProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   const [height, setHeight] = useState(44);
 
@@ -60,12 +62,21 @@ export default function Composer({ value, busy, disabled, focusToken, onChange, 
           disabled={disabled || busy}
           style={{ height: `${height}px` }}
         />
-        <button type="submit" className="btn btn-primary assistant-send" disabled={disabled || busy || !value.trim()} aria-label="Send">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 19V5M6 11l6-6 6 6" />
-          </svg>
-          <span>Send</span>
-        </button>
+        {busy ? (
+          <button type="button" className="btn btn-secondary assistant-send" onClick={onStop} aria-label="Stop">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="6" y="6" width="12" height="12" rx="1" />
+            </svg>
+            <span>Stop</span>
+          </button>
+        ) : (
+          <button type="submit" className="btn btn-primary assistant-send" disabled={disabled || !value.trim()} aria-label="Send">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 19V5M6 11l6-6 6 6" />
+            </svg>
+            <span>Send</span>
+          </button>
+        )}
       </div>
       <p>Enter to send. Shift+Enter for a new line.</p>
     </form>

@@ -221,6 +221,43 @@ def test_the_desk_never_uninstalls_or_sends_without_the_card():
     assert checked > 0
 
 
+def test_a_fix_shows_its_change_and_undo_in_activity(tmp_path, monkeypatch):
+    """Activity names what the fix changed, and its Undo is on the row."""
+    monkeypatch.setenv("AGENTDESK_DATA", str(tmp_path / "desk-data"))
+    inbox = base.inbox_with_raw_row(tmp_path)
+    booted = server_harness.Booted(inbox_store=inbox)
+    try:
+        auth = booted.exchange()
+        status, _headers, body = booted.post_json(
+            "/api/desk-check/fix", {"id": "inbox-unreadable-rows"}, auth)
+        assert status == 200, body
+        result = json.loads(body)
+        assert result["fixed"] is True
+
+        headers = dict(auth)
+        headers["Accept"] = "application/json"
+        status, _headers, body = booted.request(
+            "GET", "/settings/activity", headers)
+        assert status == 200
+        payload = json.loads(body)
+        trail = [row for row in payload["entries"]
+                 if row["action"] == "deskcheck.fixed"]
+        assert len(trail) == 1
+        assert "Set aside 1 inbox row(s)" in trail[0]["detail"]
+        assert result["entry"] not in trail[0]["detail"]
+        changes = [row for row in payload["ledger"] if row["id"] == result["entry"]]
+        assert len(changes) == 1
+        assert "Set aside 1 inbox row(s)" in changes[0]["why"]
+        assert changes[0]["undoable"] is True
+        assert changes[0]["undoLabel"] == "Undo"
+
+        page = booted.request("GET", "/settings/activity", auth)[2].decode("utf-8")
+        assert "Set aside 1 inbox row(s)" in page
+        assert "Undo</button>" in page
+    finally:
+        booted.close()
+
+
 def test_fix_route_sets_rows_aside_and_activity_undo_restores(tmp_path, monkeypatch):
     """The acceptance path: one POST fixes, Activity offers Undo, Undo restores."""
     monkeypatch.setenv("AGENTDESK_DATA", str(tmp_path / "desk-data"))

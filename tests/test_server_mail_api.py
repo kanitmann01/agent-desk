@@ -30,6 +30,7 @@ from nexuusbot.mail.core import read_eml_folder_reported
 from nexuusbot.mail.store import MailStore
 from nexuusbot.mail.watcher import Adapters, MailWatch
 from nexuusbot.server import app as server_app
+from nexuusbot.server import demo_data
 from nexuusbot.settings import SettingsStore
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "mail"
@@ -103,6 +104,7 @@ def env(tmp_path, monkeypatch):
         llm=CaptureLlm(), outbox_dir=outbox, mail=watch, inbox_store=inbox,
         mail_store=store, settings_store=settings)
     booted.outbox = outbox
+    booted.data_dir = tmp_path
     try:
         yield booted
     finally:
@@ -152,6 +154,58 @@ def test_mail_off_by_default_and_the_page_says_so_honestly(env, auth):
     assert "off" in page.lower()
     assert "/settings" in page  # the honest enable pointer
     assert "message-{0}" not in page  # no per-message draft forms while off
+    # The off state says how to point it at a real folder, in one sentence.
+    assert (
+        "To use your own mail, export messages from your mail app as .eml "
+        "files into one folder, then choose that folder in settings."
+    ) in page
+    # And it names the sample folder as the no-export way to try it.
+    assert "sample mail folder" in page
+
+
+def test_sample_data_then_mail_on_files_the_sample_digest_in_one_click(env, auth):
+    """The acceptance: sample data on, then one mail toggle click.
+
+    The seed already writes header-only sample mail; the sample wiring
+    points the mail setting at that folder, so the toggle's own first
+    poll files a digest with no folder export and no second step.
+    """
+    sample_mail = demo_data.sample_mail_folder(env.data_dir)
+    status, _h, _b = env.post_json("/settings/toggle", {"key": "sample_data"}, auth)
+    assert status == 200
+    assert env.server.settings.get("mail_folder") == str(sample_mail)
+    assert _mail_cards(env) == []  # mail is still off: nothing read
+
+    status, _h, body = env.post_json("/settings/toggle", {"key": "mail_enabled"}, auth)
+    assert status == 200
+    assert json.loads(body)["value"] is True
+    digests = [c for c in _mail_cards(env) if c.kind == "mail_digest"]
+    assert len(digests) == 1
+    assert all("Sample" in thread for thread in digests[0].meta["threads"])
+    status, _h, body = env.request("GET", "/mail", auth)
+    page = body.decode("utf-8")
+    assert status == 200
+    assert "Sample: Q4 plan" in page
+    assert str(sample_mail) in page
+
+
+def test_mail_on_then_sample_data_files_the_sample_digest_in_one_click(env, auth):
+    """The other order: mail on first (unconfigured), then Sample data on.
+
+    The same sample wiring attaches the folder and re-reads it, so the
+    digest lands in the Sample data click with no extra step.
+    """
+    status, _h, _b = env.post_json("/settings/toggle", {"key": "mail_enabled"}, auth)
+    assert status == 200
+    assert _mail_cards(env) == []  # no folder yet, so nothing to read
+
+    sample_mail = demo_data.sample_mail_folder(env.data_dir)
+    status, _h, _b = env.post_json("/settings/toggle", {"key": "sample_data"}, auth)
+    assert status == 200
+    assert env.server.settings.get("mail_folder") == str(sample_mail)
+    digests = [c for c in _mail_cards(env) if c.kind == "mail_digest"]
+    assert len(digests) == 1
+    assert all("Sample" in thread for thread in digests[0].meta["threads"])
 
 
 def test_off_means_no_watcher_and_no_cards(env, auth):

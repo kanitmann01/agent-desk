@@ -16,6 +16,7 @@ import ntpath
 import os
 import re
 import secrets
+import select
 import socket
 import sqlite3
 import subprocess
@@ -25,7 +26,7 @@ import threading
 import time
 import webbrowser
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from email.parser import BytesParser
 from email.policy import default as email_policy
@@ -41,6 +42,7 @@ from nexuusbot.agents.runner import (
     BRIEF_MAX_CHARS,
     FEEDBACK_MAX_CHARS,
     ENDPOINT_OFF_CAUSE,
+    STATUS_BUILDING,
     STATUS_OK as AGENT_STATUS_OK,
     endpoint_off_run,
     feedback_transcript,
@@ -50,14 +52,28 @@ from nexuusbot.agents.store import AgentRunStore
 from nexuusbot.assistant import UNANSWERED_MARKER, audit as audit_store
 from nexuusbot.briefs import generate_briefs
 from nexuusbot.assistant import threadlog
-from nexuusbot.assistant.context import build_context, build_conversation_block
-from nexuusbot.assistant.loop import STATUS_OK, assistant_reply, research
+from nexuusbot.assistant.context import (
+    build_context,
+    build_conversation_block,
+    read_source_facts,
+    read_sources,
+    read_steps,
+)
+from nexuusbot.assistant.loop import (
+    DEGRADED_CAUSE,
+    STATUS_OK,
+    Answer,
+    assistant_prompt,
+    assistant_reply,
+    compose_send,
+    research,
+)
 from nexuusbot.assistant.research_store import ResearchStore
 from nexuusbot.assistant.sessions import ChatStore
 from nexuusbot.calendar.core import (
     CalendarUnreadable,
-    parse_calendar_document,
 )
+from nexuusbot.calendar.ics import load_calendar_document, looks_like_ics
 from nexuusbot.calendar.watcher import (
     FEEDER_DOCUMENT_NAME,
     STATE_EMPTY,
@@ -81,7 +97,12 @@ from nexuusbot.inbox.core import (
 # Aliased: nexuusbot.assistant.context.build_context already owns this
 # name in this module, and it is the one the model turn calls.
 from nexuusbot.insight.context import build_context as build_insight_context
-from nexuusbot.insight.preferences import PreferenceStore, PreferencesError, changed
+from nexuusbot.insight.preferences import (
+    PreferenceStore,
+    PreferencesError,
+    changed,
+    prompt_lines,
+)
 from nexuusbot.insight.press import draft_reply, press_from_form, press_to_fields
 from nexuusbot.insight.reading import press_label
 from nexuusbot.insight.service import attach_cards
@@ -150,12 +171,17 @@ from nexuusbot.llm import (
     base_url_problem,
     chat,
     chat_client,
+    chat_stream_client,
     effective_llm_config,
     env_chat,
     env_config,
     settings_chat,
 )
-from nexuusbot.presentations.artifact import deck_artifact
+from nexuusbot.presentations.artifact import (
+    PHASE_PLANNING,
+    PHASE_WRITTEN,
+    deck_artifact,
+)
 from nexuusbot.presentations.packs import load_packs, resolve_recipe
 from nexuusbot.presentations.tools import (
     ToolError,
@@ -186,7 +212,10 @@ from nexuusbot.memory.embed import (
 from nexuusbot.memory.extract import (
     FACT_KINDS,
 )
-from nexuusbot.memory.service import build_facts_block
+from nexuusbot.memory.service import (
+    bounded_facts,
+    render_facts_block,
+)
 from nexuusbot.memory.store import MemoryStore, key_file_path, read_key_file
 from nexuusbot.memory import loop as memory_loop
 from nexuusbot.memory import profile_review
@@ -208,7 +237,7 @@ from nexuusbot.repetition import refine as skill_refine
 from nexuusbot.registry.install import RegistryError
 from nexuusbot.repetition.activity import ASK_KINDS, ActivityLog
 from nexuusbot.repetition.cluster import cluster_requests, pattern_hash
-from nexuusbot.repetition.service import Consolidator, PROPOSAL_THRESHOLD
+from nexuusbot.repetition.service import Consolidator
 from nexuusbot.recommend.builder import RecommendationBuilder
 from nexuusbot.repetition.skills import SkillError, SkillStore
 from nexuusbot.repetition.wake import LearnerWake
@@ -580,7 +609,7 @@ WORKBOOK_PICK_SNIPPET = _PICKER_SNIPPET_TEMPLATE.format(
 CALENDAR_PICK_SNIPPET = _PICKER_SNIPPET_TEMPLATE.format(
     title="Choose the calendar file",
     filetypes=[
-        ("Calendar JSON", "*.json"),
+        ("Calendar files", "*.ics *.json"),
         ("All files", "*.*"),
     ],
 )
@@ -713,19 +742,22 @@ def workbook_path_problem(path_text: str) -> str:
 def calendar_document_problem(data: bytes, path_text: str = "") -> str:
     """'' when the bytes parse as a calendar document; otherwise the cause.
 
-    A file that is not JSON at all answers one plain sentence naming the
-    file and the next step: json's own "Expecting value: line 1 column 1"
+    Both shapes the desk reads go through one dispatch: the .ics any
+    calendar app exports, and the calendar_sync.json the Windows flow
+    writes. A file that is neither answers one plain sentence naming the
+    file and the next step; json's own "Expecting value: line 1 column 1"
     is a parser offset, not something a person can act on.
     """
     try:
-        parse_calendar_document(json.loads(data))
+        load_calendar_document(data)
     except CalendarUnreadable as exc:
         return f"That file is not a calendar document: {exc}"
-    except ValueError:
+    except (ValueError, UnicodeDecodeError):
         named = path_text or "The uploaded file"
         return (
-            f"{named} is not a calendar document; choose the "
-            "calendar_sync.json file your flow writes."
+            f"{named} is not a calendar document; choose the .ics file "
+            "your calendar app exports, or the calendar_sync.json file "
+            "your flow writes."
         )
     return ""
 
@@ -1204,6 +1236,10 @@ class NexuusBotServer(ThreadingHTTPServer):
         self.memory_undo = memory_loop.UndoBuffer(time.time)
         self.memory_capture_lock = threading.Lock()
         self.memory_capture_runner = _background_runner
+        # A deck form answers before its fill: the plan and fill continue
+        # off the request through the same daemon-thread runner, so no
+        # second scheduler or service exists. A test may swap it.
+        self.presentation_run_runner = _background_runner
         self.memory_last_capture: dict | None = None
         # Exact facts forgotten in this server session. Capture checks these
         # before writing so a delayed or repeated turn cannot undo a wipe.
@@ -1219,7 +1255,8 @@ class NexuusBotServer(ThreadingHTTPServer):
         # Tests inject a summarizer port; None builds the endpoint one.
         self.summarizer = None
         # The recommendation builder (spec 016 §6.3): turns deadlines in saved
-        # facts into waiting inbox cards. None only when a store it reads is absent.
+        # facts, upcoming meetings and the last real action into waiting inbox
+        # cards. None only when a store it reads is absent.
         self.recommender = (
             RecommendationBuilder(
                 inbox=inbox_store,
@@ -1228,6 +1265,8 @@ class NexuusBotServer(ThreadingHTTPServer):
                 settings=settings_store,
                 ledger=ledger,
                 clock=getattr(inbox_store, "clock", time.time),
+                activity=activity_log,
+                digests=self.digests,
             )
             if inbox_store is not None
             and memory_store is not None
@@ -2002,10 +2041,34 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                                     version=nexuusbot.__version__,
                                     inbox_count=self._inbox_waiting_count(),
                                     calendar_off=calendar_off,
+                                    platform=current_platform(),
                                     outlook_html=outlook_connect_html(
                                         outlook_status(self.server), time.time())).encode("utf-8"),
             "text/html; charset=utf-8",
         )
+
+    def _send_calendar_page(self) -> None:
+        """The Calendar page: today and the next seven days, with Prep.
+
+        The page reads the bridge's own document, so every connected
+        shape (the Windows flow's JSON or an uploaded .ics) renders the
+        same way, and an empty or broken file keeps its honest state.
+        """
+        calendar = self.server.calendar  # type: ignore[attr-defined]
+        if calendar is not None and not self._source_allowed("calendar_enabled"):
+            view = {"configured": True, "state": "disabled", "cause": "",
+                    "path": None, "today": [], "week": []}
+        else:
+            view = calendar.calendar_days() if calendar is not None else None
+        query = parse_qs(self.path.partition("?")[2])
+        page = pages.render_calendar_page(
+            view,
+            nexuusbot.__version__,
+            inbox_count=self._inbox_waiting_count(),
+            notice=query.get("notice", [""])[0],
+            notice_kind=query.get("notice_kind", ["status"])[0],
+        )
+        self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def _send_activity_redirect(self) -> None:
         """Send the old /activity address to its Settings home.
@@ -2170,10 +2233,16 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             outcome = apply_fix(ctx, finding)
             payload = {"fixed": outcome.fixed, "entry": outcome.entry_id,
                        "cause": outcome.cause}
+            audit_detail = outcome.cause or ""
+            if outcome.fixed and outcome.entry_id:
+                ledger = getattr(server, "ledger", None)
+                entry = ledger.get(outcome.entry_id) if ledger is not None else None
+                if entry is not None:
+                    audit_detail = entry.why
             self._audit(
                 "deskcheck.fixed" if outcome.fixed else "deskcheck.fix-failed",
                 target=finding_id,
-                detail=(outcome.entry_id or outcome.cause or ""),
+                detail=audit_detail,
             )
         if self._is_form_submit():
             if payload.get("fixed"):
@@ -3007,9 +3076,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         if not raw.strip():
             if multipart:
-                self._send_notice_redirect(target, "Choose the calendar JSON file first.", "alert")
+                self._send_notice_redirect(target, "Choose the calendar file first.", "alert")
                 return
-            self._send_json(400, {"error": "Send the calendar JSON as the request body."})
+            self._send_json(400, {"error": "Send the calendar file as the request body."})
             return
         problem = calendar_document_problem(raw)
         if problem:
@@ -3018,14 +3087,22 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 return
             self._send_json(400, {"error": problem})
             return
-        target_path = default_data_dir() / "calendar_sync.json"
+        # The file keeps the shape it arrived in: an .ics stays .ics and
+        # the bridge parses its VEVENTs; the flow's JSON stays JSON. No
+        # conversion copy sits between the manager's file and the read.
+        if looks_like_ics(raw):
+            target_path = default_data_dir() / "calendar.ics"
+            notice = "The calendar file is connected."
+        else:
+            target_path = default_data_dir() / "calendar_sync.json"
+            notice = "The calendar JSON file is uploaded."
         target_path.parent.mkdir(parents=True, exist_ok=True)
         target_path.write_bytes(raw)
         calendar.set_explicit_path(str(target_path))
         calendar.retest()
         self._maybe_briefs()
         if multipart:
-            self._send_notice_redirect(target, "The calendar JSON file is uploaded.")
+            self._send_notice_redirect(target, notice)
             return
         self._send_json(200, calendar.status())
 
@@ -3243,8 +3320,16 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._send_json(400, {"error": "expected a question"})
             return
         chat_id = self._resolve_chat(requested)
+        if not self._is_form_submit() and body.get("stream"):
+            # The streamed answer (038-1, ticket #529): one chunked
+            # response, read as the steps and the words arrive.
+            self._assistant_ask_stream(question, chat_id)
+            return
         self._log_activity("assistant", question)
-        answer = self._run_llm_turn(question, summary_mode=False, chat_id=chat_id)
+        send = self._assistant_send_turn(question, chat_id)
+        answer = (send[0] if send is not None
+                  else self._run_llm_turn(question, summary_mode=False,
+                                          chat_id=chat_id))
         reply = answer.reply if answer.status == "ok" else ""
         self._capture_memory(
             "assistant",
@@ -3257,7 +3342,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                              chat=chat_id)  # type: ignore[attr-defined]
             text = answer.reply if answer.status == "ok" else f"{UNANSWERED_MARKER} {answer.cause}"
             threadlog.append(self.server.audit_conn, "assistant", text,
-                             chat=chat_id)  # type: ignore[attr-defined]
+                             chat=chat_id,
+                             sources=answer.sources,
+                             source_facts=answer.source_facts)  # type: ignore[attr-defined]
             chats = self.server.chats  # type: ignore[attr-defined]
             if chats is not None:
                 chats.touch(chat_id)
@@ -3292,6 +3379,282 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             else []
         )
         self._send_json(200, payload)
+
+    def _assistant_send_turn(self, question: str, chat_id, *, on_step=None):
+        """File one suggestion card when the ask is a send or write request.
+
+        Returns (Answer, step lines, whether the AI wrote the draft) or
+        None when the ask is not a send. The AI drafts the text when it
+        answers; when it does not, the user's own words fill the card, so
+        the gate never depends on the AI. Nothing is written to the outbox
+        here: accepting the card is the only writer. A proposal that
+        cannot be filed falls through to the normal answer.
+        """
+        from nexuusbot.assistant.propose import (
+            file_send_card,
+            send_request,
+            with_composed,
+        )
+
+        server = self.server  # type: ignore[attr-defined]
+        request = send_request(question)
+        if request is None:
+            return None
+        inbox = getattr(server, "inbox", None)
+        if inbox is None:
+            return None
+        context, steps, sources, source_facts = self._assistant_inputs(
+            question, chat_id, summary_mode=False)
+        steps = list(steps) + [f"Drafting the email to {request.to}"]
+        if on_step is not None:
+            for step in steps:
+                on_step(step)
+        composed = ""
+        if self._source_allowed("endpoint_enabled"):
+            llm, endpoint, model = self._effective_llm("assistant")
+            composed = compose_send(
+                question, context, request.to, llm=llm,
+                audit_conn=server.audit_conn, endpoint=endpoint, model=model,
+                timeout=assistant_timeout_seconds(server.settings),
+            )
+        proposal = with_composed(request, composed) if composed else request
+        try:
+            card = file_send_card(inbox, proposal, drafted_by_ai=bool(composed))
+        except Exception:  # noqa: BLE001 - the normal answer still lands
+            LOG.exception("the send proposal could not be filed")
+            return None
+        self._audit("mail.proposed", target=card.id,
+                    detail=f"To: {proposal.to}")
+        if composed:
+            reply = (f"I drafted an email to {proposal.to} and put it in "
+                     "your Inbox. Nothing is sent until you accept it there.")
+        else:
+            reply = (f"I put your words in a draft email to {proposal.to} in "
+                     "your Inbox. Your AI did not answer, so edit it there "
+                     "before you accept. Nothing is sent until you accept it.")
+        return (Answer(status=STATUS_OK, reply=reply, sources=sources,
+                       source_facts=source_facts),
+                steps, bool(composed))
+
+    def _assistant_ask_stream(self, question: str,
+                              chat_id: int | None) -> None:
+        """Answer one assistant question as one chunked event stream.
+
+        The read steps go first, then the answer text as the provider
+        sends it, then the Sources line and the finished turn. Stop
+        closes the connection: the write after it fails, which ends the
+        provider call, and an answer that did not finish is never stored.
+        The question itself is stored before the model is asked, so a
+        stopped ask is still in the chat when the reader returns.
+        """
+        server = self.server  # type: ignore[attr-defined]
+        store = server.audit_conn
+        self._log_activity("assistant", question)
+        if store is not None and chat_id is not None:
+            threadlog.append(store, "user", question, chat=chat_id)
+        self._stream_start()
+        try:
+            send = self._assistant_send_turn(
+                question, chat_id,
+                on_step=lambda text: self._stream_event(
+                    {"type": "step", "text": text}))
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            return
+        except Exception:  # noqa: BLE001 - the normal answer still runs
+            LOG.exception("the send proposal failed; answering normally")
+            send = None
+        if send is not None:
+            answer, _steps, used_ai = send
+            try:
+                if answer.reply:
+                    self._stream_event({"type": "delta",
+                                        "text": answer.reply})
+                if answer.sources or answer.source_facts:
+                    self._stream_event({"type": "sources",
+                                        "sources": answer.sources,
+                                        "sourceFacts": answer.source_facts})
+                self._store_stream_turn(
+                    chat_id, question, answer.reply, answer.sources,
+                    source_facts=answer.source_facts, use_model=used_ai)
+                self._stream_event(
+                    self._stream_done_payload(chat_id, STATUS_OK, ""))
+            except (BrokenPipeError, ConnectionResetError,
+                    ConnectionAbortedError):
+                return
+            finally:
+                try:
+                    self._stream_end()
+                except OSError:
+                    pass
+            return
+        reply = ""
+        sources: list[str] = []
+        source_facts: list[dict] = []
+        status = "ok"
+        cause = ""
+        endpoint = model = ""
+        prompt = ""
+        request_bytes = 0
+        try:
+            if not self._source_allowed("endpoint_enabled"):
+                status = "degraded"
+                cause = (
+                    "Company endpoint calls are turned off in settings, so "
+                    "this surface is paused. Everything else keeps working.")
+            else:
+                context, steps, sources, source_facts = self._assistant_inputs(
+                    question, chat_id, summary_mode=False)
+                for step in steps:
+                    self._stream_event({"type": "step", "text": step})
+                prompt = assistant_prompt(question, context)
+                request_bytes = len(prompt.encode("utf-8"))
+                stream, endpoint, model = _job_llm_stream_parts(
+                    server, "assistant")
+                timeout = assistant_timeout_seconds(server.settings)
+                deltas = stream(prompt, timeout=timeout)
+                try:
+                    for delta in deltas:
+                        if self._reader_is_gone():
+                            # Stop closed the connection; end the provider
+                            # call before the next chunk is read.
+                            raise BrokenPipeError("the reader stopped")
+                        if not isinstance(delta, str) or not delta:
+                            continue
+                        reply += delta
+                        self._stream_event({"type": "delta", "text": delta})
+                finally:
+                    close = getattr(deltas, "close", None)
+                    if callable(close):
+                        close()
+                if store is not None:
+                    audit_store.record(
+                        store, "llm.assistant", target=endpoint, status="ok",
+                        model=model, request_bytes=request_bytes, sent=prompt)
+                if sources or source_facts:
+                    self._stream_event({"type": "sources",
+                                        "sources": sources,
+                                        "sourceFacts": source_facts})
+        except (BrokenPipeError, ConnectionResetError,
+                ConnectionAbortedError):
+            # The reader pressed Stop: nothing more is written and no
+            # half-finished answer is kept.
+            return
+        except LlmUnavailable as exc:
+            status, cause = "degraded", str(exc)
+        except Exception:  # noqa: BLE001 - the stream still ends honestly
+            LOG.exception("the streamed assistant answer failed")
+            status, cause = "degraded", DEGRADED_CAUSE
+        stored = reply
+        if status == "degraded":
+            if store is not None:
+                audit_store.record(
+                    store, "llm.assistant", target=endpoint, status="error",
+                    model=model, request_bytes=request_bytes,
+                    detail=cause[:200], sent=prompt)
+            if not reply:
+                stored = f"{UNANSWERED_MARKER} {cause}"
+                sources = []
+                source_facts = []
+        self._store_stream_turn(chat_id, question, stored, sources,
+                                source_facts=source_facts,
+                                use_model=status == "ok")
+        try:
+            self._stream_event(
+                self._stream_done_payload(chat_id, status, cause))
+        except (BrokenPipeError, ConnectionResetError,
+                ConnectionAbortedError):
+            return
+        finally:
+            try:
+                self._stream_end()
+            except OSError:
+                pass
+
+    def _store_stream_turn(self, chat_id: int | None, question: str,
+                           text: str, sources: list[str], *,
+                           source_facts: list[dict] | None = None,
+                           use_model: bool) -> None:
+        """Keep one streamed answer: its turn, sources, the named facts,
+        title and the memory capture offer, on the same terms as the JSON
+        ask."""
+        server = self.server  # type: ignore[attr-defined]
+        if server.audit_conn is not None and chat_id is not None:
+            threadlog.append(server.audit_conn, "assistant", text,
+                             chat=chat_id, sources=sources,
+                             source_facts=source_facts)
+            chats = server.chats  # type: ignore[attr-defined]
+            if chats is not None:
+                chats.touch(chat_id)
+                chats.auto_title(chat_id, question)
+        self._capture_memory(
+            "assistant",
+            f"You: {question}" + (f"\nAssistant: {text}" if use_model else ""),
+            question,
+            use_model=use_model,
+        )
+
+    def _stream_done_payload(self, chat_id: int | None, status: str,
+                             cause: str) -> dict:
+        """The last event: the chat, its title, the kept turns and the
+        answer's status, so the surface reconciles in one step."""
+        server = self.server  # type: ignore[attr-defined]
+        chats = server.chats  # type: ignore[attr-defined]
+        chat_row = chats.get(chat_id) if chat_id is not None and chats is not None else None
+        return {
+            "type": "done",
+            "chat": chat_id,
+            "title": str(chat_row.get("title") or "") if chat_row else "",
+            "status": status,
+            "cause": cause,
+            "turns": (
+                threadlog.turns(server.audit_conn, chat=chat_id)
+                if chat_id is not None and server.audit_conn is not None
+                else []
+            ),
+        }
+
+    def _stream_start(self) -> None:
+        """Start the one chunked response this connection carries.
+
+        No Content-Length: the body is framed as HTTP chunks by
+        _stream_event and closed by _stream_end, and the connection names
+        its close because the request ends with the answer.
+        """
+        self._responded = True
+        self._close_with_response = True
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self._common_headers()
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+
+    def _stream_event(self, payload: dict) -> None:
+        """Write one NDJSON event as one HTTP chunk and flush it, so the
+        reader sees each step and delta without waiting for the next."""
+        data = (json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8")
+        self.wfile.write(f"{len(data):X}\r\n".encode("ascii") + data + b"\r\n")
+        self.wfile.flush()
+
+    def _reader_is_gone(self) -> bool:
+        """Whether Stop closed this request's connection.
+
+        A write usually finds out by failing, but a peer that closed
+        gracefully can still absorb writes for a while; this peeks for
+        the request's end instead, so the provider call ends promptly.
+        """
+        try:
+            readable, _, _ = select.select([self.connection], [], [], 0)
+            if not readable:
+                return False
+            return self.connection.recv(1, socket.MSG_PEEK) == b""
+        except (OSError, ValueError):
+            return True
+
+    def _stream_end(self) -> None:
+        """Close the chunked body with its zero-length chunk."""
+        self.wfile.write(b"0\r\n\r\n")
+        self.wfile.flush()
 
     def _resolve_chat(self, requested: int | None) -> int | None:
         """The chat an ask or a page view lands on.
@@ -3409,9 +3772,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
 
         A plain HTML form post (no JavaScript) gets the 303 back to the
         page it came from, carrying a sentence where the reader lands:
-        the caller's `notice`, or the payload's own error. A fetch client
-        gets the JSON payload at `status`. The no-JS half is an
-        accessibility commitment, never cut.
+        the caller's `notice`, or the payload's own error. A page whose
+        own query already carries that sentence keeps it alone, so the
+        page never answers twice. A fetch client gets the JSON payload
+        at `status`. The no-JS half is an accessibility commitment,
+        never cut.
         """
         if self._is_form_submit():
             sentence = notice
@@ -3424,6 +3789,15 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 if sentence:
                     kind = "alert"
             if not sentence:
+                self._send_redirect(page)
+                return
+            query = parse_qs(page.partition("#")[0].partition("?")[2])
+            said = {value for key, values in query.items()
+                    if key != "notice" for value in values}
+            if sentence in said:
+                # The page's own query already carries this sentence
+                # (the preferences error): a notice would answer twice.
+                # A target naming the shared notice still gets its kind.
                 self._send_redirect(page)
                 return
             self._send_notice_redirect(page, sentence, kind)
@@ -3503,18 +3877,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         excel_status = excel.status() if excel is not None else None
         rows_reader = getattr(excel, "context_rows", None)
         workbook_rows = rows_reader() if callable(rows_reader) else None
-        conversation = ""
-        if not summary_mode and chat_id is not None and server.audit_conn is not None:
-            conversation = build_conversation_block(
-                threadlog.turns(server.audit_conn, chat=chat_id, limit=8))
-        context = build_context(
-            excel_status,
-            server.calendar.status() if server.calendar is not None else None,
-            facts_block=self._facts_block(question) if not summary_mode else "",
-            conversation_block=conversation,
-            question=question,
-            workbook_rows=workbook_rows,
-        )
+        context, _steps, sources, source_facts = self._assistant_inputs(
+            question, chat_id, summary_mode=summary_mode,
+            excel_status=excel_status, workbook_rows=workbook_rows)
         llm, endpoint, model = self._effective_llm("assistant")
         common = {
             "llm": llm,
@@ -3534,29 +3899,101 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 # A research tile set to "when it changes" follows the save.
                 _refresh_plugins_on(server, "research")
             return answer
-        return assistant_reply(question, context, **common)
+        answer = assistant_reply(question, context, **common)
+        if answer.status == STATUS_OK:
+            # The Sources line under the reply, and the facts it names
+            # with their ids, from the same reads the context block was
+            # built from (038-1, ticket #529; 038-5, ticket #547).
+            answer = replace(answer, sources=sources,
+                             source_facts=source_facts)
+        return answer
 
-    def _facts_block(self, question: str) -> str:
-        """The bounded recalled-facts block for the assistant prompt,
-        ranked against the user's question. Recall only: this path never
-        creates a fact; the bounds live in memory/service. A locked
-        memory store (ticket #94), or one that cannot be read just now
-        (a transient lock), contributes no block: the assistant keeps
-        answering, the bank is never read in plaintext. The semantic
-        half is derived per turn like every memory action (the review's
+    def _assistant_inputs(self, question: str, chat_id, *, summary_mode: bool,
+                          excel_status=None, workbook_rows=None,
+                          facts_block: str | None = None):
+        """(context, step lines, source names, named facts) for one
+        assistant turn.
+
+        The steps and sources describe what the context block read, never
+        what the model happened to say: the stated preferences it applied,
+        the connected workbook, today's calendar and the recalled facts.
+        The named facts carry the ids the memory routes take, so the
+        Sources line can offer Correct and Forget. The caller may hand in
+        the reads it already made so a turn builds them once.
+        """
+        server = self.server  # type: ignore[attr-defined]
+        excel = server.excel
+        if excel_status is None:
+            excel_status = excel.status() if excel is not None else None
+        if workbook_rows is None:
+            rows_reader = getattr(excel, "context_rows", None)
+            workbook_rows = rows_reader() if callable(rows_reader) else None
+        calendar_status = (
+            server.calendar.status() if server.calendar is not None else None)
+        source_facts: list[dict] = []
+        if facts_block is None:
+            if summary_mode:
+                facts_block = ""
+            else:
+                facts_block, source_facts = self._facts_inputs(question)
+        preference_lines: list[str] = []
+        if not summary_mode:
+            document = PreferenceStore(default_data_dir()).read()
+            preference_lines = prompt_lines(
+                document, include_style=bool(document.get("updatedAt")))
+        conversation = ""
+        if not summary_mode and chat_id is not None and server.audit_conn is not None:
+            conversation = build_conversation_block(
+                threadlog.turns(server.audit_conn, chat=chat_id, limit=8))
+        context = build_context(
+            excel_status,
+            calendar_status,
+            facts_block=facts_block,
+            conversation_block=conversation,
+            question=question,
+            workbook_rows=workbook_rows,
+            preference_lines=preference_lines,
+        )
+        return (
+            context,
+            read_steps(excel_status, calendar_status, facts_block,
+                       preference_lines=preference_lines),
+            read_sources(excel_status, calendar_status, facts_block,
+                         question=question, workbook_rows=workbook_rows,
+                         preference_lines=preference_lines),
+            source_facts,
+        )
+
+    def _facts_inputs(self, question: str) -> tuple[str, list[dict]]:
+        """The bounded recalled-facts block and the facts it names.
+
+        Ranked against the user's question. Recall only: this path never
+        creates a fact; the bounds live in memory/service, so the block
+        and the named ids are always the same facts. A locked memory
+        store (ticket #94), or one that cannot be read just now (a
+        transient lock), contributes no block: the assistant keeps
+        answering, the bank is never read in plaintext. The semantic half
+        is derived per turn like every memory action (the review's
         finding 5): the assistant's recall gains the vector leg on the
         same terms as the memory page's, not only after some memory
         route happens to run first."""
         memory = self.server.memory  # type: ignore[attr-defined]
         if memory is None:
-            return ""
+            return "", []
         self._configure_memory_embeddings()
         try:
-            return build_facts_block(memory.recall(question))
+            facts = bounded_facts(memory.recall(question))
         except Exception:  # noqa: BLE001 - recall must never take the answer down
             LOG.warning("the memory store could not be read just now;"
                         " the answer proceeds without recalled facts")
-            return ""
+            return "", []
+        return render_facts_block(facts), read_source_facts(facts)
+
+    def _facts_block(self, question: str) -> str:
+        """The bounded recalled-facts block alone, for the skill run's
+        prompt; the assistant's turn reads the block and its ids together
+        through _facts_inputs."""
+        return self._facts_inputs(question)[0]
 
     def _job_resolution(self, job: str) -> Resolution | None:
         """The pure resolution for one job, or None when nothing serves it.
@@ -3745,9 +4182,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         else:
             widgets.append(render_sales_unconfigured(now))
         if state.commitments.mode == "disabled":
-            widgets.append(render_commitments_widget({"state": "disabled"}, now))
+            widgets.append(render_commitments_widget(
+                {"state": "disabled"}, now, platform=current_platform()))
         elif state.commitments.mode == "live" and state.commitments.status is not None:
-            commitments = render_commitments_widget(state.commitments.status, now)
+            commitments = render_commitments_widget(
+                state.commitments.status, now, platform=current_platform())
             widgets.append(
                 commitments if commitments is not None else render_commitments_unavailable(now)
             )
@@ -4220,6 +4659,18 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         timeout = timeout_seconds(
             server.settings.get("presentation_timeout_s") if server.settings is not None else "30"
         )
+        use_research = str(body.get("use_research", "")).lower() in ("1", "true", "on")
+        topic = typed_brief.strip()
+        ideas_text = typed_ideas.strip()
+        if self._is_form_submit():
+            # The form answers before any fill call: the run row is the
+            # progress record the page follows, and the same fill entry
+            # writes the deck when it lands.
+            self._start_presentation_run(
+                server, brief, pack, variant, recipe, recipe_doc, sources,
+                timeout, topic, ideas_text, use_research,
+            )
+            return
         llm = self._effective_llm("presentations")[0]
         delivered = None
         cause = ""
@@ -4228,9 +4679,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             if not parsed:
                 raise ValueError("malformed plan")
             deck_title, planned = parsed
-            if str(body.get("use_research", "")).lower() in ("1", "true", "on"):
+            if use_research:
                 self._pause_for_research(
                     server, brief, pack, variant, recipe, planned, sources, timeout, deck_title,
+                    topic=topic, ideas=ideas_text,
                 )
                 return
             delivered, cause = run_fill(
@@ -4253,6 +4705,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 sources=receipt_lines(sources), fit=[],
                 failures=delivered["failures"], fills=delivered["fills"],
                 plan=planned, timeout=timeout, title=deck_title,
+                topic=topic, ideas=ideas_text,
             )
             run_id = server.agents.record(
                 "presentation", brief, "degraded", cause=cause, artifact=artifact,
@@ -4267,9 +4720,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         prefix = delivered["folder"]
         artifact = deck_artifact(
             pack, variant, recipe, phase="written", folder=prefix, rendered=rendered,
+            looks=delivered.get("looks") or [],
             sources=receipt_lines(sources), fit=fit_notes,
             failures=delivered["failures"], fills=delivered["fills"],
             plan=planned, timeout=timeout, title=deck_title,
+            topic=topic, ideas=ideas_text,
         )
         facts = [
             {"id": row["id"], "text": row["text"]}
@@ -4287,6 +4742,138 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         )
         self._finish_agent_run(run_id, "presentation", "ok", "", "", artifact, facts)
 
+    def _start_presentation_run(self, server, brief, pack, variant, recipe, recipe_doc,
+                                sources, timeout, topic: str, ideas: str,
+                                use_research: bool) -> None:
+        """Record the run in its planning phase and answer at once.
+
+        The form returns before any fill call: the run row is the progress
+        record the page follows, and the plan, fill and write continue
+        through the desk's one off-request runner. Nothing new schedules
+        the work: the same fill entry a JSON caller uses writes the deck.
+        """
+        artifact = deck_artifact(
+            pack, variant, recipe, phase=PHASE_PLANNING,
+            sources=receipt_lines(sources), timeout=timeout,
+            topic=topic, ideas=ideas,
+        )
+        facts = [
+            {"id": row["id"], "text": row["text"]}
+            for row in sources if row["kind"] == "memory"
+        ]
+        run_id = server.agents.record(
+            "presentation", brief, STATUS_BUILDING, artifact=artifact, facts=facts,
+        )
+        self._audit(
+            "agents.run", target="presentation", status="ok",
+            detail=(f"status building; phase {PHASE_PLANNING}; "
+                    f"template {pack.id}@{pack.version}; variant {variant}; "
+                    f"recipe {recipe}"),
+        )
+        runner = getattr(server, "presentation_run_runner", None)
+
+        def job() -> None:
+            """The off-request plan, fill and write for this run."""
+            self._presentation_job(
+                server, run_id, brief, pack, variant, recipe, recipe_doc, sources,
+                timeout, topic, ideas, use_research,
+            )
+
+        if runner is not None:
+            runner(job)
+        else:
+            job()
+        self._send_notice_redirect(
+            "/agents",
+            "Building your deck. This page follows the run; you may leave "
+            "and come back.",
+        )
+
+    def _presentation_job(self, server, run_id: int, brief: str, pack, variant: str,
+                          recipe: str, recipe_doc: dict, sources: list, timeout: float,
+                          topic: str, ideas: str, use_research: bool) -> None:
+        """Plan, fill and write one already-recorded run off the request.
+
+        The phase moves planning, filling and writing on the run's own
+        artifact, so the page's phase line follows the record rather than
+        guessing. A failure lands as the same degraded row the inline run
+        wrote, with the same sentence.
+        """
+        base = deck_artifact(
+            pack, variant, recipe, phase=PHASE_PLANNING,
+            sources=receipt_lines(sources), timeout=timeout,
+            topic=topic, ideas=ideas,
+        )
+        try:
+            llm = self._effective_llm("presentations")[0]
+            parsed = parse_plan(
+                call_model(llm, plan_prompt(brief, recipe_doc), timeout), recipe_doc)
+            if not parsed:
+                raise ValueError("malformed plan")
+            deck_title, planned = parsed
+            base = {**base, "plan": planned, "title": deck_title}
+            if use_research:
+                self._pause_for_research(
+                    server, brief, pack, variant, recipe, planned, sources, timeout,
+                    deck_title, topic=topic, ideas=ideas, run_id=run_id,
+                )
+                return
+
+            def on_phase(phase: str) -> None:
+                """Record the run's phase before the page next polls it."""
+                server.agents.update_outcome(
+                    run_id, STATUS_BUILDING, {**base, "phase": phase}, "")
+
+            delivered, cause = run_fill(
+                pack, variant, recipe_doc, planned, sources, brief, deck_title,
+                llm, timeout, self._presentation_dir(),
+                runner=getattr(server, "presentation_runner", None),
+                on_phase=on_phase,
+            )
+        except (OSError, ValueError, LlmUnavailable) as exc:
+            cause = fill_cause(exc)
+            server.agents.update_outcome(
+                run_id, "degraded", {**base, "phase": "failed"}, cause)
+            self._audit("agents.run", target="presentation", status="error",
+                        detail=f"did not finish; {cause}")
+            return
+        if delivered is None:
+            server.agents.update_outcome(
+                run_id, "degraded", {**base, "phase": "failed"}, cause)
+            self._audit("agents.run", target="presentation", status="error",
+                        detail=f"did not finish; {cause}")
+            return
+        if not delivered.get("folder"):
+            cause = "No planned slide could be filled, so no deck was written."
+            failed = deck_artifact(
+                pack, variant, recipe, phase="fill-failed",
+                sources=receipt_lines(sources), fit=[],
+                failures=delivered["failures"], fills=delivered["fills"],
+                plan=planned, timeout=timeout, title=deck_title,
+                topic=topic, ideas=ideas,
+            )
+            server.agents.update_outcome(run_id, "degraded", failed, cause)
+            self._audit("agents.run", target="presentation", status="error",
+                        detail=f"status degraded; {cause}")
+            return
+        artifact = deck_artifact(
+            pack, variant, recipe, phase=PHASE_WRITTEN,
+            folder=delivered["folder"], rendered=delivered["rendered"],
+            looks=delivered.get("looks") or [],
+            sources=receipt_lines(sources), fit=delivered["fit"],
+            failures=delivered["failures"], fills=delivered["fills"],
+            plan=planned, timeout=timeout, title=deck_title,
+            topic=topic, ideas=ideas,
+        )
+        server.agents.update_outcome(run_id, "ok", artifact, "")
+        used = ", ".join(f"{row['kind']}:{row['id']}" for row in sources) or "none"
+        self._audit(
+            "agents.run", target="presentation", status="ok",
+            detail=(f"status ok; template {pack.id}@{pack.version}; "
+                    f"variant {variant}; recipe {recipe}; sources {used}; "
+                    f"renderer {delivered['rendered']['renderer']}"),
+        )
+
     def _presentation_fill_slot(self, server, run_id: int) -> set | None:
         """Return the run's in-flight latch, or None when it is already filling.
 
@@ -4301,13 +4888,16 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         return None if run_id in inflight else inflight
 
     def _pause_for_research(self, server, brief, pack, variant, recipe, planned, sources, timeout,
-                            deck_title: str = "") -> None:
+                            deck_title: str = "", topic: str = "", ideas: str = "",
+                            run_id: int | None = None) -> None:
         """Store the gathered web sources and wait. The request is not held.
 
         The provider rides the research-web job's resolution (spec 018):
         a bound connection serves with its own base URL and key, and only
         with no connection does the legacy research-provider settings row
-        keep serving (its migration is ticket #234).
+        keep serving (its migration is ticket #234). With `run_id` the
+        already-recorded run is updated in place (the form's off-request
+        run); without it the caller is answered by a fresh row.
         """
         fetch = getattr(server, "research_fetch", None)
         url = ""
@@ -4324,17 +4914,23 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             url = server.settings.get("research_provider_url") or ""
             key = server.settings.get("research_provider_key") or ""
         titles = [section["title"] for section in planned]
+        base = deck_artifact(
+            pack, variant, recipe, plan=planned, title=deck_title,
+            deskSources=sources, timeout=timeout, topic=topic, ideas=ideas,
+        )
         if fetch is None and not url:
             cause = "Web research needs a provider URL in settings."
+            if run_id is not None:
+                server.agents.update_outcome(
+                    run_id, "degraded", {**base, "phase": "research-failed"}, cause)
+                self._audit("agents.run", target="presentation", status="error",
+                            detail="did not finish; research unconfigured")
+                return
             run_id = server.agents.record("presentation", brief, "degraded", cause=cause)
             self._audit("agents.run", target="presentation", status="error",
                         detail=f"did not finish; research unconfigured")
             self._finish_agent_run(run_id, "presentation", "degraded", cause, "", None, [])
             return
-        base = deck_artifact(
-            pack, variant, recipe, plan=planned, title=deck_title,
-            deskSources=sources, timeout=timeout,
-        )
         try:
             if fetch is not None:
                 rows = list(fetch(brief, titles))[:RESULT_LIMIT]
@@ -4343,6 +4939,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         except Exception as exc:  # noqa: BLE001 - a failed gather is a named state
             cause = f"Web research failed: {exc}"
             artifact = {**base, "phase": "research-failed", "webSources": []}
+            if run_id is not None:
+                server.agents.update_outcome(run_id, "degraded", artifact, cause)
+                self._audit("agents.run", target="presentation", status="error",
+                            detail="did not finish; research failed")
+                return
             run_id = server.agents.record(
                 "presentation", brief, "degraded", cause=cause, artifact=artifact,
             )
@@ -4352,6 +4953,14 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         web = as_sources(rows, len(sources) + 1)
         artifact = {**base, "phase": "awaiting-review", "webSources": web, "research": True}
+        if run_id is not None:
+            server.agents.update_outcome(run_id, "awaiting-review", artifact, "")
+            self._audit(
+                "agents.run", target="presentation", status="ok",
+                detail=(f"status awaiting-review; template {pack.id}@{pack.version}; "
+                        f"recipe {recipe}; research on; sources {len(web)}"),
+            )
+            return
         run_id = server.agents.record(
             "presentation", brief, "awaiting-review", artifact=artifact,
         )
@@ -4447,7 +5056,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         # The paused card's research fields ride along; its unkept web
         # sources do not.
         carried = {key: artifact[key] for key in
-                   ("title", "deskSources", "timeout", "plan")
+                   ("title", "deskSources", "timeout", "plan", "topic", "ideas")
                    if key in artifact}
         if not delivered.get("folder"):
             cause = "No planned slide could be filled, so no deck was written."
@@ -4465,7 +5074,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         prefix = delivered["folder"]
         updated = deck_artifact(
             pack, artifact.get("variant"), recipe_name,
-            phase="written", folder=prefix, rendered=rendered,
+            phase=PHASE_WRITTEN, folder=prefix, rendered=rendered,
+            looks=delivered.get("looks") or [],
             **carried, sources=receipt_lines(sources), research=True,
             kept=[source.get("id") for source in chosen], fit=delivered["fit"],
             failures=delivered["failures"], fills=delivered["fills"],
@@ -4513,6 +5123,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         timeout = timeout_seconds(artifact.get("timeout") or 30)
         llm = self._effective_llm("presentations")[0]
+        # The redo rewrites the deck where it already lives: the stored
+        # file names the run folder, so a second folder never appears.
+        stored_file = artifact.get("file")
+        folder_name = (str(stored_file).rsplit("/", 1)[0]
+                       if isinstance(stored_file, str) and "/" in stored_file else "")
         inflight.add(run_id)
         try:
             delivered, cause = run_fill(
@@ -4523,6 +5138,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 runner=getattr(server, "presentation_runner", None),
                 previous=artifact.get("fills"),
                 redo={row.get("index") for row in failures if isinstance(row, dict)},
+                folder_name=folder_name,
             )
         except (OSError, ValueError, LlmUnavailable) as exc:
             delivered, cause = None, fill_cause(exc)
@@ -4536,11 +5152,12 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         rendered = delivered["rendered"]
         carried = {key: artifact[key] for key in
-                   ("title", "deskSources", "research", "kept", "plan")
+                   ("title", "deskSources", "research", "kept", "plan", "topic", "ideas")
                    if key in artifact}
         updated = deck_artifact(
             pack, artifact.get("variant"), artifact.get("recipe"),
-            phase="written", folder=delivered["folder"], rendered=rendered,
+            phase=PHASE_WRITTEN, folder=delivered["folder"], rendered=rendered,
+            looks=delivered.get("looks") or [],
             sources=artifact.get("sources") or [], fit=delivered["fit"],
             failures=delivered["failures"], fills=delivered["fills"],
             timeout=timeout, **carried,
@@ -4819,25 +5436,29 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             else:
                 rel = next((image for image in artifact.get("images") or []
                             if str(image).endswith("/" + part)), None)
+                if rel is None:
+                    rel = _look_part(artifact, part)
         root = self._presentation_dir().resolve()
         path = (root / rel).resolve() if isinstance(rel, str) and rel and ".." not in rel.split("/") else None
         if path is None or root not in path.parents or not path.is_file():
             self._send_json(404, {"error": "this run has no deck to download"})
             return
-        kind = part if part in ("pptx", "pdf") else "png"
+        suffix = str(rel).rsplit(".", 1)[-1].lower()
+        kind = suffix if suffix in ("pptx", "pdf") else "png"
         self._audit(
             "agents.download", target=str(run.get("agentId", "")),
             detail=f"run {run_id}; {kind}",
         )
-        if part == "pdf":
+        short = part.rsplit("/", 1)[-1]
+        if suffix == "pdf":
             content_type = "application/pdf"
-            filename = "deck.pdf"
-        elif part == "pptx":
+            filename = short if short.endswith(".pdf") else "deck.pdf"
+        elif suffix == "pptx":
             content_type = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-            filename = "deck.pptx"
+            filename = short if short.endswith(".pptx") else "deck.pptx"
         else:
             content_type = "image/png"
-            filename = part if part.endswith(".png") else "slide.png"
+            filename = short if short.endswith(".png") else "slide.png"
         self._send_bytes(
             200, path.read_bytes(), content_type,
             {"Content-Disposition": f'attachment; filename="{filename}"'},
@@ -5906,10 +6527,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._restore_sample_wiring(wiring, value)
             return
         why = (
-            "Sample data was turned on, so the desk pointed the workbook and calendar "
-            "at the sample files."
+            "Sample data was turned on, so the desk pointed the workbook, calendar and "
+            "mail at the sample files."
             if value else
-            "Sample data was turned off, so the desk detached the sample workbook and calendar."
+            "Sample data was turned off, so the desk detached the sample workbook, calendar and mail."
         )
         try:
             entry = ledger.record(
@@ -6412,6 +7033,13 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 "card": current.to_json(inbox.now_ts()),
             }, 409)
             return
+        recommender = getattr(self.server, "recommender", None)
+        if recommender is not None:
+            try:
+                recommender.record_decision(card, decision)
+            except Exception:  # noqa: BLE001 - the decision itself already stands
+                LOG.exception("the %s decision on card %s was not recorded",
+                              decision, card.id)
         if card.kind == "skill_proposal":
             self._on_skill_proposal_decided(card, decision)
         if card.kind == KIND_UPDATE_CONSENT:
@@ -6703,9 +7331,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         Two clients, like the settings page: a JSON reader gets the
         trail, its kind chips, the ledger and the asks as one document;
         a browser gets the SPA shell when the bundle exists, and this
-        rendered page only without one."""
+        rendered page only without one. The rows carry the text each
+        model call sent, for the trail's reveal."""
         entries = (
-            audit_store.entries(self.server.audit_conn, 300)  # type: ignore[attr-defined]
+            audit_store.entries(self.server.audit_conn, 300,  # type: ignore[attr-defined]
+                                with_sent=True)
             if self.server.audit_conn is not None else []  # type: ignore[attr-defined]
         )
         questions = (
@@ -6715,32 +7345,39 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         _, _sep, query = self.path.partition("?")
         parsed = parse_qs(query) if query else {}
         kind = parsed.get("kind", [""])[0] or None
+        q = parsed.get("q", [""])[0]
+        show = parsed.get("show", [""])[0]
         notice = parsed.get("notice", [""])[0]
         ledger = getattr(self.server, "ledger", None)  # type: ignore[attr-defined]
         ledger_entries = ledger.entries(limit=50) if ledger is not None else []
         if "application/json" in (self.headers.get("Accept", "") or "").lower():
-            # The known filter names a family; an unknown name shows the
-            # whole trail, exactly as the rendered page decides it.
-            known = {label for _prefix, label in audit_view.KINDS}
-            if kind not in known:
-                kind = None
-            counts: dict[str, int] = {}
-            for entry in entries:
-                label = audit_view.kind_for(entry.get("action", ""))
-                counts[label] = counts.get(label, 0) + 1
+            # The same window the rendered page shows, from one decision:
+            # quiet rows hidden by default, search on request. The kind
+            # stays the client's own filter, so the document keeps every
+            # row its chips count (the SPA narrows the same way the
+            # rendered page does).
+            _shown, base, quiet, kind, q = audit_view.trail_window(
+                entries, kind, q, show)
+            hidden = len(quiet) if (
+                quiet and not (show == "all" or q or kind)) else 0
             chips = [
-                {"label": label, "count": counts[label]}
-                for _prefix, label in audit_view.KINDS if counts.get(label)
+                {"label": label, "count": count}
+                for label, count in audit_view.kind_chips(base)
             ]
             stamps = {entry.id: entry.ts for entry in ledger_entries}
             self._send_json(200, {
                 "version": nexuusbot.__version__,
                 "notice": notice,
                 "noticeKind": "alert",
-                "entries": entries,
-                "entryCount": len(entries),
+                "entries": base,
+                "entryCount": len(base),
+                "trailCount": len(base),
                 "kind": kind,
                 "kindChips": chips,
+                "query": q,
+                "quietCount": hidden,
+                "quietNote": audit_view.quiet_note(quiet),
+                "showAll": show == "all",
                 "ledger": [
                     {
                         "id": entry.id,
@@ -6749,7 +7386,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                         "action": entry.action,
                         "subject": entry.subject,
                         "why": entry.why,
-                        "undoable": entry.undoable,
+                        "detail": entry.detail,
+                        "undoable": audit_view.can_undo(entry),
+                        "undoLabel": audit_view.undo_word(entry),
+                        "undoneLabel": audit_view.undone_word(entry),
                         "undoneBy": entry.undone_by,
                         "undoneWhen": stamps.get(entry.undone_by),
                     }
@@ -6766,7 +7406,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                                  inbox_count=self._inbox_waiting_count(),
                                  kind=kind,
                                  ledger_entries=ledger_entries,
-                                 notice=notice)
+                                 notice=notice,
+                                 q=q, show=show)
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def _ledger_undo(self) -> None:
@@ -8902,13 +9543,15 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
     def _form_return_to(self, body: dict, default: str) -> str:
         """The local page a no-JS form post came back to, or the default.
 
-        Only /settings paths are honored: those are the pages that post a form
-        here, and the allowlist keeps a crafted return_to from bouncing the
-        browser to another origin (no open redirect).
+        Only the desk's own settings and calendar pages are honored: those
+        are the pages that post a form here, and the allowlist keeps a
+        crafted return_to from bouncing the browser to another origin (no
+        open redirect).
         """
         target = body.get("return_to")
         if isinstance(target, str) and re.fullmatch(
-            r"/settings(/[A-Za-z0-9_\-/]*)?(#[A-Za-z0-9_-]+)?", target,
+            r"/(settings|calendar|walkthrough/calendar)"
+            r"(/[A-Za-z0-9_\-/]*)?(#[A-Za-z0-9_-]+)?", target,
         ):
             return target
         if isinstance(target, str):
@@ -9090,9 +9733,25 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             # close_connection).
             self.send_header("Connection", "close")
 
+def _look_part(artifact: dict, part: str) -> str | None:
+    """One stored look's file, pdf or image whose basename is `part`."""
+    for look in artifact.get("looks") or []:
+        if not isinstance(look, dict):
+            continue
+        for key in ("file", "pdf"):
+            value = look.get(key)
+            if isinstance(value, str) and value.endswith("/" + part):
+                return value
+        for image in look.get("images") or []:
+            if str(image).endswith("/" + part):
+                return str(image)
+    return None
+
+
 def _background_runner(job) -> None:
-    """Run a memory capture off the request thread."""
-    threading.Thread(target=job, name="memory-capture", daemon=True).start()
+    """Run one desk job off the request thread: a memory capture or a
+    deck build, both through the same daemon-thread seam."""
+    threading.Thread(target=job, name="desk-background", daemon=True).start()
 
 
 # Ticket H4 (#442): one interaction asks the local learners to run soon;
@@ -9415,8 +10074,11 @@ def create_server(
 # -- learned focus topics (spec 016 section 6.5, the learn-topics step) -----
 
 # The same 500-row window Consolidator.consolidate reads, filtered to asks
-# through the app's own surfaces before the SQL limit.
+# through the app's own surfaces before the SQL limit. A focus topic needs
+# five similar asks (spec 016 section 6.5); the skill offer has its own
+# lower threshold in the repetition service.
 _LEARN_TOPICS_WINDOW = 500
+LEARN_TOPICS_THRESHOLD = 5
 
 
 def _store_memory_auto_approve_default(
@@ -9509,7 +10171,7 @@ def learn_focus_topics(server, ledger, settings, audit_conn=None) -> dict:
     stated_lower = {t.lower() for t in stated}
     learned = 0
     for cluster in cluster_requests(texts):
-        if len(cluster) < PROPOSAL_THRESHOLD:
+        if len(cluster) < LEARN_TOPICS_THRESHOLD:
             continue
         subject = _cluster_subject(texts, cluster, names)
         if subject is None:
@@ -10502,13 +11164,46 @@ def _connection_client(server, connection: Connection, api_key: str,
                         timeout=timeout,
                         extra_headers=connection.headers or None)
         finally:
-            try:
-                server.keys.record_use(connection.id)
-            except Exception:  # noqa: BLE001 - bookkeeping, never the call
-                LOG.debug("could not stamp last_used_at for %s",
-                          connection.id, exc_info=True)
+            _stamp_connection_use(server, connection)
 
     return complete
+
+
+def _stamp_connection_use(server, connection) -> None:
+    """Record one live call on a connection; bookkeeping never fails it."""
+    try:
+        server.keys.record_use(connection.id)
+    except Exception:  # noqa: BLE001 - bookkeeping, never the call
+        LOG.debug("could not stamp last_used_at for %s",
+                  connection.id, exc_info=True)
+
+
+def _connection_stream_client(server, connection: Connection, api_key: str,
+                              model: str):
+    """One connection's prompt-to-deltas client, stamped like its
+    blocking twin once the stream ends, whichever way it ends."""
+    def stream(prompt: str, timeout: float = REQUEST_TIMEOUT_S):
+        """Yield one completion's deltas on the resolved connection."""
+        try:
+            yield from chat_stream(
+                connection.base_url, api_key, model, prompt,
+                timeout=timeout,
+                extra_headers=connection.headers or None)
+        finally:
+            _stamp_connection_use(server, connection)
+
+    return stream
+
+
+def _whole_reply_stream(llm):
+    """Adapt an injected prompt-to-text client to the stream seam: one
+    delta carrying the whole answer, so an injected test client keeps
+    serving the streamed route without a second seam to learn."""
+    def stream(prompt: str, timeout: float = REQUEST_TIMEOUT_S):
+        """Yield the injected client's whole answer as one delta."""
+        yield llm(prompt)
+
+    return stream
 
 
 def _unbound_client(job: str):
@@ -10524,7 +11219,7 @@ def _unbound_client(job: str):
     return complete
 
 
-def _job_llm_parts(server, job: str) -> tuple:
+def _job_llm_parts(server, job: str, stream: bool = False) -> tuple:
     """(client, serving_name, model) for one job on one server: the whole
     hub in one place, so the request handler and the calendar's audited
     wrapper can never drift apart.
@@ -10537,15 +11232,30 @@ def _job_llm_parts(server, job: str) -> tuple:
     a client was injected: at construction, or later by assignment to
     server.llm (the injection seam several suites and callers use), which
     is why the startup client is remembered and compared by identity.
+
+    `stream` answers the same resolution with prompt-to-deltas clients;
+    server.llm_stream is the stream twin of the server.llm injection.
     """
+    if stream:
+        injected_stream = getattr(server, "llm_stream", None)
+        if injected_stream is not None:
+            return (injected_stream, server.llm_endpoint, server.llm_model)
     resolved = _server_resolution(server, job)
     if resolved is not None and resolved.connection is not None:
         connection = resolved.connection
         api_key = server.keychain.fetch(connection.id) or ""
-        return (_connection_client(server, connection, api_key,
-                                   resolved.model),
-                connection.label, resolved.model)
+        client = (
+            _connection_stream_client(server, connection, api_key,
+                                      resolved.model)
+            if stream else
+            _connection_client(server, connection, api_key, resolved.model)
+        )
+        return client, connection.label, resolved.model
     if resolved is not None:
+        if stream:
+            return (chat_stream_client(resolved.base_url, resolved.api_key,
+                                       resolved.model),
+                    resolved.base_url, resolved.model)
         settings = server.settings
         if settings is not None and settings.get("llm_base"):
             return (chat_client(resolved.base_url, resolved.api_key,
@@ -10557,8 +11267,16 @@ def _job_llm_parts(server, job: str) -> tuple:
         or server.llm is not getattr(server, "_startup_llm", None)
     )
     if injected:
+        if stream:
+            return (_whole_reply_stream(server.llm), server.llm_endpoint,
+                    server.llm_model)
         return server.llm, server.llm_endpoint, server.llm_model
     return _unbound_client(job), "", ""
+
+
+def _job_llm_stream_parts(server, job: str) -> tuple:
+    """The stream twin of _job_llm_parts: (stream, serving_name, model)."""
+    return _job_llm_parts(server, job, stream=True)
 
 
 # The connections API's field whitelist (the endpoint-save pattern: an

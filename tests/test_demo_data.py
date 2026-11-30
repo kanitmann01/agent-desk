@@ -186,6 +186,29 @@ def test_toggling_on_writes_the_sample_fixtures_under_the_data_dir(env, auth):
         assert path.name.startswith("sample-")  # the file name says it
         _head, sep, body = raw.partition("\n\n")
         assert sep == "" or body.strip() == ""  # header-only: no bodies ever
+        # Every mail row the digest and page would show keeps Sample: the
+        # thread and subject are built from this header.
+        subject = next(
+            line for line in raw.splitlines() if line.startswith("Subject: "))
+        assert "Sample" in subject
+
+
+def test_sample_data_points_mail_at_the_sample_folder_and_off_clears_it(env, auth):
+    """The seed's mail folder is the mail setting, so the toggle reads it.
+
+    Nothing is read while mail is off: only the folder choice is set.
+    Turning Sample data off clears that choice because it points inside
+    the sample folder, never a real mail folder.
+    """
+    sample_mail = demo_data.sample_mail_folder(env.data_dir)
+    assert env.server.settings.get("mail_folder") == ""
+    _toggle(env, auth)
+    assert env.server.settings.get("mail_folder") == str(sample_mail)
+    assert not [
+        c for c in env.server.inbox.waiting() if c.kind.startswith("mail_")
+    ]  # mail is still off: no mail card is filed
+    _toggle(env, auth)  # back off
+    assert env.server.settings.get("mail_folder") == ""
 
 
 def test_the_sample_cards_render_with_a_sample_tag_and_origin(env, auth):

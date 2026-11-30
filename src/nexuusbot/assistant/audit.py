@@ -3,8 +3,10 @@
 Append-only by policy and by schema (no update or delete statements
 anywhere). Every outbound model call and every brokered watch action
 lands here as (actor, action, target, timestamp) plus status metadata,
-exportable as plain CSV for Security review. The log describes calls; it
-never carries prompt text or raw file contents.
+exportable as plain CSV for Security review. The log describes calls. A
+caller may attach the text a call sent, so Activity can show exactly
+what left the desk; the text is capped, local, and never exported in the
+CSV.
 """
 
 import csv
@@ -24,14 +26,17 @@ CREATE TABLE IF NOT EXISTS audit (
   status TEXT NOT NULL,
   model TEXT NOT NULL DEFAULT '',
   request_bytes INTEGER NOT NULL DEFAULT 0,
-  detail TEXT NOT NULL DEFAULT ''
+  detail TEXT NOT NULL DEFAULT '',
+  sent TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS assistant_log (
   id INTEGER PRIMARY KEY,
   ts REAL NOT NULL,
   role TEXT NOT NULL,
   text TEXT NOT NULL,
-  chat INTEGER NOT NULL DEFAULT 0
+  chat INTEGER NOT NULL DEFAULT 0,
+  sources TEXT NOT NULL DEFAULT '',
+  source_facts TEXT NOT NULL DEFAULT '[]'
 );
 CREATE TABLE IF NOT EXISTS assistant_chats (
   id INTEGER PRIMARY KEY,
@@ -71,7 +76,8 @@ VOCABULARY: list[tuple[str, str, str]] = [
     ("mail.poll", "file", "The mail folder you chose is listed and the .eml headers are read, read-only. Message bodies are discarded at parse time and never stored. Off by default."),
     ("mail.fetch", "file", "One Outlook alert pass read the local OS notification store's sender and subject lines, read-only, and wrote header-only .eml files into your mail folder. The preview is dropped and nothing is transmitted."),
     ("mail.draft", "decision", "A reply draft card was created from the message's headers (recipients, subject). The draft text is what you typed, never message content."),
-    ("mail.sent", "file", "Accepting a reply draft wrote a threaded .eml file into the local outbox folder. Nothing is transmitted by this app; sending the reply is yours to do in your own mail client."),
+    ("mail.proposed", "decision", "A send or write request was filed as one suggestion card carrying the recipient and the draft. Accepting the card writes the .eml to the local outbox folder; nothing is transmitted by this app."),
+    ("mail.sent", "file", "Accepting a mail card wrote the .eml file into the local outbox folder. Nothing is transmitted by this app; sending it is yours to do in your own mail client."),
     # The approvals vocabulary (ticket #41): every decision on an inbox
     # card, and every plugin lifecycle mutation.
     ("inbox.approved", "decision", "You accepted a card in the inbox; the acceptance is recorded against that card."),
@@ -191,6 +197,11 @@ VOCABULARY: list[tuple[str, str, str]] = [
 
 ACTOR = "agent-desk"
 
+# The most sent text one audit row keeps. The same order as the action
+# ledger's blob cap; a prompt beyond it is not stored at all, so a row
+# never shows a silently shortened copy of what the model received.
+SENT_TEXT_CAP = 2 * 2**20
+
 
 def ensure_schema(conn: sqlite3.Connection,
                   clock: Callable[[], float] = time.time) -> None:
@@ -213,6 +224,19 @@ def ensure_schema(conn: sqlite3.Connection,
             pass  # column already there
     try:
         conn.execute("ALTER TABLE assistant_log ADD COLUMN chat INTEGER NOT NULL DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass  # column already there
+    try:
+        conn.execute("ALTER TABLE assistant_log ADD COLUMN sources TEXT NOT NULL DEFAULT ''")
+    except sqlite3.OperationalError:
+        pass  # column already there
+    try:
+        conn.execute("ALTER TABLE audit ADD COLUMN sent TEXT NOT NULL DEFAULT ''")
+    except sqlite3.OperationalError:
+        pass  # column already there
+    try:
+        conn.execute(
+            "ALTER TABLE assistant_log ADD COLUMN source_facts TEXT NOT NULL DEFAULT '[]'")
     except sqlite3.OperationalError:
         pass  # column already there
     _fold_pre_chat_rows(conn, clock)
@@ -264,34 +288,45 @@ def record(
     detail: str = "",
     model: str = "",
     request_bytes: int = 0,
+    sent: str = "",
     clock: Callable[[], float] = time.time,
 ) -> None:
     """Append one audited call, committed before the function returns.
 
     The timestamp comes from the injected clock and the actor is always
     ACTOR: the store describes calls made by this app, never by anyone else.
-    detail is stored verbatim, so the caller decides how much to keep.
+    detail is stored verbatim, so the caller decides how much to keep. sent
+    is the text the call sent, kept only when it fits the store's cap; the
+    CSV export never includes it.
     """
+    sent = str(sent or "")
+    if len(sent.encode("utf-8")) > SENT_TEXT_CAP:
+        sent = ""
     # One connection is shared by the server threads; their transactions must not interleave.
     with _WRITE_LOCK, conn:
         conn.execute(
-            "INSERT INTO audit (ts, actor, action, target, status, model, request_bytes, detail)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (clock(), ACTOR, action, target, status, model, request_bytes, detail),
+            "INSERT INTO audit (ts, actor, action, target, status, model, request_bytes,"
+            " detail, sent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (clock(), ACTOR, action, target, status, model, request_bytes, detail, sent),
         )
 
 
 _SELECT = ("SELECT ts, actor, action, target, status, model, request_bytes,"
            " detail FROM audit")
+_SELECT_WITH_SENT = ("SELECT ts, actor, action, target, status, model,"
+                     " request_bytes, detail, sent FROM audit")
 
 
-def _as_entries(rows) -> list[dict]:
+def _as_entries(rows, with_sent: bool = False) -> list[dict]:
     """Turn the selected audit columns into the dicts the pages consume.
 
-    Positions are fixed by _SELECT; the two change together.
+    Positions are fixed by _SELECT (and _SELECT_WITH_SENT); they change
+    together. The sent text is read only when the caller asked for it, so
+    the live tail and the touches page never carry prompts.
     """
-    return [
-        {
+    entries = []
+    for r in rows:
+        entry = {
             "ts": r[0],
             "actor": r[1],
             "action": r[2],
@@ -301,21 +336,26 @@ def _as_entries(rows) -> list[dict]:
             "request_bytes": r[6],
             "detail": r[7],
         }
-        for r in rows
-    ]
+        if with_sent:
+            entry["sent"] = r[8]
+        entries.append(entry)
+    return entries
 
 
-def entries(conn: sqlite3.Connection, limit: int = 100) -> list[dict]:
+def entries(conn: sqlite3.Connection, limit: int = 100,
+            with_sent: bool = False) -> list[dict]:
     """Return the newest audit rows, newest first.
 
     Ordering is by row id rather than by ts, so rows written within the same
-    clock tick keep their insertion order.
+    clock tick keep their insertion order. with_sent also returns the text
+    each call sent, for the Activity trail's reveal.
     """
     rows = conn.execute(
-        _SELECT + " ORDER BY id DESC LIMIT ?",
+        (_SELECT_WITH_SENT if with_sent else _SELECT)
+        + " ORDER BY id DESC LIMIT ?",
         (limit,),
     ).fetchall()
-    return _as_entries(rows)
+    return _as_entries(rows, with_sent=with_sent)
 
 
 def count(conn: sqlite3.Connection) -> int:

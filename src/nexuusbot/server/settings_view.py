@@ -1244,18 +1244,18 @@ def _tools_section(excel_status: dict | None, calendar_status: dict | None,
 <a class='btn btn-secondary' href='#workbook-mapping'>Data mapping</a>
 </div>
 {_workbook_mapping_form(excel_status)}"""
-    calendar_editor = f"""<p class='empty'>Pick a JSON file, paste its full path, or upload a
-copy. <a href='/walkthrough/calendar'>Setup guide</a> explains the OneDrive
-cloud flow.</p>
+    calendar_editor = f"""<p class='empty'>Pick a calendar file (.ics or JSON), paste its
+full path, or upload a copy. <a href='/walkthrough/calendar'>Setup guide</a>
+explains both ways in.</p>
 <form method="post" action="/sources/calendar-bridge/path" class="cardform source-editor-form">
 <label class="empty" for="calendar-path">Calendar file path</label>
-<input id="calendar-path" type="text" name="path" value="{calendar_path}" placeholder="Full path to the calendar JSON file" autocomplete="off">
+<input id="calendar-path" type="text" name="path" value="{calendar_path}" placeholder="Full path to the calendar file" autocomplete="off">
 <input type="hidden" name="return_to" value="/settings#tools">
 <button class="btn btn-secondary" type="submit" data-calendar-path>Use this path</button>
 </form>
 <form method="post" action="/sources/calendar-bridge/upload" enctype="multipart/form-data" class="cardform source-editor-form">
-<label class="empty" for="calendar-file">Upload calendar JSON</label>
-<input id="calendar-file" type="file" name="file" accept=".json,application/json">
+<label class="empty" for="calendar-file">Upload calendar file</label>
+<input id="calendar-file" type="file" name="file" accept=".ics,.json,text/calendar,application/json">
 <input type="hidden" name="return_to" value="/settings#tools">
 <button class="btn btn-secondary" type="submit" data-calendar-upload>Upload this file</button>
 </form>
