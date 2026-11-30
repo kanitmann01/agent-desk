@@ -187,16 +187,32 @@ def settings_links(items_html: str) -> str:
     return f"<div class='settings-links'>{items_html}</div>"
 
 
+def hint_mark() -> str:
+    """The quiet info icon that says a settings label carries a hint.
+
+    The label owns the sentence's title and accessible name, so the mark
+    is decorative, hidden from readers and left out of the tab order. Its
+    size and ink come from the one .setting-hint rule in the server sheet.
+    """
+    return ("<svg class='setting-hint' aria-hidden='true' focusable='false' "
+            "viewBox='0 0 24 24' fill='none' stroke='currentColor' "
+            "stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>"
+            "<circle cx='12' cy='12' r='9'/>"
+            "<path d='M12 10.5v6'/><path d='M12 7.5h.01'/></svg>")
+
+
 def toggle_row(key: str, value, label: str | None = None,
                section: str = "advanced", hint: str | None = None) -> str:
     """One settings row: its label and a switch showing the current value.
 
     daily_cap is shown as a named level, agent_loop_minutes as the cycle's words,
-    plugin_instance_cap as a plain count, and every other key as On or Off, so the
-    button text reads as the state the next click changes. The switch is a plain
-    form post, so it works with no script; with the script the same form keeps the
-    page and shows its busy state. data-setting names the key the client posts
-    back, and return_to lands the no-script post on the section that holds it.
+    plugin_instance_cap as a plain count, and every other key as State: On or
+    State: Off. A binary button also carries aria-pressed and its full spoken
+    name, so the value is a state rather than an instruction. The switch is a
+    plain form post, so it works with no script; with the script the same form
+    keeps the page and shows its busy state. data-setting names the key the
+    client posts back, and return_to lands the no-script post on the section
+    that holds it.
 
     The hint defaults to the row's HINTS sentence; an explicit hint replaces it
     and hint="" drops it. A hinted row's label carries the sentence as its
@@ -218,11 +234,24 @@ def toggle_row(key: str, value, label: str | None = None,
         state = f"{value} or higher"
     else:
         state = "On" if value else "Off"
+    binary = key not in (
+        "daily_cap", "agent_loop_minutes", "plugin_instance_cap",
+        "recommend_horizon_days", "recommend_threshold",
+    )
+    pressed = (
+        " aria-pressed='true'" if binary and value
+        else " aria-pressed='false'" if binary else ""
+    )
+    button_spoken = html.escape(f"{label}: {state}", quote=True)
+    state_label = (
+        "<span class='setting-state' aria-hidden='true'>State</span>"
+        if binary else ""
+    )
     if hint:
         title = html.escape(hint, quote=True)
         spoken = html.escape(f"{label}. {hint}", quote=True)
         label_html = (f"<span title='{title}' aria-label='{spoken}'>{label}"
-                      "<span class='setting-hint' aria-hidden='true'>i</span></span>")
+                      f"{hint_mark()}</span>")
     else:
         label_html = f"<span>{label}</span>"
     return (
@@ -230,6 +259,8 @@ def toggle_row(key: str, value, label: str | None = None,
         "<form method='post' action='/settings/toggle' class='setting-form'>"
         f"<input type='hidden' name='key' value='{key}'>"
         f"<input type='hidden' name='return_to' value='/settings#{section}'>"
-        f"<button class='btn btn-secondary' type='submit' data-setting='{key}'>{state}</button>"
+        f"{state_label}"
+        f"<button class='btn btn-secondary' type='submit' data-setting='{key}'"
+        f"{pressed} aria-label='{button_spoken}'>{state}</button>"
         "</form></div>"
     )

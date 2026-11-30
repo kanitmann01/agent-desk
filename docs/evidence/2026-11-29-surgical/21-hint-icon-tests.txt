@@ -1,0 +1,45 @@
+035-21 hint icon verification
+Date: 2026-11-29
+Worktree: D:\20-projects\Personal Agents\agent-desk\.worktrees\035-21-hint
+
+RED FIRST
+Command: python -m pytest tests/test_settings_kit.py tests/test_server_settings_sections.py tests/test_demo_data.py -q
+Result: 6 failed, 45 passed in 17.61s
+Expected failures: old text span in the exact kit row, missing SVG icon, old text-box CSS, old view-row span pins, and the sample-data span pin.
+
+TARGETED GREEN
+Command: python -m pytest tests/test_settings_kit.py tests/test_server_settings_sections.py tests/test_server_settings_api.py tests/test_demo_data.py tests/test_ui_text_fit.py -q
+Result: 155 passed in 41.99s
+
+FULL LOCAL GATE
+Command: python tools/ci_local.py
+Result: CI PASS, 7/7 gates passed in 146s
+  py-grammar: PASS, 508 files
+  pytest: PASS, 4374 passed, 5 skipped, 12 warnings
+  frontend-check: PASS
+  frontend-tests: PASS, 799 passed
+  licenses: PASS
+  registry-ci: PASS
+  brand-leak: PASS
+
+BROWSER EVIDENCE
+Private server: 127.0.0.1:65037, --no-browser, fresh AGENTDESK_DATA directory (deleted after capture)
+Page: /settings#tools
+Rows: Mail digest (headers only), Fetch Outlook alerts
+Screenshots: 2x zoom, dark Unkey and light Momentuum
+Computed mark in both themes: 13px by 13px, color var(--ink-4), user-select:none, pointer-events:none
+Markup: aria-hidden="true", focusable="false"
+Label title: Builds the mail digest from the headers of your exported mail files.
+Label accessible name: Mail digest (headers only). Builds the mail digest from the headers of your exported mail files.
+Selection check in both themes: selecting the whole label yields only "Mail digest (headers only)", with no trailing i.
+Narrow viewport check at 390px: flex-wrap:wrap, control below label, no horizontal overflow.
+
+EVIDENCE FILES
+21-hint-icon-dark-mail.png
+21-hint-icon-dark-outlook.png
+21-hint-icon-light-mail.png
+21-hint-icon-light-outlook.png
+21-hint-icon-selection-dark.png
+21-hint-icon-selection-light.png
+
+No SPA files changed and no bundle rebuild was performed.

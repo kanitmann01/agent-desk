@@ -21,7 +21,9 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
 import server_harness
 from nexuusbot.keys import health
 from nexuusbot.keys.secrets import KeychainSecrets, MemoryKeychain
-from nexuusbot.server import pages
+from nexuusbot.llm import LlmUnavailable
+from nexuusbot.server import app as server_app
+from nexuusbot.server import pages, settings_view
 
 SECTIONS = ["ai", "tools", "memory", "preferences", "advanced"]
 BAR = ["Your AI", "Your tools", "Memory", "Preferences", "Activity", "Advanced"]
@@ -112,13 +114,10 @@ def test_four_switches_come_before_advanced_and_the_computer_check_after_it(env,
     page = _page(env, auth)
     marker = page.index("id='settings-advanced'")
     before = _switches(page[:marker])
-    # Six: the mail digest's switch, the Outlook alerts switch under it
-    # in the sources card (spec 028), the calendar reminders switch
-    # under that (spec 035), and the memory card's three.
-    assert len(before) <= 6
-    assert sorted(before) == ["calendar_feeder", "mail_enabled", "mail_feeder",
-                              "memory_auto_approve", "memory_capture_assistant",
-                              "memory_capture_research"]
+    # The three source controls and the promoted Quiet hours card are the
+    # everyday switches. Memory's finer learning controls live in Advanced.
+    assert len(before) <= 4
+    assert before == ["mail_enabled", "mail_feeder", "calendar_feeder", "quiet_hours"]
     # The computer check is for IT and is offered from Advanced only.
     check = page.index('href="/capabilities"')
     assert marker < check
@@ -143,6 +142,40 @@ def test_your_ai_says_what_answers_and_shows_the_model(env, auth):
         assert absent not in said, absent
     assert "what uses your ai" in said
     assert "use a different model for one of these" in said
+
+
+def test_connection_status_and_capabilities_read_the_same_failed_call(env, auth, monkeypatch):
+    cause = "The model endpoint refused the request."
+    status, _h, body = env.post_json("/api/connections", {
+        "label": "OpenAI personal", "provider": "openai",
+        "baseUrl": "http://127.0.0.1:9/v1", "apiKey": "sk-test-0001",
+        "model": "mock-chat"}, auth)
+    assert status == 201
+
+    def fail_chat(*_args, **_kwargs):
+        raise LlmUnavailable(cause)
+
+    monkeypatch.setattr(server_app, "chat", fail_chat)
+    status, _h, _body = env.post_json(
+        "/assistant/ask", {"question": "What changed?"}, auth)
+    assert status == 200
+
+    settings = _page(env, auth)
+    row = settings[settings.index("<td><b>OpenAI personal</b>"):]
+    row = row[:row.index("</tr>")]
+    assert "conn-status conn-error" in row
+    assert "Call failed" in row
+    assert "Last call: error" in row and cause in row
+    assert ">Test</button>" in row
+    assert "1 model cached" in row  # the successful key test stays a separate fact
+
+    capabilities = env.request("GET", "/capabilities", auth)[2].decode("utf-8")
+    endpoint = capabilities[capabilities.index("id='card-endpoint'"):]
+    endpoint = endpoint[:endpoint.index("</article>")]
+    assert "Last call:" in endpoint and "error" in endpoint
+    assert cause in endpoint
+    assert "No model listing" not in endpoint
+    assert "The last call did not succeed." in settings
 
 
 def _source_editor(markup: str, source: str) -> str:
@@ -198,38 +231,75 @@ def test_calendar_editor_posts_to_every_existing_bridge_endpoint(env, auth):
     assert 'name="return_to" value="/settings#tools"' in editor
 
 
-def test_mail_editor_owns_both_forms_and_the_buried_disclosure_is_gone(env, auth):
+def test_mail_folder_is_a_visible_card_and_the_editor_keeps_only_the_address(env, auth):
     tools = _sections(_page(env, auth))["tools"]
     editor = _source_editor(tools, "mail")
-    assert 'action="/settings/mail/folder"' in editor
-    assert 'name="folder"' in editor and 'id="mail-folder"' in editor
+    assert 'action="/settings/mail/folder"' not in editor
     assert 'action="/settings/mail/address"' in editor
     assert 'name="address"' in editor and 'id="mail-self-address"' in editor
     assert 'href="/mail">Open the mail page</a>' in editor
+    assert tools.count('action="/settings/mail/folder"') == 1
+    folder_card = tools[tools.index("id='mail-folder-card'"):]
+    folder_card = folder_card[:folder_card.index("</section>")]
+    assert 'action="/settings/mail/folder"' in folder_card
+    assert 'name="folder"' in folder_card and 'id="mail-folder"' in folder_card
+    assert "source-editor" not in folder_card
     assert "settings-disclosure" not in tools
     assert "Mail folder and your address" not in tools
 
 
-def test_the_memory_card_explains_how_memory_works_and_how_to_empty_it(env, auth):
-    memory = _sections(_page(env, auth))["memory"]
+def test_the_memory_card_explains_memory_and_advanced_owns_its_fine_controls(env, auth):
+    page = _page(env, auth)
+    sections = _sections(page)
+    memory = sections["memory"]
     assert "remembers facts about you and your work" in memory
-    assert _switches(memory) == ["memory_auto_approve", "memory_capture_assistant",
-                                 "memory_capture_research"]
-    assert "data-setting='memory_auto_approve'>On</button>" in memory
+    assert _switches(memory) == []
     assert "action='/memory/forget-all'" in memory and "Forget everything" in memory
     assert "href='/memory'" in memory
+    advanced = sections["advanced"]
+    for key in ("memory_auto_approve", "memory_capture_assistant",
+                "memory_capture_research"):
+        assert advanced.count(f"data-setting='{key}'") == 1
     # What the desk learned about you is its own card and carries no switch.
     learned = memory[memory.index("id='learned'"):]
     assert "data-setting=" not in learned
 
 
-def test_preferences_holds_the_six_and_the_themes(env, auth):
-    preferences = _sections(_page(env, auth))["preferences"]
+def test_preferences_holds_the_six_the_themes_and_visible_quiet_hours(env, auth):
+    page = _page(env, auth)
+    sections = _sections(page)
+    preferences = sections["preferences"]
     assert "id='preferences'" in preferences and "id='appearance'" in preferences
     # Four are choices and two are typed (topics, minutes): six in all.
     assert preferences.count("<select id='pref-") == 4
     assert "id='pref-focusTopics'" in preferences and "id='pref-prepMinutes'" in preferences
-    assert "data-setting=" not in preferences
+    quiet = preferences[preferences.index("id='quiet-hours'"):]
+    quiet = quiet[:quiet.index("</section>")]
+    assert "Quiet hours" in quiet
+    assert _switches(quiet) == ["quiet_hours"]
+    assert "source-editor" not in quiet and "<details" not in quiet
+    assert "data-setting='quiet_hours'" not in sections["advanced"]
+
+
+@pytest.mark.parametrize("renderer", (
+    settings_view._outlook_alerts_section,
+    settings_view._calendar_feeder_section,
+))
+def test_a_failed_fetch_run_has_a_clear_alert(renderer):
+    markup = renderer({}, {
+        "collector": "notification-store",
+        "platform": "test-os",
+        "lastRunTs": 1_700_000_000.0,
+        "lastResult": "error",
+        "lastError": "The notification store could not be read.",
+        "written": 0,
+    })
+    opener = markup.index("class='settings-run-alert'")
+    alert = markup[opener:markup.index("</div>", opener)]
+    assert "role='alert'" in markup[:markup.index(">", opener)]
+    assert "Last run needs attention." in alert
+    assert "result <b class='mono'>error</b>" in alert
+    assert "The notification store could not be read." in alert
 
 
 def test_advanced_opens_with_its_one_line_and_holds_the_rest(env, auth):
@@ -290,12 +360,16 @@ def test_every_switch_row_explains_itself_without_script(env, auth):
     for key, label in rows:
         assert "title='" in label, key
         assert "aria-label='" in label, key
-        assert "<span class='setting-hint' aria-hidden='true'>i</span>" in label, key
+        assert ("<svg class='setting-hint' aria-hidden='true' focusable='false'"
+                in label), key
+        assert not re.search(r">\s*i\s*<", label), key
         sentence = re.search(r"title='([^']+)'", label).group(1)
         assert re.search(rf"aria-label='[^']+\.\s*{re.escape(sentence)}'", label), key
 
 
 def test_specific_rows_render_their_own_hint_sentence(env, auth):
+    """A choice row and on/off rows keep the full sentence as both the
+    native title and accessible name; the icon mark stays out of both."""
     page = _page(env, auth)
     sections = _sections(page)
     expected = {
@@ -314,6 +388,9 @@ def test_specific_rows_render_their_own_hint_sentence(env, auth):
             "agent_loop_minutes": ("Check every",
                                    "Sets how often the desk runs its own pass; off "
                                    "stops the automatic checks."),
+            "memory_auto_approve": ("Learn automatically",
+                                    "Saves a fact as soon as the desk notices it; "
+                                    "off, it waits for you in the inbox."),
         },
         "tools": {
             "mail_enabled": ("Mail digest (headers only)",
@@ -326,15 +403,12 @@ def test_specific_rows_render_their_own_hint_sentence(env, auth):
                                 "Reads Outlook reminders from the OS notification "
                                 "store into a calendar file."),
         },
-        "memory": {
-            "memory_auto_approve": ("Learn automatically",
-                                    "Saves a fact as soon as the desk notices it; "
-                                    "off, it waits for you in the inbox."),
-        },
     }
     for section, rows in expected.items():
         for key, (label, sentence) in rows.items():
             row = dict(_toggle_rows(sections[section]))[key]
+            assert ("<svg class='setting-hint' aria-hidden='true' focusable='false'"
+                    in row), key
             assert f"title='{sentence}'" in row, key
             assert f"aria-label='{label}. {sentence}'" in row, key
 

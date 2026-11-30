@@ -4626,6 +4626,17 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 "failed": {},
             }
 
+    def _settings_connections(self) -> list[dict] | None:
+        """Connection rows plus the same fresh model-call fact Capabilities reads."""
+        server = self.server  # type: ignore[attr-defined]
+        if server.keys is None:
+            return None
+        return [
+            {**_connection_payload(connection),
+             "lastCall": _model_call_status(server, connection.label)}
+            for connection in server.keys.all()
+        ]
+
     def _send_settings_page(self) -> None:
         """Render the settings page: sources, skills, endpoint, mail, registry, audit.
 
@@ -4646,10 +4657,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             audit_store.count(server.audit_conn)
             if server.audit_conn is not None else 0
         )
-        connections = (
-            [_connection_payload(c) for c in server.keys.all()]
-            if server.keys is not None else None
-        )
+        connections = self._settings_connections()
         bindings = (
             [_binding_payload(b) for b in server.keys.bindings()]
             if server.keys is not None else None
@@ -4735,28 +4743,36 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         values["research_provider_key"] = mask_llm_key(values.get("research_provider_key", ""))
         return values
 
-    def _endpoint_status(self) -> dict:
-        """Configured or not, and the truth about the last call. A down
-        endpoint shows degraded, never a false green. The form values
-        retired to the connections surface (spec 018 #234); the legacy
-        rows themselves stay in the store, read-only."""
+    def _endpoint_status(self, target: str | None = None) -> dict:
+        """Configured or not, and the truth about the last real model call.
+
+        The serving name comes from the same resolution hub as the call path.
+        Capabilities reads the assistant's current serving name, while each
+        Settings connection row can ask for its own name. A down endpoint
+        shows degraded, never a false green. The form values retired to the
+        connections surface (spec 018 #234); the legacy rows stay read-only.
+        """
         server = self.server  # type: ignore[attr-defined]
         settings = server.settings
-        saved_base = settings.get("llm_base") if settings is not None else ""
-        configured = bool(saved_base) or bool(server.llm_endpoint)
-        last = "never"
-        if server.audit_conn is not None:
-            for entry in audit_store.entries(server.audit_conn, 20):
-                if entry["action"].startswith("llm."):
-                    last = entry["status"]
-                    break
+        resolution = _server_resolution(server, "assistant")
+        configured = resolution is not None or bool(server.llm_endpoint)
+        if target is None:
+            if resolution is not None:
+                target = (resolution.connection.label
+                          if resolution.connection is not None
+                          else resolution.base_url)
+            else:
+                target = getattr(server, "llm_endpoint", "")
+        call = _model_call_status(server, target or None)
         timeout = settings.get("presentation_timeout_s") if settings is not None else "30"
         # A refused timeout comes back in the query so the form shows the
         # typed value beside its cause instead of the last saved one.
         typed = parse_qs(self.path.partition("?")[2]).get("presentation_timeout", [""])[0]
         return {
             "configured": configured,
-            "last": last,
+            "last": call["last"],
+            "lastCause": call["lastCause"],
+            "lastTs": call["lastTs"],
             "presentationTimeout": typed or timeout or "30",
         }
 
@@ -9702,6 +9718,28 @@ def _server_resolution(server, job: str) -> Resolution | None:
                            env=effective_llm_config(server.settings))
     except JobUnbound:
         return None
+
+
+def _model_call_status(server, target: str | None = None) -> dict:
+    """The newest real model call, optionally for one serving name.
+
+    Settings and Capabilities both read this audit-backed fact. A successful
+    key listing never overwrites it, so a cached model list cannot make a
+    failed model call read as healthy.
+    """
+    if server.audit_conn is None:
+        return {"last": "never", "lastCause": "", "lastTs": None}
+    for entry in audit_store.entries(server.audit_conn, 100):
+        if not entry["action"].startswith("llm."):
+            continue
+        if target is not None and entry["target"] != target:
+            continue
+        return {
+            "last": entry["status"],
+            "lastCause": entry.get("detail", ""),
+            "lastTs": entry.get("ts"),
+        }
+    return {"last": "never", "lastCause": "", "lastTs": None}
 
 
 def _ai_summary(server) -> dict:

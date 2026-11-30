@@ -13,6 +13,7 @@ served script and stylesheet for what pytest cannot execute.
 
 import json
 import re
+import subprocess
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -294,6 +295,97 @@ def test_the_script_takes_a_shown_notice_out_of_the_address():
     assert "history.replaceState" in block
     assert "url.pathname + url.search + url.hash" in block
     assert "clearNoticeFromAddress()" in source
+
+
+def test_settings_history_hash_changes_switch_the_visible_panel():
+    """A hash written through history.pushState changes the Settings panel.
+
+    pushState does not emit hashchange. The page script owns that case as well
+    as ordinary fragment navigation, so a deep link cannot leave the old panel
+    visible after the document has loaded.
+    """
+    source = pages.APP_JS
+    start = source.index("(function () {", source.index("// Settings sections"))
+    block = source[start:source.index("// The endpoint fields retired", start)]
+    runner = r"""
+const fs = require('node:fs');
+const vm = require('node:vm');
+const script = JSON.parse(fs.readFileSync(0, 'utf8')).script;
+function element(id, key, children) {
+  const attrs = id ? {id} : {};
+  if (key) attrs['data-settings-section'] = key;
+  return {
+    id, hidden: false, attrs,
+    getAttribute(name) { return Object.prototype.hasOwnProperty.call(attrs, name) ? attrs[name] : null; },
+    setAttribute(name, value) { attrs[name] = String(value); },
+    removeAttribute(name) { delete attrs[name]; },
+    addEventListener() {},
+    removeEventListener() {},
+    querySelectorAll() { return children || []; },
+    scrollIntoView() {}
+  };
+}
+const groups = [
+  element('ai', 'ai', []),
+  element('tools', 'tools', [element('sources')]),
+  element('memory', 'memory', []),
+  element('preferences', 'preferences', []),
+  element('advanced', 'advanced', [])
+];
+const links = groups.map(function (group) {
+  const link = element();
+  link.attrs.href = '#' + group.getAttribute('data-settings-section');
+  return link;
+});
+const bar = {querySelectorAll() { return links; }};
+const listeners = {};
+const location = {hash: '#ai'};
+function setHash(url) {
+  const value = String(url);
+  location.hash = value.includes('#') ? value.slice(value.indexOf('#')) : '';
+}
+const history = {
+  pushState(_state, _title, url) { setHash(url); },
+  replaceState(_state, _title, url) { setHash(url); }
+};
+const window = {
+  location, history,
+  addEventListener(name, fn) { listeners[name] = fn; },
+  removeEventListener(name, fn) { if (listeners[name] === fn) delete listeners[name]; },
+  requestAnimationFrame(fn) { fn(); },
+  scrollTo() {},
+  clearTimeout() {},
+  setTimeout(fn) { fn(); return 1; }
+};
+const document = {
+  documentElement: {classList: {add() {}}},
+  querySelector() { return bar; },
+  querySelectorAll() { return groups; },
+  getElementById(id) {
+    return groups.find(function (group) { return group.id === id; }) || null;
+  }
+};
+vm.runInNewContext(script, {window, document});
+function shown() {
+  return groups.filter(function (group) { return !group.hidden; })
+    .map(function (group) { return group.id; });
+}
+const initial = shown();
+history.pushState({}, '', '#tools');
+const afterPush = shown();
+location.hash = '#memory';
+listeners.hashchange();
+const afterHashChange = shown();
+process.stdout.write(JSON.stringify({initial, afterPush, afterHashChange}));
+"""
+    result = subprocess.run(
+        ["node", "-e", runner], input=json.dumps({"script": block}),
+        text=True, capture_output=True, timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {
+        "initial": ["ai"], "afterPush": ["tools"], "afterHashChange": ["memory"],
+    }
 
 
 # -- S10: a non-ok JSON answer is a failure whatever its body says --------

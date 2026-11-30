@@ -99,14 +99,41 @@ def test_the_toggle_row_posts_the_key_and_returns_to_its_section():
         " mail files.' aria-label='Mail digest (headers only). Builds the mail"
         " digest from the headers of your exported mail files.'>"
         "Mail digest (headers only)"
-        "<span class='setting-hint' aria-hidden='true'>i</span></span>"
+        "<svg class='setting-hint' aria-hidden='true' focusable='false' "
+        "viewBox='0 0 24 24' fill='none' stroke='currentColor' "
+        "stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>"
+        "<circle cx='12' cy='12' r='9'/>"
+        "<path d='M12 10.5v6'/><path d='M12 7.5h.01'/></svg></span>"
         "<form method='post' action='/settings/toggle' class='setting-form'>"
         "<input type='hidden' name='key' value='mail_enabled'>"
         "<input type='hidden' name='return_to' value='/settings#tools'>"
-        "<button class='btn btn-secondary' type='submit' data-setting='mail_enabled'>Off</button>"
+        "<span class='setting-state' aria-hidden='true'>State</span>"
+        "<button class='btn btn-secondary' type='submit' data-setting='mail_enabled'"
+        " aria-pressed='false' aria-label='Mail digest (headers only): Off'>Off</button>"
         "</form></div>")
     # A named label wins over the registry's own.
     assert "Act on its own" in toggle_row("autonomy", True, label="Act on its own")
+
+
+def test_a_hinted_row_uses_the_hidden_svg_icon_not_a_bare_i_text_node():
+    row = toggle_row("agent_loop_minutes", 60, section="agent")
+    assert ("<svg class='setting-hint' aria-hidden='true' focusable='false' "
+            "viewBox='0 0 24 24' fill='none' stroke='currentColor' "
+            "stroke-width='2'" in row)
+    assert "<circle cx='12' cy='12' r='9'/>" in row
+    assert "M12 10.5v6" in row
+    assert "M12 7.5h.01" in row
+    assert not re.search(r">\s*i\s*<", row)
+    assert "<span class='setting-hint'" not in row
+
+
+def test_a_binary_toggle_names_its_visible_state_to_assistive_technology():
+    row = toggle_row("mail_enabled", True, section="tools")
+    assert "aria-pressed='true'" in row
+    assert "aria-label='Mail digest (headers only): On'" in row
+    assert "<span class='setting-state' aria-hidden='true'>State</span>" in row
+    assert ">On</button>" in row
+    assert "method='post' action='/settings/toggle'" in row
 
 
 def test_a_hinted_row_hovers_and_names_its_sentence_without_script():
@@ -115,7 +142,9 @@ def test_a_hinted_row_hovers_and_names_its_sentence_without_script():
     row = toggle_row("agent_loop_minutes", 60, section="agent")
     assert "<span title='Sets how often the desk runs its own pass; off stops" \
            " the automatic checks.' aria-label='Check every. Sets how often" in row
-    assert "data-setting='agent_loop_minutes'>1 hour</button>" in row
+    assert ("data-setting='agent_loop_minutes' aria-label='Check every: 1 hour'>"
+            "1 hour</button>") in row
+    assert "aria-pressed" not in row
     assert "value='/settings#agent'" in row
 
 
@@ -165,8 +194,23 @@ def test_the_stylesheet_already_styles_every_class_the_kit_names():
         assert selector in STYLES, selector
 
 
-def test_the_hint_mark_lets_the_pointer_reach_the_labelled_sentence():
+def test_the_hint_mark_is_a_quiet_nonselectable_icon():
     """The mark is aria-hidden and carries no title. While it is the hit
     target, hovering it does not show the label's native tooltip."""
-    rule = STYLES.split(".setting-hint{", 1)[1].split("}", 1)[0]
-    assert "pointer-events:none" in rule
+    rule = STYLES.split(".setting-hint{", 1)[1].split("}", 1)[0].replace(" ", "")
+    for declaration in (
+        "display:inline-flex", "align-items:center", "margin-left:8px",
+        "color:var(--ink-4)", "width:13px", "height:13px",
+        "vertical-align:middle", "user-select:none", "cursor:help",
+        "pointer-events:none",
+    ):
+        assert declaration in rule, declaration
+    for property_name in ("border", "background", "padding", "font-size", "font-weight"):
+        assert not re.search(rf"(?:^|;){property_name}(?:-|;|:)", rule), property_name
+
+
+def test_settings_tabs_sidebar_rows_and_buttons_have_44px_targets():
+    for selector in (".settings-bar a", ".app:has(.settings-stack) .rail a",
+                     ".doc .settings-card .btn"):
+        rule = STYLES.split(selector + "{", 1)[1].split("}", 1)[0]
+        assert "min-height:44px" in rule, selector
