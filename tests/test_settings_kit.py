@@ -58,6 +58,11 @@ def test_the_bar_marks_only_the_active_entry_and_works_without_script():
     marked = re.findall(r"<a href='([^']+)' aria-current='page'>([^<]+)</a>", bar)
     assert marked == [("/settings/activity", "Activity")]
     assert bar.count("aria-current") == 1
+    # Hashes exist only on /settings. From the Activity page they have to
+    # name that document, or the other tabs never leave this one.
+    assert re.findall(r"<a href='([^']+)'>", bar) == [
+        "/settings#ai", "/settings#tools", "/settings#memory",
+        "/settings#preferences", "/settings#advanced"]
     assert [href for _key, _title, href in SETTINGS_SECTIONS] == [
         "#ai", "#tools", "#memory", "#preferences", "/settings/activity", "#advanced"]
 
@@ -158,3 +163,10 @@ def test_the_stylesheet_already_styles_every_class_the_kit_names():
                      ".table-scroll", ".settings-links", ".setting-row",
                      ".setting-hint", ".settings-stack"):
         assert selector in STYLES, selector
+
+
+def test_the_hint_mark_lets_the_pointer_reach_the_labelled_sentence():
+    """The mark is aria-hidden and carries no title. While it is the hit
+    target, hovering it does not show the label's native tooltip."""
+    rule = STYLES.split(".setting-hint{", 1)[1].split("}", 1)[0]
+    assert "pointer-events:none" in rule
