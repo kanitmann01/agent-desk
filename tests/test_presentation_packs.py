@@ -13,6 +13,7 @@ import struct
 import sys
 import zipfile
 from pathlib import Path
+from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parents[1]
 for _p in (str(ROOT / "src"), str(ROOT / "tests")):
@@ -29,6 +30,7 @@ from nexuusbot.presentations.ooxml import (
     working_recipe,
 )
 from nexuusbot.presentations.packs import load_packs
+from nexuusbot.server.agents_view import _presentation_card
 from nexuusbot.presentations.thumbs import thumbnail_from_render, variant_thumb
 from nexuusbot.presentations.tools import inspect_file, run_tool
 from nexuusbot.registry.install import install_from_registry, rollback, tree_digest
@@ -105,8 +107,10 @@ def test_the_shipped_starter_validates_and_pins_its_digest():
     assert verdict.ok, verdict.failures
     index = load_index((REGISTRY / "index.json").read_text(encoding="utf-8"))
     entry = index.plugin("presentation-starter")
-    release = entry.release_for("0.1.0")
+    release = entry.release_for(entry.latest)
     assert release.sha256 == tree_digest(PACK)
+    # 0.1.0 stays installable: the installer skips a version it already has.
+    assert entry.release_for("0.1.0").sha256 == tree_digest(PACK / "0.1.0")
     assert release.source == "local"
     assert release.signature == ""
     excel = index.plugin("excel-report").release_for("0.1.0")
@@ -186,12 +190,13 @@ def test_each_shipped_template_builds_in_both_variants(tmp_path):
 
 
 def test_installing_the_starter_uses_the_registry_pin(tmp_path):
+    version = json.loads((PACK / "manifest.json").read_text(encoding="utf-8"))["version"]
     record = install_from_registry(
-        REGISTRY, "presentation-starter", version="0.1.0", destination=tmp_path,
+        REGISTRY, "presentation-starter", version=version, destination=tmp_path,
     )
     assert record["ok"] is True
     assert record["sha256"] == tree_digest(PACK)
-    assert (tmp_path / "presentation-starter-0.1.0" / "manifest.json").is_file()
+    assert (tmp_path / f"presentation-starter-{version}" / "manifest.json").is_file()
 
 
 def _synthetic_template_registry(tmp_path, releases):
@@ -657,6 +662,158 @@ def test_the_endpoint_switch_off_disables_the_tiles_with_the_pinned_sentence():
         assert payload["status"] == "degraded"
         assert "turned off in settings" in payload["cause"]
         assert payload["artifact"] is None
+    finally:
+        booted.close()
+
+
+def _offered_defaults(html: str, packs) -> dict:
+    """The recipe each template's picker preselects, and only its own."""
+    offered = {}
+    for pack in packs:
+        match = re.search(
+            rf'<select name="recipe-{re.escape(pack.id)}"[^>]*>(.*?)</select>',
+            html, re.S)
+        assert match, pack.id
+        options = re.findall(r'<option value="([^"]+)"([^>]*)>', match.group(1))
+        assert options, pack.id
+        ids = {path.rsplit("/", 1)[-1].removesuffix(".json") for path in pack.recipes}
+        values = [value for value, _attrs in options]
+        assert set(values) == ids, pack.id
+        selected = [value for value, attrs in options if "selected" in attrs]
+        offered[pack.id] = (selected or values)[0]
+    return offered
+
+
+def _picker_llm():
+    """The scripted plan, plus an empty section list for role-only recipes."""
+    base = _scripted_llm()
+
+    def llm(prompt, timeout=30):
+        if "Presentation plan" in prompt and "Sections: []" in prompt:
+            return json.dumps({"title": "The Q3 Review", "sections": []})
+        return base(prompt, timeout)
+
+    return llm
+
+
+def _post_form(booted, auth, fields):
+    data = urlencode(fields).encode("utf-8")
+    headers = {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Content-Length": str(len(data)),
+        **auth,
+    }
+    return booted.request("POST", "/agents/run", headers, data)
+
+
+def test_each_offered_recipe_runs_for_dark_and_light():
+    """The picker's preselected recipe for a template is valid in both variants.
+
+    Rendering the picker from the loaded packs and posting that default,
+    as the form does, must not come back with the choose-a-template notice.
+    """
+    booted = server_harness.Booted()
+    try:
+        auth = booted.exchange()
+        _ready(booted)
+        booted.server.llm = _picker_llm()
+        packs = load_packs()
+        html = _presentation_card(packs, True, "")
+        offered = _offered_defaults(html, packs)
+        assert set(offered) == {pack.id for pack in packs}
+        for template_id, default in offered.items():
+            for variant in ("dark", "light"):
+                fields = {
+                    "agent": "presentation",
+                    "brief": "the Q3 review",
+                    "template": template_id,
+                    "variant": variant,
+                    "sources_form": "1",
+                }
+                fields.update({f"recipe-{tid}": recipe
+                               for tid, recipe in offered.items()})
+                status, headers, body = _post_form(booted, auth, fields)
+                text = body.decode("utf-8", "replace")
+                if status in (301, 302, 303, 307, 308):
+                    status, _h, body = booted.request("GET", headers["Location"], auth)
+                    text = body.decode("utf-8", "replace")
+                assert "choose a template" not in text.lower(), (template_id, variant, text)
+                run = booted.server.agents.recent()[0]
+                assert run["status"] == "ok", (template_id, variant, run)
+                artifact = run["artifact"]
+                assert artifact["templateId"] == template_id
+                assert artifact["variant"] == variant
+                other = "light" if variant == "dark" else "dark"
+                assert not str(artifact["recipe"]).endswith(f"-{other}"), artifact
+                status, _h, body = booted.post_json(
+                    "/agents/run",
+                    {"agent": "presentation", "brief": "the Q3 review",
+                     "template": template_id, "variant": variant,
+                     "recipe": default, "use_memory": "0",
+                     "use_workbook": "0", "use_watch": "0"},
+                    auth,
+                )
+                payload = json.loads(body)
+                assert "choose a template" not in json.dumps(payload).lower()
+                assert payload["status"] == "ok", (template_id, variant, payload)
+                assert payload["artifact"]["templateId"] == template_id
+                assert not str(payload["artifact"]["recipe"]).endswith(f"-{other}")
+    finally:
+        booted.close()
+
+
+def test_a_recipe_from_another_template_names_that_mismatch():
+    """Briefing on Executive is a different template, not a blank refusal."""
+    booted = server_harness.Booted()
+    try:
+        auth = booted.exchange()
+        _ready(booted)
+        status, _h, body = booted.post_json(
+            "/agents/run",
+            {"agent": "presentation", "brief": "the Q3 review",
+             "template": "executive", "variant": "dark", "recipe": "briefing"},
+            auth,
+        )
+        assert status == 400
+        error = json.loads(body)["error"]
+        assert "different template" in error.lower()
+        assert "choose a template" not in error.lower()
+        status, _h, page = _post_form(booted, auth, {
+            "agent": "presentation", "brief": "the Q3 review",
+            "template": "executive", "variant": "dark", "recipe": "briefing",
+        })
+        assert status == 200
+        text = page.decode("utf-8", "replace")
+        assert "different template" in text.lower()
+        assert "choose a template" not in text.lower()
+    finally:
+        booted.close()
+
+
+def test_a_mismatched_variant_recipe_cannot_keep_the_other_ink():
+    """Dark plus the light executive recipe is refused or rewritten to dark."""
+    booted = server_harness.Booted()
+    try:
+        auth = booted.exchange()
+        _ready(booted)
+        booted.server.llm = _picker_llm()
+        status, _h, body = booted.post_json(
+            "/agents/run",
+            {"agent": "presentation", "brief": "the Q3 review",
+             "template": "executive", "variant": "dark",
+             "recipe": "executive-light", "use_memory": "0",
+             "use_workbook": "0", "use_watch": "0"},
+            auth,
+        )
+        if status == 400:
+            error = json.loads(body)["error"].lower()
+            assert "variant" in error
+            assert "choose a template" not in error
+            return
+        payload = json.loads(body)
+        assert payload["status"] == "ok", payload
+        assert payload["artifact"]["recipe"] == "executive-dark"
+        assert payload["artifact"]["variant"] == "dark"
     finally:
         booted.close()
 

@@ -61,7 +61,8 @@ def _presentation_card(packs, endpoint_ready: bool, sentence: str,
                        brief: str = "", ideas: str = "") -> str:
     """The template picker under the topic box.
 
-    A plain form: one radio per pack, dark or light, one recipe. When
+    A plain form: one radio per pack, dark or light, and that pack's own
+    recipes, with the first one preselected. When
     the endpoint is off or unconfigured the controls are disabled and
     the page shows the same sentence the rest of the desk uses. `brief`
     keeps the typed topic after a refusal, `ideas` the typed direction.
@@ -70,8 +71,12 @@ def _presentation_card(packs, endpoint_ready: bool, sentence: str,
         return ""
     disabled = "" if endpoint_ready else " disabled"
     tiles = []
-    recipes: list[str] = []
     variants: list[str] = []
+    labels = {
+        "briefing": "Generic briefing",
+        "qbr": "QBR",
+        "competitor-brief": "Competitor brief",
+    }
     order = {"starter": 0, "executive": 1, "working": 2, "minimal": 3}
     for pack in sorted(packs, key=lambda item: (order.get(item.id, len(order)), item.id)):
         checked = " checked" if not tiles else ""
@@ -85,26 +90,27 @@ def _presentation_card(packs, endpoint_ready: bool, sentence: str,
             thumbs += (
                 f'<img src="{src}" alt="{_esc(pack.name)}, {variant}" width="320" height="180">'
             )
+        recipe_ids: list[str] = []
+        for path in pack.recipes:
+            recipe_id = path.rsplit("/", 1)[-1].removesuffix(".json")
+            if recipe_id not in recipe_ids:
+                recipe_ids.append(recipe_id)
+        options = "".join(
+            f'<option value="{_esc(recipe_id)}"'
+            f'{" selected" if index == 0 else ""}>'
+            f"{_esc(labels.get(recipe_id, recipe_id))}</option>"
+            for index, recipe_id in enumerate(recipe_ids)
+        )
         tiles.append(
             f'<label class="template-tile">'
             f'<input type="radio" name="template" value="{_esc(pack.id)}" '
             f'aria-label="{_esc(pack.name)}"{checked}{disabled}>'
             f'<span class="thumbs">{thumbs}</span>'
-            f"<b>{_esc(pack.name)}</b></label>"
+            f"<b>{_esc(pack.name)}</b>"
+            f'<select name="recipe-{_esc(pack.id)}" '
+            f'aria-label="Recipe for {_esc(pack.name)}">{options}</select>'
+            f"</label>"
         )
-        for path in pack.recipes:
-            recipe_id = path.rsplit("/", 1)[-1].removesuffix(".json")
-            if recipe_id not in recipes:
-                recipes.append(recipe_id)
-    labels = {
-        "briefing": "Generic briefing",
-        "qbr": "QBR",
-        "competitor-brief": "Competitor brief",
-    }
-    options = "".join(
-        f'<option value="{_esc(recipe)}">{_esc(labels.get(recipe, recipe))}</option>'
-        for recipe in recipes
-    )
     variant_rows = "".join(
         f'<label><input type="radio" name="variant" value="{variant}"'
         f'{" checked" if variant == "dark" else ""}{disabled}> {variant.title()}</label>'
@@ -137,8 +143,6 @@ def _presentation_card(packs, endpoint_ready: bool, sentence: str,
         f'{"".join(tiles)}</fieldset>'
         f'<fieldset class="variant-row"{disabled}><legend class="empty">Variant</legend>'
         f"{variant_rows}</fieldset>"
-        f'<label class="empty" for="recipe-presentation">Recipe</label>'
-        f'<select id="recipe-presentation" name="recipe"{disabled}>{options}</select>'
         '<fieldset class="source-row"><legend class="empty">Use</legend>'
         '<input type="hidden" name="sources_form" value="1">'
         f'<label><input type="checkbox" name="use_memory" value="1" checked{disabled}> Memory</label>'

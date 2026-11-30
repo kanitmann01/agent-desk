@@ -172,6 +172,7 @@ svg{display:block;flex:none}
 .template-tile{display:flex;flex-direction:column;gap:6px;width:220px;max-width:100%;padding:8px;border:1px solid var(--hairline);border-radius:var(--r-card);background:var(--surface)}
 .template-tile .thumbs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .template-tile img{width:100%;height:auto;aspect-ratio:16/9;background:var(--bg);border-radius:2px}
+.template-tile select{width:100%}
 .variant-row{display:flex;gap:16px;border:0;padding:0;margin:0}
 fieldset:disabled,.presentation-form :disabled{opacity:.55}
 @media (max-width:560px){.template-tile{width:100%}}
