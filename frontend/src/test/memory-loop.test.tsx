@@ -137,6 +137,28 @@ describe('MemoryLoop', () => {
     expect(screen.getByText(/New facts wait for your review/)).toBeTruthy();
   });
 
+  it('keeps the Forget control in step with the facts, never an empty claim', async () => {
+    const empty = state({
+      candidates: [], facts: [], entities: [], sources: [], observations: [],
+      counts: { waiting: 0, facts: 0, standing: 0, replaced: 0, entities: 0, observations: 0, flagged: 0, sources: 0 },
+    });
+    const { set } = serve(empty);
+    const user = userEvent.setup();
+    render(<MemoryLoop pollMs={0} />);
+    await screen.findByText('No facts yet.');
+    // An empty bank has nothing to forget, and no second empty line
+    // beside the stored knowledge it would contradict.
+    expect(screen.queryByText(/Memory is empty/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Forget everything' })).toBeNull();
+
+    set(state());
+    await user.type(screen.getByLabelText('Fact'), 'Acme renews in March.');
+    await user.click(screen.getByRole('button', { name: 'Save fact' }));
+    // The saved fact brings the control with it, in the same island.
+    expect(await screen.findByRole('button', { name: 'Forget everything' })).toBeTruthy();
+    expect(screen.queryByText(/Memory is empty/)).toBeNull();
+  });
+
   it('approves, rejects and edits a candidate through the inbox card routes', async () => {
     const { calls } = serve(state());
     const user = userEvent.setup();

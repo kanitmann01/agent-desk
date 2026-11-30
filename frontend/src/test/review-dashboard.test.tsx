@@ -338,7 +338,7 @@ describe('a plugin that cannot run on this desk', () => {
     expect(within(health).getByText('Notes digester')).toBeInTheDocument();
   });
 
-  it('carries the line under the sample watch when the desk cannot read the web', () => {
+  it('never shows a sample watch diff the desk says it cannot read', () => {
     const data: DashboardData = {
       ...DATA,
       sample: true,
@@ -348,10 +348,15 @@ describe('a plugin that cannot run on this desk', () => {
     };
     render(<Brief data={data} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
     const watch = document.querySelector('.cell-watch') as HTMLElement;
-    expect(within(watch).getByText('SAMPLE DATA')).toBeInTheDocument();
+    // A diff the desk could not have read is not sample content: the
+    // tile says plainly that no page is watched.
+    expect(within(watch).queryByText('SAMPLE DATA')).toBeNull();
+    expect(within(watch).getByText('No page is being watched.')).toBeInTheDocument();
     expect(
       within(watch).getByText('This desk cannot read web pages yet, so no page can be watched.'),
     ).toBeInTheDocument();
+    expect(within(watch).queryByText('Harborlight Freight rates')).toBeNull();
+    expect(within(watch).queryByText(/2 changes/)).toBeNull();
     expect(screen.queryByText('Competitor Watch')).toBeNull();
   });
 

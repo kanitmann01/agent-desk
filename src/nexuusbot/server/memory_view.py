@@ -143,9 +143,9 @@ def loop_island_html(fallback_html: str) -> str:
     """The Memory page island (the SPA build's memory-loop entry): the
     whole capture, review, knowledge and removal page. The server forms
     inside the root are the no-JavaScript page; React replaces them on
-    mount. Everything the page must keep with or without scripting (the
-    explanation, the Forget control, the Maintenance disclosure) is
-    rendered by the server outside the root."""
+    mount. The explanation and the Maintenance disclosure are rendered
+    by the server outside the root; the Forget control is inside the
+    root with the facts it counts, so the island owns it too."""
     return (
         '<div id="memory-loop-root" data-endpoint="/api/memory/loop">'
         f"{fallback_html}</div>"
@@ -559,15 +559,20 @@ def render_memory_page(
     # when the build carries it; a form result keeps the server page so
     # the answer it rendered stays on screen.
     if loop_island and recall is None and sweep is None and not notice:
+        # The Forget control belongs inside the island root: its empty
+        # line and its fact count must move with the facts the island
+        # saves, never sit below them from an older render. React
+        # replaces this fallback with the same control, built from the
+        # facts it holds.
         fallback = f"""{add_form}
 <h2>Saved facts</h2>
 {_fact_rows(facts, inbox, sources, edit_counts)}
 {observations_row}
-{entities_row}"""
+{entities_row}
+{forget}"""
         content = f"""<h1>Memory</h1>
 {_how_memory_works()}
 {loop_island_html(fallback)}
-{forget}
 {tile}
 """
         return page_shell(
