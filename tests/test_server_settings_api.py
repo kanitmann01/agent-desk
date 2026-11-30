@@ -101,7 +101,7 @@ def test_every_setting_has_a_default_and_toggles(env, auth):
         # section 8); a folder an earlier build used keeps an explicit
         # False, which create_server stores before anything reads it.
         "memory_capture": True,
-        "memory_auto_approve": True,
+        "memory_auto_approve": False,
         "memory_capture_assistant": True,
         "memory_capture_research": True,
         "memory_capture_workbook": True,
