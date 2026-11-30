@@ -124,27 +124,36 @@ def test_sample_off_never_touches_real_source(env):
     real_workbook.write_bytes(b"real workbook")
     real_calendar = env.data_dir / "real-calendar.json"
     real_calendar.write_text('{"events": []}', encoding="utf-8")
+    real_mail = env.data_dir / "real-mail"
+    real_mail.mkdir(parents=True, exist_ok=True)
     env.server.excel.register(str(real_workbook))
     env.server.calendar.set_explicit_path(str(real_calendar))
+    env.server.settings.set("mail_folder", str(real_mail))
     auth = env.exchange()
     _toggle(env, auth)
     _toggle(env, auth)
     assert env.server.excel.registered_path == str(real_workbook)
     assert env.server.calendar.explicit_path() == str(real_calendar)
+    # The sample switch never points mail at the sample folder over a real one.
+    assert env.server.settings.get("mail_folder") == str(real_mail)
 
 
 def test_undo_wiring_roundtrip(env):
     """Activity's Undo detaches the sample wiring, and undo of that reattaches."""
     auth = env.exchange()
     _toggle(env, auth)
+    sample_mail = env.data_dir / "sample" / "sample-mail"
+    assert env.server.settings.get("mail_folder") == str(sample_mail)
     entry = next(item for item in env.server.ledger.entries(limit=5)
                  if item.subject == "sample-data-wiring")
     status, _headers, _body = env.post_json("/api/ledger/undo", {"id": entry.id}, auth)
     assert status == 200
     assert env.server.excel.registered_path is None
     assert env.server.calendar.explicit_path() is None
+    assert env.server.settings.get("mail_folder") == ""
     newest = env.server.ledger.entries(limit=1)[0]
     status, _headers, _body = env.post_json("/api/ledger/undo", {"id": newest.id}, auth)
     assert status == 200
     assert env.server.excel.registered_path == str(_sample_workbook(env))
     assert env.server.calendar.explicit_path() == str(_sample_calendar(env))
+    assert env.server.settings.get("mail_folder") == str(sample_mail)
