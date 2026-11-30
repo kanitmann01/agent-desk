@@ -278,18 +278,21 @@ def _undo_version_pointer(server: "NexuusBotServer", entry: Entry, before: bytes
 
 @register("wiring")
 def _undo_wiring(server: "NexuusBotServer", entry: Entry, before: bytes | None) -> bytes | None:
-    """Point the workbook watch and calendar back at the paths it replaced.
+    """Point the sources back at the paths the wiring replaced.
 
     The current paths are captured before anything is touched; a None path
     means that source was not wired, so the reverse clears it (only through
-    the watcher's own clear call, never by guessing at stored rows).
+    the watcher's own clear call, never by guessing at stored rows). The
+    mail folder lives in settings, so it is restored through the store.
     """
     data = _payload(entry, before)
     excel = getattr(server, "excel", None)
     calendar = getattr(server, "calendar", None)
+    settings = getattr(server, "settings", None)
     current = {
         "excel": excel.registered_path if excel is not None else None,
         "calendar": calendar.explicit_path() if calendar is not None else None,
+        "mail": settings.get("mail_folder") if settings is not None else None,
     }
     current_bytes = _capture_current(
         server, json.dumps(current, sort_keys=True).encode("utf-8")
@@ -313,6 +316,15 @@ def _undo_wiring(server: "NexuusBotServer", entry: Entry, before: bytes | None) 
             else:
                 calendar.clear_explicit_path()
             calendar.retest()
+    if "mail" in data:
+        path = data["mail"]
+        if settings is None and path:
+            raise LedgerError("The settings store is not available, so the mail wiring cannot be put back.")
+        if settings is not None:
+            settings.set("mail_folder", path or "")
+            mail = getattr(server, "mail", None)
+            if mail is not None and settings.get("mail_enabled"):
+                mail.retest()
     return current_bytes
 
 

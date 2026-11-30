@@ -3,8 +3,10 @@
 Append-only by policy and by schema (no update or delete statements
 anywhere). Every outbound model call and every brokered watch action
 lands here as (actor, action, target, timestamp) plus status metadata,
-exportable as plain CSV for Security review. The log describes calls; it
-never carries prompt text or raw file contents.
+exportable as plain CSV for Security review. The log describes calls. A
+caller may attach the text a call sent, so Activity can show exactly
+what left the desk; the text is capped, local, and never exported in the
+CSV.
 """
 
 import csv
@@ -23,7 +25,8 @@ CREATE TABLE IF NOT EXISTS audit (
   status TEXT NOT NULL,
   model TEXT NOT NULL DEFAULT '',
   request_bytes INTEGER NOT NULL DEFAULT 0,
-  detail TEXT NOT NULL DEFAULT ''
+  detail TEXT NOT NULL DEFAULT '',
+  sent TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS assistant_log (
   id INTEGER PRIMARY KEY,
@@ -31,7 +34,8 @@ CREATE TABLE IF NOT EXISTS assistant_log (
   role TEXT NOT NULL,
   text TEXT NOT NULL,
   chat INTEGER NOT NULL DEFAULT 0,
-  sources TEXT NOT NULL DEFAULT ''
+  sources TEXT NOT NULL DEFAULT '',
+  source_facts TEXT NOT NULL DEFAULT '[]'
 );
 CREATE TABLE IF NOT EXISTS assistant_chats (
   id INTEGER PRIMARY KEY,
@@ -192,6 +196,11 @@ VOCABULARY: list[tuple[str, str, str]] = [
 
 ACTOR = "agent-desk"
 
+# The most sent text one audit row keeps. The same order as the action
+# ledger's blob cap; a prompt beyond it is not stored at all, so a row
+# never shows a silently shortened copy of what the model received.
+SENT_TEXT_CAP = 2 * 2**20
+
 
 def ensure_schema(conn: sqlite3.Connection,
                   clock: Callable[[], float] = time.time) -> None:
@@ -218,6 +227,15 @@ def ensure_schema(conn: sqlite3.Connection,
         pass  # column already there
     try:
         conn.execute("ALTER TABLE assistant_log ADD COLUMN sources TEXT NOT NULL DEFAULT ''")
+    except sqlite3.OperationalError:
+        pass  # column already there
+    try:
+        conn.execute("ALTER TABLE audit ADD COLUMN sent TEXT NOT NULL DEFAULT ''")
+    except sqlite3.OperationalError:
+        pass  # column already there
+    try:
+        conn.execute(
+            "ALTER TABLE assistant_log ADD COLUMN source_facts TEXT NOT NULL DEFAULT '[]'")
     except sqlite3.OperationalError:
         pass  # column already there
     _fold_pre_chat_rows(conn, clock)
@@ -266,33 +284,44 @@ def record(
     detail: str = "",
     model: str = "",
     request_bytes: int = 0,
+    sent: str = "",
     clock: Callable[[], float] = time.time,
 ) -> None:
     """Append one audited call, committed before the function returns.
 
     The timestamp comes from the injected clock and the actor is always
     ACTOR: the store describes calls made by this app, never by anyone else.
-    detail is stored verbatim, so the caller decides how much to keep.
+    detail is stored verbatim, so the caller decides how much to keep. sent
+    is the text the call sent, kept only when it fits the store's cap; the
+    CSV export never includes it.
     """
+    sent = str(sent or "")
+    if len(sent.encode("utf-8")) > SENT_TEXT_CAP:
+        sent = ""
     with conn:
         conn.execute(
-            "INSERT INTO audit (ts, actor, action, target, status, model, request_bytes, detail)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (clock(), ACTOR, action, target, status, model, request_bytes, detail),
+            "INSERT INTO audit (ts, actor, action, target, status, model, request_bytes,"
+            " detail, sent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (clock(), ACTOR, action, target, status, model, request_bytes, detail, sent),
         )
 
 
 _SELECT = ("SELECT ts, actor, action, target, status, model, request_bytes,"
            " detail FROM audit")
+_SELECT_WITH_SENT = ("SELECT ts, actor, action, target, status, model,"
+                     " request_bytes, detail, sent FROM audit")
 
 
-def _as_entries(rows) -> list[dict]:
+def _as_entries(rows, with_sent: bool = False) -> list[dict]:
     """Turn the selected audit columns into the dicts the pages consume.
 
-    Positions are fixed by _SELECT; the two change together.
+    Positions are fixed by _SELECT (and _SELECT_WITH_SENT); they change
+    together. The sent text is read only when the caller asked for it, so
+    the live tail and the touches page never carry prompts.
     """
-    return [
-        {
+    entries = []
+    for r in rows:
+        entry = {
             "ts": r[0],
             "actor": r[1],
             "action": r[2],
@@ -302,21 +331,26 @@ def _as_entries(rows) -> list[dict]:
             "request_bytes": r[6],
             "detail": r[7],
         }
-        for r in rows
-    ]
+        if with_sent:
+            entry["sent"] = r[8]
+        entries.append(entry)
+    return entries
 
 
-def entries(conn: sqlite3.Connection, limit: int = 100) -> list[dict]:
+def entries(conn: sqlite3.Connection, limit: int = 100,
+            with_sent: bool = False) -> list[dict]:
     """Return the newest audit rows, newest first.
 
     Ordering is by row id rather than by ts, so rows written within the same
-    clock tick keep their insertion order.
+    clock tick keep their insertion order. with_sent also returns the text
+    each call sent, for the Activity trail's reveal.
     """
     rows = conn.execute(
-        _SELECT + " ORDER BY id DESC LIMIT ?",
+        (_SELECT_WITH_SENT if with_sent else _SELECT)
+        + " ORDER BY id DESC LIMIT ?",
         (limit,),
     ).fetchall()
-    return _as_entries(rows)
+    return _as_entries(rows, with_sent=with_sent)
 
 
 def count(conn: sqlite3.Connection) -> int:

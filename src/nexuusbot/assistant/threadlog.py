@@ -3,9 +3,11 @@
 Every turn names the chat it belongs to (ticket 035-14) and the cap is
 kept per chat, so a long conversation never pushes another chat's
 history out. An assistant turn also keeps the sources under its reply
-(038-1, ticket #529), so the line survives a reload. Kept in the local
-store next to the audit log, under the same connection; the page renders
-one chat's turns. Nothing here talks to the network.
+(038-1, ticket #529) and the facts those sources name, with their ids
+(038-5, ticket #547), so the line and its Correct and Forget actions
+survive a reload. Kept in the local store next to the audit log, under
+the same connection; the page renders one chat's turns. Nothing here
+talks to the network.
 """
 
 import json
@@ -25,26 +27,52 @@ def _sources(raw) -> list[str]:
     return [str(item) for item in value] if isinstance(value, list) else []
 
 
+def _source_facts(raw) -> list[dict]:
+    """One stored source-facts value as the [{id, text}] list the
+    surface reads; a malformed entry is dropped whole."""
+    try:
+        value = json.loads(raw or "[]")
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(value, list):
+        return []
+    facts = []
+    for item in value:
+        if not isinstance(item, dict):
+            continue
+        fact_id = item.get("id")
+        text = item.get("text")
+        if isinstance(fact_id, bool) or not isinstance(fact_id, int):
+            continue
+        if not isinstance(text, str) or not text:
+            continue
+        facts.append({"id": fact_id, "text": text})
+    return facts
+
+
 def append(conn: sqlite3.Connection, role: str, text: str, *,
            chat: int, sources: list[str] | None = None,
+           source_facts: list[dict] | None = None,
            clock: Callable[[], float] = time.time) -> None:
     """Append one turn to a chat, then trim that chat to the newest
     MAX_TURNS turns.
 
-    `sources` is the Sources line under an assistant reply, stored with
-    the turn so a reload keeps it; a user turn, or an answer that used
-    nothing, stores an empty list. Both statements run in one
-    transaction, so the chat is never observed over the cap; trimming is
-    by row id within the chat, which is insertion order. Other chats keep
-    every turn they ever had.
+    `sources` is the Sources line under an assistant reply, and
+    `source_facts` the recalled facts it names with their ids, stored with
+    the turn so a reload keeps both. A user turn, or an answer that used
+    nothing, stores empty lists. Both statements run in one transaction,
+    so the chat is never observed over the cap; trimming is by row id
+    within the chat, which is insertion order. Other chats keep every turn
+    they ever had.
     """
     chat_id = int(chat)
     stored = json.dumps(list(sources or []), ensure_ascii=False)
+    stored_facts = json.dumps(list(source_facts or []), ensure_ascii=False)
     with conn:
         conn.execute(
-            "INSERT INTO assistant_log (ts, role, text, chat, sources)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (clock(), role, text, chat_id, stored),
+            "INSERT INTO assistant_log (ts, role, text, chat, sources,"
+            " source_facts) VALUES (?, ?, ?, ?, ?, ?)",
+            (clock(), role, text, chat_id, stored, stored_facts),
         )
         # Bound the chat: keep the newest MAX_TURNS turns of this chat.
         conn.execute(
@@ -63,10 +91,13 @@ def turns(conn: sqlite3.Connection, *, chat: int,
     """
     chat_id = int(chat)
     rows = conn.execute(
-        "SELECT ts, role, text, sources FROM"
+        "SELECT ts, role, text, sources, source_facts FROM"
         " (SELECT * FROM assistant_log WHERE chat = ? ORDER BY id DESC LIMIT ?)"
         " ORDER BY id ASC",
         (chat_id, limit),
     ).fetchall()
-    return [{"ts": r[0], "role": r[1], "text": r[2], "sources": _sources(r[3])}
-            for r in rows]
+    return [
+        {"ts": r[0], "role": r[1], "text": r[2],
+         "sources": _sources(r[3]), "sourceFacts": _source_facts(r[4])}
+        for r in rows
+    ]

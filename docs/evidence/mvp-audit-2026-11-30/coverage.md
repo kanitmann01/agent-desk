@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 43 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Closed by spec 038: 12 / 91. Dropped by owner decision: 1. Inherited: 11. Open and assigned: 19. Unassigned: 0.**
+**Counter: closed by spec 037: 43 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Closed by spec 038: 28 / 91. Dropped by owner decision: 1. Inherited: 11. Open and assigned: 3. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -158,30 +158,30 @@ Verified on the live React Settings surface, `frontend/src/settings/SettingsApp.
 | # | Pointer | Status | Proof |
 |---|---|---|---|
 | 30 | Outcomes do not tune suggestions | Closed by 038-4 | `50fce912`; `test_two_dismissals_of_one_reason_rank_its_next_card_below_an_untouched_one`, `test_an_accept_raises_its_reason_above_an_untouched_one` |
-| 48 | Saved preference not applied | Open | Bullets preference changes the reply |
-| 50 | "Learned from 0 interactions" | Open | Real count |
-| 52 | Nothing refers to what you just did | Open | "What I noticed" card |
+| 48 | Saved preference not applied | Closed by 038-5 | `9fbbad9c`; `test_a_saved_short_bullets_preference_changes_the_next_reply`, `test_a_reply_names_the_fact_it_used_and_both_actions_save`, `test_the_streamed_reply_carries_the_fact_it_used`, `names the fact it used and offers Correct and Forget through the memory routes` |
+| 50 | "Learned from 0 interactions" | Closed by 038-6 | `aeb6f53d`; `test_the_learned_line_counts_every_interaction_kind`, `test_a_source_retest_leaves_a_notice_naming_what_the_person_did` |
+| 52 | Nothing refers to what you just did | Closed by 038-6 | `aeb6f53d`; `test_the_notice_names_the_last_action_with_its_reason_and_source`, `test_a_notice_older_than_yesterday_is_not_offered`, `test_a_source_retest_leaves_a_notice_naming_what_the_person_did` |
 | 53 | No visible self-heal with diff and rollback | Closed by 038-8 | `23c55b07`; `test_a_fix_shows_its_change_and_undo_in_activity`, `test_a_staged_update_shows_its_diff_and_roll_back`, `test_roll_back_is_hidden_when_no_earlier_version_exists` |
 | 54 | No offer to save a repeated workflow | Closed by 038-7 | `ea28a6fc`; `test_three_similar_asks_propose_exactly_once`, `test_three_similar_asks_propose_from_normal_use_without_the_endpoint` |
-| 55 | Day 2 does not reference day 1 | Open | Day 2 card names day 1 |
+| 55 | Day 2 does not reference day 1 | Closed by 038-6 | `aeb6f53d`; `test_the_second_day_names_yesterdays_action_and_shows_yesterdays_digest` |
 
 ## Wave 4: it connects and proves it
 
 | # | Pointer | Status | Proof |
 |---|---|---|---|
 | 3 | No Linux launcher | Closed by 038-13 | `5178fa83`; `test_agent_desk_sh_names_the_product`, `test_agent_desk_sh_mirrors_the_macos_launcher` |
-| 57 | Mail cannot be enabled without a folder | Open | Sample mail in one click |
+| 57 | Mail cannot be enabled without a folder | Closed by 038-10 | `6c8868c8`; `test_sample_data_then_mail_on_files_the_sample_digest_in_one_click`, `test_mail_on_then_sample_data_files_the_sample_digest_in_one_click` |
 | 58 | Calendar not in the rail | Open | Rail entry |
 | 59 | Linux defaults to a OneDrive path | Open | .ics on any OS |
 | 62 | No .ics upload | Open | Calendar path test |
-| 63 | No Configure action | Open | Configure in the marketplace |
-| 64 | Roll back offered with no earlier version | Open | Hidden without a prior version |
-| 65 | "Verified" beside "unsigned" | Open | Signed only |
-| 66 | Re-test leaves the validator at "Not checked" | Open | Re-test runs the validator |
-| 67 | "Up to date" while disabled | Open | State from the plugin |
-| 68 | "Attention" unexplained; pilot hint | Open | Explained |
-| 69 | Placeholder art, fake meters, empty categories | Open | Removed |
-| 75 | registry.read and old rows flood Activity | Open | Hidden by default with a count |
-| 76 | Activity does not show what was sent | Open | Sent text sealed and shown |
-| 77 | No filters or search | Open | Search |
-| 78 | Tiny inner scrollbars | Open | One scroller |
+| 63 | No Configure action | Closed by 038-12 | `74123f28`; `test_installed_summary_says_when_a_plugin_has_settings`, `offers Configure only where the plugin has settings` |
+| 64 | Roll back offered with no earlier version | Closed by 038-12 | `74123f28`; `test_rollback_is_offered_only_with_a_prior_version` |
+| 65 | "Verified" beside "unsigned" | Closed by 038-12 | `74123f28`; `test_verified_requires_a_signature_and_a_known_builder` |
+| 66 | Re-test leaves the validator at "Not checked" | Closed by 038-12 | `74123f28`; `test_retest_runs_the_validator_and_shows_its_new_result` |
+| 67 | "Up to date" while disabled | Closed by 038-12 | `74123f28`; `never says Up to date while the plugin is disabled` |
+| 68 | "Attention" unexplained; pilot hint | Closed by 038-12 | `74123f28`; `explains an attention state that names no cause` |
+| 69 | Placeholder art, fake meters, empty categories | Closed by 038-12 | `74123f28`; `test_catalog_names_only_categories_that_have_plugins`, `offers only the categories the catalog has plugins in` |
+| 75 | registry.read and old rows flood Activity | Closed by 038-11 | `8cb866f6`; `test_the_default_view_hides_the_quiet_rows_with_a_count`, `test_the_show_link_brings_the_quiet_rows_back` |
+| 76 | Activity does not show what was sent | Closed by 038-11 | `8cb866f6`; `test_an_outbound_call_stores_and_reveals_exactly_what_was_sent` |
+| 77 | No filters or search | Closed by 038-11 | `8cb866f6`; `test_search_narrows_the_trail` |
+| 78 | Tiny inner scrollbars | Closed by 038-11 | `8cb866f6`; `test_the_trail_has_one_scroller` |

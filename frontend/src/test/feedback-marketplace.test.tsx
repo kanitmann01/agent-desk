@@ -476,8 +476,13 @@ describe('the marketplace says every wait (spec 027)', () => {
     const retesting = await screen.findByRole('button', { name: 'Re-testing…' });
     await waitFor(() => expect(retesting).toHaveAttribute('aria-busy', 'true'));
     validated = true;
-    await act(async () => { retest.release(jsonResponse({ id: 'ar-aging', status: 'ok' })); });
-    expect(await screen.findByText('Re-test finished. Validation status refreshed.')).toBeInTheDocument();
+    await act(async () => {
+      retest.release(jsonResponse({
+        id: 'ar-aging', status: 'ok',
+        validation: { checkedAt: '2026-11-24T10:00:00Z', ok: true, failures: [] },
+      }));
+    });
+    expect(await screen.findByText('Re-test finished. The validator passed.')).toBeInTheDocument();
   });
 
   it('holds install, update and consent waits to the same 100 ms busy gate', async () => {

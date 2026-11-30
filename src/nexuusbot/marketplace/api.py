@@ -51,6 +51,7 @@ PEER_CATALOG_FILE = "peer-catalog.json"
 REPORTS_FILE = "reports.json"
 AUDIT_FILE = "audit.json"
 VALIDATION_FILE = "validation.json"
+PLUGIN_VALIDATION_FILE = "plugin-validation.json"
 ADMIN_ENV = "AGENTDESK_MARKETPLACE_ADMIN"
 
 # Static, server-rendered Trust Center copy: what the marketplace actually
@@ -357,13 +358,20 @@ class _API:
         return entry
 
     def _installed_manifest(self, record: dict) -> dict:
-        """The active version's manifest from the runtime's own tree."""
+        """The active version's manifest from the runtime's own tree.
+
+        The active version is the one the desk runs, so after a rollback its
+        manifest is the truth about settings and name, not the newest tree."""
+        active = str(record.get("active_version") or "")
         versions = record.get("versions")
         folder = ""
         if isinstance(versions, list) and versions:
-            last = versions[-1]
-            if isinstance(last, dict):
-                folder = str(last.get("dir") or "")
+            match = next((item for item in versions
+                          if isinstance(item, dict)
+                          and str(item.get("version") or "") == active), None)
+            chosen = match or versions[-1]
+            if isinstance(chosen, dict):
+                folder = str(chosen.get("dir") or "")
         if not folder:
             folder = str(record.get("folder") or "")
         if not folder:
@@ -423,6 +431,12 @@ class _API:
             "version": record.get("active_version", ""),
             "pinned": {"version": record.get("active_version", ""),
                        "sha256": record.get("sha256", "")},
+            # Roll back is real only when an earlier recorded version exists;
+            # a single-version install used to offer it and then fail.
+            "rollbackAvailable": self._rollback_available(record),
+            # A plugin whose manifest declares settings gets a Configure link
+            # to the manage view; one without settings gets none.
+            "configBacked": self._config_backed(manifest),
             "status": {
                 "status": data_source.get("status", "unknown"),
                 "cause": data_source.get("cause", ""),
@@ -446,6 +460,31 @@ class _API:
             # carries no line.
             **({"madeBy": "desk"} if record.get("maker") == "desk" else {}),
         }
+
+    @staticmethod
+    def _rollback_available(record: dict) -> bool:
+        """True when a recorded version sits before the active one.
+
+        The runtime refuses a rollback with no prior version, so the button
+        must not be offered until this fact holds."""
+        versions = [item for item in record.get("versions") or ()
+                    if isinstance(item, dict)]
+        names = [str(item.get("version") or "") for item in versions]
+        active = str(record.get("active_version") or "")
+        return active in names and names.index(active) > 0
+
+    @staticmethod
+    def _config_backed(manifest: dict) -> bool:
+        """True when the active manifest declares settings the desk can edit.
+
+        This is the same test the instance listing uses: a workbook-backed
+        plugin or an alias of one owns instance setup, so a Configure action
+        has somewhere real to go."""
+        config = manifest.get("config")
+        config = config if isinstance(config, dict) else {}
+        kinds = config.get("kinds")
+        kinds = kinds if isinstance(kinds, list) else []
+        return bool(config.get("aliasOf")) or "workbook" in kinds
 
     @staticmethod
     def _dir_size(path) -> int:
@@ -506,12 +545,17 @@ class _API:
 
         Filters are the q, category, source, risk and eligible query parameters;
         risk is a ceiling, so a T2 filter keeps T0 through T2. Counts are taken
-        before filtering, so every source chip shows its unfiltered total."""
+        before filtering, so every source and category chip shows its
+        unfiltered total."""
         entries, policy = self._entries()
         counts: dict[str, int] = {}
+        categories: dict[str, int] = {}
         for entry in entries:
             source = entry.get("source", "")
             counts[source] = counts.get(source, 0) + 1
+            category = str(entry.get("category") or "").strip()
+            if category:
+                categories[category] = categories.get(category, 0) + 1
         filtered = filter_entries(
             entries,
             q=query.get("q", ""),
@@ -528,6 +572,10 @@ class _API:
             "entries": [card(entry) for entry in filtered],
             "total": len(filtered),
             "sources": sources,
+            # The category chips a client offers come from here, so an empty
+            # category is never drawn as a filter that can only fail.
+            "categories": [{"category": category, "count": count}
+                           for category, count in sorted(categories.items())],
             "policy": {"mode": policy.mode, "source": policy.source,
                        "signatureStatus": policy.signatureStatus},
         })
@@ -570,9 +618,15 @@ class _API:
             }
         else:
             sample = None
+        plugin_payload = detail(entry)
+        # A re-test runs the validator and stores its verdict here; the page
+        # must read that new result instead of the catalog's build-time one.
+        recorded = self._plugin_validation(plugin_id)
+        if recorded is not None:
+            plugin_payload["validation"] = recorded
         self.send(200, {
             "deskNetwork": self._desk_network(),
-            "plugin": detail(entry),
+            "plugin": plugin_payload,
             "installed": self._installed_summary(record) if record else None,
             "versions": versions,
             "alternatives": alternatives,
@@ -768,7 +822,10 @@ class _API:
             raise MarketplaceError(
                 404, "catalog:not-found",
                 f"no catalog entries from publisher {name}", {"publisher": name})
-        verified = any(entry.get("publisherVerified") for entry in matches)
+        # The publisher page's mark reads the same honest card fact: a
+        # verified publisher is one whose listed releases are signed and name
+        # their builder, never a bare catalog flag.
+        verified = any(card(entry)["publisherVerified"] for entry in matches)
         proof = next((entry.get("publisherProof") for entry in matches
                       if entry.get("publisherProof")), None)
         first_seen = min(
@@ -1021,6 +1078,40 @@ class _API:
             "scope": document.get("scope"),
         }
 
+    def _record_plugin_validation(self, plugin_id: str, validation: dict) -> dict:
+        """Store one plugin's validator verdict in the detail page's shape.
+
+        Verdicts live per plugin id beside the marketplace state, so a re-test
+        on one plugin never rewrites another plugin's last result."""
+        document = signed_policy.read_json(
+            self.marketplace_dir(PLUGIN_VALIDATION_FILE), {})
+        record = dict(document) if isinstance(document, dict) else {}
+        entry = {
+            "checkedAt": _now(),
+            "ok": bool(validation.get("ok")),
+            "failures": [failure for failure in validation.get("failures") or ()
+                         if isinstance(failure, dict)],
+        }
+        record[plugin_id] = entry
+        signed_policy.write_json(
+            self.marketplace_dir(PLUGIN_VALIDATION_FILE), record)
+        return entry
+
+    def _plugin_validation(self, plugin_id: str) -> dict | None:
+        """The stored validator verdict for one plugin, or None when none ran."""
+        document = signed_policy.read_json(
+            self.marketplace_dir(PLUGIN_VALIDATION_FILE), {})
+        if not isinstance(document, dict):
+            return None
+        entry = document.get(plugin_id)
+        if not isinstance(entry, dict):
+            return None
+        return {
+            "checkedAt": str(entry.get("checkedAt") or ""),
+            "ok": entry.get("ok"),
+            "failures": [failure for failure in entry.get("failures") or ()
+                         if isinstance(failure, dict)],
+        }
 
     # -- file-backed state ----------------------------------------------
 
@@ -1739,8 +1830,31 @@ class _API:
         self._lifecycle(body, "disable")
 
     def post_retest(self, body: dict) -> None:
-        """Re-probe an installed plugin's data source and store the new status."""
-        self._lifecycle(body, "retest")
+        """Re-probe an installed plugin's data source and re-run the validator.
+
+        The validator reads the active version's files, so the result the page
+        shows is this run's verdict, not a claim that a status was refreshed."""
+        plugin_id = self._required_id(body)
+        runtime = self._runtime()
+        try:
+            result = runtime.retest(plugin_id)
+        except PluginError as exc:
+            raise MarketplaceError(exc.status, exc.code, str(exc),
+                                   {"id": plugin_id}) from exc
+        try:
+            verdict = validate_plugin(runtime.version_dir(plugin_id))
+            validation = verdict.as_dict()
+        except Exception as exc:  # noqa: BLE001 - an unreadable tree is a verdict
+            validation = {"ok": False, "failures": [
+                {"code": "validate:unreadable", "message": str(exc)}]}
+        recorded = self._record_plugin_validation(plugin_id, validation)
+        self._record_validation(recorded, "plugin", plugin_id)
+        self.audit("retest", plugin_id, "ok",
+                   "validator-passed" if recorded["ok"] else "validator-failed")
+        payload = dict(result)
+        payload["ok"] = True
+        payload["validation"] = recorded
+        self.send(200, payload)
 
     def post_purge_data(self, body: dict) -> None:
         """Delete an installed plugin's stored data after the confirmation token."""

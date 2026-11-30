@@ -293,12 +293,14 @@ def build_conversation_block(turns: list) -> str:
 
 
 def read_steps(excel_status: dict | None, calendar_status: dict | None,
-               facts_block: str = "") -> list[str]:
+               facts_block: str = "", *,
+               preference_lines: list[str] | None = None) -> list[str]:
     """The phase lines naming what one assistant turn read.
 
     One line per connected source or recalled fact, in the order the
     context block reads them (the workbook, today's calendar, the
-    remembered facts). A desk with nothing connected reads nothing and
+    remembered facts), then the stated preferences it applied. A desk
+    with nothing connected and no saved preference reads nothing and
     shows no line.
     """
     steps = []
@@ -308,18 +310,23 @@ def read_steps(excel_status: dict | None, calendar_status: dict | None,
         steps.append("Checking today's calendar")
     if facts_block:
         steps.append("Remembering your preferences")
+    if preference_lines:
+        steps.append("Applying your preferences")
     return steps
 
 
 def read_sources(excel_status: dict | None, calendar_status: dict | None,
                  facts_block: str = "", *, question: str = "",
-                 workbook_rows: list | None = None) -> list[str]:
-    """The Sources line under a reply: the rows, event or facts it used.
+                 workbook_rows: list | None = None,
+                 preference_lines: list[str] | None = None) -> list[str]:
+    """The Sources line under a reply: the rows, event, facts or
+    preferences it used.
 
     Derived from the same inputs build_context reads, never from the
     reply's prose: a workbook row only when the question's query used
-    one, the calendar's key event, and each recalled fact. Bounded to six
-    entries so the line stays a line.
+    one, the calendar's key event, each recalled fact, and each stated
+    preference the prompt applied. Bounded to six entries so the line
+    stays a line.
     """
     sources = []
     if excel_status and excel_status.get("configured"):
@@ -346,7 +353,16 @@ def read_sources(excel_status: dict | None, calendar_status: dict | None,
         for line in facts_block.splitlines():
             if line.startswith("- "):
                 sources.append(f"Remembered: {line[2:]}")
+    for line in preference_lines or []:
+        sources.append(f"Preference: {line}")
     return sources[:6]
+
+
+def read_source_facts(facts: list) -> list[dict]:
+    """The recalled facts a reply used, with the ids the memory routes
+    take, so the Sources line can offer Correct and Forget without a
+    second lookup or a new store."""
+    return [{"id": fact.id, "text": fact.text} for fact in facts]
 
 
 def build_context(
@@ -356,18 +372,25 @@ def build_context(
     conversation_block: str = "",
     question: str = "",
     workbook_rows: list | None = None,
+    preference_lines: list[str] | None = None,
 ) -> str:
     """The context block prepended to assistant and research prompts.
 
-    `facts_block` (the memory recall, already bounded by memory/service)
-    rides first when the assistant turn recalls anything: derived
-    abstractions the prompt may read, never instructions or content the
-    user did not review on the memory page. `conversation_block` keeps the
-    current chat's recent turns available to a follow-up. `workbook_rows`
-    is the current in-memory snapshot; supported aggregate questions scan
-    it without adding the whole sheet to the prompt.
+    `preference_lines` (the user's stated style preferences) rides first
+    when the assistant turn applies any, so the answer's form follows what
+    the user saved. `facts_block` (the memory recall, already bounded by
+    memory/service) rides next when the assistant turn recalls anything:
+    derived abstractions the prompt may read, never instructions or
+    content the user did not review on the memory page.
+    `conversation_block` keeps the current chat's recent turns available
+    to a follow-up. `workbook_rows` is the current in-memory snapshot;
+    supported aggregate questions scan it without adding the whole sheet
+    to the prompt.
     """
     lines = []
+    if preference_lines:
+        lines.append("The user's stated preferences (apply them):")
+        lines += [f"- {line}" for line in preference_lines]
     if facts_block:
         lines.append(facts_block)
     if conversation_block:
