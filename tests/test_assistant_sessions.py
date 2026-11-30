@@ -68,6 +68,12 @@ def thread_of(page: str) -> str:
     return page.split('id="assistant-thread"', 1)[1]
 
 
+SYNTHETIC_SPA = """<!doctype html>
+<html lang="en"><head><title>Nexuus Bot</title></head>
+<body><div id="root"></div></body></html>
+"""
+
+
 # -- the store --------------------------------------------------------------
 
 
@@ -305,12 +311,18 @@ def test_an_ask_with_an_unknown_chat_falls_back_to_the_most_recent(booted, auth)
     assert "still answers" in page
 
 
-def test_the_ask_route_json_answer_shape_is_unchanged(booted, auth):
-    new_chat(booted, auth)
+def test_the_ask_route_keeps_its_answer_shape_and_adds_reconciliation(booted, auth):
+    chat = new_chat(booted, auth)
     status, _h, body = booted.post_json(
         "/assistant/ask", {"question": "what is due?"}, auth)
     assert status == 200
-    assert json.loads(body)["status"] in ("ok", "degraded")
+    answer = json.loads(body)
+    assert answer["status"] in ("ok", "degraded")
+    assert {"status", "summary", "sources", "reply", "cause"} <= answer.keys()
+    assert answer["chat"] == chat
+    assert answer["title"] == "what is due?"
+    assert [turn["text"] for turn in answer["turns"]] == [
+        "what is due?", answer["turns"][1]["text"]]
 
 
 def test_deleting_a_chat_removes_its_turns_from_the_store(booted, auth):
@@ -319,6 +331,76 @@ def test_deleting_a_chat_removes_its_turns_from_the_store(booted, auth):
     assert threadlog.turns(booted.server.audit_conn, chat=chat)
     booted.post_json("/assistant/chats/" + str(chat) + "/delete", {}, auth)
     assert threadlog.turns(booted.server.audit_conn, chat=chat) == []
+
+
+# -- the surface document and no-JS fallback --------------------------------
+
+
+def test_the_assistant_json_reads_recent_chats_active_chat_and_its_turns(booted, auth):
+    """One document drives the SPA, using the same stores as the page."""
+    first = new_chat(booted, auth)
+    booted.post_json("/assistant/ask", {"question": "first thread", "chat": first}, auth)
+    second = new_chat(booted, auth)
+    booted.post_json("/assistant/ask", {"question": "second thread", "chat": second}, auth)
+
+    headers = dict(auth)
+    headers["Accept"] = "application/json"
+    status, response_headers, body = booted.request(
+        "GET", "/assistant?chat=" + str(first), headers)
+    assert status == 200
+    assert response_headers["Content-Type"].startswith("application/json")
+    document = json.loads(body)
+    assert [chat["id"] for chat in document["chats"]] == [second, first]
+    assert document["activeChat"] == first
+    assert document["active"] == first
+    assert [turn["text"] for turn in document["turns"]] == [
+        "first thread", document["turns"][1]["text"]]
+    assert "second thread" not in [turn["text"] for turn in document["turns"]]
+
+
+def test_the_assistant_json_read_resolves_a_fresh_chat_on_an_empty_desk(booted, auth):
+    headers = dict(auth)
+    headers["Accept"] = "application/json"
+    status, _h, body = booted.request("GET", "/assistant", headers)
+    assert status == 200
+    document = json.loads(body)
+    assert document["activeChat"] == document["active"] == document["chats"][0]["id"]
+    assert document["turns"] == []
+
+
+def test_the_spa_shell_carries_the_current_server_page_in_noscript(
+        booted, auth, monkeypatch, tmp_path):
+    """With a bundle, script-off readers get the real page, not an empty root."""
+    import nexuusbot.server.app as server_app
+
+    spa = tmp_path / "spa"
+    spa.mkdir()
+    (spa / "index.html").write_text(SYNTHETIC_SPA, encoding="utf-8")
+    monkeypatch.setattr(server_app, "SPA_DIR", spa)
+    chat = new_chat(booted, auth)
+    booted.post_json("/assistant/ask", {"question": "kept without scripts", "chat": chat}, auth)
+
+    status, _h, body = booted.request("GET", "/assistant?chat=" + str(chat), auth)
+    assert status == 200
+    page = body.decode("utf-8")
+    assert page.index('<div id="root"></div>') < page.index("<noscript>")
+    fallback = page.split("<noscript>", 1)[1].split("</noscript>", 1)[0]
+    assert 'id="assistant-chats"' in fallback
+    assert 'id="assistant-thread"' in fallback
+    assert "kept without scripts" in fallback
+    assert 'action="/assistant/ask"' in fallback
+    assert f'name="chat" value="{chat}"' in fallback
+
+
+def test_without_a_bundle_the_assistant_still_serves_the_server_page_directly(
+        booted, auth):
+    status, _h, body = booted.request("GET", "/assistant", auth)
+    assert status == 200
+    page = body.decode("utf-8")
+    assert '<div id="root"></div>' not in page
+    assert "<noscript>" not in page
+    assert 'id="assistant-thread"' in page
+    assert 'action="/assistant/ask"' in page
 
 
 # -- the page ---------------------------------------------------------------

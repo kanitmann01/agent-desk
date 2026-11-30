@@ -11,10 +11,12 @@ import sqlite3
 import zipfile
 
 import server_harness
-from nexuusbot import update
+from nexuusbot import __version__, update
 from nexuusbot.update import stage
 
 EXE = "AgentDesk.exe"
+CURRENT_VERSION = __version__
+NEXT_VERSION = "99.0.0"
 
 
 def _integrity(path):
@@ -33,7 +35,7 @@ def _sqlite(path, value):
     conn.close()
 
 
-def _publish(root, version="0.1.1"):
+def _publish(root, version=NEXT_VERSION):
     """One fake bundle: the exe is a stub, which run_staged is patched over."""
     folder = root / version
     folder.mkdir(parents=True)
@@ -89,12 +91,12 @@ def test_off_by_default_stages_nothing(tmp_path, monkeypatch):
         # A newer version on the share is reported in available. Nothing was
         # staged, so the last result stays the shipped none.
         assert payload["lastResult"] == "none"
-        assert payload["available"] == "0.1.1"
+        assert payload["available"] == NEXT_VERSION
         assert not (tmp_path / "desk-data" / "update" / "versions").exists()
 
         status, _headers, body = booted.request("GET", "/settings", auth)
         page = body.decode("utf-8")
-        assert "Version 0.1.1 is on the share. Install updates is off." in page
+        assert f"Version {NEXT_VERSION} is on the share. Install updates is off." in page
         assert "Install updates" in page
     finally:
         booted.close()
@@ -112,12 +114,12 @@ def test_apply_writes_pointer_only_on_pass(tmp_path, monkeypatch):
         assert result["result"] == "staged"
         data_dir = tmp_path / "desk-data"
         state = stage.UpdateState(data_dir).read()
-        assert state["pending"] == "0.1.1"
+        assert state["pending"] == NEXT_VERSION
         assert state["lastResult"] == "staged"
         pointer = json.loads(
             (data_dir / "update" / "current.json").read_text(encoding="utf-8")
         )
-        assert pointer["version"] == "0.1.1"
+        assert pointer["version"] == NEXT_VERSION
         assert pointer["path"].endswith(EXE)
 
         entries = booted.server.ledger.entries(limit=10)
@@ -125,7 +127,7 @@ def test_apply_writes_pointer_only_on_pass(tmp_path, monkeypatch):
         assert len(applied) == 1
         assert applied[0].undo_kind == "version-pointer"
         assert update.summary(data_dir)["banner"] == (
-            "Version 0.1.1 is ready. Restart Nexuus Bot from its shortcut to switch."
+            f"Version {NEXT_VERSION} is ready. Restart Nexuus Bot from its shortcut to switch."
         )
     finally:
         booted.close()
@@ -165,7 +167,7 @@ def test_older_staged_versions_are_pruned(tmp_path, monkeypatch):
         )
         assert result["result"] == "staged"
         assert not older.exists()
-        assert (data_dir / "update" / "versions" / "0.1.1").is_dir()
+        assert (data_dir / "update" / "versions" / NEXT_VERSION).is_dir()
     finally:
         booted.close()
 
@@ -214,33 +216,33 @@ def test_first_start_failure_rolls_back_and_restores_corrupt_db(tmp_path, monkey
     healthy = (data_dir / "settings.sqlite3").read_bytes()
     snap = stage.snapshot(data_dir, __import__("datetime").datetime(2026, 11, 22, 9))
     (data_dir / "inbox.sqlite3").write_bytes(b"broken")
-    previous = data_dir / "update" / "versions" / "0.1.0" / EXE
+    previous = data_dir / "update" / "versions" / CURRENT_VERSION / EXE
     previous.parent.mkdir(parents=True)
     previous.write_text("old", encoding="utf-8")
-    stage.write_pointer(data_dir, "0.1.0", previous)
+    stage.write_pointer(data_dir, CURRENT_VERSION, previous)
     state = stage.UpdateState(data_dir)
     state.set(
-        current="0.1.0",
-        previous="0.1.0",
-        pending="0.1.1",
+        current=CURRENT_VERSION,
+        previous=CURRENT_VERSION,
+        pending=NEXT_VERSION,
         snapshot=snap.name,
         lastResult="staged",
     )
     # The staged pointer the launcher would have moved to on restart.
-    stage.write_pointer(data_dir, "0.1.1", data_dir / "update" / "versions" / "0.1.1" / EXE)
+    stage.write_pointer(data_dir, NEXT_VERSION, data_dir / "update" / "versions" / NEXT_VERSION / EXE)
 
     result = update.first_start(
-        data_dir, checker=lambda: {"version": "0.1.1", "ok": False, "findings": []}
+        data_dir, checker=lambda: {"version": NEXT_VERSION, "ok": False, "findings": []}
     )
     assert result["lastResult"] == "rolled-back"
     pointer = json.loads(
         (data_dir / "update" / "current.json").read_text(encoding="utf-8")
     )
-    assert pointer["version"] == "0.1.0"
+    assert pointer["version"] == CURRENT_VERSION
     assert _integrity(data_dir / "inbox.sqlite3") == "ok"
     assert (data_dir / "settings.sqlite3").read_bytes() == healthy
     assert update.summary(data_dir)["banner"] == (
-        "This version failed its check. The desk went back to 0.1.0. "
+        f"This version failed its check. The desk went back to {CURRENT_VERSION}. "
         "Restart from the shortcut to finish."
     )
 
@@ -251,10 +253,10 @@ def test_undo_applied_rolls_back(tmp_path, monkeypatch):
     _publish(channel)
     booted = _boot(tmp_path, monkeypatch, channel=channel, auto=True)
     try:
-        earlier = tmp_path / "desk-data" / "update" / "versions" / "0.1.0" / EXE
+        earlier = tmp_path / "desk-data" / "update" / "versions" / CURRENT_VERSION / EXE
         earlier.parent.mkdir(parents=True)
         earlier.write_text("old", encoding="utf-8")
-        stage.write_pointer(tmp_path / "desk-data", "0.1.0", earlier)
+        stage.write_pointer(tmp_path / "desk-data", CURRENT_VERSION, earlier)
         update.run_update(booted.server, health_runner=lambda exe, data: (True, ""))
         entry = [
             row for row in booted.server.ledger.entries(limit=10)
@@ -268,7 +270,7 @@ def test_undo_applied_rolls_back(tmp_path, monkeypatch):
         pointer = json.loads(
             (tmp_path / "desk-data" / "update" / "current.json").read_text(encoding="utf-8")
         )
-        assert pointer["version"] == "0.1.0"
+        assert pointer["version"] == CURRENT_VERSION
         assert stage.UpdateState(tmp_path / "desk-data").read()["lastResult"] == "rolled-back"
     finally:
         booted.close()
@@ -319,7 +321,7 @@ def test_update_step_stages_and_the_dashboard_says_restart(tmp_path, monkeypatch
         assert results[0]["ok"] is True
         data_dir = tmp_path / "desk-data"
         state = stage.UpdateState(data_dir).read()
-        assert state["pending"] == "0.1.1"
+        assert state["pending"] == NEXT_VERSION
         assert state["lastResult"] == "staged"
 
         auth = booted.exchange()
@@ -327,10 +329,10 @@ def test_update_step_stages_and_the_dashboard_says_restart(tmp_path, monkeypatch
         assert status == 200
         payload = json.loads(body)
         assert payload["update"]["banner"] == (
-            "Version 0.1.1 is ready. Restart Nexuus Bot from its shortcut to switch."
+            f"Version {NEXT_VERSION} is ready. Restart Nexuus Bot from its shortcut to switch."
         )
         page = booted.request("GET", "/", auth)[2].decode("utf-8")
-        assert "Version 0.1.1 is ready. Restart Nexuus Bot from its shortcut to switch." in page
+        assert f"Version {NEXT_VERSION} is ready. Restart Nexuus Bot from its shortcut to switch." in page
         assert "class='alert'" in page
     finally:
         booted.close()

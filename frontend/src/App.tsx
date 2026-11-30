@@ -1,13 +1,13 @@
 // The app shell: the marketplace owns /marketplace and every path under
-// it; every other path is the unchanged dashboard. The shell listens for
-// popstate only to cross that boundary, so browser Back from a marketplace
-// page lands on the dashboard without a reload.
+// it, the assistant owns /assistant, and every other path is the dashboard.
+// The shell follows popstate across those boundaries without a reload.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getJson, postJson, SESSION_EXPIRED_MESSAGE, SESSION_EXPIRED_TITLE } from './api';
 import type { DashboardData, InsightBlock, PluginCard } from './types';
 import Dashboard from './dashboard/Dashboard';
 import DashboardSkeleton from './dashboard/DashboardSkeleton';
 import MarketplaceApp from './marketplace/MarketplaceApp';
+import AssistantApp from './assistant/AssistantApp';
 import Button from './components/Button';
 
 // The centered card every non-dashboard state shares. Loading is a polite
@@ -44,6 +44,11 @@ function Centered({
 /** True for `/marketplace` and every path below it. */
 function isMarketplacePath(pathname: string): boolean {
   return pathname === '/marketplace' || pathname.startsWith('/marketplace/');
+}
+
+/** The assistant owns its surface and query-selected chat deep links. */
+function isAssistantPath(pathname: string): boolean {
+  return pathname === '/assistant';
 }
 
 // The desk acts on its own now (spec 023), so the dashboard re-reads the
@@ -218,8 +223,8 @@ function DashboardApp() {
 }
 
 /**
- * Root component: pick the marketplace or the dashboard from the current
- * path, and follow `popstate` so Back leaves the marketplace without a reload.
+ * Root component: pick the assistant, marketplace or dashboard from the
+ * current path, and follow `popstate` without a reload.
  */
 export default function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
@@ -232,5 +237,6 @@ export default function App() {
   // No face provider here (spec 030): the face store is module-level in the
   // shared chunk, so the app root mounts bare and every root on the page
   // shares one registry.
+  if (isAssistantPath(pathname)) return <AssistantApp />;
   return isMarketplacePath(pathname) ? <MarketplaceApp /> : <DashboardApp />;
 }

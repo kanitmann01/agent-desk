@@ -1069,25 +1069,82 @@ def _settings_section(key: str, cards_html: str) -> str:
             f"{cards_html}</div>")
 
 
+def _source_editor_row(label: str, state: str, source: str, controls: str,
+                       editor: str) -> str:
+    """One source row with a native disclosure styled as its button.
+
+    The browser owns the open and close behavior, so the editor works with
+    script off. All three source rows share this markup; only their fields
+    and existing endpoints differ.
+    """
+    return f"""<div class='setting-row source-setting-row'>
+<span>{label}<br><span class='empty'>{state}</span></span>
+<div class='source-row-controls'>{controls}
+<details class='source-editor' id='editor-{source}'>
+<summary class='btn btn-secondary source-editor-summary'>Edit<span class='source-editor-mark' aria-hidden='true'>+</span></summary>
+<div class='source-editor-panel'>{editor}</div>
+</details></div></div>"""
+
+
+def _workbook_mapping_form(excel_status: dict) -> str:
+    """The existing mapping save as a no-JavaScript form inside the row."""
+    mapping = excel_status.get("mapping")
+    if not isinstance(mapping, dict):
+        mapping = {}
+    columns = mapping.get("columns")
+    if not isinstance(columns, dict):
+        columns = {}
+    sheets = [str(name) for name in (excel_status.get("sheets") or []) if str(name)]
+    selected_sheet = str(mapping.get("sheet") or "")
+    if selected_sheet and selected_sheet not in sheets:
+        sheets.insert(0, selected_sheet)
+    sheet_options = ["<option value=''>First sheet (automatic)</option>"]
+    sheet_options.extend(
+        f"<option value='{html.escape(name, quote=True)}'"
+        f"{' selected' if name == selected_sheet else ''}>{html.escape(name)}</option>"
+        for name in sheets)
+    grid = excel_status.get("grid")
+    grid_columns = grid.get("columns") if isinstance(grid, dict) else None
+    headers = []
+    for value in (grid_columns or []):
+        text = "" if value is None else str(value)
+        if text and text not in headers:
+            headers.append(text)
+    datalist = "".join(
+        f"<option value='{html.escape(name, quote=True)}'></option>" for name in headers)
+    roles = (("deal", "Deal"), ("region", "Region"), ("stage", "Stage"),
+             ("amount", "Amount"), ("close", "Close date"))
+    fields = "".join(
+        f"<label class='empty' for='workbook-map-{role}'>{label}</label>"
+        f"<input id='workbook-map-{role}' type='text' name='{role}' "
+        f"value='{html.escape(str(columns.get(role) or ''), quote=True)}' "
+        f"list='workbook-headers' autocomplete='off'>"
+        for role, label in roles)
+    return f"""<div id='workbook-mapping' class='source-mapping'>
+<p class='empty'>Choose the worksheet and the columns that feed the pipeline.
+Leave the worksheet on First sheet to clear a saved mapping.</p>
+<form method="post" action="/sources/excel-watch/mapping" class="cardform source-editor-form">
+<label class="empty" for="workbook-map-sheet">Worksheet</label>
+<select id="workbook-map-sheet" name="sheet">{''.join(sheet_options)}</select>
+<datalist id="workbook-headers">{datalist}</datalist>
+{fields}
+<input type="hidden" name="return_to" value="/settings#tools">
+<button class="btn btn-secondary" type="submit">Save mapping and re-test</button>
+</form></div>"""
+
+
 def _tools_section(excel_status: dict | None, calendar_status: dict | None,
                    settings_values: dict, mail_folder: str,
                    mail_self_address: str,
                    mail_fetch: dict | None = None,
                    calendar_fetch: dict | None = None) -> str:
-    """Your tools: the workbook, the calendar and the mail folder, each
-    with its live state and one action (spec 022).
+    """Your tools: each source keeps its state and edits in its own row.
 
-    Every state is the source's own status, read when the page rendered.
-    The workbook's one action is the picker, which needs script (hidden
-    without it, so the page never shows a control that cannot work); the
-    calendar's is its setup page; the mail's is its on/off switch. The
-    folder and address forms fold into a disclosure. Under the mail
-    source sits the Outlook alerts block (spec 028, numbered 024 in the agent-desk-core sandbox), which feeds its
-    alerts into the same folder; `mail_fetch` is the feeder's own last
-    status, read when the page rendered. Under the alerts block sits the
-    calendar reminders block (spec 035, ticket 7), which feeds the
-    bridge from the local OS notification store; `calendar_fetch` is
-    that feeder's own last status, read when the page rendered.
+    The workbook picker still needs script, while its mapping form, the
+    calendar forms and the mail forms all post through their existing
+    endpoints. The calendar walkthrough remains the cloud-flow guide, not
+    the edit path. The feeder blocks keep their own live status below the
+    three source rows.
     """
     excel_status = excel_status or {}
     calendar_status = calendar_status or {}
@@ -1102,48 +1159,79 @@ def _tools_section(excel_status: dict | None, calendar_status: dict | None,
     else:
         workbook_state = "No sales workbook is connected."
         workbook_verb = "Open a workbook"
+    calendar_path = html.escape(str(calendar_status.get("path") or ""), quote=True)
     if calendar_status.get("state") in (None, "empty"):
         calendar_state = "No calendar is connected."
-        calendar_verb = "Set up"
     else:
         calendar_state = "Reading your calendar."
-        calendar_verb = "Change"
     mail_on = bool(values.get("mail_enabled"))
     folder = html.escape(mail_folder, quote=True)
     mail_state = ("On. Only the headers of the .eml files in the folder are read."
                   if mail_on else "Off. Nothing is read.")
     mail_switch = toggle_row("mail_enabled", mail_on, section="tools")
-    body = f"""<div class='settings-block'>
-<div class='setting-row'><span>Workbook<br><span class='empty'>{workbook_state}</span></span>
-<button class='btn btn-secondary needs-script' data-pick type='button'>{workbook_verb}</button></div>
-<div class='setting-row'><span>Calendar<br><span class='empty'>{calendar_state}</span></span>
-<a class='btn btn-secondary' href='/walkthrough/calendar'>{calendar_verb}</a></div>
-<div class='setting-row'><span>Mail<br><span class='empty'>{mail_state}</span></span>
-{mail_switch}</div>
+
+    workbook_editor = f"""<div class='cardrow'>
+<button class='btn btn-secondary needs-script' data-pick type='button'>{workbook_verb}</button>
+<a class='btn btn-secondary' href='#workbook-mapping'>Data mapping</a>
 </div>
-<p class='alert' id='pick-note' hidden></p>
-<details class='settings-disclosure'><summary>Mail folder and your address</summary>
-<p>The desk reads one folder of exported .eml files and only their headers
+{_workbook_mapping_form(excel_status)}"""
+    calendar_editor = f"""<p class='empty'>Pick a JSON file, paste its full path, or upload a
+copy. <a href='/walkthrough/calendar'>Setup guide</a> explains the OneDrive
+cloud flow.</p>
+<form method="post" action="/sources/calendar-bridge/path" class="cardform source-editor-form">
+<label class="empty" for="calendar-path">Calendar file path</label>
+<input id="calendar-path" type="text" name="path" value="{calendar_path}" placeholder="Full path to the calendar JSON file" autocomplete="off">
+<input type="hidden" name="return_to" value="/settings#tools">
+<button class="btn btn-secondary" type="submit" data-calendar-path>Use this path</button>
+</form>
+<form method="post" action="/sources/calendar-bridge/upload" enctype="multipart/form-data" class="cardform source-editor-form">
+<label class="empty" for="calendar-file">Upload calendar JSON</label>
+<input id="calendar-file" type="file" name="file" accept=".json,application/json">
+<input type="hidden" name="return_to" value="/settings#tools">
+<button class="btn btn-secondary" type="submit" data-calendar-upload>Upload this file</button>
+</form>
+<div class='cardrow source-editor-actions'>
+<form method="post" action="/sources/calendar-bridge/pick">
+<button class="btn btn-secondary needs-script" type="submit" data-calendar-pick>Pick a file</button>
+</form>
+<form method="post" action="/sources/calendar-bridge/retest">
+<input type="hidden" name="return_to" value="/settings#tools">
+<button class="btn btn-secondary" type="submit" data-calendar-retest>Re-test</button>
+</form>
+<form method="post" action="/sources/calendar-bridge/reset">
+<input type="hidden" name="return_to" value="/settings#tools">
+<button class="btn btn-secondary" type="submit" data-calendar-reset>Reset</button>
+</form>
+</div>
+<div class="alert" id="calendar-note" hidden></div>"""
+    mail_editor = """<p>The desk reads one folder of exported .eml files and only their headers
 (From, To, Cc, Subject, Date, Message-ID, In-Reply-To). Bodies are
 discarded as the file is read and nothing is sent to any model. Reply
 drafts you accept are written to the local outbox folder for you to send
 yourself. With the switch off, no watcher runs and no mail cards are
 created. <a href="/mail">Open the mail page</a> to see the digest once it is on.</p>
-<form method="post" action="/settings/mail/folder" class="cardform">
+<form method="post" action="/settings/mail/folder" class="cardform source-editor-form">
 <label class="empty" for="mail-folder">Mail folder</label>
 <input id="mail-folder" type="text" name="folder" value="{folder}" placeholder="C:/Users/you/mail-exports" autocomplete="off">
 <button class="btn btn-secondary" type="submit">Save folder</button>
 </form>
-<form method="post" action="/settings/mail/address" class="cardform">
+<form method="post" action="/settings/mail/address" class="cardform source-editor-form">
 <label class="empty" for="mail-self-address">Your mail address</label>
-<input id="mail-self-address" type="text" name="address" value="{html.escape(mail_self_address, quote=True)}" placeholder="you@company.com" autocomplete="off">
+<input id="mail-self-address" type="text" name="address" value="{address}" placeholder="you@company.com" autocomplete="off">
 <button class="btn btn-secondary" type="submit">Save address</button>
 </form>
 <p class="empty">The address is how the desk recognises your own replies (the
 address inside the From header), so threads you already answered stop
 producing follow-up cards. With no address set, self-detection is simply
-off: the digest works, follow-up cards are not filed.</p>
-</details>
+off: the digest works, follow-up cards are not filed.</p>"""
+    mail_editor = mail_editor.replace("{folder}", folder).replace(
+        "{address}", html.escape(mail_self_address, quote=True))
+    body = f"""<div class='settings-block'>
+{_source_editor_row('Workbook', workbook_state, 'workbook', '', workbook_editor)}
+{_source_editor_row('Calendar', calendar_state, 'calendar', '', calendar_editor)}
+{_source_editor_row('Mail', mail_state, 'mail', mail_switch, mail_editor)}
+</div>
+<p class='alert' id='pick-note' hidden></p>
 {_outlook_alerts_section(values, mail_fetch)}
 {_calendar_feeder_section(values, calendar_fetch)}"""
     return settings_card("sources", "Workbook, calendar and mail", "", body)
