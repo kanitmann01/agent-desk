@@ -187,6 +187,20 @@ def settings_links(items_html: str) -> str:
     return f"<div class='settings-links'>{items_html}</div>"
 
 
+def hint_mark() -> str:
+    """The quiet info icon that says a settings label carries a hint.
+
+    The label owns the sentence's title and accessible name, so the mark
+    is decorative, hidden from readers and left out of the tab order. Its
+    size and ink come from the one .setting-hint rule in the server sheet.
+    """
+    return ("<svg class='setting-hint' aria-hidden='true' focusable='false' "
+            "viewBox='0 0 24 24' fill='none' stroke='currentColor' "
+            "stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>"
+            "<circle cx='12' cy='12' r='9'/>"
+            "<path d='M12 10.5v6'/><path d='M12 7.5h.01'/></svg>")
+
+
 def toggle_row(key: str, value, label: str | None = None,
                section: str = "advanced", hint: str | None = None) -> str:
     """One settings row: its label and a switch showing the current value.
@@ -222,7 +236,7 @@ def toggle_row(key: str, value, label: str | None = None,
         title = html.escape(hint, quote=True)
         spoken = html.escape(f"{label}. {hint}", quote=True)
         label_html = (f"<span title='{title}' aria-label='{spoken}'>{label}"
-                      "<span class='setting-hint' aria-hidden='true'>i</span></span>")
+                      f"{hint_mark()}</span>")
     else:
         label_html = f"<span>{label}</span>"
     return (
