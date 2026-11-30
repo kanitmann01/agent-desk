@@ -132,3 +132,21 @@ def test_update_outcome_writes_facts_only_when_given():
     assert store.get(run_id)["facts"] == []
     store.update_outcome(run_id, "ok", {"kind": "presentation"}, "", [{"id": 1, "text": "x"}])
     assert store.get(run_id)["facts"] == [{"id": 1, "text": "x"}]
+
+
+def test_a_research_run_waits_for_review_on_the_worker_and_writes_the_row():
+    booted = server_harness.Booted(llm=_plan_and_fill)
+    booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    booted.server.research_fetch = lambda topic, titles: [
+        {"title": "Q3 note", "url": "https://example.test/q3", "snippet": "Revenue held."}]
+    booted.server.presentation_spawn = lambda job: job()
+    try:
+        auth = booted.exchange()
+        payload = json.loads(_post(booted, auth, use_research="1")[2])
+        assert payload["status"] == "running"
+        row = booted.server.agents.get(payload["id"])
+        assert row["status"] == "awaiting-review"
+        assert row["artifact"]["phase"] == "awaiting-review"
+        assert row["artifact"]["webSources"][0]["url"] == "https://example.test/q3"
+    finally:
+        booted.close()
