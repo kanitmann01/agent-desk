@@ -6,6 +6,7 @@ the real repetition service reads them, and the ask-only surfaces keep
 their existing filtered windows.
 """
 
+import html
 import json
 import sqlite3
 import sys
@@ -21,6 +22,7 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
         sys.path.insert(0, _p)
 
 import server_harness
+from nexuusbot.assistant import audit as audit_store
 from nexuusbot.inbox.store import InboxStore
 from nexuusbot.repetition.activity import (
     ASK_KINDS,
@@ -37,9 +39,17 @@ PRESS_TEXT = "Revenue falls while margin rises."
 
 
 class ReplyStub:
-    """A completed research turn and a completed insight answer."""
+    """A completed research turn and a completed insight answer.
+
+    Every prompt it was handed is kept, so a test can compare the text
+    stored on the audit row with the text the model actually received.
+    """
+
+    def __init__(self) -> None:
+        self.prompts: list[str] = []
 
     def __call__(self, prompt: str) -> str:
+        self.prompts.append(prompt)
         if prompt.startswith("Explain one pattern"):
             return "Revenue fell while margin rose."
         return json.dumps({"summary": "Revenue rose by five percent.", "sources": []})
@@ -47,8 +57,10 @@ class ReplyStub:
 
 @pytest.fixture()
 def env():
+    stub = ReplyStub()
     booted = server_harness.Booted(
-        llm=ReplyStub(), llm_endpoint="http://llm.test/v1")
+        llm=stub, llm_endpoint="http://llm.test/v1")
+    booted.stub = stub
     booted.server.settings.set("endpoint_enabled", True)
     booted.server.settings.set("skills_auto_create", False)
     booted.server.settings.set("plugins_auto_create", False)
@@ -233,6 +245,30 @@ def test_editing_the_same_fact_twice_shows_the_repeat_count_on_the_page(env, aut
     row = page[start:page.index("</div>", start)]
 
     assert "edited 2 times" in row
+
+
+# -- 038-11: an outbound call shows exactly what was sent -------------------
+
+
+def test_an_outbound_call_stores_and_reveals_exactly_what_was_sent(env, auth):
+    question = "What changed in the margin?"
+    status, _headers, body = env.post_json(
+        "/assistant/ask", {"question": question}, auth)
+    assert status == 200
+    assert json.loads(body)["status"] == "ok"
+    # The assistant prompt is the one that carries the ask; memory capture
+    # may make its own call afterwards, so the last prompt is not the one.
+    prompt = next(p for p in env.stub.prompts if "The user asks" in p)
+    assert question in prompt
+
+    rows = audit_store.entries(env.server.audit_conn, with_sent=True)
+    call = next(row for row in rows if row["action"] == "llm.assistant")
+    assert call["sent"] == prompt
+
+    page = env.request("GET", "/settings/activity", auth)[2].decode("utf-8")
+    assert "What was sent" in page
+    # The reveal carries the exact prompt, escaped but otherwise untouched.
+    assert html.escape(prompt) in page
 
 
 def test_interaction_kinds_carry_memory_edits_and_asks_stay_ask_only():

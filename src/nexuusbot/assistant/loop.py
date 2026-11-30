@@ -146,7 +146,7 @@ def compose_send(
 
     A failed call returns an empty string so the caller keeps the user's
     own words rather than a broken card. The call is audited under
-    llm.assistant by size, never by text.
+    llm.assistant with the text it sent and its size.
     """
     prompt = send_prompt(question, context, recipient)
     now = clock if clock is not None else _time.time
@@ -158,13 +158,13 @@ def compose_send(
             audit.record(audit_conn, "llm.assistant", target=endpoint,
                          status="error", model=model,
                          request_bytes=request_bytes,
-                         detail=str(exc)[:200], clock=now)
+                         detail=str(exc)[:200], sent=prompt, clock=now)
         LOG.debug("send compose degraded: %s", exc)
         return ""
     if audit_conn is not None:
         audit.record(audit_conn, "llm.assistant", target=endpoint,
                      status="ok", model=model,
-                     request_bytes=request_bytes, clock=now)
+                     request_bytes=request_bytes, sent=prompt, clock=now)
     return text.strip()
 
 
@@ -195,9 +195,9 @@ def _ask(prompt: str, *, kind: str, llm, audit_conn, endpoint: str, model: str, 
 
     A failed call returns a degraded Answer whose cause is the endpoint's own
     message for LlmUnavailable and DEGRADED_CAUSE for anything unexpected.
-    Every attempt is audited under llm.<kind> with the prompt's size in UTF-8
-    bytes, never its text. In summary mode the reply is parsed into summary
-    and sources; otherwise it is stripped and returned as reply.
+    Every attempt is audited under llm.<kind> with the text it sent and the
+    prompt's size in UTF-8 bytes. In summary mode the reply is parsed into
+    summary and sources; otherwise it is stripped and returned as reply.
     """
     now = clock if clock is not None else _time.time
     request_bytes = len(prompt.encode("utf-8"))
@@ -207,7 +207,7 @@ def _ask(prompt: str, *, kind: str, llm, audit_conn, endpoint: str, model: str, 
         if audit_conn is not None:
             audit.record(audit_conn, f"llm.{kind}", target=endpoint, status="error",
                          model=model, request_bytes=request_bytes,
-                         detail=str(exc)[:200], clock=now)
+                         detail=str(exc)[:200], sent=prompt, clock=now)
         LOG.debug("%s degraded: %s", kind, exc)
         # A named endpoint cause is the vocabulary the adapter pinned;
         # anything unexpected keeps the standing degraded line.
@@ -215,7 +215,8 @@ def _ask(prompt: str, *, kind: str, llm, audit_conn, endpoint: str, model: str, 
         return Answer(status=STATUS_DEGRADED, cause=cause)
     if audit_conn is not None:
         audit.record(audit_conn, f"llm.{kind}", target=endpoint, status="ok",
-                     model=model, request_bytes=request_bytes, clock=now)
+                     model=model, request_bytes=request_bytes, sent=prompt,
+                     clock=now)
     if summary_mode:
         parsed = _parse_summary(text)
         return Answer(status=STATUS_OK, summary=parsed["summary"], sources=parsed["sources"])

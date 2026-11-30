@@ -12,6 +12,7 @@ reads.
 
 import html
 from datetime import datetime
+from urllib.parse import urlencode
 
 from nexuusbot.server.activity_view import DECISIONS
 from nexuusbot.server.pages import page_shell, status_line
@@ -59,6 +60,110 @@ def kind_for(action: str) -> str:
 def word_for(action: str) -> str:
     """A decision's plain word, or the action code for everything else."""
     return DECISIONS.get(action, action)
+
+
+# The phrases older builds put in an llm row's detail when no AI
+# connection was saved. Those rows say the desk could not ask, not what
+# it asked, so the default trail leaves them out with the registry reads.
+NO_AI_PHRASES = (
+    "no ai connection",
+    "no ai key",
+    "no ai is saved",
+)
+
+
+def is_quiet(entry: dict) -> bool:
+    """Whether a row belongs to the background hum, not the day's work.
+
+    The plugins page reads the registry on every visit, and a desk with no
+    AI connection used to write one failed llm row per ask. Both flood the
+    trail without telling the reader anything new.
+    """
+    action = str(entry.get("action", ""))
+    if action == "registry.read":
+        return True
+    if not action.startswith("llm."):
+        return False
+    if str(entry.get("status", "ok")) == "ok":
+        return False
+    detail = str(entry.get("detail", "")).lower()
+    return any(phrase in detail for phrase in NO_AI_PHRASES)
+
+
+def search_text(entry: dict) -> str:
+    """Everything one row says, as the one string search looks in."""
+    action = str(entry.get("action", ""))
+    return " ".join((
+        when_text(float(entry.get("ts", 0))),
+        kind_for(action),
+        word_for(action),
+        action,
+        str(entry.get("target", "")),
+        str(entry.get("detail", "")),
+        str(entry.get("status", "")),
+        str(entry.get("model", "")),
+    ))
+
+
+def quiet_note(quiet: list[dict]) -> str:
+    """The hidden rows counted by their two kinds, in plain words."""
+    reads = sum(1 for entry in quiet
+                if str(entry.get("action", "")) == "registry.read")
+    calls = len(quiet) - reads
+
+    def count_word(count: int, singular: str, plural: str) -> str:
+        return f"{count} {singular if count == 1 else plural}"
+
+    parts = []
+    if reads:
+        parts.append(count_word(reads, "registry read", "registry reads"))
+    if calls:
+        parts.append(count_word(
+            calls, "old call with no AI connection",
+            "old calls with no AI connection"))
+    return " and ".join(parts)
+
+
+def _address(kind: str | None = None, q: str = "", show: str = "") -> str:
+    """One trail address, carrying the filters the reader chose."""
+    params = {}
+    if kind:
+        params["kind"] = kind
+    if q:
+        params["q"] = q
+    if show:
+        params["show"] = show
+    return "/settings/activity" + (f"?{urlencode(params)}" if params else "")
+
+
+def trail_window(
+    entries: list[dict],
+    kind: str | None = None,
+    q: str = "",
+    show: str = "",
+) -> tuple[list[dict], list[dict], list[dict], str | None, str]:
+    """The rows one address shows, the rows its kind chips count, and the quiet ones.
+
+    The default view leaves the quiet rows out. Asking for a kind, a search
+    or show=all says the reader wants the whole trail, so the quiet rows
+    join in before the kind and search narrow it. The base list (before
+    the kind) is what the chips count, so a chip never promises rows the
+    page would hide.
+    """
+    known = {label for _prefix, label in KINDS}
+    if kind not in known:
+        kind = None
+    q = q.strip()
+    quiet = [entry for entry in entries if is_quiet(entry)]
+    include_quiet = show == "all" or bool(q) or kind is not None
+    base = list(entries) if include_quiet else [
+        entry for entry in entries if not is_quiet(entry)]
+    if q:
+        needle = q.lower()
+        base = [entry for entry in base if needle in search_text(entry).lower()]
+    shown = [entry for entry in base
+             if kind is None or kind_for(entry.get("action", "")) == kind]
+    return shown, base, quiet, kind, q
 
 
 def when_text(ts: float) -> str:
@@ -111,6 +216,14 @@ def _rows(entries: list[dict]) -> str:
             what = f"{what} <span class='empty mono'>{target}</span>" if what else (
                 f"<span class='empty mono'>{target}</span>"
             )
+        sent = str(entry.get("sent") or "")
+        if sent:
+            what += (
+                "<details class='sent-reveal'>"
+                "<summary>What was sent</summary>"
+                f"<div class='sent-copy'>{html.escape(sent)}</div>"
+                "</details>"
+            )
         status = str(entry.get("status", "ok"))
         status_html = (
             "<span class='empty'>ok</span>" if status == "ok"
@@ -124,7 +237,8 @@ def _rows(entries: list[dict]) -> str:
             f"<td>{what}</td><td>{status_html}</td></tr>"
         )
     return settings_table(
-        ("When", "Kind", "Action", "What", "Status"), "".join(body))
+        ("When", "Kind", "Action", "What", "Status"), "".join(body),
+        scroller=False)
 
 
 def questions_table(questions: list[dict]) -> str:
@@ -145,30 +259,69 @@ def questions_table(questions: list[dict]) -> str:
         f"<td>{html.escape(str(q.get('text', ''))[:200])}</td></tr>"
         for q in reversed(questions)
     )
-    return settings_table(("When", "Kind", "What you asked"), body)
+    return settings_table(("When", "Kind", "What you asked"), body,
+                          scroller=False)
 
 
-def _filter_bar(entries: list[dict], kind: str | None) -> str:
-    """The kind filter: one link per family present, plus All."""
+def kind_chips(entries: list[dict]) -> list[tuple[str, int]]:
+    """(label, count) per family present, in the stable KINDS order."""
     counts: dict[str, int] = {}
     for entry in entries:
         label = kind_for(entry.get("action", ""))
         counts[label] = counts.get(label, 0) + 1
-    labels = []
+    chips = []
+    seen: set[str] = set()
     for _prefix, label in KINDS:
-        if label not in labels and counts.get(label):
-            labels.append(label)
+        if label in seen:
+            continue
+        seen.add(label)
+        if counts.get(label):
+            chips.append((label, counts[label]))
+    return chips
+
+
+def _filter_bar(entries: list[dict], kind: str | None, q: str = "",
+                show: str = "") -> str:
+    """The kind filter: one link per family present, plus All.
+
+    `entries` is the trail before the kind narrows it, so a chip counts
+    what its link would show; the search and show-all ride along on every
+    link.
+    """
     links = []
     all_class = "btn btn-secondary" if kind else "btn"
-    links.append(f"<a class='{all_class}' href='/settings/activity'>All {len(entries)}</a>")
-    for label in labels:
+    links.append(f"<a class='{all_class}' href='{_address(q=q, show=show)}'>"
+                 f"All {len(entries)}</a>")
+    for label, count in kind_chips(entries):
         active = "btn" if label == kind else "btn btn-secondary"
         links.append(
-            f"<a class='{active}' href='/settings/activity?kind="
-            f"{html.escape(label, quote=True)}'>{html.escape(label)} "
-            f"{counts[label]}</a>"
+            f"<a class='{active}' href='{_address(kind=label, q=q, show=show)}'>"
+            f"{html.escape(label)} {count}</a>"
         )
     return settings_links("".join(links))
+
+
+def _search_form(kind: str | None, q: str, show: str = "") -> str:
+    """The trail's search box: a plain GET, so it works with no script."""
+    hidden = ""
+    if kind:
+        hidden += (f"<input type='hidden' name='kind' "
+                   f"value='{html.escape(kind, quote=True)}'>")
+    if show:
+        hidden += (f"<input type='hidden' name='show' "
+                   f"value='{html.escape(show, quote=True)}'>")
+    value = f" value='{html.escape(q, quote=True)}'" if q else ""
+    clear = (f"<a class='btn btn-secondary' href='{_address(kind=kind, show=show)}'>"
+             "Clear</a>") if q else ""
+    return (
+        "<form class='settings-search' method='get' action='/settings/activity'"
+        " role='search'>"
+        f"{hidden}"
+        f"<input type='search' name='q'{value} placeholder='Search the trail'"
+        " aria-label='Search the trail'>"
+        "<button class='btn btn-secondary' type='submit'>Search</button>"
+        f"{clear}</form>"
+    )
 
 
 def _ledger_what(entry) -> str:
@@ -269,7 +422,7 @@ def _ledger_section(ledger_entries: list) -> str:
     return settings_card(
         "changes", "Changes the desk made by itself", stamp,
         intro + "\n" + settings_table(("When", "What changed", "Undo"),
-                                      "".join(rows)))
+                                      "".join(rows), scroller=False))
 
 
 def render_audit_page(
@@ -280,6 +433,8 @@ def render_audit_page(
     kind: str | None = None,
     ledger_entries: list | None = None,
     notice: str = "",
+    q: str = "",
+    show: str = "",
 ) -> str:
     """The full trail document, newest first, as a Settings sub-tab.
 
@@ -288,27 +443,31 @@ def render_audit_page(
     sections as stamped cards whose stamps read the store counts, and its
     notices through the shared status line, whose alert role and length
     cap the undo-failure redirect rides. Navigation lives in the shell's
-    crumb and rail, so there is no back link here. A kind filter shows
-    only the trail card; the desk's changes and the questions belong to
-    the whole trail, so they stay out of a filtered view.
+    crumb and rail, so there is no back link here. The default view leaves
+    the quiet rows out with a count and a way to show them; a kind filter
+    or a search shows only the trail card, because the desk's changes and
+    the questions belong to the whole trail.
     """
-    # The filter names a family; an unknown name shows the whole trail
-    # rather than an empty screen with no way to tell why.
-    known = {label for _prefix, label in KINDS}
-    if kind not in known:
-        kind = None
-    shown = [e for e in entries if kind_for(e.get("action", "")) == kind] if kind else entries
+    shown, base, quiet, kind, q = trail_window(entries, kind, q, show)
     summary = kind_counts(shown)
     failed = sum(1 for e in shown if str(e.get("status", "ok")) != "ok")
     summary_line = f"{len(shown)} entries"
     if kind:
         summary_line = f"{len(shown)} {kind.lower()} entries"
+    if q:
+        summary_line += f" matching {q}"
     if summary:
         summary_line += f": {summary}"
     if failed:
         summary_line += f" · {failed} with a failure status"
     if shown:
         trail = _rows(shown)
+    elif q:
+        trail = (
+            f"<p class='empty'>Nothing matches {html.escape(q)}. Try fewer "
+            f"words, or <a href='{_address(kind=kind, show=show)}'>clear the "
+            "search</a>.</p>"
+        )
     elif kind:
         trail = f"<p class='empty'>Nothing of the {html.escape(kind)} kind yet.</p>"
     else:
@@ -317,10 +476,28 @@ def render_audit_page(
             "workbook, install a plugin, change a setting or ask a question "
             "and it lands here, newest first.</p>"
         )
+    hidden = len(quiet) if (quiet and not (show == "all" or q or kind)) else 0
+    if hidden:
+        quiet_line = (
+            f"<p class='empty'>{hidden} quiet row"
+            f"{'s' if hidden != 1 else ''} hidden: "
+            f"{html.escape(quiet_note(quiet))}. "
+            f"<a href='{_address(kind=kind, q=q, show='all')}'>Show them</a></p>"
+        )
+    elif quiet and show == "all" and not q and not kind:
+        quiet_line = (
+            "<p class='empty'>Showing the quiet rows too. "
+            f"<a href='{_address()}'>Hide them</a></p>"
+        )
+    else:
+        quiet_line = ""
     trail_card = settings_card(
         "trail", "The trail", f"{len(shown)} ENTRIES",
-        _filter_bar(entries, kind)
-        + f"\n<p class='empty'>{html.escape(summary_line)}</p>\n{trail}")
+        _search_form(kind, q, show)
+        + _filter_bar(base, kind, q, show)
+        + f"\n<p class='empty'>{html.escape(summary_line)}</p>\n"
+        + (f"{quiet_line}\n" if quiet_line else "")
+        + trail)
     questions_card = "" if kind else settings_card(
         "questions", "Questions you asked", f"{len(questions)} ASKED",
         "<p>The asks that flowed through research and the assistant. No\n"
@@ -330,10 +507,10 @@ def render_audit_page(
 {status_line(notice, "alert")}
 {settings_bar("/settings/activity")}
 <p>Everything the desk recorded, newest first: inbox decisions, model
-calls, file reads, mail, plugin and registry changes, settings saves and
-peer traffic, plus the questions you typed. This is the screen behind the
-<a href="/audit/export.csv">CSV export</a> Security reads; both show the
-same rows.</p>
+calls, file reads, mail, plugin changes, settings saves and peer traffic,
+plus the questions you typed. Registry reads and old rows with no AI
+connection are hidden until you ask for them. This is the screen behind the
+<a href="/audit/export.csv">CSV export</a> Security reads.</p>
 <div class='settings-stack'>
 {"" if kind else _ledger_section(ledger_entries or [])}
 {trail_card}

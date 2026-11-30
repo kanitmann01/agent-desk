@@ -22,9 +22,15 @@ interface ActivityProps {
   navigate: (to: string, replace?: boolean) => void;
 }
 
-/** The address of the trail with one kind filter (or without one). */
-function kindAddress(label: string | null): string {
-  return label ? `/settings/activity?kind=${encodeURIComponent(label)}` : '/settings/activity';
+/** The address of the trail with one kind filter, search and show-all kept. */
+function kindAddress(label: string | null, doc: ActivityDocument): string {
+  const params = new URLSearchParams();
+  if (label) params.set('kind', label);
+  const q = (doc.query ?? '').trim();
+  if (q) params.set('q', q);
+  if (doc.showAll) params.set('show', 'all');
+  const query = params.toString();
+  return `/settings/activity${query ? `?${query}` : ''}`;
 }
 
 /** The desk's own changes, newest first, each undoable row with its Undo button. */
@@ -80,7 +86,7 @@ function ChangesCard({ doc, reload }: ActivityProps) {
       <p>Every change the desk made on its own is listed here, newest
         first, with the state it replaced so Undo can put it back.</p>
       {ledger.length
-        ? <DataTable columns={['When', 'What changed', 'Undo']} rows={rows} />
+        ? <DataTable columns={['When', 'What changed', 'Undo']} rows={rows} scroll={false} />
         : <p className="empty">The desk hasn&apos;t changed anything by itself yet.</p>}
       <Notice kind="status" text={notice} />
       <Notice kind="alert" text={error} />
@@ -88,7 +94,49 @@ function ChangesCard({ doc, reload }: ActivityProps) {
   );
 }
 
-/** The whole trail: kind chips with counts, the summary line and the filtered rows. */
+/** The trail's search box: a plain GET form that also works with no script. */
+function SearchForm({ doc, navigate }: Pick<ActivityProps, 'doc' | 'navigate'>) {
+  return (
+    <form
+      className="settings-search"
+      method="get"
+      action="/settings/activity"
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        const q = String(data.get('q') ?? '').trim();
+        navigate(kindAddress(doc.kind, { ...doc, query: q }));
+      }}
+    >
+      {doc.kind ? <input type="hidden" name="kind" value={doc.kind} /> : null}
+      <input
+        type="search"
+        name="q"
+        defaultValue={doc.query ?? ''}
+        placeholder="Search the trail"
+        aria-label="Search the trail"
+      />
+      <button className="btn btn-secondary" type="submit">Search</button>
+      {doc.query
+        ? (
+          <a
+            className="btn btn-secondary"
+            href={kindAddress(doc.kind, { ...doc, query: '' })}
+            onClick={(event) => {
+              event.preventDefault();
+              navigate(kindAddress(doc.kind, { ...doc, query: '' }));
+            }}
+          >
+            Clear
+          </a>
+        )
+        : null}
+    </form>
+  );
+}
+
+/** The whole trail: search, kind chips with counts, the summary and the rows. */
 function TrailCard({ doc, navigate }: ActivityProps) {
   const kind = doc.kind;
   const shown = kind ? doc.entries.filter((entry) => kindFor(entry.action) === kind) : doc.entries;
@@ -96,6 +144,8 @@ function TrailCard({ doc, navigate }: ActivityProps) {
     .filter((chip) => !kind || chip.label === kind)
     .map((chip) => `${chip.count} ${chip.label.toLowerCase()}`);
   let summaryLine = kind ? `${shown.length} ${kind.toLowerCase()} entries` : `${shown.length} entries`;
+  const query = (doc.query ?? '').trim();
+  if (query) summaryLine += ` matching ${query}`;
   if (summaryParts.length) summaryLine += `: ${summaryParts.join(', ')}`;
   const failed = shown.filter((entry) => String(entry.status ?? 'ok') !== 'ok').length;
   if (failed) summaryLine += ` · ${failed} with a failure status`;
@@ -106,9 +156,19 @@ function TrailCard({ doc, navigate }: ActivityProps) {
       <span className="mono nowrap">{whenText(entry.ts)}</span>,
       kindFor(entry.action),
       <><b>{word}</b>{word !== entry.action ? <> <span className="empty mono">{entry.action}</span></> : null}</>,
-      <>{String(entry.detail ?? '').slice(0, 200)}{entry.target && entry.target !== entry.action
-        ? <> <span className="empty mono">{entry.target}</span></>
-        : null}</>,
+      <>
+        {String(entry.detail ?? '').slice(0, 200)}{entry.target && entry.target !== entry.action
+          ? <> <span className="empty mono">{entry.target}</span></>
+          : null}
+        {entry.sent
+          ? (
+            <details className="sent-reveal">
+              <summary>What was sent</summary>
+              <div className="sent-copy">{entry.sent}</div>
+            </details>
+          )
+          : null}
+      </>,
       String(entry.status ?? 'ok') === 'ok'
         ? <span className="empty">ok</span>
         : <b>{String(entry.status ?? 'ok')}</b>,
@@ -117,27 +177,28 @@ function TrailCard({ doc, navigate }: ActivityProps) {
 
   return (
     <SectionCard id="trail" title="The trail" stamp={`${shown.length} ENTRIES`}>
+      <SearchForm doc={doc} navigate={navigate} />
       <div className="settings-links">
         <a
           className={kind ? 'btn btn-secondary' : 'btn'}
-          href="/settings/activity"
+          href={kindAddress(null, doc)}
           aria-current={kind ? undefined : 'page'}
           onClick={(event) => {
             event.preventDefault();
-            navigate('/settings/activity');
+            navigate(kindAddress(null, doc));
           }}
         >
-          All {doc.entries.length}
+          All {doc.trailCount ?? doc.entries.length}
         </a>
         {doc.kindChips.map((chip) => (
           <a
             key={chip.label}
             className={chip.label === kind ? 'btn' : 'btn btn-secondary'}
-            href={kindAddress(chip.label)}
+            href={kindAddress(chip.label, doc)}
             aria-current={chip.label === kind ? 'page' : undefined}
             onClick={(event) => {
               event.preventDefault();
-              navigate(kindAddress(chip.label));
+              navigate(kindAddress(chip.label, doc));
             }}
           >
             {chip.label} {chip.count}
@@ -145,13 +206,31 @@ function TrailCard({ doc, navigate }: ActivityProps) {
         ))}
       </div>
       <p className="empty">{summaryLine}</p>
+      {doc.quietCount
+        ? (
+          <p className="empty">
+            {doc.quietCount} quiet row{doc.quietCount === 1 ? '' : 's'} hidden: {doc.quietNote}.{' '}
+            <a
+              href="/settings/activity?show=all"
+              onClick={(event) => {
+                event.preventDefault();
+                navigate('/settings/activity?show=all');
+              }}
+            >
+              Show them
+            </a>
+          </p>
+        )
+        : null}
       {shown.length
-        ? <DataTable columns={['When', 'Kind', 'Action', 'What', 'Status']} rows={rows} />
-        : (kind
-          ? <p className="empty">Nothing of the {kind} kind yet.</p>
-          : <p className="empty">Nothing recorded yet. Approve a card, read a
-            workbook, install a plugin, change a setting or ask a question
-            and it lands here, newest first.</p>)}
+        ? <DataTable columns={['When', 'Kind', 'Action', 'What', 'Status']} rows={rows} scroll={false} />
+        : (query
+          ? <p className="empty">Nothing matches {query}. Try fewer words.</p>
+          : kind
+            ? <p className="empty">Nothing of the {kind} kind yet.</p>
+            : <p className="empty">Nothing recorded yet. Approve a card, read a
+              workbook, install a plugin, change a setting or ask a question
+              and it lands here, newest first.</p>)}
     </SectionCard>
   );
 }
@@ -171,6 +250,7 @@ function QuestionsCard({ doc }: ActivityProps) {
           String(ask.text ?? '').slice(0, 200),
         ])}
         empty="Nothing asked yet. Research and assistant questions land here, for you to see."
+        scroll={false}
       />
     </SectionCard>
   );
