@@ -1,5 +1,5 @@
 // Feedback on every wait (spec 027, rules F1 to F5): the phase line a
-// region shows while it is filling, the ten-second honesty line, and the
+// region shows while it is filling, the thirty-second honesty line, and the
 // one-page outcome channel a sheet uses when the reader closes it before
 // its request answered.
 // Spec 030: a wait through these primitives holds one claim on the face
@@ -8,12 +8,12 @@
 import { useEffect, useState } from 'react';
 import { useBusy, type FaceWaitOptions, type UseBusyOptions } from './useBusy';
 
-/** The sentence appended after ten seconds without a change (F4). */
+/** The sentence appended after thirty seconds without a change (F4). */
 export const SLOW_SUFFIX =
   'This is taking longer than usual. You may leave this page; the result will be here when you return.';
 
 /**
- * True once the work has lasted the delay; `slow` at ten seconds unchanged.
+ * True once the work has lasted the delay; `slow` at thirty seconds unchanged.
  *
  * `opts` puts the wait on the face with the phase key as its label; pass
  * `quiet` when another primitive of the same wait already carries it.
@@ -22,7 +22,7 @@ export function usePhase(
   active: boolean,
   phaseKey = '',
   delayMs = 100,
-  slowMs = 10000,
+  slowMs = 30000,
   opts?: UseBusyOptions,
 ): { shown: boolean; slow: boolean } {
   const shown = useBusy(active, delayMs, phaseKey ? { label: phaseKey, ...opts } : opts);
@@ -41,7 +41,7 @@ export function usePhase(
   return { shown, slow };
 }
 
-/** The phase text, with the honest ten-second sentence once it is late. */
+/** The phase text, with the honest thirty-second sentence once it is late. */
 export function PhaseText({ text, slow }: { text: string; slow: boolean }) {
   return <>{slow ? `${text}. ${SLOW_SUFFIX}` : text}</>;
 }
@@ -49,7 +49,7 @@ export function PhaseText({ text, slow }: { text: string; slow: boolean }) {
 interface PhaseLineProps extends FaceWaitOptions {
   active: boolean;
   text: string;
-  /** Restarts the ten-second timer when the phase changes. */
+  /** Restarts the thirty-second timer when the phase changes. */
   phaseKey?: string;
   className?: string;
   /** Mark the line itself as working, for a region that is still reading. */
@@ -59,12 +59,12 @@ interface PhaseLineProps extends FaceWaitOptions {
 /**
  * One plain line naming the phase, with a dot that pulses in colour only.
  *
- * Nothing renders under 100 ms; after ten seconds the line says the wait
+ * Nothing renders under 100 ms; after thirty seconds the line says the wait
  * is longer than usual and that leaving is safe. Its wait holds the face
  * with this line's text as the label.
  */
 export function PhaseLine({ active, text, phaseKey = '', className = '', ariaBusy = false, mood, failed, quiet }: PhaseLineProps) {
-  const { shown, slow } = usePhase(active, phaseKey || text, 100, 10000, { mood, failed, quiet, label: text });
+  const { shown, slow } = usePhase(active, phaseKey || text, 100, 30000, { mood, failed, quiet, label: text });
   if (!shown) return null;
   return (
     <p

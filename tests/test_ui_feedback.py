@@ -152,8 +152,8 @@ def test_the_script_has_one_delegated_capture_listener_and_a_back_restore():
     assert "data-wait-ph" in source
     # F1: nothing shows under 100 milliseconds.
     assert "BUSY_DELAY_MS = 100" in source
-    # F4: the ten second line.
-    assert "TAKING_LONGER_MS = 10000" in source
+    # F4: the thirty second line.
+    assert "TAKING_LONGER_MS = 30000" in source
     assert "taking longer than usual" in source
 
 

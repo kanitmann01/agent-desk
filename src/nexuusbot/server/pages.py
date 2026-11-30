@@ -631,7 +631,7 @@ function post(url, body) {
 // then reloads reloads only after a success; a failure is said in the
 // page's own note.
 var BUSY_DELAY_MS = 100;
-var TAKING_LONGER_MS = 10000;
+var TAKING_LONGER_MS = 30000;
 var BUSY_WATCHDOG_MS = 180000;
 var STUCK_NOTE = 'This is taking too long. Check that the desk is still running, then try again.';
 

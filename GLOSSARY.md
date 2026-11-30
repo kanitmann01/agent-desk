@@ -98,7 +98,7 @@ _Avoid_: loading state, spinner (for the whole wait)
 
 **Phase line**:
 The one plain sentence inside a wait that names what is happening now, in
-the reader's words. After ten seconds it says the wait is taking longer
+the reader's words. After thirty seconds it says the wait is taking longer
 than usual. Its label is also the face's label.
 _Avoid_: status text, progress label
 

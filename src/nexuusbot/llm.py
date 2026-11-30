@@ -24,7 +24,7 @@ import urllib.request
 import uuid
 from urllib.parse import urlsplit
 
-REQUEST_TIMEOUT_S = 10
+REQUEST_TIMEOUT_S = 30
 # Assistant and Research calls need room for a real model's first token.
 # Presentations keep their own explicit timeout and never read this value.
 ASSISTANT_TIMEOUT_S = 60.0
@@ -354,7 +354,7 @@ def chat_client(base_url: str, api_key: str, model: str,
     def complete(prompt: str, timeout: float = REQUEST_TIMEOUT_S) -> str:
         """One completion against the endpoint this client was built with.
 
-        Callers that omit timeout keep the 10 second cap. The presentation
+        Callers that omit timeout keep the 30 second cap. The presentation
         agent passes its own, longer, timeout.
         """
         return chat(base_url, api_key, model, prompt, timeout=timeout,

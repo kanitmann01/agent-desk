@@ -2,7 +2,7 @@
 // says so on the control that started it, the region that will receive
 // the result shows its shape, a failure is said in place, and the first
 // load is the brief's own geometry. Fake timers pin the 100 ms gate and
-// the ten-second honesty line; the rest runs on real timers so the
+// the thirty-second honesty line; the rest runs on real timers so the
 // rendered result is the one a person sees.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -239,7 +239,7 @@ describe('the research command bar and the answer region', () => {
     expect(onRefetch).toHaveBeenCalled();
   });
 
-  it('says it is taking longer than usual after ten seconds, then names the failure in place and keeps the typed question', async () => {
+  it('says it is taking longer than usual after thirty seconds, then names the failure in place and keeps the typed question', async () => {
     vi.useFakeTimers();
     const { gate } = heldFetch();
     render(<Dashboard data={DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
@@ -250,7 +250,7 @@ describe('the research command bar and the answer region', () => {
       await vi.advanceTimersByTimeAsync(100);
     });
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(10000);
+      await vi.advanceTimersByTimeAsync(30000);
     });
     const status = screen.getByRole('status');
     expect(status).toHaveTextContent('taking longer than usual');
@@ -557,7 +557,7 @@ describe('a sheet closed while its request runs', () => {
   });
 });
 
-describe('the first load and the poll', () => {  it('draws the bento skeleton after 100 ms and the ten-second line after ten seconds', async () => {
+describe('the first load and the poll', () => {  it('draws the bento skeleton after 100 ms and the thirty-second line after thirty seconds', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
     render(<App />);
@@ -578,7 +578,7 @@ describe('the first load and the poll', () => {  it('draws the bento skeleton af
     expect(status).toHaveTextContent('Reading the dashboard…');
     expect(status).toHaveAttribute('aria-busy', 'true');
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(10000);
+      await vi.advanceTimersByTimeAsync(30000);
     });
     expect(screen.getByRole('status')).toHaveTextContent('taking longer than usual');
   });

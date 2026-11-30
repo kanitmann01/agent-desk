@@ -18,7 +18,7 @@ export type WaitPhase = 'idle' | 'working' | 'slow';
  * Where a wait is on the feedback timeline.
  *
  * idle until the work starts, working after one second (the region starts
- * showing its placeholder), slow after ten seconds without a change. It
+ * showing its placeholder), slow after thirty seconds without a change. It
  * resets the moment active turns false.
  */
 export function useWaitPhase(active: boolean): WaitPhase {
@@ -29,7 +29,7 @@ export function useWaitPhase(active: boolean): WaitPhase {
       return;
     }
     const working = setTimeout(() => setPhase('working'), 1000);
-    const slow = setTimeout(() => setPhase('slow'), 10000);
+    const slow = setTimeout(() => setPhase('slow'), 30000);
     return () => {
       clearTimeout(working);
       clearTimeout(slow);
@@ -39,7 +39,7 @@ export function useWaitPhase(active: boolean): WaitPhase {
 }
 
 /**
- * The phase line a region shows while it waits: plain, slow after 10s.
+ * The phase line a region shows while it waits: plain, slow after 30s.
  * From one second its wait holds the face with the working words.
  */
 export function WaitLine({ active, working, slow, className, mood, failed, quiet }: {

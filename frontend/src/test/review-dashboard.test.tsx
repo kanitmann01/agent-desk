@@ -1,5 +1,5 @@
 // The dashboard review's own regressions: the exact stage value behind its
-// compact label, a failure that is not an empty answer, the ten-second line
+// compact label, a failure that is not an empty answer, the thirty-second line
 // on a slow-disk save, and the Page watch offer on a desk that cannot read
 // the web.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -97,8 +97,8 @@ describe('a refused research answer', () => {
   });
 });
 
-describe('the ten-second line on a slow-disk save', () => {
-  it('says a manual value save is taking longer after ten seconds', async () => {
+describe('the thirty-second line on a slow-disk save', () => {
+  it('says a manual value save is taking longer after thirty seconds', async () => {
     vi.useFakeTimers();
     const gate = deferred<Response>();
     vi.stubGlobal('fetch', vi.fn(() => gate.promise));
@@ -106,7 +106,7 @@ describe('the ten-second line on a slow-disk save', () => {
     fireEvent.change(screen.getByLabelText('Set the value'), { target: { value: '42' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(10000);
+      await vi.advanceTimersByTimeAsync(30000);
     });
     const status = screen.getByText(/Saving the value/).closest('[role="status"]') as HTMLElement;
     expect(status).toHaveTextContent('taking longer than usual');

@@ -299,14 +299,14 @@ export function PressOffer({ press, onRefetch, onExpired }: PressOfferProps) {
   // carries the face (spec 030), the refusal holds it blocked, and the
   // dim gate stays quiet so one wait is one activity.
   const busyShown = useBusy(busy, 100, { quiet: true });
-  const placeholder = usePhase(busy && action === 'press', pressPhase, 100, 10000, {
+  const placeholder = usePhase(busy && action === 'press', pressPhase, 100, 30000, {
     mood: 'thinking',
     failed: refusal,
   });
   // The stage button leaves the tree the moment its answer lands, so its
   // wait is held by this phase hook instead (the label keeps the face's
   // old stage wording; the page copy is the button's own).
-  usePhase(busy && action === 'stage', 'Staging reply card', 100, 10000, {
+  usePhase(busy && action === 'stage', 'Staging reply card', 100, 30000, {
     mood: 'thinking',
     failed: refusal,
   });

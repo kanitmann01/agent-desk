@@ -1,7 +1,7 @@
 """Plan, gather, fill: the deck comes from the mock, numbers stay sourced.
 
 The seam is the run route. A slow call degrades that run. Worksheet brief
-still uses the 10 second cap.
+still uses the 30 second cap.
 """
 
 import json
@@ -563,7 +563,7 @@ def test_call_model_hands_the_timeout_to_the_client_unchanged():
     assert seen == [45]
 
 
-def test_worksheet_brief_stays_on_the_ten_second_cap():
+def test_worksheet_brief_stays_on_the_thirty_second_cap():
     seen = []
 
     def llm(prompt, timeout=REQUEST_TIMEOUT_S):
@@ -581,7 +581,7 @@ def test_worksheet_brief_stays_on_the_ten_second_cap():
         )
         assert json.loads(body)["status"] == "ok"
         assert seen == [REQUEST_TIMEOUT_S]
-        assert REQUEST_TIMEOUT_S == 10
+        assert REQUEST_TIMEOUT_S == 30
     finally:
         booted.close()
 
