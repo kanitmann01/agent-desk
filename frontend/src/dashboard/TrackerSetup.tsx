@@ -190,8 +190,9 @@ export default function TrackerSetup({
 
   /** Another sheet of the staged workbook, through the same preview envelope. */
   async function sheet(name: string): Promise<WalkOpen> {
+    const url = `${base}/preview?sheet=${encodeURIComponent(name)}`;
     try {
-      return openAnswer(await getJson(`${base}/preview?sheet=${encodeURIComponent(name)}`));
+      return openAnswer(await getJson(url));
     } catch {
       return { ok: false, message: 'The dashboard could not reach its own server; the sheet was not read.' };
     }
