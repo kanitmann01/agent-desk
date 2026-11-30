@@ -78,13 +78,45 @@ def test_poll_after_24h_diffs_against_the_t24h_snapshot(tmp_path):
     assert result.delta.unchanged == 1
 
 
-def test_poll_before_24h_still_reports_first_view(tmp_path):
+def test_a_refresh_reports_what_moved_since_the_previous_read(tmp_path):
+    # The desk's Refresh reads the workbook again. That read must show the
+    # change from the read before it: a baseline of one poll ago, not one
+    # from 24 hours ago, so the card never sits at zero waiting for history.
+    watch, clock = make_watch(tmp_path, [BASE, CHANGED])
+    watch.register("Q4-sales.xlsx")
+    clock.advance(60)  # a minute later, far inside the old window
+    result = watch.poll()
+    assert result.state == "healthy"
+    delta = result.delta
+    assert delta is not None
+    assert delta.added == [["Atlas", 44.0], ["Care", 7.0]]
+    assert delta.removed == [["Atlas", 41.0]]
+    assert delta.unchanged == 1
+
+
+def test_an_unchanged_refresh_is_an_empty_delta_not_a_first_view(tmp_path):
+    watch, clock = make_watch(tmp_path, [BASE, BASE])
+    watch.register("Q4-sales.xlsx")
+    clock.advance(60)
+    result = watch.poll()
+    assert result.state == "healthy"
+    assert result.delta is not None
+    assert result.delta.is_empty
+    # The header is consumed before the diff; two data rows are unchanged.
+    assert result.delta.unchanged == len(BASE) - 1
+
+
+def test_poll_before_24h_diffs_against_the_previous_read(tmp_path):
     watch, clock = make_watch(tmp_path, [BASE, CHANGED])
     watch.register("Q4-sales.xlsx")
     clock.advance(3600)
     result = watch.poll()
-    # No baseline at T-24h yet: the widget says so instead of inventing one.
-    assert result.state == "first"
+    # The baseline is the read before this one, not a 24-hour-old snapshot.
+    # Every poll reports the change since the last poll, so a Refresh from
+    # the workbook always shows what moved since the previous read.
+    assert result.state == "healthy"
+    assert result.delta is not None
+    assert result.delta.added or result.delta.removed
     assert store.snapshot_count(watch.conn, "excel-watch") == 2
 
 
@@ -104,8 +136,9 @@ def test_unlocked_file_recovers_on_retest(tmp_path):
     watch.register("Q4-sales.xlsx")
     assert watch.poll().state == "locked"
     recovered = watch.retest()
-    assert recovered.state == "first"  # no 24h baseline in this scenario
-    assert watch.status()["state"] == "first"
+    # The recovered read diffs against the previous read, not a 24h baseline.
+    assert recovered.state == "healthy"
+    assert watch.status()["state"] == "healthy"
 
 
 def test_unreadable_file_is_an_amber_cause_not_a_crash(tmp_path):
@@ -185,7 +218,8 @@ def test_resume_after_restart_restores_the_registered_path(tmp_path):
                 break
             time.sleep(0.01)
         assert second.status()["configured"] is True
-        assert second.status()["state"] == "first"
+        # The restarted watch diffs against the stored previous read.
+        assert second.status()["state"] == "healthy"
     finally:
         second.stop_polling()
 
