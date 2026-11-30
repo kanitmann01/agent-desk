@@ -19,7 +19,7 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
 from nexuusbot import llm
 from nexuusbot.assistant import LEGACY_UNANSWERED_MARKER, UNANSWERED_MARKER
 from nexuusbot.insight import press
-from nexuusbot.server import agents_view, research
+from nexuusbot.server import agents_view, dashboard_state, research, settings_view
 
 BANNED = (
     r"\bdegraded\b",
@@ -81,3 +81,30 @@ def test_the_base_url_refusals_never_show_a_bare_url():
         assert "://" not in cause
         for banned in BANNED:
             assert not re.search(banned, cause, re.I), (banned, cause)
+
+
+def test_the_get_started_reasons_name_nexuus_bot_and_never_the_assistant():
+    """The strip's reasons are rendered copy: the agent is Nexuus Bot."""
+    for _step_id, title, reason, _page, _form in dashboard_state.SETUP_STEPS:
+        for text in (title, reason):
+            for banned in BANNED:
+                assert not re.search(banned, text, re.I), (banned, text)
+
+
+def test_the_update_share_placeholder_carries_no_client_name():
+    """The Settings update field's example path is copy a person reads."""
+    page = settings_view._update_section({}, {})
+    assert "placeholder=" in page
+    for banned in BANNED:
+        assert not re.search(banned, page, re.I), (banned, page)
+
+
+def test_the_memory_island_never_calls_the_agent_the_assistant():
+    """The Memory island's header and empty state are rendered copy, so
+    its source may not carry the banned name either; the code's wire
+    value `degraded` is a protocol literal, not words on screen."""
+    source = (
+        ROOT / "frontend" / "src" / "memory" / "loop" / "MemoryLoop.tsx"
+    ).read_text(encoding="utf-8")
+    assert not re.search(r"\bthe assistant\b", source, re.I)
+    assert not re.search(r"AgentDesk", source, re.I)

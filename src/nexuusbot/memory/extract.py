@@ -56,17 +56,14 @@ class CandidateFact:
     """One extracted candidate: what the inbox card would save.
 
     `occurrence_ts` is epoch seconds (the chassis stores epoch REAL
-    timestamps, not the donor's ISO strings), `entities` is a tuple of
-    (name, type) pairs, and `confidence` is how sure the write gate is of
-    the reading it kept (1.0 for a fact it left alone). The confidence
-    rides on the candidate and the review card, never on the stored fact.
+    timestamps, not the donor's ISO strings) and `entities` is a tuple of
+    (name, type) pairs.
     """
 
     text: str
     kind: str = "world"
     occurrence_ts: float | None = None
     entities: tuple[tuple[str, str], ...] = ()
-    confidence: float = 1.0
 
 
 # -- the donor prompt (src/extract/prompt.ts, verbatim) ---------------------
@@ -276,13 +273,6 @@ def _normalize_entities(value) -> tuple[tuple[str, str], ...]:
 # -- the retain post-filters (src/bank.ts) -----------------------------------
 
 
-def facts_to_retain(candidates: list[CandidateFact]) -> list[CandidateFact]:
-    """The donor's factsToRetain: assistant knowledge-gap texts dropped,
-    at most five candidates kept."""
-    kept = [c for c in candidates if not is_assistant_knowledge_gap(c.text)]
-    return kept[:MAX_RETAINED_FACTS]
-
-
 _RECENT_WINDOW = re.compile(
     r"\b(?:over|during|for|in)\s+(?:the\s+)?(?:past|last)\s+\d+\s+"
     r"(?:hours?|days?|weeks?)\b",
@@ -363,25 +353,13 @@ def auto_learning_rejection_reason(candidate: CandidateFact) -> str | None:
     return None
 
 
-# -- the write gate: what automatic learning may store ----------------------
+# -- the write gate: what may be stored -------------------------------------
 #
 # A candidate is read as one of four things before it can reach the bank.
 # A request or a generic definition is never stored as a fact; a stated
 # preference is rephrased in the user's own first person; everything else
-# is an environment fact and keeps its words. The confidence travels on
-# the candidate (and the review card) so a later wave can ask about a
-# doubtful reading; it never changes the stored fact.
-
-GATE_CONFIDENCE = 0.7
-
-
-@dataclass(frozen=True)
-class FactClassification:
-    """What one candidate reads as, and how sure the gate is of that."""
-
-    kind: str
-    confidence: float
-
+# is an environment fact and keeps its words. Automatic learning and the
+# manual save-to-memory action share this one gate.
 
 _ACTION_VERB = (
     r"(?:e-?mail|send|draft|write|summari[sz]e|schedule|book|remind|forward"
@@ -411,6 +389,7 @@ _REQUEST_NARRATED = re.compile(
     rf"\b(?:the\s+user|the\s+assistant)\s+(?:asked|asks|requested|requests"
     rf"|wanted|wants|needed|needs|told|tells|instructed|instructs)\s+"
     rf"{_REQUEST_OBJECT}\s+to\s+{_ACTION_VERB}\b"
+    rf"|\b(?:the\s+user|you)\s+(?:wants?|would\s+like)\s+to\s+{_ACTION_VERB}\b"
     rf"|\b{_ASSISTANT_SUBJECT}\s+(?:was|is|were)\s+(?:asked|told|instructed)"
     rf"\s+to\s+{_ACTION_VERB}\b"
     rf"|\b(?:the\s+user|the\s+assistant)\s+(?:asked|requested)\s+for\b"
@@ -458,32 +437,26 @@ def _is_generic_statement(text: str) -> bool:
     return not _names_a_thing(text) and not _DIGIT.search(text)
 
 
-def _request_confidence(text: str) -> float:
-    """How sure the gate is that the candidate is a request or a refusal."""
-    if _REQUEST_NARRATED.search(text) or _REFUSAL.search(text):
-        return 0.9
-    if _REQUEST_YOU.search(text):
-        return 0.9
-    if _REQUEST_IMPERATIVE.match(text):
-        return 0.85
-    if _REQUEST_BARE_IMPERATIVE.match(text):
-        return 0.75
-    return 0.0
+def _is_request(text: str) -> bool:
+    """Return whether the candidate is a request or a refusal, never a fact."""
+    return bool(
+        _REQUEST_NARRATED.search(text)
+        or _REFUSAL.search(text)
+        or _REQUEST_YOU.search(text)
+        or _REQUEST_IMPERATIVE.match(text)
+        or _REQUEST_BARE_IMPERATIVE.match(text)
+    )
 
 
-def _definition_confidence(text: str) -> float:
-    """How sure the gate is that the candidate is a generic definition."""
+def _is_definition(text: str) -> bool:
+    """Return whether the candidate is a generic definition, never a fact."""
     if not _is_generic_statement(text):
-        return 0.0
+        return False
     match = _DEFINITION_INDEFINITE.match(text)
     if match:
         subject = {word.lower() for word in match.group("subject").split()}
-        if not subject & _SUBJECT_STOP_WORDS:
-            return 0.85
-        return 0.0
-    if _DEFINITION_STRONG.search(text) and not re.match(r"^the\b", text, re.I):
-        return 0.9
-    return 0.0
+        return not subject & _SUBJECT_STOP_WORDS
+    return bool(_DEFINITION_STRONG.search(text)) and not re.match(r"^the\b", text, re.I)
 
 
 _PREFERENCE_ADVERBS = (
@@ -500,7 +473,7 @@ _PREFERENCE_WANT = re.compile(
 )
 _PREFERENCE_THIRD_PERSON = re.compile(
     rf"\b(?:the\s+user|you)\s+{_PREFERENCE_ADVERBS}"
-    rf"(?:prefers?|likes?|loves?|hates?|dislikes?|enjoys?|avoids?|wants?"
+    rf"(?:prefers?|likes?|loves?|hates?|dislikes?|enjoys?|avoids?"
     rf"|would\s+rather|'d\s+rather)\b",
     re.I,
 )
@@ -511,7 +484,7 @@ _PREFERENCE_NOUN = re.compile(
 _THIRD_PERSON_PREFERENCE_LEAD = re.compile(
     rf"^(?:the\s+user|you)\s+"
     rf"(?P<adverb>(?:really|usually|always|generally|strongly|much|definitely)\s+)?"
-    rf"(?P<verb>prefers?|likes?|loves?|hates?|dislikes?|enjoys?|avoids?|wants?)\b",
+    rf"(?P<verb>prefers?|likes?|loves?|hates?|dislikes?|enjoys?|avoids?)\b",
     re.I,
 )
 _THIRD_PERSON_VERBS = {
@@ -529,8 +502,6 @@ _THIRD_PERSON_VERBS = {
     "enjoys": "enjoy",
     "avoid": "avoid",
     "avoids": "avoid",
-    "want": "want",
-    "wants": "want",
 }
 _THIRD_PERSON_WOULD_RATHER = re.compile(
     r"^(?:the\s+user|you)\s+(?:would|'d)\s+rather\b", re.I
@@ -540,17 +511,14 @@ _PREFERENCE_NOUN_LEAD = re.compile(
 )
 
 
-def _preference_confidence(text: str) -> float:
-    """How sure the gate is that the candidate states a preference."""
-    if _PREFERENCE_THIRD_PERSON.search(text):
-        return 0.8
-    if _PREFERENCE_NOUN.search(text):
-        return 0.85
-    if _PREFERENCE_FIRST_PERSON.search(text):
-        return 0.9
-    if _PREFERENCE_WANT.search(text):
-        return 0.75
-    return 0.0
+def _is_preference(text: str) -> bool:
+    """Return whether the candidate states a preference worth keeping."""
+    return bool(
+        _PREFERENCE_THIRD_PERSON.search(text)
+        or _PREFERENCE_NOUN.search(text)
+        or _PREFERENCE_FIRST_PERSON.search(text)
+        or _PREFERENCE_WANT.search(text)
+    )
 
 
 def first_person_preference(text: str) -> str:
@@ -578,52 +546,65 @@ def first_person_preference(text: str) -> str:
     return body[:1].upper() + body[1:] if body else body
 
 
-def classify_candidate_fact(text: str) -> FactClassification:
+def classify_candidate_fact(text: str) -> str:
     """Read one candidate as a preference, environment fact, request or
-    definition, with the gate's confidence in that reading.
+    definition.
 
     `environment` is the catch-all that keeps an ordinary fact unchanged.
     A stated preference is phrased by `first_person_preference`; a request
     or a generic definition is never stored.
     """
     clean = " ".join((text or "").split())
-    request = _request_confidence(clean)
-    if request:
-        return FactClassification("request", request)
-    definition = _definition_confidence(clean)
-    if definition:
-        return FactClassification("definition", definition)
-    preference = _preference_confidence(clean)
-    if preference:
-        return FactClassification("preference", preference)
-    return FactClassification("environment", 1.0)
+    if _is_request(clean):
+        return "request"
+    if _is_definition(clean):
+        return "definition"
+    if _is_preference(clean):
+        return "preference"
+    return "environment"
+
+
+def _gated(candidate: CandidateFact) -> CandidateFact | None:
+    """One candidate through the write gate: None when it must not be
+    stored, a first-person preference when it states one, the candidate
+    itself otherwise."""
+    reading = classify_candidate_fact(candidate.text)
+    if reading in ("request", "definition"):
+        return None
+    if reading == "preference":
+        return replace(candidate, text=first_person_preference(candidate.text))
+    return candidate
+
+
+def facts_to_retain(candidates: list[CandidateFact]) -> list[CandidateFact]:
+    """The donor's factsToRetain, plus the one write gate every path shares:
+    assistant knowledge-gap texts and non-facts dropped, at most five kept.
+
+    This is the manual save-to-memory path's filter; a request or a
+    definition posted for saving never becomes a review card.
+    """
+    kept = [gate for c in candidates
+            if not is_assistant_knowledge_gap(c.text)
+            and (gate := _gated(c)) is not None]
+    return kept[:MAX_RETAINED_FACTS]
 
 
 def auto_facts_to_retain(candidates: list[CandidateFact]) -> list[CandidateFact]:
     """Auto-learning's stricter retain filter, capped after bad facts drop.
 
-    Manual extraction keeps the donor's broader contract. Captured facts also
-    refuse transient snapshots and the assistant's own tool narration, even if
-    the model ignored the extraction prompt. The write gate then reads each
-    survivor: a request or a generic definition drops, and a stated preference
-    is rephrased in the first person with the gate's confidence carried on the
-    candidate.
+    Captured facts also refuse transient snapshots and the assistant's own
+    tool narration, even if the model ignored the extraction prompt. Every
+    survivor then runs the same write gate manual extraction uses: a request
+    or a generic definition drops, and a stated preference is rephrased in
+    the first person.
     """
     kept: list[CandidateFact] = []
     for candidate in candidates:
         if auto_learning_rejection_reason(candidate) is not None:
             continue
-        reading = classify_candidate_fact(candidate.text)
-        if reading.kind in ("request", "definition"):
-            if reading.confidence >= GATE_CONFIDENCE:
-                continue
-        if reading.kind == "preference":
-            candidate = replace(
-                candidate,
-                text=first_person_preference(candidate.text),
-                confidence=reading.confidence,
-            )
-        kept.append(candidate)
+        gate = _gated(candidate)
+        if gate is not None:
+            kept.append(gate)
     return kept[:MAX_RETAINED_FACTS]
 
 

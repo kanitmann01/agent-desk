@@ -312,7 +312,7 @@ describe('the answer under the bar', () => {
     const grid = document.querySelector('.brief') as HTMLElement;
     expect(grid.contains(region)).toBe(false);
     expect(region.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(region).toHaveFocus();
+    await waitFor(() => expect(region).toHaveFocus());
   });
 
   it('shows a failed ask in the same place with Retry and Copy details', async () => {
@@ -331,7 +331,7 @@ describe('the answer under the bar', () => {
     let region = await screen.findByRole('region', { name: 'Research answer' });
     expect(bar.nextElementSibling).toBe(region);
     expect(within(region).getByRole('alert')).toHaveTextContent(error);
-    expect(region).toHaveFocus();
+    await waitFor(() => expect(region).toHaveFocus());
 
     fireEvent.click(within(region).getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(
@@ -602,7 +602,7 @@ describe('a sheet closed while its request runs', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Booked' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Row label' }));
     fireEvent.click(screen.getByRole('button', { name: 'Region' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
     await screen.findByRole('button', { name: 'Saving...' });
     // The reader leaves while the sheet is still busy.

@@ -965,6 +965,7 @@ def test_the_deck_page_names_a_failed_slide_and_its_redo_retries_it():
         run = booted.server.agents.get(run_id)
         assert run["artifact"]["failures"] == []
         assert run["artifact"]["file"].endswith("/deck.pptx")
+        assert run["artifact"]["title"] == "Q3 Review"
         deck = booted.request("GET", f"/agents/runs/{run_id}/download", auth)[2]
         texts = " ".join(" ".join(row["texts"]) for row in slide_texts(deck))
         assert "The quarter in one table" in texts
@@ -986,6 +987,13 @@ def test_the_deck_page_names_a_failed_slide_and_its_redo_retries_it():
         page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
         assert "3 slides need a redo" in page
         assert f'action="/agents/runs/{failed["id"]}/redo"' in page
+
+        # A failed redo is a failed request for a fetch caller, not a 200
+        # carrying an error it must read to notice.
+        status, _headers, body = booted.post_json(
+            f"/agents/runs/{failed['id']}/redo", {}, auth)
+        assert status == 502, body
+        assert "The redo failed" in json.loads(body)["error"]
     finally:
         booted.close()
 

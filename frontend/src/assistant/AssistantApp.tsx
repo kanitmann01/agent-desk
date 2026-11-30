@@ -9,9 +9,7 @@ import Composer from './Composer';
 import Conversation from './Conversation';
 import { assistantPath, useAssistantRouter } from './router';
 import { chatTitle, type AssistantAnswer, type AssistantChat, type AssistantDocument } from './types';
-
-const UNANSWERED_MARKER = '[not answered]';
-const LEGACY_UNANSWERED_MARKER = '[degraded]';
+import { UNANSWERED_MARKER, isUnansweredTurn } from './markers';
 
 interface AskError {
   message: string;
@@ -202,9 +200,7 @@ export default function AssistantApp() {
         { ts: Date.now() / 1000, role: 'user' as const, text },
         { ts: Date.now() / 1000 + 1, role: 'assistant' as const, text: answer.reply || `${UNANSWERED_MARKER} ${answer.cause}` },
       ];
-      const turns = received.filter((turn) =>
-        !(turn.role === 'assistant'
-          && (turn.text.startsWith(UNANSWERED_MARKER) || turn.text.startsWith(LEGACY_UNANSWERED_MARKER))));
+      const turns = received.filter((turn) => !isUnansweredTurn(turn));
       setData((current) => current ? {
         ...current,
         turns,

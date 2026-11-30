@@ -22,6 +22,7 @@ import SetupStrip from './SetupStrip';
 import WorkbookFallback from '../components/WorkbookFallback';
 import { pluginKind, kindTag } from './pluginKind';
 import { useWorkbookConnect } from './useWorkbookConnect';
+import { workbookPhase } from './useWorkbookConnect';
 import {
   MOVER_CAP,
   agentCheckedLine,
@@ -321,9 +322,7 @@ export default function Brief({
   // through the one walk above; the picker returns a path, registering it
   // re-points the watch, so change needs no new endpoint, and the
   // register's poll plus the reload after a success is the re-test.
-  const workbookPhase = workbook.busyKind === 'pick'
-    ? 'Opening the file dialog'
-    : workbook.busyKind === 'upload' ? 'Uploading the workbook' : 'Connecting the workbook';
+  const workbookPhaseText = workbookPhase(workbook.busyKind);
 
   /** The tile's connect control: the server's picker first. */
   function workbookButton(origin: 'pipeline' | 'moves', label: string) {
@@ -354,7 +353,7 @@ export default function Brief({
     return (
       <>
         {workbook.busy ? (
-          <PhaseLine active text={workbookPhase} phaseKey={workbook.busyKind ?? ''} mood="reading" failed={workbook.note} />
+          <PhaseLine active text={workbookPhaseText} phaseKey={workbook.busyKind ?? ''} mood="reading" failed={workbook.note} />
         ) : null}
         {workbook.note ? <p className="alert" role="status">{workbook.note}</p> : null}
         {workbook.fallback ? (
@@ -748,7 +747,7 @@ export default function Brief({
                       {delta ? formatSigned(net) : '-'}
                     </div>
                   </div>
-                  <p className="brief-label">{firstBaseline ? 'Net pipeline, new workbook baseline' : 'Net pipeline, last 24 hours'}</p>
+                  <p className="brief-label">{firstBaseline ? 'Net pipeline, new workbook baseline' : delta ? 'Net pipeline, last 24 hours' : 'Net pipeline'}</p>
                   {delta ? (
                     <p className="pipeline-sentence">
                       {pipelineChangeSentence(net, changedCount, addedCount, removedCount)}

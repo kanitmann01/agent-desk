@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useFaceWait } from '../face/useFaceWait';
 import { AGENT_INITIALS, AGENT_NAME } from '../face/name';
+import ErrorNote from '../components/ErrorNote';
 import type { AssistantTurn } from './types';
 
 export const STARTER_PROMPTS = [
@@ -134,14 +135,19 @@ export default function Conversation({
               </div>
             )}
             {error && (
-              <div className="assistant-error assistant-recovery" role="alert">
-                <p>{error.message}</p>
-                <div className="assistant-recovery-actions">
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>Retry</button>
-                  <a className="btn btn-secondary btn-sm" href="/settings#ai">Choose a connection</a>
-                  <a className="btn btn-secondary btn-sm" href="/settings">Open Settings</a>
-                </div>
-              </div>
+              <ErrorNote
+                what="The answer did not arrive"
+                why={error.message}
+                next={(
+                  <>
+                    Retry, or choose a connection if the key is the problem.{' '}
+                    <a href="/settings#ai">Choose a connection</a>{' '}
+                    <a href="/settings">Open Settings</a>
+                  </>
+                )}
+                details={error.message}
+                onRetry={onRetry}
+              />
             )}
             {copyError && <p className="assistant-copy-error" role="status">Copy is unavailable in this browser.</p>}
             <div ref={bottom} />

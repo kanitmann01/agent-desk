@@ -867,7 +867,6 @@ class MemoryApiMixin:
                 "source_id": source_id,
                 "channel": channel,
                 "method": method,
-                "confidence": candidate.confidence,
             }},
         )
 

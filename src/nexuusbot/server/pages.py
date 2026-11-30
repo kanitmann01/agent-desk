@@ -94,7 +94,6 @@ button:disabled{opacity:.55;cursor:default}
 a{color:var(--primary);text-decoration:none}
 a:hover{text-decoration:underline}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
-h1[data-quiet-focus]:focus-visible{outline:none}
 svg{display:block;flex:none}
 .mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
 .app{display:grid;grid-template-columns:200px 1fr;min-height:calc(100vh - 32px);margin:16px;background:var(--bg);border:1px solid var(--hairline);border-radius:var(--r-card);box-shadow:none}
@@ -266,12 +265,6 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
 .rail-collapsed .brand b,.rail-collapsed .brand-name{display:none}
 .rail-collapsed .rail .user{justify-content:center;padding:10px 0}
 .rail-collapsed .rail .user > div{display:none}
-.rail-collapsed .rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}
-.rail-collapsed .rail-theme-label{display:none}
-.rail-collapsed .rail .theme-strip{flex-direction:column;align-items:center;gap:8px}
-.rail-collapsed .sh-rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}
-.rail-collapsed .sh-rail-theme-label{display:none}
-.rail-collapsed .sh-rail .theme-strip{flex-direction:column;align-items:center;gap:8px}
 }
 main{padding:28px 36px 60px;max-width:1200px;width:100%;min-width:0;margin:0 auto}
 .topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
@@ -526,7 +519,7 @@ input[type="radio"]:checked::after{content:"";width:8px;height:8px;border-radius
    cause under it is plain text, not part of the pill. The failure
    token (bad) stays a chromatic step apart from every quiet ink of
    its theme and 4.5:1 on the surface, so error, unknown and ok read
-   as three colors in all three themes (spec 019). */
+   as three colors in the public theme and any private overlay. */
 .conn-status{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--hairline);color:var(--ink-3)}
 /* The status cell's lines stay whole; the table scrolls inside its own
    wrapper when the columns cannot share the reading width. */
@@ -990,23 +983,6 @@ if (!window.__nexuusAppEventsBound) {
 // same before the press and during the wait.
 Array.prototype.forEach.call(
   document.querySelectorAll('form button[type="submit"]'), stackButton);
-
-// A navigation lands on the page's main heading, so the next Tab starts
-// in the content rather than the browser chrome. That focus is quiet:
-// the ring belongs to a keyboard press, not to arriving. A hash keeps
-// its own destination.
-(function () {
-  if (window.location.hash) return;
-  var main = document.getElementById('main') || document.querySelector('main');
-  var heading = main && main.querySelector('h1');
-  if (!heading) return;
-  heading.setAttribute('tabindex', '-1');
-  heading.setAttribute('data-quiet-focus', '');
-  heading.addEventListener('blur', function () {
-    heading.removeAttribute('data-quiet-focus');
-  }, { once: true });
-  heading.focus();
-})();
 
 // Workbook connect: the app opens the native file dialog, the chosen
 // path registers the watch, and the dashboard reloads with real data.

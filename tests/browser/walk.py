@@ -169,7 +169,11 @@ def step_workbook(page, desk, data_dir: Path):
         assert strip_buttons == 1, "the workbook connect button is not in the setup strip"
 
         # Variant one: the native dialog cannot open. The strip must show
-        # the server's own sentence and both ways on, not a dead end.
+        # the server's own sentence and both ways on, not a dead end. The
+        # route's envelope is the real one: the pick route answers 503
+        # with the code and the sentence when the picker raises
+        # (test_a_broken_picker_answers_503_with_its_code_and_sentence),
+        # and Tk cannot be made to fail on demand from the walk.
         sentence = "The file dialog could not open on this computer. Upload the file instead."
         page.route(
             "**/sources/excel-watch/pick",

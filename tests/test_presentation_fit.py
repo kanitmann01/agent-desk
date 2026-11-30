@@ -14,7 +14,7 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
         sys.path.insert(0, _p)
 
 import server_harness
-from nexuusbot.presentations.fit import fit_outline, slot_budget
+from nexuusbot.presentations.fit import _clamp_title, fit_outline, slot_budget
 from nexuusbot.presentations.ooxml import build_shell, pack_zip, read_parts
 from nexuusbot.presentations.writer import content_point_size, slide_texts
 
@@ -162,8 +162,8 @@ def test_a_long_reply_is_shortened_once_then_split():
 
 
 def test_a_long_title_is_clamped_to_the_recipe_limit_and_named():
-    """A 150-character title ends at the recipe's declared limit, and the
-    fit note names that slide."""
+    """A 150-character title ends at a word inside the recipe's limit, and
+    the fit note names that slide."""
     long_title = ("A title that needs clamping " * 5) + "1234567890"
     assert len(long_title) == 150
     outline = {
@@ -174,13 +174,27 @@ def test_a_long_title_is_clamped_to_the_recipe_limit_and_named():
         ],
     }
     fitted, notes = fit_outline(outline, RECIPE, lambda text, limit, timeout: text, 30, [])
-    assert fitted["slides"][0]["title"] == long_title[:60]
-    assert len(fitted["slides"][0]["title"]) == 60
+    clamped = fitted["slides"][0]["title"]
+    assert len(clamped) <= 60
+    # The cut lands between words: the title never ends on half a word.
+    assert long_title[len(clamped)] == " "
     assert fitted["slides"][1]["title"] == "A title that fits"
     assert notes == [
-        f"{long_title[:60]} (content): the title was 150 characters; "
+        f"{clamped} (content): the title was 150 characters; "
         "cut to this slide's 60-character limit."
     ]
+
+
+def test_the_title_clamp_never_ends_on_half_a_figure():
+    """A figure the limit cuts through is dropped whole, not printed as a
+    shorter number that means something else."""
+    recipe = {"slides": [
+        {"role": "content", "slots": {"title": {"maxChars": 12}}},
+    ]}
+    slide, note = _clamp_title(
+        {"role": "content", "title": "Revenue-1234567890"}, recipe)
+    assert slide["title"] == "Revenue"
+    assert "Revenue" in note
 
 
 def test_steps_over_the_cap_drop_their_last_step_and_the_notes_say_so():

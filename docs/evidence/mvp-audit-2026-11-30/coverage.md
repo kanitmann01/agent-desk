@@ -26,7 +26,7 @@ A row closes only when its test or recorded proof is on the integration branch. 
 
 | # | Pointer | Status | Proof |
 |---|---|---|---|
-| 10 | Workbook Open is a dead end with no fallback | Closed by 037-1 | `a8a7a285`; walk step 4 `result.json` (the unavailable dialog showed the server sentence, upload and path; the upload connected and took its first snapshot; the picker variant connected a changed workbook); `tests/test_server_excel_api.py`, `frontend/src/test/workbook-fallback.test.tsx` |
+| 10 | Workbook Open is a dead end with no fallback | Closed by 037-1 | `tests/test_server_excel_api.py`; `test_a_broken_picker_answers_503_with_its_code_and_sentence` (a picker that cannot open answers 503 with its code and the server's sentence; only a real cancel is 200 with a null path) |
 
 ## 037-2 Tracker setup tells the truth (landed, `bc535ebc`)
 

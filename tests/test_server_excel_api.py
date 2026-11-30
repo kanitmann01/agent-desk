@@ -119,6 +119,25 @@ def test_picker_cancellation_is_not_an_error(env, auth):
     assert json.loads(body)["path"] is None
 
 
+def test_a_broken_picker_answers_503_with_its_code_and_sentence(env, auth):
+    def broken():
+        raise ConfigError("config:picker-unavailable", server_app._PICKER_UNAVAILABLE)
+
+    old = env.server.pick_workbook
+    env.server.pick_workbook = broken
+    try:
+        status, _h, body = env.post_json("/sources/excel-watch/pick", {}, auth)
+    finally:
+        env.server.pick_workbook = old
+    assert status == 503
+    payload = json.loads(body)
+    assert payload["error"] == "config:picker-unavailable"
+    assert payload["message"] == (
+        "The file dialog could not open on this computer. "
+        "Upload the file instead.")
+    assert "path" not in payload
+
+
 def test_registration_takes_the_first_snapshot(env, auth):
     status, _h, body = env.post_json("/sources/excel-watch", {"path": str(env.workbook)}, auth)
     assert status == 200
@@ -153,6 +172,33 @@ def test_upload_stores_a_safe_workbook_and_connects_it(env, auth, tmp_path, monk
     assert stored.read_bytes() == raw
     assert env.watch.registered_path == str(stored)
     assert env.watch._timer is not None and env.watch._timer.is_alive()
+    assert list((data_dir / "workbooks").iterdir()) == [stored]
+
+
+def test_an_unreadable_upload_keeps_the_connected_workbook(env, auth, tmp_path, monkeypatch):
+    data_dir = tmp_path / "data"
+    monkeypatch.setattr(server_app, "default_data_dir", lambda: data_dir)
+    good = env.workbook.read_bytes()
+    stored = data_dir / "workbooks" / "Q4-sales.xlsx"
+
+    def upload(raw: bytes):
+        headers = {
+            **auth,
+            "Content-Type": "application/octet-stream",
+            "Content-Length": str(len(raw)),
+            "X-Workbook-Name": quote("Q4-sales.xlsx", safe=""),
+        }
+        return env.request("POST", "/sources/excel-watch/upload", headers, raw)
+
+    status, _h, _b = upload(good)
+    assert status == 200
+
+    status, _h, body = upload(b"this is not a workbook at all")
+
+    assert status == 400
+    assert "workbook" in json.loads(body)["error"].lower()
+    assert stored.read_bytes() == good
+    assert env.watch.registered_path == str(stored)
     assert list((data_dir / "workbooks").iterdir()) == [stored]
 
 
@@ -435,24 +481,28 @@ class TestTkPickerParentParsing:
         assert seen["cmd"][0] == sys.executable
         assert "-c" in seen["cmd"]
 
-    def test_empty_output_is_still_none_for_the_workbook_picker(self, monkeypatch):
-        # The dashboard and calendar pages publish 200 {"path": null} for
-        # "no dialog here, type it", so the workbook picker keeps folding
-        # an unreadable child into None; only the plugin picker reports it.
+    def test_empty_output_is_a_broken_dialog_for_the_workbook_picker(self, monkeypatch):
+        # A child that printed nothing did not open a dialog, so it is a
+        # failure with the server's sentence, never a cancel the SPA would
+        # silently accept (the pick route answers 503 for this).
         def fake_run(cmd, **kwargs):
             return FakePickerProcess(stdout="\n")
 
         monkeypatch.setattr(server_app.subprocess, "run", fake_run)
 
-        assert server_app.tk_pick_workbook() is None
+        with pytest.raises(ConfigError) as caught:
+            server_app.tk_pick_workbook()
+        assert caught.value.code == "config:picker-unavailable"
 
-    def test_a_child_that_cannot_start_is_not_an_error(self, monkeypatch):
+    def test_a_child_that_cannot_start_is_a_broken_dialog(self, monkeypatch):
         def fake_run(cmd, **kwargs):
             raise OSError("child could not start")
 
         monkeypatch.setattr(server_app.subprocess, "run", fake_run)
 
-        assert server_app.tk_pick_workbook() is None
+        with pytest.raises(ConfigError) as caught:
+            server_app.tk_pick_workbook()
+        assert caught.value.code == "config:picker-unavailable"
 
     def test_the_plugin_picker_reports_a_dialog_that_did_not_open(self, monkeypatch):
         def fake_run(cmd, **kwargs):
@@ -465,7 +515,6 @@ class TestTkPickerParentParsing:
         with pytest.raises(ConfigError) as caught:
             server_app.tk_pick_plugin_file()
         assert caught.value.code == "config:picker-unavailable"
-        assert server_app.tk_pick_workbook() is None
 
 
 class TestPickerOutcome:

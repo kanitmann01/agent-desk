@@ -133,7 +133,7 @@ describe('MemoryLoop', () => {
     const steps = within(flow).getAllByRole('listitem');
     expect(steps.map((s) => s.querySelector('.ml-tag')?.textContent)).toEqual(['Learn', 'Store', 'Process', 'Remove']);
     expect(within(steps[0]).getByText('Rules')).toBeTruthy();
-    expect(screen.getByText(/2 facts the assistant can recall, across 1 entity/)).toBeTruthy();
+    expect(screen.getByText(/2 facts Nexuus Bot can recall, across 1 entity/)).toBeTruthy();
     expect(screen.getByText(/New facts wait for your review/)).toBeTruthy();
   });
 
@@ -157,6 +157,18 @@ describe('MemoryLoop', () => {
     // The saved fact brings the control with it, in the same island.
     expect(await screen.findByRole('button', { name: 'Forget everything' })).toBeTruthy();
     expect(screen.queryByText(/Memory is empty/)).toBeNull();
+  });
+
+  it('carries the server control wait on the Forget form, so the phase line and face run', async () => {
+    serve(state());
+    const user = userEvent.setup();
+    render(<MemoryLoop pollMs={0} />);
+    await user.click(await screen.findByRole('button', { name: 'Forget everything' }));
+    const form = document.querySelector('#forget-everything form') as HTMLFormElement;
+    expect(form.getAttribute('data-wait')).toBe('#forget-wait');
+    expect(form.getAttribute('data-wait-shape')).toBe('panel');
+    expect(form.getAttribute('data-wait-label')).toBe('Forgetting every fact. This cannot be undone.');
+    expect(form.getAttribute('data-busy')).toBe('Forgetting...');
   });
 
   it('approves, rejects and edits a candidate through the inbox card routes', async () => {
@@ -459,7 +471,7 @@ describe('MemoryLoop, what the page promises about each fact', () => {
     render(<MemoryLoop pollMs={0} />);
     await screen.findByRole('list', { name: 'How memory is built' });
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
-    expect(screen.getByText(/facts the assistant can recall/)).toBeTruthy();
+    expect(screen.getByText(/facts Nexuus Bot can recall/)).toBeTruthy();
   });
 
   it('draws no graph: it is a maintenance tool, behind the disclosure the server renders', async () => {

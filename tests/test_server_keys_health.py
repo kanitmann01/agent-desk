@@ -259,6 +259,36 @@ def test_a_rejected_key_is_not_stored_and_the_cause_is_shown():
         booted.close()
 
 
+@pytest.mark.parametrize("chat_status", [400, 404])
+def test_a_non_auth_answer_stores_the_key_with_the_could_not_be_checked_notice(
+        chat_status):
+    """A 400 or a 404 from the model check says nothing about the key
+    itself (a missing model, an endpoint quirk), so the key is stored and
+    the page says the check could not be made rather than refusing it."""
+    memory = MemoryKeychain()
+    booted = server_harness.Booted(
+        keychain=KeychainSecrets(memory), model_check=health.deep_check)
+    stub = RecordingEndpoint(chat_status=chat_status)
+    try:
+        auth = booted.exchange()
+        form = {"label": "Odd gateway", "provider": "custom",
+                "baseUrl": stub.base_url + "/v1", "apiKey": SECRET,
+                "model": "model-a"}
+        headers = {**auth, "Content-Type": "application/x-www-form-urlencoded"}
+        status, out, _b = booted.request(
+            "POST", "/api/connections", headers, urlencode(form).encode("utf-8"))
+        assert status == 303
+        page = booted.request("GET", out["Location"], auth)[2].decode("utf-8")
+        assert "Saved. The key could not be checked:" in page
+        listing = json.loads(
+            booted.request("GET", "/api/connections", auth)[2])["connections"]
+        assert [c["label"] for c in listing] == ["Odd gateway"]
+        assert len(memory.secrets) == 1
+    finally:
+        stub.close()
+        booted.close()
+
+
 def test_the_save_form_shows_the_model_check_result(env, auth, stub):
     """The Settings form is where the person sees the result (finding 5):
     a refused key lands back on the page with the cause, and a key that

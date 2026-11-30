@@ -1016,7 +1016,7 @@ that folder, checks every file against the manifest, and never installs a
 version that fails its own check. It never restarts by itself.</p>
 <form method='post' action='/settings/update/channel' class='cardform'>
 <label class='empty' for='update-channel'>Update share</label>
-<input id='update-channel' type='text' name='path' value="{html.escape(channel, quote=True)}" placeholder="//fileserver/AgentDesk/stable" autocomplete='off'>
+<input id='update-channel' type='text' name='path' value="{html.escape(channel, quote=True)}" placeholder="//fileserver/agent-desk/stable" autocomplete='off'>
 <button class='btn btn-secondary' type='submit'>Save folder</button>
 </form>
 <div class='settings-block'>

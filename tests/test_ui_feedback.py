@@ -390,21 +390,26 @@ def test_the_assistant_result_page_has_a_status_line_and_a_focusable_heading(boo
     assert ('<p class="page-status" role="status" data-outcome="success">Your answer is below.</p>'
             in page)
     assert "<h1>" in page or "<h1 " in page
-    assert "heading.setAttribute('tabindex', '-1')" in pages.APP_JS
-    assert "heading.focus()" in pages.APP_JS
+    # The heading is reachable through the skip link, and the page does
+    # not move focus to it on load: DESIGN says focus is always visible,
+    # so a landing focus would either draw a ring or need it hidden.
+    assert "heading.focus()" not in pages.APP_JS
 
 
 def test_a_heading_focused_on_load_has_no_ring_while_keyboard_focus_keeps_one():
-    """The landing focus is quiet; the ordinary keyboard ring stays.
+    """A page never focuses its heading on load, so nothing draws a ring
+    on arrival; the one :focus-visible rule stays for every control a
+    keyboard reaches.
 
-    A page opens with its first heading focused so the next Tab starts in
-    the content. That programmatic focus must not draw the ring a person
-    reads as "you are here". The one :focus-visible rule stays for every
-    control a keyboard reaches.
+    The landing focus was removed rather than hidden: DESIGN says focus is
+    always visible, so a programmatic heading focus must show its ring,
+    and a ring on arrival reads as "you are here" when the reader has not
+    moved.
     """
-    assert "h1[data-quiet-focus]:focus-visible{outline:none}" in pages.STYLES
-    assert "heading.setAttribute('data-quiet-focus', '')" in pages.APP_JS
-    assert "heading.removeAttribute('data-quiet-focus')" in pages.APP_JS
+    assert "data-quiet-focus" not in pages.STYLES
+    assert "data-quiet-focus" not in pages.APP_JS
+    assert "heading.setAttribute('tabindex', '-1')" not in pages.APP_JS
+    assert "heading.focus()" not in pages.APP_JS
     assert ":focus-visible{outline:2px solid var(--focus)" in pages.STYLES
 
 
@@ -766,6 +771,25 @@ def test_a_skill_run_works_without_script(booted):
     assert ('<p class="page-status" role="status" data-outcome="success">'
             "The saved ask ran.</p>") in page
     assert skills.get(created["id"])["use_count"] == 1
+
+
+def test_a_blank_agents_feedback_is_refused_inline_without_script(booted):
+    status, headers, body = _post_form(
+        booted, "/agents/runs/1/feedback", {"feedback": "   "})
+    assert status == 303, body
+    page = _get(booted, headers["Location"])
+    assert "the feedback is blank" in page
+
+
+def test_a_skill_feedback_refusal_is_shown_inline_without_script(booted):
+    created = booted.server.skills.activate(
+        "Mine", "The words I wrote", "Summarise this week", created_by="user")
+    status, headers, body = _post_form(
+        booted, f"/skills/{created['id']}/feedback",
+        {"text": "shorter", "return_to": "/settings#skills"})
+    assert status == 303, body
+    page = _get(booted, headers["Location"])
+    assert "only skills the desk made take feedback" in page
 
 
 def test_the_calendar_retest_works_without_script(booted):

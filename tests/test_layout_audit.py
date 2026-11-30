@@ -744,14 +744,14 @@ def test_fieldset_disabled_controls_read_as_disabled():
     assert "el.matches(':disabled')" in audit.PENDING_ENUM_JS
 
 
-def test_pending_fresh_pages_repin_the_requested_theme():
-    """Every fresh page sets the requested theme before its scripts run."""
-    script = audit._theme_init_script("unkey")
-    assert "agentdesk.theme" in script
-    assert '"unkey"' in script or "'unkey'" in script
-    assert script.rstrip().endswith("})();")
+def test_fresh_pages_never_pin_the_retired_theme_key():
+    """One theme ships, so the audit no longer plants the old browser
+    storage key before a pending page loads; the applied theme is still
+    read from the page itself."""
+    assert not hasattr(audit, "_theme_init_script")
     source = inspect.getsource(audit._run_pending_audit)
-    assert "add_init_script(script=_theme_init_script(combo[\"theme\"]))" in source
+    assert "agentdesk.theme" not in source
+    assert 'combo["theme"]' in inspect.getsource(audit._measure_combo)
 
 
 def test_box_changed_compares_width_and_height_with_one_pixel_noise():

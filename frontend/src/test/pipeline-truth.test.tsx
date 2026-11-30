@@ -101,6 +101,9 @@ describe('pipeline baseline truth', () => {
     expect(headline).toHaveTextContent('-');
     expect(headline).not.toHaveTextContent('101');
     expect(screen.getByText('The workbook has no current reading, so there is no pipeline figure yet.')).toBeInTheDocument();
+    // The empty figure makes no window claim: "-" is not "last 24 hours".
+    expect(screen.queryByText('Net pipeline, last 24 hours')).toBeNull();
+    expect(screen.getByText('Net pipeline')).toBeInTheDocument();
     // The row count is still reported where it belongs: the health row.
     const health = document.querySelector('.cell-health') as HTMLElement;
     expect(within(health).getByText('101')).toBeInTheDocument();

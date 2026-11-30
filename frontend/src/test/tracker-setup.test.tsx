@@ -90,6 +90,51 @@ describe('tracker setup sheet', () => {
     expect(JSON.parse(String(confirm?.body)).tracking.valueColumn).toBe('Value');
   });
 
+  it('disables Continue while a sheet probe is running', async () => {
+    let release = () => {};
+    const probe = new Promise<void>((resolve) => { release = resolve; });
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/widgets/settings')) return jsonResponse({});
+      if (target.endsWith('/pick')) {
+        return jsonResponse({ preview: { ...openPreview, sheets: ['Pipeline', 'Moves'] } });
+      }
+      if (target.includes('/preview?sheet=Moves')) {
+        await probe;
+        return jsonResponse({
+          preview: { sheet: 'Moves', sheets: ['Pipeline', 'Moves'], headers: ['Deal', 'Value'], rows: [['Acme', '25']] },
+        });
+      }
+      if (target.endsWith('/suggest')) return jsonResponse({ available: true, proposals: [] });
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    render(<TrackerCard card={setupCard} onRefetch={async () => {}} onExpired={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
+    await user.click(await screen.findByRole('button', { name: 'Booked' }));
+    await user.click(screen.getByRole('radio', { name: 'Row label' }));
+    await user.click(screen.getByRole('button', { name: 'Region' }));
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
+
+    await user.selectOptions(screen.getByLabelText('Sheet'), 'Moves');
+
+    // The old columns still make a valid choice, but the grid under it is
+    // being read: Continue must wait for the probe, never confirm a
+    // mapping against a sheet it has not seen.
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    release();
+    // The new sheet's grid arrives with no columns chosen, so Continue
+    // waits for a fresh choice; it enables once the choice is made.
+    expect(await screen.findByRole('columnheader', { name: 'Value' })).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Value column' }));
+    await user.click(screen.getByRole('button', { name: 'Value' }));
+    await user.click(screen.getByRole('radio', { name: 'Row label' }));
+    await user.click(screen.getByRole('button', { name: 'Deal' }));
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
+  });
+
   it('refuses a text column for Value twice and keeps the prior mapping', async () => {
     const user = userEvent.setup();
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {

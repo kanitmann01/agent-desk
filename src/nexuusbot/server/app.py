@@ -650,13 +650,8 @@ def _tk_pick_file(snippet: str) -> str | None:
     return _picker_outcome(completed.stdout or "")
 
 def tk_pick_workbook() -> str | None:
-    """The native workbook dialog, one child process per call."""
-    from ..plugins.config import ConfigError
-
-    try:
-        return _tk_pick_file(WORKBOOK_PICK_SNIPPET)
-    except ConfigError:
-        return None
+    """The native workbook dialog; a broken dialog raises, a cancel is None."""
+    return _tk_pick_file(WORKBOOK_PICK_SNIPPET)
 
 def tk_pick_calendar() -> str | None:
     """The native calendar-file dialog, same mechanism as the workbook."""
@@ -1695,7 +1690,7 @@ def _workbook_changed(server: "NexuusBotServer", workbook: str, header: list, de
 
 def _add_workbook_changed_card(server: "NexuusBotServer", workbook: str,
                                delta, candidates: list) -> None:
-    """One suggestion card naming the workbook whose rows changed.
+    """Add one suggestion card naming the workbook whose rows changed.
 
     The card goes through the recommendation builder, so it carries the
     same pending cap, dedup latch and Undo every suggestion has; a desk
@@ -2744,11 +2739,26 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         self._send_json(200, answer)
 
     def _excel_watch_pick(self) -> None:
-        """Open the workbook picker and return the chosen path."""
+        """Open the workbook picker and return the chosen path.
+
+        A closed dialog answers 200 with a null path: the person decided
+        not to pick, and the SPA shows nothing. A dialog that could not
+        open answers its own status with the code and the server's
+        sentence, so the SPA can offer the upload and the typed path
+        instead of reading a broken dialog as that same cancel.
+        """
+        from ..plugins.config import ConfigError
+
         excel = self._require_store(self.server.excel, "excel watch")
         if excel is None:
             return
-        self._send_json(200, {"path": self.server.pick_workbook()})  # type: ignore[attr-defined]
+        try:
+            chosen = self.server.pick_workbook()  # type: ignore[attr-defined]
+        except ConfigError as exc:
+            self._send_json(_SETUP_ERROR_STATUS.get(exc.code, 400),
+                            {"error": exc.code, "message": exc.message})
+            return
+        self._send_json(200, {"path": chosen})
 
     def _excel_watch_upload(self) -> None:
         """Store raw workbook bytes in the data folder and connect them."""
@@ -2780,6 +2790,16 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             problem = workbook_path_problem(str(staged))
             if problem:
                 self._send_json(400, {"error": problem})
+                return
+            # The bytes are read with the watch's own reader before they
+            # replace anything: junk under the connected file's name must
+            # leave that file and its snapshot exactly as they were.
+            try:
+                excel.adapters.parse_workbook(str(staged))
+            except WorkbookUnreadable as exc:
+                self._send_json(400, {
+                    "error": f"Can't read the workbook: {exc}. Check it is a valid .xlsx.",
+                })
                 return
             target = folder / filename
             os.replace(staged, target)
@@ -3330,10 +3350,6 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         accessibility commitment, never cut.
         """
         if self._is_form_submit():
-            if "notice=" in page:
-                # The caller already wrote its sentence into the page.
-                self._send_redirect(page)
-                return
             sentence = notice
             kind = "alert" if status >= 400 else "status"
             if not sentence:
@@ -4189,7 +4205,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             pack, variant, recipe, phase="written", folder=prefix, rendered=rendered,
             sources=receipt_lines(sources), fit=fit_notes,
             failures=delivered["failures"], fills=delivered["fills"],
-            plan=planned, timeout=timeout,
+            plan=planned, timeout=timeout, title=deck_title,
         )
         facts = [
             {"id": row["id"], "text": row["text"]}
@@ -4206,6 +4222,19 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                     f"renderer {rendered['renderer']}"),
         )
         self._finish_agent_run(run_id, "presentation", "ok", "", "", artifact, facts)
+
+    def _presentation_fill_slot(self, server, run_id: int) -> set | None:
+        """Return the run's in-flight latch, or None when it is already filling.
+
+        The research resume and the redo share one set on the server, so
+        two presses can never fill the same run twice. The caller adds its
+        id and discards it in a finally.
+        """
+        inflight = getattr(server, "presentation_filling", None)
+        if inflight is None:
+            inflight = set()
+            server.presentation_filling = inflight
+        return None if run_id in inflight else inflight
 
     def _pause_for_research(self, server, brief, pack, variant, recipe, planned, sources, timeout,
                             deck_title: str = "") -> None:
@@ -4285,11 +4314,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if phase not in ("awaiting-review", "research-failed"):
             self._send_json(404, {"error": "that run is not waiting on sources"})
             return
-        inflight = getattr(server, "presentation_filling", None)
+        inflight = self._presentation_fill_slot(server, run_id)
         if inflight is None:
-            inflight = set()
-            server.presentation_filling = inflight
-        if run_id in inflight:
             self._send_json(409, {"error": "that run is already being built"})
             return
         raw = getattr(self, "_raw_body", b"") or b""
@@ -4417,11 +4443,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._redo_refusal(
                 "The template for that run is no longer installed.", 400)
             return
-        inflight = getattr(server, "presentation_filling", None)
+        inflight = self._presentation_fill_slot(server, run_id)
         if inflight is None:
-            inflight = set()
-            server.presentation_filling = inflight
-        if run_id in inflight:
             self._redo_refusal("That deck is already being built.", 409)
             return
         timeout = timeout_seconds(artifact.get("timeout") or 30)
@@ -4445,7 +4468,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             cause = cause or "No planned slide could be filled, so no deck was written."
             self._audit("agents.redo", target="presentation", status="error",
                         detail=f"run {run_id}; {cause}")
-            self._redo_refusal(f"The redo failed: {cause}", 200)
+            self._redo_refusal(f"The redo failed: {cause}", 502)
             return
         rendered = delivered["rendered"]
         carried = {key: artifact[key] for key in
@@ -4785,19 +4808,15 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         body = self._read_json_body()
         feedback = body.get("feedback") if body is not None else None
         if not isinstance(feedback, str) or not feedback.strip():
-            self._send_json(
-                400,
-                {"error": "the feedback is blank; say a few words about how"
-                          " the run landed"},
-            )
+            self._respond_form_or_json("/agents", {
+                "error": "the feedback is blank; say a few words about how"
+                         " the run landed"}, status=400)
             return
         feedback = feedback.strip()
         if len(feedback) > FEEDBACK_MAX_CHARS:
-            self._send_json(
-                400,
-                {"error": f"the feedback is longer than {FEEDBACK_MAX_CHARS}"
-                          " characters; shorten it"},
-            )
+            self._respond_form_or_json("/agents", {
+                "error": f"the feedback is longer than {FEEDBACK_MAX_CHARS}"
+                         " characters; shorten it"}, status=400)
             return
         if self._require_store(server.agents, "agents store") is None:
             return
@@ -4807,11 +4826,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             run_id = -1
         run = server.agents.get(run_id) if run_id > 0 else None
         if run is None:
-            self._send_json(
-                404,
-                {"error": "no run with that id; the /agents page lists the"
-                          " runs this desk has recorded"},
-            )
+            self._respond_form_or_json("/agents", {
+                "error": "no run with that id; the /agents page lists the"
+                         " runs this desk has recorded"}, status=404)
             return
         server.agents.set_feedback(run_id, feedback)
         agent = find_agent(run.get("agentId", ""))
@@ -6050,27 +6067,34 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         if self._require_store(server.ledger, "ledger") is None:
             return
+        body = self._read_json_body() or {}
+        target = self._form_return_to(body, "/settings#skills")
         skill = skills.get(skill_id)  # type: ignore[attr-defined]
         if skill is None:
-            self._send_json(404, {"error": f"no skill {skill_id}"})
+            self._respond_form_or_json(
+                target, {"error": f"no skill {skill_id}"}, status=404)
             return
         if skill.get("created_by") != "agent":
-            self._send_json(409, {"error": "only skills the desk made take feedback"})
+            self._respond_form_or_json(
+                target, {"error": "only skills the desk made take feedback"},
+                status=409)
             return
         if skill.get("pinned"):
-            self._send_json(409, {"error": "a pinned skill is not refined"})
+            self._respond_form_or_json(
+                target, {"error": "a pinned skill is not refined"}, status=409)
             return
-        body = self._read_json_body() or {}
         text = body.get("text") if isinstance(body.get("text"), str) else None
         if text is None or not text.strip():
-            self._send_json(400, {"error": "expected feedback text"})
+            self._respond_form_or_json(
+                target, {"error": "expected feedback text"}, status=400)
             return
         if len(text) > SKILL_FEEDBACK_MAX_CHARS:
-            self._send_json(400, {"error": "feedback is capped at 1000 characters"})
+            self._respond_form_or_json(
+                target, {"error": "feedback is capped at 1000 characters"},
+                status=400)
             return
         enqueue_skill_feedback(server.ledger, skill_id, text)
-        self._respond_form_or_json(self._form_return_to(body, "/settings#skills"),
-                                   {"queued": True}, status=200)
+        self._respond_form_or_json(target, {"queued": True}, status=200)
 
     def _send_skill_markdown(self, skill_id: int) -> None:
         """One skill's prompt as plain markdown, for copying out of the app.
@@ -6146,8 +6170,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def _inbox_waiting_count(self) -> int:
-        """The rail's inbox pill count, the same number every surface
-        shows: waiting cards, evaluated, on the store's own clock."""
+        """Return the rail's inbox pill count: waiting cards, evaluated, on
+        the store's own clock, the same number every surface shows."""
         inbox = self.server.inbox  # type: ignore[attr-defined]
         if inbox is None:
             return 0
@@ -10322,15 +10346,15 @@ def _apply_health(keys: KeysStore, connection: Connection,
 
 def _pre_save_key_check(server, base_url: str, api_key: str,
                         model: str, headers: dict | None) -> health.ProbeResult:
-    """The check a save with a key runs before anything is stored.
+    """Run the one-token key check before a save stores anything.
 
     Finding 5: the key is proven against the model the save names, one
     token, with the key still in memory and nothing written anywhere.
     Without a model the free listing stands in, because the endpoint
     cannot complete a call without one. Never raises: a check that
     cannot run is a transient result, and an unreachable endpoint is not
-    a rejected key, so the caller still stores the key and says it could
-    not be checked.
+    a rejected key, so the save stores the key and the notice says it
+    could not be checked.
     """
     try:
         if model:
@@ -10344,13 +10368,15 @@ def _pre_save_key_check(server, base_url: str, api_key: str,
 
 
 def _key_check_refusal(result: health.ProbeResult) -> str | None:
-    """The refusal a rejected key answers with, or None to store it.
+    """Return the refusal a rejected key answers with, or None to store it.
 
-    Only a rejected key or model stops the save: a quota answer, a
-    missing listing or an unreachable endpoint all store the key, and
-    the notice says what the check found.
+    Only a rejected key stops the save, and only HTTP 401/403 is that
+    rejection. A missing model (404), a refused request (400), a quota
+    answer, a portal answer or an unreachable endpoint says nothing about
+    the key, so it is stored and the notice says the check could not be
+    made.
     """
-    if result.outcome != health.OUTCOME_ERROR:
+    if result.outcome != health.OUTCOME_ERROR or result.code not in (401, 403):
         return None
     cause = (result.cause or "the provider rejected the key").rstrip()
     if not cause.endswith("."):
@@ -10359,8 +10385,8 @@ def _key_check_refusal(result: health.ProbeResult) -> str | None:
 
 
 def _key_check_notice(result: health.ProbeResult, model: str) -> str:
-    """The result a saved connection shows (finding 5): the pass, the
-    quota note, or the honest could-not-check sentence."""
+    """Return the result sentence a saved connection shows (finding 5): the
+    pass, the quota note, or the honest could-not-check sentence."""
     if result.outcome == health.OUTCOME_OK:
         return (f"Saved. The key answered for {model}." if model
                 else "Saved. The key works.")

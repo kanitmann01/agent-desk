@@ -24,6 +24,13 @@ function refusal(body: PickAnswer): { code: string; sentence: string } {
   return { code, sentence };
 }
 
+/** The phase line for whichever half of the workbook walk is working. */
+export function workbookPhase(kind: WorkbookConnect['busyKind']): string {
+  return kind === 'pick'
+    ? 'Opening the file dialog'
+    : kind === 'upload' ? 'Uploading the workbook' : 'Connecting the workbook';
+}
+
 export interface WorkbookConnect {
   note: string;
   busy: boolean;

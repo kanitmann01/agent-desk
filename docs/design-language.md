@@ -19,7 +19,7 @@ together:
 ## Thesis
 
 A quiet instrument, dark by default: near-black canvas, 1px rules, Geist
-and Geist Mono, one accent per theme doing all the pointing. Hierarchy
+and Geist Mono, one accent doing all the pointing. Hierarchy
 comes from spacing, weight and a four-level ink ramp, never from shadow or
 glass. The work is louder than the chrome.
 

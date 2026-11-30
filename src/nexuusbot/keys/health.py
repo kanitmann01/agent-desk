@@ -75,12 +75,19 @@ CHECK_TIMEOUT_S = REQUEST_TIMEOUT_S
 @dataclass
 class ProbeResult:
     """One check's outcome: the mapped result, its plain-language cause
-    (empty when all is well), and the discovered model ids when the
-    listing answered."""
+    (empty when all is well), the discovered model ids when the listing
+    answered, and the HTTP status when one answered.
+
+    `code` is the endpoint's own status, or None when nothing came back
+    (a bad base URL, a transport failure, an answer whose shape was not a
+    model list). The save gate reads it to tell a rejected key (401/403)
+    from every other refusal, which says nothing about the key.
+    """
 
     outcome: str
     cause: str
     models: list[str] = field(default_factory=list)
+    code: int | None = None
 
 
 def _headers(base_url: str, api_key: str, extra: dict | None,
@@ -123,31 +130,33 @@ def _models_status_error(code: int) -> ProbeResult:
 
     404 and 405 mean the endpoint has no listing to read, which is a
     state to name (manual entry, deeper check), not a broken key; every
-    other 4xx keeps the adapter's own words for it.
+    other 4xx keeps the adapter's own words for it. The status rides on
+    the result so a save can tell a rejected key from the rest.
     """
     if code in (401, 403):
-        return ProbeResult(OUTCOME_ERROR, llm._http_cause(code))
+        return ProbeResult(OUTCOME_ERROR, llm._http_cause(code), code=code)
     if code == 429:
-        return ProbeResult(OUTCOME_LIMITED, LIMITED_NOTE)
+        return ProbeResult(OUTCOME_LIMITED, LIMITED_NOTE, code=code)
     if code in (404, 405):
-        return ProbeResult(OUTCOME_NO_MODELS, NO_MODELS_NOTE)
+        return ProbeResult(OUTCOME_NO_MODELS, NO_MODELS_NOTE, code=code)
     if 300 <= code < 400:
-        return ProbeResult(OUTCOME_ERROR, REDIRECT_CAUSE)
+        return ProbeResult(OUTCOME_ERROR, REDIRECT_CAUSE, code=code)
     if 500 <= code < 600:
-        return ProbeResult(OUTCOME_TRANSIENT, llm._http_cause(code))
-    return ProbeResult(OUTCOME_ERROR, llm._http_cause(code))
+        return ProbeResult(OUTCOME_TRANSIENT, llm._http_cause(code), code=code)
+    return ProbeResult(OUTCOME_ERROR, llm._http_cause(code), code=code)
 
 
 def _chat_status_error(code: int) -> ProbeResult:
     """One HTTP failure of the one-token completion: the adapter's chat
     classification (a 404 here really is a wrong API base, a redirect
     really is a portal), with the 429 quota answer mapped to the limited
-    note like every other check."""
+    note like every other check. The status rides on the result so a save
+    can tell a rejected key from the rest."""
     if code == 429:
-        return ProbeResult(OUTCOME_LIMITED, LIMITED_NOTE)
+        return ProbeResult(OUTCOME_LIMITED, LIMITED_NOTE, code=code)
     if 500 <= code < 600:
-        return ProbeResult(OUTCOME_TRANSIENT, llm._http_cause(code))
-    return ProbeResult(OUTCOME_ERROR, llm._http_cause(code))
+        return ProbeResult(OUTCOME_TRANSIENT, llm._http_cause(code), code=code)
+    return ProbeResult(OUTCOME_ERROR, llm._http_cause(code), code=code)
 
 
 def _model_ids(body) -> list[str] | None:

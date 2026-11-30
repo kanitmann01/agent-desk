@@ -510,7 +510,7 @@ export default function TrackerSetup({
             tone="primary"
             className="setup-continue"
             onClick={() => ctx.toConfirm()}
-            disabled={!ctx.ready}
+            disabled={ctx.busy || !ctx.ready}
           >
             Continue
           </Button>

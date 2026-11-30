@@ -452,7 +452,7 @@ _ROLE_KEYED_BODIES = (
 
 
 def _unpack_body(document: dict) -> dict:
-    """A reply whose content is under `body` is the same slide.
+    """Lift a reply's nested body to the role's own key.
 
     Models answer either with the role's body at the top level
     (`"table": {...}`) or nested under `body` (`"body": {"table": {...}}`
@@ -519,7 +519,7 @@ def _one_fill(document: dict) -> dict | None:
 
 def _valid_fill(slide: dict | None, expected_role: str,
                 recipe: dict) -> tuple[bool, str]:
-    """Whether one answer has the planned role and a body inside its caps.
+    """Check one answer against the planned role and the recipe's caps.
 
     The second value is the reason a refused answer gives the retry and the
     failed slide's record; an accepted answer carries an empty reason.
@@ -596,7 +596,7 @@ def _guard_matrix(value, sources: list[dict], cited: list[int]):
 
 
 def _cited(rows) -> list[int]:
-    """The union of a section's citations, skipping failed slides' holes."""
+    """Union a section's citations, skipping failed slides' holes."""
     return sorted({number for row in rows if isinstance(row, dict)
                    for number in (row.get("citations") or [])})
 
@@ -658,9 +658,9 @@ def outline_from_fill(brief: str, recipe: dict, planned: list[dict],
 
 def _fill_one(planned_slide: dict, sources: list[dict], brief: str, recipe: dict,
               llm, timeout: float) -> tuple[dict | None, str]:
-    """One planned slide's fill, and the reason when it cannot be used.
+    """Fill one planned slide, retrying once with the refusal reason.
 
-    The one retry asks the same role with the validation reason quoted, so
+    The retry asks the same role with the validation reason quoted, so
     a shape the model can fix is asked for, not repeated. A reply that is
     still refused comes back as None plus its reason; nothing is invented
     for it.
