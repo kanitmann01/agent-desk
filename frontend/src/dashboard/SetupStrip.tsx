@@ -12,6 +12,7 @@ import Button from '../components/Button';
 import { postJson } from '../api';
 import { PhaseLine } from '../components/feedback';
 import { useBusy } from '../components/useBusy';
+import WorkbookFallback from '../components/WorkbookFallback';
 import type { WorkbookConnect } from './useWorkbookConnect';
 
 /** What the one click of each open step is called. */
@@ -59,7 +60,7 @@ export default function SetupStrip({ setup, onDismiss, onRefetch, onExpired, wor
   const pickShown = useBusy(workbook.busy && workbook.busyKind === 'pick', 100, { quiet: true });
   const workbookPhase = workbook.busyKind === 'pick'
     ? 'Opening the file dialog'
-    : 'Connecting the workbook';
+    : workbook.busyKind === 'upload' ? 'Uploading the workbook' : 'Connecting the workbook';
 
   /** Turn sample data on or off, then reload the dashboard once. */
   async function toggleSample() {
@@ -171,6 +172,15 @@ export default function SetupStrip({ setup, onDismiss, onRefetch, onExpired, wor
       ) : null}
       {sampleNote ? <p className="alert" role="status">{sampleNote}</p> : null}
       {workbook.note ? <p className="alert" role="status">{workbook.note}</p> : null}
+      {workbook.fallback ? (
+        <WorkbookFallback
+          busy={workbook.busy}
+          uploading={workbook.busyKind === 'upload'}
+          connecting={workbook.busyKind === 'connect'}
+          onUpload={(file) => void workbook.upload(file)}
+          onPath={(path) => void workbook.connectPath(path)}
+        />
+      ) : null}
     </section>
   );
 }

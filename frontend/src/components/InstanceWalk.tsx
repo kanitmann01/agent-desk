@@ -12,6 +12,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Button from './Button';
 import ModalSheet from './ModalSheet';
 import RowSelectGrid, { isNumericColumn, type GridPreview } from './RowSelectGrid';
+import { WorkbookUpload } from './WorkbookFallback';
 import { announce } from './feedback';
 import { useBusy } from './useBusy';
 import { useFaceActivity } from '../face/useFaceActivity';
@@ -199,8 +200,6 @@ export default function InstanceWalk({
   // the picker's own fallback when the dialog could not open.
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [pickerDown, setPickerDown] = useState(false);
-  const [fileToUpload, setFileToUpload] = useState<File | null>(null);
-  const fileInput = useRef<HTMLInputElement | null>(null);
 
   /** The current choice, as the confirm payload and onDone receive it. */
   const choice: WalkChoice = { labelColumn, valueColumn, picked };
@@ -283,9 +282,6 @@ export default function InstanceWalk({
         return;
       }
       showPreview(grid);
-      // The chosen file was consumed by this open; a later open must
-      // not start with a stale selection.
-      setFileToUpload(null);
       setPhase('choose');
       return;
     }
@@ -449,38 +445,12 @@ export default function InstanceWalk({
               Upload a file instead
             </Button>
             {recoveryOpen && (
-              <div className="setup-choose">
-                <div className="setup-actions setup-file">
-                  <div className="setup-field">
-                    <span>Workbook file</span>
-                    <input
-                      ref={fileInput}
-                      className="sr-only"
-                      type="file"
-                      aria-label="Workbook file"
-                      accept=".xlsx,.xlsm,.csv,.json"
-                      onChange={(event) => setFileToUpload(event.target.files?.[0] ?? null)}
-                      disabled={busy}
-                    />
-                    <span className="setup-file-pick">
-                      <Button onClick={() => fileInput.current?.click()} disabled={busy}>Choose workbook file</Button>
-                      <span className="setup-file-name">{fileToUpload?.name || 'No file chosen'}</span>
-                    </span>
-                  </div>
-                  <Button
-                    onClick={() => {
-                      const file = fileToUpload;
-                      if (file) void runOpen({ kind: 'upload', file });
-                    }}
-                    disabled={busy || fileToUpload === null}
-                    pending={busyShown && action === 'upload'}
-                  failed={error}
-                    pendingLabel="Uploading..."
-                  >
-                    Upload this file
-                  </Button>
-                </div>
-              </div>
+              <WorkbookUpload
+                busy={busy}
+                pending={busyShown && action === 'upload'}
+                accept=".xlsx,.xlsm,.csv,.json"
+                onUpload={(file) => void runOpen({ kind: 'upload', file })}
+              />
             )}
           </div>
           {openTrail}

@@ -12,6 +12,7 @@ import html
 import http.client
 import json
 import logging
+import ntpath
 import os
 import re
 import secrets
@@ -346,6 +347,7 @@ SKILL_FEEDBACK_MAX_CHARS = 1000
 # The setup upload carries the file's bytes, so it drains under its own
 # cap; every other POST keeps the bound above.
 _PLUGIN_UPLOAD_PATH = re.compile(r"^/api/plugins/[^/]+/instances/[^/]+/upload/")
+_WORKBOOK_UPLOAD_PATH = re.compile(r"^/sources/excel-watch/upload$")
 
 # A setup refusal that is not a plain 400: a dialog that cannot open is
 # the server's problem, and an oversized body is its own status.
@@ -1868,7 +1870,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         # Drain the request body up front: an unread body on a keep-alive
         # connection would be parsed as the next request. A setup upload
         # stashes up to its own cap instead of the 1 MiB JSON bound.
-        limit = MAX_UPLOAD_BYTES if _PLUGIN_UPLOAD_PATH.match(path) else MAX_BODY_BYTES
+        limit = MAX_UPLOAD_BYTES if (
+            _PLUGIN_UPLOAD_PATH.match(path) or _WORKBOOK_UPLOAD_PATH.match(path)
+        ) else MAX_BODY_BYTES
         self._raw_body = self._drain_body(limit)
         if path.startswith("/sources/excel-watch") and not self._source_allowed("excel_enabled"):
             self._send_json(409, {"error": "Sales watching is off in settings.", "reconnect": "/settings"})
@@ -2678,6 +2682,47 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if excel is None:
             return
         self._send_json(200, {"path": self.server.pick_workbook()})  # type: ignore[attr-defined]
+
+    def _excel_watch_upload(self) -> None:
+        """Store raw workbook bytes in the data folder and connect them."""
+        excel = self._require_store(self.server.excel, "excel watch")
+        if excel is None:
+            return
+        if getattr(self, "_content_length", 0) > MAX_UPLOAD_BYTES:
+            self._send_json(413, {
+                "error": "config:too-large",
+                "message": "The workbook is larger than 4 MB. Save a smaller copy and upload that.",
+            })
+            return
+        raw = getattr(self, "_raw_body", b"")
+        if not raw:
+            self._send_json(400, {"error": "The upload carried no bytes. Choose the workbook again."})
+            return
+        name = unquote(self.headers.get("X-Workbook-Name") or "")
+        filename = re.sub(r"[^A-Za-z0-9._ -]+", "-", ntpath.basename(name)).strip(" .")
+        if not filename or "\x00" in filename or Path(filename).suffix.lower() not in WORKBOOK_SUFFIXES:
+            self._send_json(400, {"error": "Choose an .xlsx or .xlsm workbook."})
+            return
+        folder = default_data_dir() / "workbooks"
+        folder.mkdir(parents=True, exist_ok=True)
+        staged = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=folder, suffix=Path(filename).suffix, delete=False) as handle:
+                handle.write(raw)
+                staged = Path(handle.name)
+            problem = workbook_path_problem(str(staged))
+            if problem:
+                self._send_json(400, {"error": problem})
+                return
+            target = folder / filename
+            os.replace(staged, target)
+            staged = None
+            excel.register(str(target))
+            excel.start_polling()
+            self._send_json(200, excel.status())
+        finally:
+            if staged is not None:
+                staged.unlink(missing_ok=True)
 
     def _excel_watch_register(self) -> None:
         """Validate and register the workbook path the card submitted."""

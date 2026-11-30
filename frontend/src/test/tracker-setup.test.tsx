@@ -150,9 +150,11 @@ describe('tracker setup sheet', () => {
     render(<TrackerCard card={setupCard} onRefetch={async () => {}} onExpired={() => {}} />);
     await user.click(screen.getByRole('button', { name: 'Set up' }));
     await user.click(screen.getByRole('button', { name: 'Upload a file instead' }));
-    expect(screen.getByRole('button', { name: 'Choose workbook file' })).toBeVisible();
-    expect(screen.getByLabelText('Workbook file')).toHaveClass('sr-only');
-    expect(screen.getByText('No file chosen')).toBeInTheDocument();
+    const control = screen.getByLabelText('Workbook file');
+    expect(control).toBeVisible();
+    expect(control.closest('.setup-field')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Upload this file' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Choose workbook file' })).not.toBeInTheDocument();
   });
 
   it('opens a workbook, highlights a suggestion, and names the instance', async () => {
