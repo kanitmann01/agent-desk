@@ -1,7 +1,7 @@
 // The honest "cannot run on this desk" state: a plugin that asks to reach
 // the web cannot run when the plugin runner has no HTTP transport. The
 // desk says so without deciding whether the plugin may be installed.
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MarketplaceApp from '../marketplace/MarketplaceApp';
@@ -237,8 +237,11 @@ describe('an installed plugin that cannot run', () => {
     await renderInstalledRow();
 
     // The answer is not known while the capability read is in flight: the
-    // detail request has been made and nothing is claimed yet.
-    expect(urls.filter((url) => url.includes('/api/marketplace/plugin/'))).toHaveLength(1);
+    // detail request has been made and nothing is claimed yet. The request
+    // starts in an effect after the heading, so wait for it.
+    await waitFor(() => {
+      expect(urls.filter((url) => url.includes('/api/marketplace/plugin/'))).toHaveLength(1);
+    });
     expect(screen.queryByText('Cannot run on this desk')).not.toBeInTheDocument();
 
     release(jsonResponse(detailResponse({

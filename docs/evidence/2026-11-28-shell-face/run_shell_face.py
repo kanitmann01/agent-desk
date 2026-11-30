@@ -476,9 +476,11 @@ def _open_tracker(page, base: str, workbook: Path) -> None:
     if not opened:
         raise RuntimeError("no Set up or Edit control on the tracker card")
     page.wait_for_selector('.setup-sheet[role="dialog"]', timeout=15000)
-    page.get_by_role("button", name="Type a path or upload instead").click()
-    page.locator('input[aria-label="Workbook path"]').fill(str(workbook))
-    page.get_by_role("button", name="Use this path").click()
+    # Headless has no native file dialog. Upload is the remaining way in
+    # that still stages this workbook and opens the columns step.
+    page.get_by_role("button", name="Upload a file instead").click()
+    page.locator('input[aria-label="Workbook file"]').set_input_files(str(workbook))
+    page.get_by_role("button", name="Upload this file").click()
 
 
 def _close_dialog(page) -> None:

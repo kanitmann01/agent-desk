@@ -167,22 +167,23 @@ def step_workbook(page, desk, data_dir: Path):
         assertions.append(f"workbook connect buttons: {buttons}, in strip: {strip_buttons}")
         assert buttons == 1, f"expected one workbook connect button, found {buttons}"
         assert strip_buttons == 1, "the workbook connect button is not in the setup strip"
-        # A headless browser cannot choose a native file. Refuse the picker
-        # once so the strip's own typed-path fallback is the path under test.
+        # A headless browser cannot choose a native file. The picker answer
+        # is the path the dialog would have returned; the strip posts it.
         page.route(
             "**/sources/excel-watch/pick",
             lambda route: route.fulfill(
-                status=200, content_type="application/json", body=json.dumps({"path": None})),
+                status=200,
+                content_type="application/json",
+                body=json.dumps({"path": str(target)}),
+            ),
         )
         strip = page.locator("#get-started")
-        strip.get_by_role("button", name="Open", exact=True).click()
-        path_input = strip.get_by_label("Workbook path")
-        path_input.fill(str(target))
+        assert strip.get_by_label("Workbook path").count() == 0
         with page.expect_response(
             lambda response: response.url.endswith("/sources/excel-watch")
             and response.request.method == "POST",
         ) as registered:
-            strip.get_by_role("button", name="Connect", exact=True).click()
+            strip.get_by_role("button", name="Open", exact=True).click()
         assert registered.value.status == 200, f"registering the workbook answered {registered.value.status}"
         assert registered.value.json()["path"] == str(target)
         page.wait_for_function(

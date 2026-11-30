@@ -214,7 +214,7 @@ class InstanceStore:
         if len(raw) > MAX_UPLOAD_BYTES:
             raise ConfigError(
                 "config:too-large",
-                "The file is larger than 4 MB. Save a smaller copy, or type the file's path instead.",
+                "The file is larger than 4 MB. Save a smaller copy and upload that.",
             )
         folder = self.root / _safe(plugin_id, "plugin id") / "uploads" / _safe(instance_id, "instance id")
         folder.mkdir(parents=True, exist_ok=True)
