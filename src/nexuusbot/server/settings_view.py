@@ -12,6 +12,7 @@ store on every render, never inferred.
 """
 
 import html
+import time
 from datetime import datetime
 
 from nexuusbot import PRODUCT_NAME
@@ -21,6 +22,7 @@ from nexuusbot.keys.resolve import JOB_LABELS
 from nexuusbot.keys.store import mask_key
 from nexuusbot.repetition.skills import render_skill_md
 from nexuusbot.server import audit_view
+from nexuusbot.server.outlook_view import outlook_connect_html
 from nexuusbot.server.pages import page_shell, status_line
 from nexuusbot.server.settings_kit import (
     SETTINGS_SECTIONS,
@@ -1199,14 +1201,17 @@ def _tools_section(excel_status: dict | None, calendar_status: dict | None,
                    settings_values: dict, mail_folder: str,
                    mail_self_address: str,
                    mail_fetch: dict | None = None,
-                   calendar_fetch: dict | None = None) -> str:
+                   calendar_fetch: dict | None = None,
+                   outlook: dict | None = None) -> str:
     """Your tools: each source keeps its state and edits in its own row.
 
     The workbook picker still needs script, while its mapping form, the
     calendar forms and the mail forms all post through their existing
     endpoints. The calendar walkthrough remains the cloud-flow guide, not
     the edit path. The feeder blocks keep their own live status below the
-    three source rows.
+    three source rows. `outlook` is the connected-account status: when
+    given, its one Connect Outlook control sits on the calendar row as
+    the primary action, and the file forms stay in the row's editor.
     """
     excel_status = excel_status or {}
     calendar_status = calendar_status or {}
@@ -1230,6 +1235,9 @@ def _tools_section(excel_status: dict | None, calendar_status: dict | None,
     mail_state = ("On. Only the headers of the .eml files in the folder are read."
                   if mail_on else "Off. Nothing is read.")
     mail_switch = toggle_row("mail_enabled", mail_on, section="tools")
+    calendar_controls = (
+        outlook_connect_html(outlook, time.time(), return_to="/settings#tools")
+        if outlook is not None else "")
 
     workbook_editor = f"""<div class='cardrow'>
 <button class='btn btn-secondary needs-script' data-pick type='button'>{workbook_verb}</button>
@@ -1284,7 +1292,7 @@ off: the digest works, follow-up cards are not filed.</p>"""
         "{address}", html.escape(mail_self_address, quote=True))
     body = f"""<div class='settings-block'>
 {_source_editor_row('Workbook', workbook_state, 'workbook', '', workbook_editor)}
-{_source_editor_row('Calendar', calendar_state, 'calendar', '', calendar_editor)}
+{_source_editor_row('Calendar', calendar_state, 'calendar', calendar_controls, calendar_editor)}
 {_source_editor_row('Mail', mail_state, 'mail', mail_switch, mail_editor)}
 </div>
 <p class='alert' id='pick-note' hidden></p>
@@ -1522,6 +1530,7 @@ def render_settings_page(
     calendar_status: dict | None = None,
     notice: str = "",
     notice_kind: str = "status",
+    outlook: dict | None = None,
 ) -> str:
     """The settings document: six sections, one card per concern, each
     stamped with the live state it actually reads (never a decoration).
@@ -1659,7 +1668,7 @@ def render_settings_page(
         + _jobs_section(bindings, connections, ai))
     tools_html = _tools_section(excel_status, calendar_status, settings_values,
                                 mail_folder, mail_self_address, mail_fetch,
-                                calendar_fetch)
+                                calendar_fetch, outlook)
     memory_html = _memory_card(settings_values) + _learned_section(learned, settings_values)
     preferences_html = (
         _preferences_section(preferences, preference_notice)

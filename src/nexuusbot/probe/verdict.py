@@ -6,7 +6,7 @@ No side effects, no I/O; fully testable with hand-built GateResults.
 from nexuusbot.probe.core import (
     FAIL,
     GATE_EXEC,
-    GATE_FLOW,
+    GATE_GRAPH,
     GATE_KEYS,
     GATE_ONEDRIVE,
     GATE_UV,
@@ -27,9 +27,9 @@ REMEDIATIONS = {
         "package installs fail under corporate TLS; request a proxy/CA "
         "exception or an internal PyPI mirror for uv"
     ),
-    GATE_FLOW: (
-        "make.powerautomate.com is blocked at network level; ask IT to allow "
-        "the Power Automate endpoint, then verify flow creation in a browser"
+    GATE_GRAPH: (
+        "Microsoft sign-in or Graph is blocked at network level; ask IT to allow "
+        "login.microsoftonline.com and graph.microsoft.com"
     ),
     GATE_ONEDRIVE: (
         "the OneDrive sync root is not writable; verify OneDrive sign-in and "
@@ -65,7 +65,7 @@ def aggregate_verdict(results) -> Verdict:
     g1 = by_key[GATE_EXEC]
     g2 = by_key[GATE_UV]
     decisive_failures = tuple(
-        by_key[key] for key in (GATE_UV, GATE_FLOW, GATE_ONEDRIVE) if by_key[key].status == FAIL
+        by_key[key] for key in (GATE_UV, GATE_GRAPH, GATE_ONEDRIVE) if by_key[key].status == FAIL
     )
 
     if g1.status == FAIL:

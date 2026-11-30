@@ -14,7 +14,7 @@ from nexuusbot.probe.core import (
     FAIL,
     GATE_EDR,
     GATE_EXEC,
-    GATE_FLOW,
+    GATE_GRAPH,
     GATE_KEYS,
     GATE_ONEDRIVE,
     GATE_UV,
@@ -49,7 +49,7 @@ def sample_results():
             evidence=("command: uv pip install six", "rc=0, stdout: Installed 1 package"),
         ),
         gate(
-            GATE_FLOW,
+            GATE_GRAPH,
             3,
             UNKNOWN,
             evidence=("GET https://make.powerautomate.com -> HTTP 200",),

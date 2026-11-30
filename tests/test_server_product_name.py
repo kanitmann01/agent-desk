@@ -106,7 +106,7 @@ def test_the_commitments_copy_names_the_product():
     empty = commitments.render_commitments_widget(
         {"state": commitments.STATE_EMPTY}, datetime(2026, 11, 27))
     assert empty is not None
-    assert f"No calendar data yet. {APPROVED_NAME} watches" in empty.body_html
+    assert f"Connect Outlook once and {APPROVED_NAME} reads" in empty.body_html
     _assert_old_name_absent(empty.body_html, "commitments empty")
 
 
