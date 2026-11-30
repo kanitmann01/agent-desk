@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 43 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Closed by spec 038: 13 / 91. Dropped by owner decision: 1. Inherited: 11. Open and assigned: 18. Unassigned: 0.**
+**Counter: closed by spec 037: 43 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Closed by spec 038: 17 / 91. Dropped by owner decision: 1. Inherited: 11. Open and assigned: 14. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -158,12 +158,12 @@ Verified on the live React Settings surface, `frontend/src/settings/SettingsApp.
 | # | Pointer | Status | Proof |
 |---|---|---|---|
 | 30 | Outcomes do not tune suggestions | Closed by 038-4 | `50fce912`; `test_two_dismissals_of_one_reason_rank_its_next_card_below_an_untouched_one`, `test_an_accept_raises_its_reason_above_an_untouched_one` |
-| 48 | Saved preference not applied | Open | Bullets preference changes the reply |
-| 50 | "Learned from 0 interactions" | Open | Real count |
-| 52 | Nothing refers to what you just did | Open | "What I noticed" card |
+| 48 | Saved preference not applied | Closed by 038-5 | `9fbbad9c`; `test_a_saved_short_bullets_preference_changes_the_next_reply`, `test_a_reply_names_the_fact_it_used_and_both_actions_save`, `test_the_streamed_reply_carries_the_fact_it_used`, `names the fact it used and offers Correct and Forget through the memory routes` |
+| 50 | "Learned from 0 interactions" | Closed by 038-6 | `aeb6f53d`; `test_the_learned_line_counts_every_interaction_kind`, `test_a_source_retest_leaves_a_notice_naming_what_the_person_did` |
+| 52 | Nothing refers to what you just did | Closed by 038-6 | `aeb6f53d`; `test_the_notice_names_the_last_action_with_its_reason_and_source`, `test_a_notice_older_than_yesterday_is_not_offered`, `test_a_source_retest_leaves_a_notice_naming_what_the_person_did` |
 | 53 | No visible self-heal with diff and rollback | Closed by 038-8 | `23c55b07`; `test_a_fix_shows_its_change_and_undo_in_activity`, `test_a_staged_update_shows_its_diff_and_roll_back`, `test_roll_back_is_hidden_when_no_earlier_version_exists` |
 | 54 | No offer to save a repeated workflow | Closed by 038-7 | `ea28a6fc`; `test_three_similar_asks_propose_exactly_once`, `test_three_similar_asks_propose_from_normal_use_without_the_endpoint` |
-| 55 | Day 2 does not reference day 1 | Open | Day 2 card names day 1 |
+| 55 | Day 2 does not reference day 1 | Closed by 038-6 | `aeb6f53d`; `test_the_second_day_names_yesterdays_action_and_shows_yesterdays_digest` |
 
 ## Wave 4: it connects and proves it
 

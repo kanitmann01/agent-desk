@@ -265,3 +265,32 @@ def test_the_learned_state_is_identical_after_a_restart(tmp_path, monkeypatch):
         assert server.activity_log.count() == count
     finally:
         second.close()
+
+
+# -- what the desk noticed from the log (rows 50, 52, #548) -------------------
+
+
+def test_a_source_retest_leaves_a_notice_naming_what_the_person_did(env):
+    """Row 52, #548: a real action through the app becomes one notice.
+
+    The retest route writes the activity row; the recommendation refresh
+    turns the newest action into a card carrying its reason and its source,
+    and the dashboard serves it with the inbox review link.
+    """
+    auth = env.exchange()
+    status, _headers, _body = env.post_json("/sources/calendar-bridge/retest", {}, auth)
+    assert status == 200
+
+    env.server.recommender.refresh()
+
+    [card] = [
+        card for card in env.server.inbox.waiting()
+        if (card.meta.get("recommendation") or {}).get("rule") == "noticed"
+    ]
+    assert card.title == "You refreshed the calendar"
+    assert "From your activity log: a source refresh" in card.body
+
+    payload = json.loads(env.request("GET", "/api/dashboard", auth)[2])
+    [row] = [item for item in payload["recommendations"] if item["cardId"] == card.id]
+    assert row["href"] == "/inbox"
+    assert row["actionLabel"] == "Got it"
