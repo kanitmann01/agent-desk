@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 4 / 91. Inherited: 11. Open and assigned: 76. Unassigned: 0.**
+**Counter: closed by spec 037: 5 / 91. Inherited: 11. Open and assigned: 75. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -49,11 +49,11 @@ A row closes only when its test or recorded proof is on the integration branch. 
 | 11 | Two workbook concepts (tracker reads its own) | Open | Strip counts a tracker workbook |
 | 51 | No real card from real behaviour | Open | Walk step 5 and 8 with a real workbook |
 
-## 037-5 The Ask bar shows its answer
+## 037-5 The Ask bar shows its answer (landed, `b4073409`)
 
 | # | Pointer | Status | Proof |
 |---|---|---|---|
-| 12 | Ask bar answer not shown | Open | Answer region follows the bar |
+| 12 | Ask bar answer not shown | Closed by 037-5 | `b4073409`; `shows a successful answer directly after the command bar, before the grid, and focuses it`, `shows a failed ask in the same place with Retry and Copy details` |
 
 ## 037-6 Inbox and calendar actions speak
 
