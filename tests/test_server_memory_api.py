@@ -529,12 +529,13 @@ def test_assistant_prompt_facts_stay_bounded_to_five_facts_and_500_chars(env, au
     assert set(lines) <= stored
 
 
-def test_research_prompt_gains_no_facts_block(env, auth):
+def test_research_prompt_carries_the_recalled_facts(env, auth):
     _add_fact(env, auth, "revenue is 220")
     status, _h, _b = env.post_json("/research", {"question": "revenue?"}, auth)
     assert status == 200
     prompt = env.server.llm.prompts[0]
-    assert "Known facts about the user" not in prompt
+    assert "Known facts about the user" in prompt
+    assert "- revenue is 220" in prompt
 
 
 # -- creation paths: accepted cards yes, conversation never ---------------
