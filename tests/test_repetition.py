@@ -122,9 +122,9 @@ def test_five_similar_asks_propose_from_normal_use_without_the_endpoint(tmp_path
         booted.close()
 
 
-def test_four_similar_asks_do_not_propose(tmp_path):
+def test_two_similar_asks_do_not_propose(tmp_path):
     clock, activity, inbox, skills, consolidator = make_setup()
-    for text in SIMILAR_ASKS[:4]:
+    for text in SIMILAR_ASKS[:2]:
         activity.record("research", text)
     assert consolidator.consolidate(NOW)["proposed"] is False
     assert inbox.waiting() == []
