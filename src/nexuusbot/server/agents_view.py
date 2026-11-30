@@ -107,15 +107,9 @@ def _presentation_card(packs, endpoint_ready: bool, sentence: str,
                 recipe_ids.append(recipe_id)
         selected_recipe = (recipe if pack.id == chosen_template and recipe in recipe_ids
                            else "")
-
-        def mark(index: int, recipe_id: str) -> str:
-            """One option's selected marker: the last run's pick, else the first."""
-            if recipe_id == selected_recipe or (not selected_recipe and index == 0):
-                return " selected"
-            return ""
-
         options = "".join(
-            f'<option value="{_esc(recipe_id)}"{mark(index, recipe_id)}>'
+            f'<option value="{_esc(recipe_id)}"'
+            f'{" selected" if recipe_id == selected_recipe or (not selected_recipe and index == 0) else ""}>'
             f"{_esc(labels.get(recipe_id, recipe_id))}</option>"
             for index, recipe_id in enumerate(recipe_ids)
         )
