@@ -68,6 +68,8 @@ def fit_outline(outline: dict, recipe: dict, shorten, timeout: float,
     for slide in outline.get("slides") or []:
         role = slide.get("role")
         if role in TEXT_ROLES:
+            if slide.get("title"):
+                slide = {**slide, "title": _cap_title(slide["title"])}
             slides.extend(_fit_text(slide, recipe, shorten, timeout, sources, min_pt, notes))
         elif role in SINGLE_LINE_FITS:
             slides.extend(_fit_single(slide, recipe, shorten, timeout, sources, min_pt, notes))
@@ -78,6 +80,19 @@ def fit_outline(outline: dict, recipe: dict, shorten, timeout: float,
         else:
             slides.append(slide)
     return {**outline, "slides": slides}, notes
+
+
+def _cap_title(title: str, limit: int = 60) -> str:
+    """The title at most `limit` characters, cut at a word with an ellipsis."""
+    text = str(title).strip()
+    if len(text) <= limit:
+        return text
+    head = text[:limit - 1]
+    if text[limit - 1] == " ":
+        return head.rstrip()
+    if " " in head:
+        head = head.rsplit(" ", 1)[0]
+    return head.rstrip() + "…"
 
 
 def _fit_text(slide: dict, recipe: dict, shorten, timeout: float,
