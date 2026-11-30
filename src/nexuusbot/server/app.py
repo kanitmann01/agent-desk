@@ -6234,7 +6234,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         body = self._read_json_body() or {}
         instruction = body.get("instruction")
         if not isinstance(instruction, str) or not instruction.strip():
-            self._send_json(400, {"error": 'expected {"instruction": "..."}'})
+            if self._is_form_submit():
+                self._send_notice_redirect(
+                    "/inbox", "Type what to clarify before asking for more info.", "alert")
+            else:
+                self._send_json(400, {"error": 'expected {"instruction": "..."}'})
             return
         instruction = instruction.strip()
         try:
