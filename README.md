@@ -8,7 +8,7 @@ Nexuus Bot is a local-first web workspace for your workbook, calendar, exported 
 [![Network](docs/readme/badges/network.svg)](docs/PRD.md)
 [![License](docs/readme/badges/license.svg)](LICENSE)
 
-**Status:** Single-user evaluation software. The core uses a proprietary draft license. No signed installer or released distribution exists.
+**Status:** Single-user evaluation software. The core uses a proprietary draft license. Windows v0.1.0 is publicly available; macOS packages are prepared for v0.1.1.
 
 <p align="center">
   <img src="docs/readme/dashboard.png" alt="Nexuus Bot dashboard with sample workbook, calendar, decision, and plugin cards" width="1280">
@@ -18,7 +18,11 @@ Nexuus Bot is a local-first web workspace for your workbook, calendar, exported 
 
 - Download site: <https://kanitmann01.github.io/agent-desk/>
 - Releases: <https://github.com/kanitmann01/agent-desk/releases>
+- macOS Apple Silicon (arm64): [nexuus-bot-macos-arm64.zip](https://github.com/kanitmann01/agent-desk/releases/latest/download/nexuus-bot-macos-arm64.zip)
+- macOS Intel (x86_64): [nexuus-bot-macos-x64.zip](https://github.com/kanitmann01/agent-desk/releases/latest/download/nexuus-bot-macos-x64.zip)
 - Setup prompt for your coding agent: [docs/agent-setup.md](docs/agent-setup.md)
+
+If Gatekeeper blocks the app, open System Settings > Privacy & Security > Open Anyway (this may require admin authentication); on a managed Mac where the override is disabled, IT must deploy or approve the app.
 
 ## What it does
 
