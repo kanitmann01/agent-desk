@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from nexuusbot.inbox.core import STATUS_DISMISSED
+from nexuusbot.inbox.core import KIND_SUGGESTION, STATUS_DISMISSED
 from nexuusbot.inbox.service import evaluate
 from nexuusbot.inbox.store import InboxStore, UnknownCard
 from nexuusbot.ledger.store import Ledger
@@ -67,6 +67,38 @@ class Desk:
 def _recommendations(cards) -> list[dict]:
     """The recommendation metadata of each card, in card order."""
     return [card.meta["recommendation"] for card in cards]
+
+
+def _decide(desk, card, decision: str):
+    """Decide one recommendation card, then record what the user chose."""
+    if decision == "accept":
+        desk.inbox.accept(card.id)
+    else:
+        desk.inbox.dismiss(card.id)
+    return desk.builder.record_decision(desk.inbox.get(card.id), decision)
+
+
+def _add_recommendation(desk, *, rule: str, key: str, title: str, due: datetime):
+    """A waiting recommendation card of a chosen reason and day."""
+    return desk.inbox.add(
+        KIND_SUGGESTION,
+        "A reason line.",
+        title,
+        body="",
+        action_label="Open Agents",
+        meta={
+            "recommendation": {
+                "rule": rule,
+                "key": key,
+                "cites": [],
+                "href": "/agents",
+                "dueTs": due.timestamp(),
+                "sample": False,
+                "score": None,
+                "whySource": "rule",
+            }
+        },
+    )
 
 
 def test_refresh_idempotent():
@@ -269,3 +301,74 @@ def test_an_engine_card_rolls_back_when_its_record_fails():
     # exists at all, so a retry is possible once the ledger recovers.
     rows = desk.ledger.conn.execute("SELECT key FROM latches").fetchall()
     assert rows == []
+
+
+def test_two_dismissals_of_one_reason_rank_its_next_card_below_an_untouched_one():
+    """Row 30, #546: two dismissals of a reason demote its next card.
+
+    The model ranker is off, so the order can only come from the recorded
+    decisions: deadline is dismissed twice, engine is untouched.
+    """
+    desk = Desk(settings={"recommend_model_rank": False})
+    for day in (1, 2):
+        desk.memory.add(f"Renewal number {day} is due December {day}.")
+        desk.builder.refresh()
+        [card] = desk.builder.waiting()
+        _decide(desk, card, "dismiss")
+    desk.memory.add("Renewal number 3 is due December 3.")
+    desk.builder.refresh()
+    assert desk.builder.add_engine_card(title="Review the pricing sheet", body="B") is not None
+
+    rules = [(card.meta["recommendation"])["rule"] for card in desk.builder.waiting()]
+    assert rules == ["engine", "deadline"]
+    dismissed = [
+        entry for entry in desk.ledger.entries(limit=50)
+        if entry.action == "recommend.dismissed"
+    ]
+    assert len(dismissed) == 2
+    assert all(entry.detail["rule"] == "deadline" for entry in dismissed)
+
+
+def test_an_accept_raises_its_reason_above_an_untouched_one():
+    """Row 30, #546: one accept lifts a reason over an untouched one.
+
+    The deadline card is due later than the meeting card, so only the
+    accept's lift can put it first, with the model ranker off.
+    """
+    desk = Desk(settings={"recommend_model_rank": False})
+    desk.memory.add("Renewal number 1 is due December 1.")
+    desk.builder.refresh()
+    [accepted] = desk.builder.waiting()
+    assert _decide(desk, accepted, "accept").action == "recommend.accepted"
+
+    desk.memory.add("Renewal number 2 is due December 20.")
+    desk.builder.refresh()
+    _add_recommendation(
+        desk,
+        rule="meeting-prep",
+        key="meeting-prep:evt-1:2026-12-05",
+        title="Prep for Harborlight Freight: December 5",
+        due=datetime(2026, 12, 5),
+    )
+
+    rules = [(card.meta["recommendation"])["rule"] for card in desk.builder.waiting()]
+    assert rules == ["deadline", "meeting-prep"]
+
+
+def test_a_decision_is_recorded_with_its_reason_and_source():
+    """The ledger entry names the rule and fact ids, never the fact text."""
+    desk = Desk()
+    fact = desk.memory.add("Sign the renewal before December 15.")
+    desk.builder.refresh()
+    [card] = desk.builder.waiting()
+
+    entry = _decide(desk, card, "dismiss")
+
+    assert entry.action == "recommend.dismissed"
+    assert entry.actor == "user"
+    assert entry.undo_kind == "none"
+    assert entry.subject == f"recommendation/deadline:{fact.id}:2026-12-15"
+    assert entry.detail == {"rule": "deadline", "cites": [fact.id]}
+    assert "December 15" not in entry.why
+    plain = desk.inbox.add("suggestion", "A plain reason.", "A plain title.")
+    assert desk.builder.record_decision(plain, "dismiss") is None

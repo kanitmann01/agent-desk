@@ -6759,6 +6759,13 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 "card": current.to_json(inbox.now_ts()),
             }, 409)
             return
+        recommender = getattr(self.server, "recommender", None)
+        if recommender is not None:
+            try:
+                recommender.record_decision(card, decision)
+            except Exception:  # noqa: BLE001 - the decision itself already stands
+                LOG.exception("the %s decision on card %s was not recorded",
+                              decision, card.id)
         if card.kind == "skill_proposal":
             self._on_skill_proposal_decided(card, decision)
         if card.kind == KIND_UPDATE_CONSENT:
