@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 43 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Closed by spec 038: 12 / 91. Dropped by owner decision: 1. Inherited: 11. Open and assigned: 19. Unassigned: 0.**
+**Counter: closed by spec 037: 43 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Closed by spec 038: 13 / 91. Dropped by owner decision: 1. Inherited: 11. Open and assigned: 18. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -170,7 +170,7 @@ Verified on the live React Settings surface, `frontend/src/settings/SettingsApp.
 | # | Pointer | Status | Proof |
 |---|---|---|---|
 | 3 | No Linux launcher | Closed by 038-13 | `5178fa83`; `test_agent_desk_sh_names_the_product`, `test_agent_desk_sh_mirrors_the_macos_launcher` |
-| 57 | Mail cannot be enabled without a folder | Open | Sample mail in one click |
+| 57 | Mail cannot be enabled without a folder | Closed by 038-10 | `6c8868c8`; `test_sample_data_then_mail_on_files_the_sample_digest_in_one_click`, `test_mail_on_then_sample_data_files_the_sample_digest_in_one_click` |
 | 58 | Calendar not in the rail | Open | Rail entry |
 | 59 | Linux defaults to a OneDrive path | Open | .ics on any OS |
 | 62 | No .ics upload | Open | Calendar path test |
