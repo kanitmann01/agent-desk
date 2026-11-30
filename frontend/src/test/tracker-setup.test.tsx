@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import TrackerCard from '../dashboard/TrackerCard';
@@ -56,6 +56,105 @@ const openPreview = {
 };
 
 describe('tracker setup sheet', () => {
+  it('offers every sheet and reads Moves through the preview probe', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+      const target = String(url);
+      if (target.includes('/widgets/settings')) return jsonResponse({});
+      if (target.endsWith('/pick')) return jsonResponse({ preview: { ...openPreview, sheets: ['Pipeline', 'Moves'] } });
+      if (target.includes('/preview?sheet=Moves')) return jsonResponse({
+        preview: { sheet: 'Moves', sheets: ['Pipeline', 'Moves'], headers: ['Deal', 'Value'], rows: [['Acme', '25']] },
+      });
+      if (target.endsWith('/suggest')) return jsonResponse({ available: true, proposals: [] });
+      if (target.endsWith('/confirm')) return jsonResponse({ step: 'done' });
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<TrackerCard card={setupCard} onRefetch={async () => {}} onExpired={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
+
+    const sheet = await screen.findByLabelText('Sheet');
+    expect(within(sheet).getAllByRole('option').map((option) => option.textContent)).toEqual(['Pipeline', 'Moves']);
+    await user.selectOptions(sheet, 'Moves');
+    expect(await screen.findByRole('columnheader', { name: 'Value' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Booked' })).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([target]) => String(target).endsWith('/preview?sheet=Moves'))).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'Value' }));
+    await user.click(screen.getByRole('radio', { name: 'Row label' }));
+    await user.click(screen.getByRole('button', { name: 'Deal' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+    const confirm = fetchMock.mock.calls.find(([target]) => String(target).endsWith('/confirm'))?.[1];
+    expect(JSON.parse(String(confirm?.body)).tracking.valueColumn).toBe('Value');
+  });
+
+  it('refuses a text column for Value twice and keeps the prior mapping', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/widgets/settings')) return jsonResponse({});
+      if (target.endsWith('/pick')) return jsonResponse({
+        preview: { sheet: 'Data', headers: ['Region', 'Booked', 'Owner'], rows: [['East', '10', 'Ada'], ['West', '5', 'Bo']] },
+      });
+      if (target.endsWith('/suggest')) return jsonResponse({ available: true, proposals: [] });
+      return jsonResponse({}, 404);
+    }));
+    render(<TrackerCard card={setupCard} onRefetch={async () => {}} onExpired={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
+    await user.click(await screen.findByRole('button', { name: 'Booked' }));
+
+    await user.click(screen.getByRole('button', { name: 'Owner' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '"Owner" is not a number. Choose a column that holds numbers for Value.',
+    );
+    expect(screen.getByText('VALUE').parentElement).toHaveTextContent('Booked');
+
+    await user.click(screen.getByRole('button', { name: 'Owner' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('"Owner" is not a number');
+    expect(screen.getByText('VALUE').parentElement).toHaveTextContent('Booked');
+  });
+
+  it('continues only when ready and names the missing column', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes('/widgets/settings')) return jsonResponse({});
+      if (target.endsWith('/pick')) return jsonResponse({ preview: openPreview });
+      if (target.endsWith('/suggest')) return jsonResponse({ available: true, proposals: [] });
+      return jsonResponse({}, 404);
+    }));
+    render(<TrackerCard card={setupCard} onRefetch={async () => {}} onExpired={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
+
+    const more = await screen.findByRole('button', { name: 'Continue' });
+    expect(more).toBeDisabled();
+    expect(screen.getByText('Choose a column for Value and a column for Row label before continuing.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Booked' }));
+    expect(screen.getByText('Choose a column for Row label before continuing.')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Row label' }));
+    await user.click(screen.getByRole('button', { name: 'Region' }));
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
+    expect(screen.queryByText(/before continuing/)).not.toBeInTheDocument();
+  });
+
+  it('uses the house file control, not the native input', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (String(url).includes('/widgets/settings')) return jsonResponse({});
+      return jsonResponse({}, 404);
+    }));
+    render(<TrackerCard card={setupCard} onRefetch={async () => {}} onExpired={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    await user.click(screen.getByRole('button', { name: 'Upload a file instead' }));
+    expect(screen.getByRole('button', { name: 'Choose workbook file' })).toBeVisible();
+    expect(screen.getByLabelText('Workbook file')).toHaveClass('sr-only');
+    expect(screen.getByText('No file chosen')).toBeInTheDocument();
+  });
+
   it('opens a workbook, highlights a suggestion, and names the instance', async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
