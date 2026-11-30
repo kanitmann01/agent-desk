@@ -468,9 +468,10 @@ def test_a_failure_after_a_redirect_cannot_answer_twice(booted, monkeypatch):
         first = conn.getresponse()
         first.read()
         assert first.status == 303
+        refusal = quote("Preparation minutes must be a whole number from 0 to 120.")
+        # Spec 037 (#506): the refusal also rides the shared notice helper.
         assert first.getheader("Location") == (
-            "/settings?preferences_error=" + quote(
-                "Preparation minutes must be a whole number from 0 to 120."))
+            f"/settings?preferences_error={refusal}&notice_kind=alert&notice={refusal}")
         # The same connection asks again: it must read health's answer,
         # not the 500 a double response would have left in the stream.
         conn.request("GET", "/health", headers=auth)
