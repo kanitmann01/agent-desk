@@ -161,6 +161,28 @@ def test_a_long_reply_is_shortened_once_then_split():
     assert "Context (cont.)" in notes
 
 
+def test_a_long_title_is_clamped_to_the_recipe_limit_and_named():
+    """A 150-character title ends at the recipe's declared limit, and the
+    fit note names that slide."""
+    long_title = ("A title that needs clamping " * 5) + "1234567890"
+    assert len(long_title) == 150
+    outline = {
+        "title": "Q3",
+        "slides": [
+            {"role": "content", "title": long_title, "bullets": ["One point."]},
+            {"role": "content", "title": "A title that fits", "bullets": ["One point."]},
+        ],
+    }
+    fitted, notes = fit_outline(outline, RECIPE, lambda text, limit, timeout: text, 30, [])
+    assert fitted["slides"][0]["title"] == long_title[:60]
+    assert len(fitted["slides"][0]["title"]) == 60
+    assert fitted["slides"][1]["title"] == "A title that fits"
+    assert notes == [
+        f"{long_title[:60]} (content): the title was 150 characters; "
+        "cut to this slide's 60-character limit."
+    ]
+
+
 def test_steps_over_the_cap_drop_their_last_step_and_the_notes_say_so():
     """An exhibit over its cap drops its last item; the fit notes say so.
 
