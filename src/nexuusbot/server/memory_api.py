@@ -331,7 +331,12 @@ class MemoryApiMixin:
                     return
                 self._send_json(200, {"status": "ok", "forgot": 0})
                 return
-            self._send_memory_page(confirm_forget_all=True)
+            if self._is_form_submit():
+                self._send_memory_page(confirm_forget_all=True)
+                return
+            # A fetch client asks in place: the confirmation is the
+            # answer, and the action happens only on the confirmed post.
+            self._send_json(200, {"confirm": True})
             return
         # The excerpts go with the facts, so the review cards still
         # waiting on them are rejected first, exactly as removing one

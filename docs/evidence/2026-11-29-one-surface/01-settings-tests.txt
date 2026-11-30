@@ -1,0 +1,82 @@
+Ticket 036-1 (issue #488): the settings surface's test evidence.
+
+== Full local gate (python tools/ci_local.py), final run ==
+
+Nexuus Bot local CI  (data dir: C:\Users\mannk\AppData\Local\Temp\agentdesk-ci-31oxg555)
+checkout: D:\20-projects\Personal Agents\agent-desk\.worktrees\036-1-settings
+------------------------------------------------------------------------
+PASS  py-grammar          0.8s  512 files parse under 3.10
+PASS  pytest            122.4s  parallel -n 8: 4484 passed, 4 skipped, 12 warnings in 120.53s (0:02:00)
+PASS  frontend-check      4.4s  tsc --noEmit clean
+PASS  frontend-tests     15.0s  Tests  880 passed  (880)
+PASS  licenses            0.3s  sbom, license gate and notices all clean
+PASS  registry-ci         0.2s  REGISTRY-CI PASS
+PASS  brand-leak          0.1s  BRAND-LEAK PASS (2 pack(s), 0 hash(es))
+------------------------------------------------------------------------
+7/7 gates passed in 143s
+CI PASS
+
+== The new tests ==
+
+pytest (surface contract, tests/test_settings_surface_document.py): 16 tests
+  - /settings and /settings/activity serve the SPA shell when the bundle
+    exists; the rendered server page stays the bundle-absent fallback.
+  - The JSON read documents carry every block (sections, ai, connections
+    with masked keys only, bindings, mail, excel/calendar status, settings
+    with masked llm keys, preferences, desk check, agent loop, update,
+    registry, asks, skills with history) and the query notice round-trips.
+  - JSON branches answer in place: /settings/preferences (document and the
+    400 validation sentence), /settings/registry/path (save + index.json
+    refusal), /memory/forget-all ({"confirm": true} ask, then the forget);
+    form posts keep their exact 303s.
+
+pytest (surface-adjacent suites together):
+  tests/test_settings_surface_document.py + test_server_settings_sections.py
+  + test_settings_kit.py + test_route_table.py + test_server_spa.py
+  -> 73 passed
+
+vitest (frontend/src/test/settings-surface.test.tsx): 19 tests
+  - Every section renders from a realistic document; hint marks are SVGs
+    (aria-hidden, never letters).
+  - A toggle posts, flips optimistically, shows the busy verb, and rolls
+    back with the failure notice on a 500.
+  - Choice rows cycle; every text field (mail folder, address, registry,
+    hosts, timeouts, update share) submits with an inline result and keeps
+    the typed value on a refusal; preferences save and refuse honestly.
+  - The connection key form posts and the secret never renders; the edit
+    deep link preloads the form.
+  - The Activity sub-tab renders cards/chips/counts; undo answers in
+    place and a 409 is a failure notice with the rows kept; the kind
+    filter works from the deep link and the chips; Back/Forward moves
+    between /settings and /settings/activity; the rail marks Settings
+    current.
+  Full frontend suite: 62 files, 880 tests passed.
+
+== Browser click-through (committed bundle, no dev server) ==
+
+tests/browser/settings_clickthrough.py against the real server on
+port=0 over a throwaway AGENTDESK_DATA dir, once per theme:
+
+  CLICK-THROUGH PASS (unkey, 21 checks)
+  CLICK-THROUGH PASS (light theme, 21 checks)
+
+Checks (each asserts the answer landed in the same document, no
+navigation): theme applied; toggle posts and flips in place; choice row
+cycles; mail folder saves in place; mail address saves in place;
+preferences save in place; registry refusal keeps the typing; registry
+path saves in place; extra hosts save in place; timeouts save in place;
+update share saves in place; update check answers in place; agent run
+answers in place; desk check finding action answers (all clear on this
+desk); skill feedback queues in place; connection test answers; the key
+field stays a password; a job binding saves; forget-all asks in place
+(Keep it dismisses); activity chips navigate inside the surface; undo
+answers in place.
+
+DOM quality facts (settings_walk.py's verify pass): 19 stamped cards;
+31 hint marks, every one an aria-hidden SVG with user-select: none and
+no letter glyph anywhere; zero inline scripts; the rail marks Settings
+current; refresh works on /settings#connections,
+/settings/activity?kind=Decision and /settings?connection=<id>.
+
+The temp data folders were removed after every run; no real
+~/.agent-desk was touched; every server boot used port=0.
