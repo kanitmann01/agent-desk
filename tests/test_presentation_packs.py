@@ -11,6 +11,7 @@ import re
 import shutil
 import struct
 import sys
+import time
 import zipfile
 from pathlib import Path
 from urllib.parse import urlencode
@@ -738,7 +739,13 @@ def test_each_offered_recipe_runs_for_dark_and_light():
                     status, _h, body = booted.request("GET", headers["Location"], auth)
                     text = body.decode("utf-8", "replace")
                 assert "choose a template" not in text.lower(), (template_id, variant, text)
-                run = booted.server.agents.recent()[0]
+                # The form answers at once; the run finishes off the request.
+                run_id = booted.server.agents.recent()[0]["id"]
+                deadline = time.time() + 10
+                run = booted.server.agents.get(run_id)
+                while run is not None and run["status"] == "building" and time.time() < deadline:
+                    time.sleep(0.02)
+                    run = booted.server.agents.get(run_id)
                 assert run["status"] == "ok", (template_id, variant, run)
                 artifact = run["artifact"]
                 assert artifact["templateId"] == template_id

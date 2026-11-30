@@ -62,6 +62,8 @@ On macOS, make the launchers executable. Then double-click `tools/agent-desk.com
 chmod +x tools/*.command
 ```
 
+On Linux, run `./tools/agent-desk.sh` from a terminal: it starts the same server through `python3` (or uv), prints the one-time start link there, and Ctrl+C stops it.
+
 The Settings page is the normal configuration path.
 
 - **Connect Outlook**: one sign-in with your work account and the desk reads your calendar (today plus the next 14 days) and your mail headers (sender, recipients, subject, time, importance; never a body) from Microsoft Graph every 15 minutes. The refresh token stays in the OS keychain. It needs the app's client ID: set `AGENTDESK_MS_CLIENT_ID` (and, for a single-tenant app, `AGENTDESK_MS_TENANT`) in `config.env`; without it the button says it is not configured. Delegated scopes: `openid offline_access User.Read Calendars.Read Mail.ReadBasic`. Some organisations make an admin approve the app once; the desk says so and gives you the admin consent link to pass on. While connected, the account beats the OneDrive flow file and the `.eml` folder; the older ways stay under "Other ways" on the connect page.

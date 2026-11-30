@@ -11,9 +11,12 @@ empty state for a fresh chat. Red first: every assertion here failed
 against the single-thread build.
 """
 
+import http.client
 import json
+import os
 import sqlite3
 import sys
+import time
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -28,6 +31,8 @@ import server_harness
 from nexuusbot.assistant import audit as audit_store
 from nexuusbot.assistant import threadlog
 from nexuusbot.assistant.sessions import ChatStore
+from nexuusbot.llm import chat_stream
+from test_llm_chat import StreamingEndpoint
 
 
 @pytest.fixture()
@@ -540,3 +545,382 @@ def _digest_context(booted):
     return LoopContext(server=booted.server, ledger=booted.server.ledger,
                        settings=booted.server.settings,
                        now=datetime.now().astimezone())
+
+
+# -- the streamed ask (038-1, ticket #529) ----------------------------------
+#
+# One chunked response on the ask route: the read steps first, the answer
+# deltas as the provider sends them, then the sources and the finished
+# turn. Stop closes the reader, which closes the provider call, and no
+# half-finished answer is stored.
+
+
+class FakeMovesWorkbook:
+    """The connected workbook read seam: a status and its current rows."""
+
+    def status(self):
+        return {"configured": True, "path": "C:/Users/me/Moves.xlsx",
+                "state": "fresh", "examples": []}
+
+    def context_rows(self):
+        return [["Deal", "Amount", "Stage"],
+                ["Acme renewal", "$1,000", "Open"],
+                ["Bolt renewal", "$5,000", "Open"]]
+
+
+class FakeTodayCalendar:
+    """The connected calendar read seam: one key event today."""
+
+    def status(self):
+        return {"configured": True, "state": "fresh",
+                "keyEvent": {"subject": "Board meeting", "start": "9:00 AM"}}
+
+
+@pytest.fixture()
+def streamed(monkeypatch, tmp_path):
+    """A boot whose two read sources are configured, so the steps show."""
+    monkeypatch.setenv("AGENTDESK_DATA", str(tmp_path / "data"))
+    server = server_harness.Booted()
+    server.server.excel.status = FakeMovesWorkbook().status
+    server.server.excel.context_rows = FakeMovesWorkbook().context_rows
+    server.server.calendar.status = FakeTodayCalendar().status
+    try:
+        yield server
+    finally:
+        server.close()
+
+
+@pytest.fixture()
+def streamed_auth(streamed):
+    """The session cookie for the configured boot, not the plain one."""
+    return streamed.exchange()
+
+
+def stream_post(booted, auth, fields):
+    """Open one streamed ask; the caller closes the connection to stop."""
+    data = json.dumps(fields).encode("utf-8")
+    headers = dict(auth)
+    headers.update({"Content-Type": "application/json",
+                    "Content-Length": str(len(data))})
+    conn = http.client.HTTPConnection("127.0.0.1", booted.port, timeout=10)
+    conn.request("POST", "/assistant/ask", body=data, headers=headers)
+    return conn, conn.getresponse()
+
+
+def stub_stream(stub, booted):
+    """Point the boot's stream seam at one loopback SSE endpoint."""
+    booted.server.llm_stream = (
+        lambda prompt, timeout=None: chat_stream(
+            stub.base_url, "k", "m", prompt, timeout=timeout or 30))
+
+
+def read_event(response) -> dict:
+    return json.loads(response.readline())
+
+
+def test_the_read_steps_name_the_workbook_calendar_and_facts():
+    from nexuusbot.assistant.context import read_sources, read_steps
+
+    excel = {"configured": True, "path": "C:/Users/me/Moves.xlsx"}
+    calendar = {"configured": True,
+                "keyEvent": {"subject": "Board meeting", "start": "9:00 AM"}}
+    facts = ("Known facts about the user:\n"
+             "- I prefer short bullet answers.")
+    assert read_steps(excel, calendar, facts) == [
+        "Reading the Moves sheet",
+        "Checking today's calendar",
+        "Remembering your preferences",
+    ]
+    assert read_steps(None, None, "") == []
+
+    sources = read_sources(
+        excel, calendar, facts, question="what is the biggest deal?",
+        workbook_rows=[["Deal", "Amount"],
+                       ["Acme renewal", "$1,000"],
+                       ["Bolt renewal", "$5,000"]],
+    )
+    assert "Moves sheet, row 3" in sources
+    assert "Calendar: Board meeting at 9:00 AM" in sources
+    assert "Remembered: I prefer short bullet answers." in sources
+
+
+def test_the_ask_stream_names_its_steps_before_the_answer(streamed, streamed_auth):
+    stub = StreamingEndpoint(["The ", "board ", "meets at nine."], delay=0.2)
+    stub_stream(stub, streamed)
+    try:
+        chat = new_chat(streamed, streamed_auth)
+        conn, response = stream_post(
+            streamed, streamed_auth,
+            {"chat": chat, "question": "what is the biggest deal today?",
+             "stream": True})
+        try:
+            assert response.status == 200
+            assert response.getheader("Content-Type") == \
+                "application/x-ndjson; charset=utf-8"
+            assert response.getheader("Transfer-Encoding") == "chunked"
+            started = time.monotonic()
+            assert read_event(response) == {
+                "type": "step", "text": "Reading the Moves sheet"}
+            assert read_event(response) == {
+                "type": "step", "text": "Checking today's calendar"}
+            first = read_event(response)
+            assert first["type"] == "delta" and first["text"] == "The "
+            first_at = time.monotonic() - started
+            assert first_at < 0.5
+            events = [first]
+            while events[-1]["type"] != "done":
+                events.append(read_event(response))
+            sources = next(e for e in events if e["type"] == "sources")
+            assert "Moves sheet, row 3" in sources["sources"]
+            assert "Calendar: Board meeting at 9:00 AM" in sources["sources"]
+            done = events[-1]
+            assert done["status"] == "ok"
+            assert done["chat"] == chat
+            assert done["turns"][-1]["text"] == "The board meets at nine."
+            assert done["turns"][-1]["sources"] == sources["sources"]
+            # The first word reached the reader while the provider was
+            # still sending the rest: the stream is not one buffered block.
+            assert stub.done.wait(2)
+            assert first_at < (stub.finished_at - started) - 0.2
+        finally:
+            conn.close()
+    finally:
+        stub.close()
+
+
+def test_stopping_the_stream_drops_late_text_and_keeps_the_question(
+        streamed, streamed_auth):
+    stub = StreamingEndpoint(["First words. "] + ["late words. "] * 60,
+                             delay=0.02, pad=65536)
+    stub_stream(stub, streamed)
+    try:
+        chat = new_chat(streamed, streamed_auth)
+        conn, response = stream_post(
+            streamed, streamed_auth,
+            {"chat": chat, "question": "what is today?", "stream": True})
+        assert read_event(response)["type"] == "step"
+        assert read_event(response)["type"] == "step"
+        assert read_event(response) == {"type": "delta", "text": "First words. "}
+        response.close()
+        conn.close()
+        assert stub.broken.wait(5), "the provider kept writing after Stop"
+        deadline = time.time() + 2
+        while time.time() < deadline:
+            if threadlog.turns(streamed.server.audit_conn, chat=chat):
+                break
+            time.sleep(0.02)
+        time.sleep(0.3)
+        turns = threadlog.turns(streamed.server.audit_conn, chat=chat)
+        assert [turn["text"] for turn in turns] == ["what is today?"]
+        assert all("late words" not in turn["text"] for turn in turns)
+    finally:
+        stub.close()
+
+
+def test_a_stream_that_cannot_reach_the_provider_names_its_cause(
+        streamed, streamed_auth):
+    streamed.server.llm_stream = (
+        lambda prompt, timeout=None: chat_stream(
+            "http://127.0.0.1:9", "k", "m", prompt, timeout=timeout or 30))
+    chat = new_chat(streamed, streamed_auth)
+    conn, response = stream_post(
+        streamed, streamed_auth,
+        {"chat": chat, "question": "what is today?", "stream": True})
+    try:
+        events = []
+        while not events or events[-1]["type"] != "done":
+            events.append(read_event(response))
+        done = events[-1]
+        assert done["status"] == "degraded"
+        assert "refused" in done["cause"]
+        assert done["turns"][-1]["text"].startswith("[not answered]")
+    finally:
+        conn.close()
+
+
+# -- a send is a card (038-2, ticket #531) ---------------------------------
+#
+# The streamed ask keeps its shape: the steps arrive, then one confirmation
+# sentence instead of the email's text, then the finished turn. The draft
+# and the recipient sit on one waiting suggestion card; nothing reaches the
+# outbox until the card is accepted there.
+
+COMPOSED_EMAIL = '{"subject": "Board deck", "body": "The deck is ready for Monday."}'
+
+
+def proposal_cards(booted):
+    """The waiting cards the assistant proposed for a send."""
+    return [
+        card for card in booted.server.inbox.waiting()
+        if isinstance(card.meta.get("mailDraft"), dict)
+    ]
+
+
+def test_a_send_request_files_a_card_and_streams_no_email_text(
+        streamed, streamed_auth):
+    streamed.server.llm = lambda prompt, timeout=None: COMPOSED_EMAIL
+    chat = new_chat(streamed, streamed_auth)
+    conn, response = stream_post(
+        streamed, streamed_auth,
+        {"chat": chat,
+         "question": "Email priya@example.com that the deck is ready",
+         "stream": True})
+    try:
+        events = []
+        while not events or events[-1]["type"] != "done":
+            events.append(read_event(response))
+        steps = [event["text"] for event in events if event["type"] == "step"]
+        assert any("Drafting the email to priya@example.com" in step
+                   for step in steps)
+        done = events[-1]
+        assert done["status"] == "ok"
+        assert "Inbox" in done["turns"][-1]["text"]
+        assert "Nothing is sent" in done["turns"][-1]["text"]
+        # The email body itself never rides the stream; it is on the card.
+        assert all("The deck is ready for Monday." not in event.get("text", "")
+                   for event in events)
+        assert not list(streamed.server.outbox_dir.glob("*.eml"))
+        cards = proposal_cards(streamed)
+        assert len(cards) == 1
+        assert cards[0].draft == "The deck is ready for Monday."
+        assert "priya@example.com" in cards[0].body
+    finally:
+        conn.close()
+
+
+def test_a_send_request_without_an_ai_still_files_the_users_own_words(
+        booted, auth):
+    chat = new_chat(booted, auth)
+    status, _headers, body = booted.post_json(
+        "/assistant/ask",
+        {"chat": chat,
+         "question": "Email priya@example.com that we are on track"},
+        auth)
+    assert status == 200
+    answer = json.loads(body)
+    assert answer["status"] == "ok"
+    assert "did not answer" in answer["reply"]
+    cards = proposal_cards(booted)
+    assert len(cards) == 1
+    assert cards[0].draft == "we are on track"
+    assert cards[0].meta["mailDraft"]["to"] == "priya@example.com"
+
+
+# -- preferences applied and named (038-5, ticket #547) --------------------
+#
+# The stored style preferences ride the assistant prompt, so a saved
+# short-bullets preference changes the next reply, and the Sources line
+# names a recalled fact with its id so the surface can Correct or Forget
+# it through the memory routes that already exist.
+
+
+class StyleLlm:
+    """Answers short bullets only when the prompt carries the saved style."""
+
+    def __init__(self) -> None:
+        """Record every prompt and answer extraction with no facts."""
+        self.prompts: list[str] = []
+
+    def __call__(self, prompt: str, timeout=None) -> str:
+        """The style rule changes the reply; extraction stays empty."""
+        self.prompts.append(prompt)
+        if "durable memory facts" in prompt:
+            return '{"facts": []}'
+        if "Replies: direct tone, short bullet answers." in prompt:
+            return "- Renewal is due Friday."
+        return "The renewal is due Friday, and it is the only thing open right now."
+
+
+def test_a_saved_short_bullets_preference_changes_the_next_reply(
+        booted, auth):
+    from nexuusbot.insight.preferences import PreferenceStore
+    from nexuusbot.server.app import default_data_dir
+
+    style = StyleLlm()
+    booted.server.llm = style
+    chat = new_chat(booted, auth)
+    status, _headers, body = booted.post_json(
+        "/assistant/ask", {"chat": chat, "question": "What is due?"}, auth)
+    assert status == 200
+    assert json.loads(body)["reply"].startswith("The renewal is due Friday,")
+    assert all("Replies:" not in prompt for prompt in style.prompts)
+
+    PreferenceStore(default_data_dir()).write({"replyLength": "short"})
+    status, _headers, body = booted.post_json(
+        "/assistant/ask", {"chat": chat, "question": "What is due?"}, auth)
+    assert status == 200
+    answer = json.loads(body)
+    assert answer["reply"] == "- Renewal is due Friday."
+    assert any("Replies: direct tone, short bullet answers." in prompt
+               for prompt in style.prompts)
+    assert ("Preference: Replies: direct tone, short bullet answers."
+            in answer["sources"])
+
+
+def test_a_reply_names_the_fact_it_used_and_both_actions_save(
+        booted, auth):
+    from nexuusbot.memory import loop as memory_loop
+    from nexuusbot.memory.store import UnknownFact
+
+    booted.server.llm = lambda prompt, timeout=None: (
+        '{"facts": []}' if "durable memory facts" in prompt
+        else "The renewal is due Friday.")
+    fact = memory_loop.store_fact(
+        booted.server.memory, "The Acme renewal is due Friday.",
+        source="page", entities=[("Acme", "org")]).fact
+    chat = new_chat(booted, auth)
+    status, _headers, body = booted.post_json(
+        "/assistant/ask",
+        {"chat": chat, "question": "When is the Acme renewal due?"}, auth)
+    assert status == 200
+    answer = json.loads(body)
+    entry = {"id": fact.id, "text": "The Acme renewal is due Friday."}
+    assert "Remembered: The Acme renewal is due Friday." in answer["sources"]
+    assert entry in answer["sourceFacts"]
+    # The turn keeps the fact's id, so the actions survive a reload.
+    assert answer["turns"][-1]["sourceFacts"] == [entry]
+
+    # Correct goes through the memory edit route, by the id the line named.
+    status, _headers, _body = booted.post_json(
+        f"/memory/{entry['id']}/edit",
+        {"text": "The Acme renewal is due Monday."}, auth)
+    assert status == 200
+    assert booted.server.memory.get(entry["id"]).text == \
+        "The Acme renewal is due Monday."
+
+    # Forget goes through the memory delete route, same id.
+    status, _headers, _body = booted.post_json(
+        f"/memory/{entry['id']}/delete", {}, auth)
+    assert status == 200
+    with pytest.raises(UnknownFact):
+        booted.server.memory.get(entry["id"])
+
+
+def test_the_streamed_reply_carries_the_fact_it_used(streamed, streamed_auth):
+    from nexuusbot.memory import loop as memory_loop
+
+    fact = memory_loop.store_fact(
+        streamed.server.memory, "The Acme renewal is due Friday.",
+        source="page").fact
+    stub = StreamingEndpoint(["It is due Friday."], delay=0)
+    stub_stream(stub, streamed)
+    try:
+        chat = new_chat(streamed, streamed_auth)
+        conn, response = stream_post(
+            streamed, streamed_auth,
+            {"chat": chat, "question": "When is the Acme renewal due?",
+             "stream": True})
+        try:
+            events = []
+            while not events or events[-1]["type"] != "done":
+                events.append(read_event(response))
+        finally:
+            conn.close()
+        sources_event = next(e for e in events if e["type"] == "sources")
+        entry = {"id": fact.id, "text": "The Acme renewal is due Friday."}
+        assert entry in sources_event["sourceFacts"]
+        assert events[-1]["turns"][-1]["sourceFacts"] == \
+            sources_event["sourceFacts"]
+    finally:
+        stub.close()
+

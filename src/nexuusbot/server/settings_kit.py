@@ -164,18 +164,21 @@ def settings_bar(active_href: str | None = None) -> str:
             " aria-label='Settings sections'>" + links + "</nav>")
 
 
-def settings_table(headers: Sequence[str], rows_html: str) -> str:
-    """The one table wrapper: a scroller with a .rows table.
+def settings_table(headers: Sequence[str], rows_html: str,
+                   scroller: bool = True) -> str:
+    """The one table wrapper: a .rows table, in a scroller by default.
 
     Every table on the settings pages rides in this shape, so a wide
     trail scrolls inside its card instead of stretching the column
     (pinned by the text-fit suite). `rows_html` is the caller's
-    pre-built `<tr>` markup.
+    pre-built `<tr>` markup. A page that is already one scroller passes
+    scroller=False, so its tables add no nested scrollbar (038-11).
     """
     cells = "".join(f"<th scope='col'>{header}</th>" for header in headers)
-    return ("<div class='table-scroll'><table class='rows'>"
-            f"<thead><tr>{cells}</tr></thead>"
-            f"<tbody>{rows_html}</tbody></table></div>")
+    table = ("<table class='rows'>"
+             f"<thead><tr>{cells}</tr></thead>"
+             f"<tbody>{rows_html}</tbody></table>")
+    return f"<div class='table-scroll'>{table}</div>" if scroller else table
 
 
 def settings_links(items_html: str) -> str:

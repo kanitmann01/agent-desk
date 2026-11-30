@@ -81,20 +81,22 @@ def test_similarity_is_broad_enough_for_wording_variance():
     assert similarity(SIMILAR_ASKS[0], DIFFERENT_ASK) < 0.6
 
 
-def test_five_similar_asks_propose_exactly_once(tmp_path):
+def test_three_similar_asks_propose_exactly_once(tmp_path):
     clock, activity, inbox, skills, consolidator = make_setup()
-    for text in SIMILAR_ASKS:
+    for text in SIMILAR_ASKS[:3]:
         activity.record("research", text)
     result = consolidator.consolidate(NOW)
     assert result["proposed"] is True
-    assert result["count"] == 5
+    assert result["count"] == 3
     cards = [c for c in inbox.waiting() if c.kind == "skill_proposal"]
     assert len(cards) == 1
+    assert cards[0].title == "Turn this into one click? (3 times)"
+    assert SIMILAR_ASKS[0] in cards[0].body
     # A second run does not double-propose the same pattern.
     assert consolidator.consolidate(NOW)["proposed"] is False
 
 
-def test_five_similar_asks_propose_from_normal_use_without_the_endpoint(tmp_path):
+def test_three_similar_asks_propose_from_normal_use_without_the_endpoint(tmp_path):
     # The detector rides the inbox's catch-up-on-read: the asks go through
     # the real research surface, one ordinary page read proposes, and
     # nothing calls POST /inbox/consolidate. The card path needs the
@@ -110,12 +112,14 @@ def test_five_similar_asks_propose_from_normal_use_without_the_endpoint(tmp_path
     booted.server.settings.set("skills_auto_create", False)
     try:
         auth = booted.exchange()
-        for text in SIMILAR_ASKS:
+        for text in SIMILAR_ASKS[:3]:
             booted.post_json("/research", {"question": text}, auth)
         # No read has happened yet, so no consolidation has run either.
         assert [c for c in inbox.waiting() if c.kind == "skill_proposal"] == []
         page = booted.request("GET", "/inbox", auth)[2].decode("utf-8")
-        assert "Turn this into one click?" in page
+        assert "Turn this into one click? (3 times)" in page
+        assert "Pattern noticed, 3rd time" in page
+        assert SIMILAR_ASKS[0] in page
         cards = [c for c in inbox.waiting() if c.kind == "skill_proposal"]
         assert len(cards) == 1
     finally:
@@ -132,18 +136,18 @@ def test_two_similar_asks_do_not_propose(tmp_path):
 
 def test_proposal_carries_pattern_count_and_honest_body(tmp_path):
     clock, activity, inbox, skills, consolidator = make_setup()
-    for text in SIMILAR_ASKS:
+    for text in SIMILAR_ASKS[:3]:
         activity.record("research", text)
     consolidator.consolidate(NOW)
     card = next(c for c in inbox.waiting() if c.kind == "skill_proposal")
-    assert "5th time" in card.origin
+    assert "3rd time" in card.origin
     assert pattern_hash(SIMILAR_ASKS[0]) == card.meta["patternHash"]
     assert "would" in card.body and "will not" in card.body
 
 
 def test_dismissed_pattern_cools_down_but_new_pattern_can_propose(tmp_path):
     clock, activity, inbox, skills, consolidator = make_setup()
-    for text in SIMILAR_ASKS:
+    for text in SIMILAR_ASKS[:3]:
         activity.record("research", text)
     result = consolidator.consolidate(NOW)
     card = inbox.get(result["cardId"])
@@ -163,7 +167,7 @@ def test_dismissed_pattern_cools_down_but_new_pattern_can_propose(tmp_path):
 
 def test_cooldown_expires_after_fourteen_days(tmp_path):
     clock, activity, inbox, skills, consolidator = make_setup()
-    for text in SIMILAR_ASKS:
+    for text in SIMILAR_ASKS[:3]:
         activity.record("research", text)
     result = consolidator.consolidate(NOW)
     card = inbox.get(result["cardId"])
@@ -210,11 +214,13 @@ def test_accept_activate_run_undo_over_http(tmp_path):
     booted.server.settings.set("skills_auto_create", False)
     try:
         auth = booted.exchange()
-        for text in SIMILAR_ASKS:
+        for text in SIMILAR_ASKS[:3]:
             booted.post_json("/research", {"question": text}, auth)
         result = json.loads(booted.post_json("/inbox/consolidate", {}, auth)[2])
         assert result["proposed"] is True
         card = inbox.get(result["cardId"])
+        assert card.title == "Turn this into one click? (3 times)"
+        assert SIMILAR_ASKS[0] in card.body
 
         # Accepting the proposal activates the skill.
         status, _h, _b = booted.post_json(f"/inbox/cards/{card.id}/accept", {}, auth)
@@ -239,6 +245,33 @@ def test_accept_activate_run_undo_over_http(tmp_path):
         booted.close()
 
 
+def test_dismissing_the_offer_does_not_reoffer_immediately(tmp_path):
+    clock = FakeClock(NOW)
+    activity = ActivityLog(sqlite3.connect(":memory:", check_same_thread=False), clock)
+    inbox = InboxStore(sqlite3.connect(":memory:", check_same_thread=False), clock)
+    skills = SkillStore(sqlite3.connect(":memory:", check_same_thread=False), clock)
+    booted = server_harness.Booted(
+        activity_log=activity, inbox_store=inbox, skill_store=skills, llm=ReplyStub()
+    )
+    booted.server.settings.set("skills_auto_create", False)
+    try:
+        auth = booted.exchange()
+        for text in SIMILAR_ASKS[:3]:
+            booted.post_json("/research", {"question": text}, auth)
+        result = json.loads(booted.post_json("/inbox/consolidate", {}, auth)[2])
+        assert result["proposed"] is True
+        status, _h, _b = booted.post_json(
+            f"/inbox/cards/{result['cardId']}/dismiss", {}, auth)
+        assert status == 200
+        # The next pass stays quiet: the dismissal started the pattern's
+        # cooldown, so the three repeated asks do not offer again at once.
+        again = json.loads(booted.post_json("/inbox/consolidate", {}, auth)[2])
+        assert again["proposed"] is False
+        assert [c for c in inbox.waiting() if c.kind == "skill_proposal"] == []
+    finally:
+        booted.close()
+
+
 def test_undo_starts_the_cooldown_so_consolidation_does_not_repropose(tmp_path):
     # Accept then undo is a declined proposal: undo must start the dismiss
     # cooldown, or the next consolidation run re-proposes the identical
@@ -253,7 +286,7 @@ def test_undo_starts_the_cooldown_so_consolidation_does_not_repropose(tmp_path):
     booted.server.settings.set("skills_auto_create", False)
     try:
         auth = booted.exchange()
-        for text in SIMILAR_ASKS:
+        for text in SIMILAR_ASKS[:3]:
             booted.post_json("/research", {"question": text}, auth)
         result = json.loads(booted.post_json("/inbox/consolidate", {}, auth)[2])
         assert result["proposed"] is True

@@ -92,6 +92,8 @@ export function installed(overrides: Partial<InstalledSummary> = {}): InstalledS
     shared: false,
     enabled: true,
     dataDirSize: 2048,
+    rollbackAvailable: true,
+    configBacked: false,
     ...overrides,
   };
 }

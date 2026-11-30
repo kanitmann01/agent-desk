@@ -358,8 +358,9 @@ def test_the_count_report_satisfies_the_r2_method_on_this_tree():
     old-form tracked paths collapsed from the sweep's 301 to exactly the
     retained set: the excluded archives, the retained launchers, the
     frozen entry script, the tests of the retained launchers and the
-    alias shim. The test pins that set so a new old-form path cannot
-    land unexplained.
+    alias shim. Ticket 038-13 (issue 555) adds the Linux launcher, whose
+    spec-given filename carries the same retained form. The test pins
+    that set so a new old-form path cannot land unexplained.
     """
     live = g.count()
     assert live["allowlisted"] + live["temporary"] + live["unclassified"] == \
@@ -378,6 +379,7 @@ def test_the_count_report_satisfies_the_r2_method_on_this_tree():
         "tests/test_agent_desk_command.py",
         "tools/agent-desk.cmd",
         "tools/agent-desk.command",
+        "tools/agent-desk.sh",
     ]
     assert live["old_form_paths"] == len(retained_paths)
 

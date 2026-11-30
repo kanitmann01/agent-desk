@@ -30,7 +30,7 @@ def test_saved_reply_preferences_reach_the_prompt():
     prefs.update(replyTone="warm", replyLength="one-line")
     prompt = _context(preferences=prefs)
     assert "User preferences:" in prompt
-    assert "Replies: warm tone, one-line." in prompt
+    assert "Replies: warm tone, one line." in prompt
 
 
 def test_default_preferences_leave_the_prompt_byte_identical():
@@ -43,7 +43,7 @@ def test_preferences_are_read_from_the_store_when_not_passed(tmp_path, monkeypat
     (tmp_path / "preferences.json").write_text(
         json.dumps({"replyTone": "formal", "replyLength": "paragraph"}), encoding="utf-8")
     prompt = _context()
-    assert "Replies: formal tone, paragraph." in prompt
+    assert "Replies: formal tone, a paragraph." in prompt
 
 
 def test_missing_store_reads_as_defaults(tmp_path, monkeypatch):

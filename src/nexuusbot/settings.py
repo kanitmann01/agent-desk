@@ -131,7 +131,7 @@ TEXT_KEYS = {
     # Assistant and Research calls. Presentations keep their own timeout.
     "assistant_timeout_s": "60",
     # Presentation-agent calls only.
-    "presentation_timeout_s": "30",
+    "presentation_timeout_s": "120",
     # Web research for a presentation run (the migrated pair's fallback half).
     "research_provider_url": "",
     "research_provider_key": "",  # legacy research key; cleared on migration
@@ -188,6 +188,12 @@ class SettingsStore:
         if key in TEXT_KEYS:
             return row[0]
         return int(row[0])
+
+    def saved(self, key: str) -> str | None:
+        """The stored text for one key, or None when no row was ever saved."""
+        with self._lock:
+            row = self.conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+        return None if row is None else row[0]
 
     def set(self, key: str, value) -> None:
         """Store one value, coerced by the key's default type.

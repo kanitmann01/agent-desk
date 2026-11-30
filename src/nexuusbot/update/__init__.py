@@ -144,21 +144,44 @@ def _previous_pointer(data_dir: Path, document: dict) -> dict:
     return {"version": previous, "path": str(_target_for(data_dir, previous))}
 
 
-def _record_applied(server, data_dir: Path, version: str, before: dict) -> str | None:
-    """One undoable row naming the version and the pointer it replaced."""
+def _record_applied(server, data_dir: Path, version: str, before: dict,
+                    diff: dict) -> str | None:
+    """One undoable row naming the version, the pointer it replaced and its diff.
+
+    Roll back is offered only when the pointer before the update names a
+    program that is still on disk: a first version with nothing to go back
+    to keeps the row and its diff, but no Roll back.
+    """
     ledger = getattr(server, "ledger", None)
     if ledger is None:
         return None
     pointer = stage.read_pointer(data_dir) or {}
+    previous = before.get("version") if isinstance(before, dict) else None
+    target = before.get("path") if isinstance(before, dict) else None
+    can_roll_back = (
+        isinstance(previous, str) and bool(previous)
+        and isinstance(target, str) and bool(target)
+        and Path(target).is_file()
+    )
+    why = (
+        f"The desk staged version {version} to replace {previous}."
+        if isinstance(previous, str) and previous else
+        f"The desk staged version {version} from the update share."
+    )
     entry = ledger.record(
         actor="agent",
         action="update.applied",
         subject=f"update/{version}",
-        why="The desk staged a version that passed its own check.",
+        why=why,
         undo_kind="version-pointer",
         before=json.dumps(before, sort_keys=True).encode("utf-8"),
         after=json.dumps(pointer, sort_keys=True).encode("utf-8"),
-        detail={"version": version},
+        detail={
+            "version": version,
+            "previous": previous,
+            "canRollBack": can_roll_back,
+            "diff": diff,
+        },
     )
     return entry.id
 
@@ -261,8 +284,14 @@ def _stage_bundle(server, data_dir: Path, available: Available, health_runner) -
         shutil.rmtree(staged, ignore_errors=True)
         return _failed(data_dir, "health-failed", note or "The staged copy failed its check.")
 
-    before = _previous_pointer(data_dir, _state(data_dir).read())
-    previous = _state(data_dir).read().get("previous") or _state(data_dir).read().get("current") or __version__
+    document = _state(data_dir).read()
+    before = _previous_pointer(data_dir, document)
+    previous = document.get("previous") or document.get("current") or __version__
+    previous_folder = (
+        Path(before["path"]).parent
+        if isinstance(before, dict) and before.get("path") else None
+    )
+    diff = stage.file_diff(previous_folder, staged)
     stage.write_pointer(data_dir, available.version, executable)
     _set_result(
         data_dir,
@@ -272,9 +301,10 @@ def _stage_bundle(server, data_dir: Path, available: Available, health_runner) -
         pending=available.version,
         snapshot=snapshot_dir.name,
     )
-    entry = _record_applied(server, data_dir, available.version, before)
+    entry = _record_applied(server, data_dir, available.version, before, diff)
     _prune_versions(data_dir, {available.version, previous})
-    return {"result": "staged", "version": available.version, "entry": entry}
+    return {"result": "staged", "version": available.version,
+            "entry": entry, "diff": diff}
 
 
 def _audit(server, action: str, *, status: str = "ok", detail: str = "", target: str = "") -> None:
@@ -313,7 +343,7 @@ def run_update(server, health_runner=None) -> dict:
     result = _stage_bundle(server, data_dir, available, health_runner)
     if result.get("result") == "staged":
         _audit(server, "update.applied", target=available.version,
-               detail=str(result.get("entry") or ""))
+               detail=stage.describe_diff(result.get("diff") or {}))
     elif result.get("result") == "health-failed":
         _audit(server, "update.check-failed", status="error",
                detail=str(result.get("cause") or ""), target=available.version)

@@ -23,6 +23,9 @@ LOG = logging.getLogger("nexuusbot.agents")
 
 STATUS_OK = "ok"
 STATUS_DEGRADED = "degraded"
+# A run that answered before its work finished: the row is live and the
+# page follows its artifact's phase. The presentation form uses it.
+STATUS_BUILDING = "building"
 
 # The pinned prose causes, the assistant's own words, so a paused or
 # failing endpoint reads the same on every surface.

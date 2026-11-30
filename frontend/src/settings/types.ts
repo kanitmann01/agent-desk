@@ -155,6 +155,8 @@ export interface AuditEntry {
   status: string;
   detail: string;
   model?: string;
+  /** The text this model call sent, for the trail's reveal (038-11). */
+  sent?: string;
 }
 
 export interface EndpointStatus {
@@ -245,8 +247,16 @@ export interface ActivityDocument {
   noticeKind: 'status' | 'alert';
   entries: AuditEntry[];
   entryCount: number;
+  /** The rows the kind chips count, before the kind narrows them. */
+  trailCount?: number;
   kind: string | null;
   kindChips: KindChip[];
+  /** The search the trail is narrowed by (038-11). */
+  query?: string;
+  /** Quiet rows the default view left out, and their plain-word count. */
+  quietCount?: number;
+  quietNote?: string;
+  showAll?: boolean;
   ledger: LedgerRow[];
   asks: AskRow[];
 }

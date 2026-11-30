@@ -226,7 +226,8 @@ def test_calendar_editor_posts_to_every_existing_bridge_endpoint(env, auth):
     assert 'name="path"' in editor and 'id="calendar-path"' in editor
     assert 'action="/sources/calendar-bridge/upload"' in editor
     assert 'enctype="multipart/form-data"' in editor
-    assert 'type="file"' in editor and 'accept=".json,application/json"' in editor
+    assert 'type="file"' in editor and (
+        'accept=".ics,.json,text/calendar,application/json"' in editor)
     for action, hook in (("pick", "data-calendar-pick"),
                          ("retest", "data-calendar-retest"),
                          ("reset", "data-calendar-reset")):

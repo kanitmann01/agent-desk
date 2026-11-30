@@ -119,30 +119,31 @@ def _sample_sales_rows() -> list[list]:
 
 
 # Header-only .eml fixtures: the seven headers the mail path reads, no
-# blank line, no body, ever. File names say sample. The Date headers are
-# built at seed time a few hours back: the digest counts the last 24
-# hours of headers, so fixtures pinned to authored dates would bind
-# zeros forever and the demo card would look broken while behaving
-# honestly.
+# blank line, no body, ever. File names say sample, and every subject
+# starts with Sample so each digest and page row built from these
+# headers keeps the word. The Date headers are built at seed time a few
+# hours back: the digest counts the last 24 hours of headers, so
+# fixtures pinned to authored dates would bind zeros forever and the
+# demo card would look broken while behaving honestly.
 _SAMPLE_MAILS = (
     (
         "sample-thread-1.eml",
         "sender@example.com",
-        "Q4 plan",
+        "Sample: Q4 plan",
         3.0,
         False,
     ),
     (
         "sample-thread-2.eml",
         "operations@example.com",
-        "Field services rollout",
+        "Sample: Field services rollout",
         6.0,
         False,
     ),
     (
         "sample-thread-3.eml",
         "finance@example.com",
-        "Care plan pricing",
+        "Sample: Care plan pricing",
         9.0,
         True,
     ),
@@ -338,7 +339,7 @@ def seed(inbox: InboxStore | None, data_dir: Path) -> dict:
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "sample-sales.xlsx").write_bytes(sample_workbook_bytes())
     (folder / "sample-calendar.json").write_bytes(sample_calendar_bytes(now))
-    mail_dir = folder / "sample-mail"
+    mail_dir = sample_mail_folder(data_dir)
     mail_dir.mkdir(parents=True, exist_ok=True)
     for name, sender, subject, age_hours, cc in _SAMPLE_MAILS:
         headers = _sample_mail_headers(name, sender, subject, age_hours, cc, now)
@@ -549,14 +550,16 @@ def clear_memory(memory) -> int:
 # -- sample source wiring --------------------------------------------------
 #
 # Turning Sample data on used to seed the files and the cards only, so the
-# pipeline and moves cards stayed empty; these helpers point the two sources
-# at the sample fixtures, and the switch's own handler records that change in
+# pipeline and moves cards stayed empty; these helpers point the sources at
+# the sample fixtures (the mail setting included, so the mail toggle has
+# something to read), and the switch's own handler records that change in
 # the ledger so Activity can undo it. Unwiring is deliberately narrow: a path
 # is cleared only when it points inside this desk's sample folder, so a real
-# workbook or calendar is never touched.
+# workbook, calendar or mail folder is never touched.
 
 SAMPLE_WORKBOOK_NAME = "sample-sales.xlsx"
 SAMPLE_CALENDAR_NAME = "sample-calendar.json"
+SAMPLE_MAIL_DIR_NAME = "sample-mail"
 
 
 def _default_data_dir() -> Path:
@@ -576,6 +579,11 @@ def sample_calendar_path(data_dir: Path | None = None) -> Path:
     return sample_folder(Path(data_dir) if data_dir is not None else _default_data_dir()) / SAMPLE_CALENDAR_NAME
 
 
+def sample_mail_folder(data_dir: Path | None = None) -> Path:
+    """The sample mail folder's path under the desk's data folder."""
+    return sample_folder(Path(data_dir) if data_dir is not None else _default_data_dir()) / SAMPLE_MAIL_DIR_NAME
+
+
 def under_sample_folder(path: str, data_dir: Path | None) -> bool:
     """Whether a registered path lives inside this desk's sample folder."""
     folder = sample_folder(Path(data_dir) if data_dir is not None else _default_data_dir()).resolve()
@@ -590,12 +598,15 @@ def wire_sample_sources(server, data_dir: Path | None = None) -> dict | None:
 
     Returns the paths that were there before, or None when nothing needed
     wiring. Only a source whose registered path is None is touched, so a real
-    workbook or calendar already attached stays exactly as it was.
+    workbook, calendar or mail folder already attached stays exactly as it
+    was. The mail folder is set even while the mail toggle is off: setting a
+    folder reads nothing, and it makes the next toggle one click. A folder
+    that changes under a running watch is re-read only when mail is on.
     """
     settings = getattr(server, "settings", None)
     if settings is None:
         return None
-    before = {"excel": None, "calendar": None}
+    before = {"excel": None, "calendar": None, "mail": None}
     changed = False
     excel = getattr(server, "excel", None)
     workbook = sample_workbook_path(data_dir)
@@ -614,6 +625,14 @@ def wire_sample_sources(server, data_dir: Path | None = None) -> dict | None:
             calendar.set_explicit_path(str(fixture))
             calendar.retest()
             changed = True
+    mail_folder = sample_mail_folder(data_dir)
+    before["mail"] = settings.get("mail_folder") or ""
+    if not before["mail"] and mail_folder.exists():
+        settings.set("mail_folder", str(mail_folder))
+        changed = True
+        mail = getattr(server, "mail", None)
+        if mail is not None and settings.get("mail_enabled"):
+            mail.retest()
     return before if changed else None
 
 
@@ -621,10 +640,11 @@ def unwire_sample_sources(server, data_dir: Path | None = None) -> dict | None:
     """Detach only wiring that points into the sample folder.
 
     Returns the paths that were registered before, or None when nothing was
-    wired to the sample files. A real source path is never cleared, whatever
-    the switch says.
+    wired to the sample files. A real source path or mail folder is never
+    cleared, whatever the switch says.
     """
-    before = {"excel": None, "calendar": None}
+    settings = getattr(server, "settings", None)
+    before = {"excel": None, "calendar": None, "mail": None}
     changed = False
     excel = getattr(server, "excel", None)
     if excel is not None:
@@ -641,11 +661,20 @@ def unwire_sample_sources(server, data_dir: Path | None = None) -> dict | None:
             calendar.clear_explicit_path()
             calendar.retest()
             changed = True
+    if settings is not None:
+        path = settings.get("mail_folder") or ""
+        before["mail"] = path
+        if path and under_sample_folder(path, data_dir):
+            settings.set("mail_folder", "")
+            changed = True
+            mail = getattr(server, "mail", None)
+            if mail is not None and settings.get("mail_enabled"):
+                mail.retest()
     return before if changed else None
 
 
 def restore_sample_wiring(server, paths: dict) -> None:
-    """Put the workbook and calendar wiring back to a captured state.
+    """Put the source wiring back to a captured state.
 
     Used when a wiring change could not be recorded in the ledger: the
     change is put back so the desk never keeps something it cannot undo.
@@ -665,3 +694,9 @@ def restore_sample_wiring(server, paths: dict) -> None:
         else:
             calendar.clear_explicit_path()
         calendar.retest()
+    settings = getattr(server, "settings", None)
+    if settings is not None and "mail" in paths:
+        settings.set("mail_folder", paths.get("mail") or "")
+        mail = getattr(server, "mail", None)
+        if mail is not None and settings.get("mail_enabled"):
+            mail.retest()

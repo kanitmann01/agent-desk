@@ -19,13 +19,15 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from nexuusbot.inbox.core import STATUS_DISMISSED
+from nexuusbot.agentloop.digest import DigestStore
+from nexuusbot.inbox.core import KIND_SUGGESTION, STATUS_DISMISSED
 from nexuusbot.inbox.service import evaluate
 from nexuusbot.inbox.store import InboxStore, UnknownCard
 from nexuusbot.ledger.store import Ledger
 from nexuusbot.ledger.undo import undo
 from nexuusbot.memory.store import MemoryStore
 from nexuusbot.recommend.builder import MAX_PENDING, RecommendationBuilder
+from nexuusbot.repetition.activity import ActivityLog
 from nexuusbot.server import demo_data
 from nexuusbot.settings import SettingsStore
 
@@ -43,7 +45,7 @@ class Clock:
 
 
 class Desk:
-    """The builder with the four stores it reads, on one in-memory database."""
+    """The builder with the stores it reads, on one in-memory database."""
 
     def __init__(self, moment: datetime = NOV_20, settings: dict | None = None) -> None:
         self.clock = Clock(moment)
@@ -54,6 +56,8 @@ class Desk:
         for key, value in (settings or {}).items():
             self.settings.set(key, value)
         self.ledger = Ledger(":memory:", clock=self.clock)
+        self.activity = ActivityLog(conn, self.clock)
+        self.digests = DigestStore(conn, self.clock)
         self.builder = RecommendationBuilder(
             inbox=self.inbox,
             memory=self.memory,
@@ -61,12 +65,46 @@ class Desk:
             settings=self.settings,
             ledger=self.ledger,
             clock=self.clock,
+            activity=self.activity,
+            digests=self.digests,
         )
 
 
 def _recommendations(cards) -> list[dict]:
     """The recommendation metadata of each card, in card order."""
     return [card.meta["recommendation"] for card in cards]
+
+
+def _decide(desk, card, decision: str):
+    """Decide one recommendation card, then record what the user chose."""
+    if decision == "accept":
+        desk.inbox.accept(card.id)
+    else:
+        desk.inbox.dismiss(card.id)
+    return desk.builder.record_decision(desk.inbox.get(card.id), decision)
+
+
+def _add_recommendation(desk, *, rule: str, key: str, title: str, due: datetime):
+    """A waiting recommendation card of a chosen reason and day."""
+    return desk.inbox.add(
+        KIND_SUGGESTION,
+        "A reason line.",
+        title,
+        body="",
+        action_label="Open Agents",
+        meta={
+            "recommendation": {
+                "rule": rule,
+                "key": key,
+                "cites": [],
+                "href": "/agents",
+                "dueTs": due.timestamp(),
+                "sample": False,
+                "score": None,
+                "whySource": "rule",
+            }
+        },
+    )
 
 
 def test_refresh_idempotent():
@@ -269,3 +307,189 @@ def test_an_engine_card_rolls_back_when_its_record_fails():
     # exists at all, so a retry is possible once the ledger recovers.
     rows = desk.ledger.conn.execute("SELECT key FROM latches").fetchall()
     assert rows == []
+
+
+def test_two_dismissals_of_one_reason_rank_its_next_card_below_an_untouched_one():
+    """Row 30, #546: two dismissals of a reason demote its next card.
+
+    The model ranker is off, so the order can only come from the recorded
+    decisions: deadline is dismissed twice, engine is untouched.
+    """
+    desk = Desk(settings={"recommend_model_rank": False})
+    for day in (1, 2):
+        desk.memory.add(f"Renewal number {day} is due December {day}.")
+        desk.builder.refresh()
+        [card] = desk.builder.waiting()
+        _decide(desk, card, "dismiss")
+    desk.memory.add("Renewal number 3 is due December 3.")
+    desk.builder.refresh()
+    assert desk.builder.add_engine_card(title="Review the pricing sheet", body="B") is not None
+
+    rules = [(card.meta["recommendation"])["rule"] for card in desk.builder.waiting()]
+    assert rules == ["engine", "deadline"]
+    dismissed = [
+        entry for entry in desk.ledger.entries(limit=50)
+        if entry.action == "recommend.dismissed"
+    ]
+    assert len(dismissed) == 2
+    assert all(entry.detail["rule"] == "deadline" for entry in dismissed)
+
+
+def test_an_accept_raises_its_reason_above_an_untouched_one():
+    """Row 30, #546: one accept lifts a reason over an untouched one.
+
+    The deadline card is due later than the meeting card, so only the
+    accept's lift can put it first, with the model ranker off.
+    """
+    desk = Desk(settings={"recommend_model_rank": False})
+    desk.memory.add("Renewal number 1 is due December 1.")
+    desk.builder.refresh()
+    [accepted] = desk.builder.waiting()
+    assert _decide(desk, accepted, "accept").action == "recommend.accepted"
+
+    desk.memory.add("Renewal number 2 is due December 20.")
+    desk.builder.refresh()
+    _add_recommendation(
+        desk,
+        rule="meeting-prep",
+        key="meeting-prep:evt-1:2026-12-05",
+        title="Prep for Harborlight Freight: December 5",
+        due=datetime(2026, 12, 5),
+    )
+
+    rules = [(card.meta["recommendation"])["rule"] for card in desk.builder.waiting()]
+    assert rules == ["deadline", "meeting-prep"]
+
+
+def test_a_decision_is_recorded_with_its_reason_and_source():
+    """The ledger entry names the rule and fact ids, never the fact text."""
+    desk = Desk()
+    fact = desk.memory.add("Sign the renewal before December 15.")
+    desk.builder.refresh()
+    [card] = desk.builder.waiting()
+
+    entry = _decide(desk, card, "dismiss")
+
+    assert entry.action == "recommend.dismissed"
+    assert entry.actor == "user"
+    assert entry.undo_kind == "none"
+    assert entry.subject == f"recommendation/deadline:{fact.id}:2026-12-15"
+    assert entry.detail == {"rule": "deadline", "cites": [fact.id]}
+    assert "December 15" not in entry.why
+    plain = desk.inbox.add("suggestion", "A plain reason.", "A plain title.")
+    assert desk.builder.record_decision(plain, "dismiss") is None
+
+
+# -- the notice of what the person did (rows 50, 52, 55, #548) ----------------
+
+
+def _notices(desk) -> list:
+    """The waiting cards whose reason is a noticed action."""
+    return [
+        card for card in desk.builder.waiting()
+        if (card.meta.get("recommendation") or {}).get("rule") == "noticed"
+    ]
+
+
+def test_the_notice_names_the_last_action_with_its_reason_and_source():
+    """Row 52, #548: the card quotes the action the person really did.
+
+    The action comes from the activity log; the card carries the reason the
+    desk offers it and the log line that proves it, and a same-day refresh
+    never stacks a second notice.
+    """
+    desk = Desk()
+    desk.activity.record("research", "summarise the Kestrel Foods order history")
+
+    assert desk.builder.refresh() == {"added": 1, "withdrawn": 0}
+    [card] = _notices(desk)
+    meta = card.meta["recommendation"]
+    assert meta["rule"] == "noticed"
+    assert meta["key"] == "noticed:2026-11-20"
+    assert meta["cites"] == []
+    assert card.title == "You asked the desk: summarise the Kestrel Foods order history"
+    assert card.origin == "The desk noticed what you did; this comes from your activity log."
+    assert "From your activity log: an ask on Nov 20 at 09:00." in card.body
+
+    desk.activity.record("assistant", "draft the Q4 update for Harborlight")
+    assert desk.builder.refresh() == {"added": 0, "withdrawn": 0}
+    assert [notice.title for notice in _notices(desk)] == [card.title]
+
+
+def test_the_second_day_names_yesterdays_action_and_shows_yesterdays_digest():
+    """Row 55, #548: the next day's card names a day-1 action.
+
+    The action comes from the activity log, and the previous digest row is
+    what the card quotes beside it, so both stores behind the audit's
+    finding are shown.
+    """
+    desk = Desk()
+    desk.activity.record("research", "summarise the Kestrel Foods order history")
+    desk.digests.save("2026-11-20", "Desk digest for 2026-11-20. Inbox: 1 waiting.")
+    desk.builder.refresh()
+    [day_one] = _notices(desk)
+
+    desk.clock.ts += 86400
+    assert desk.builder.refresh() == {"added": 1, "withdrawn": 1}
+
+    [card] = desk.builder.waiting()
+    assert card.id != day_one.id
+    assert card.title == (
+        "Yesterday you asked the desk: summarise the Kestrel Foods order history"
+    )
+    assert "Your digest for that day: Desk digest for 2026-11-20." in card.body
+    with pytest.raises(UnknownCard):
+        desk.inbox.get(day_one.id)
+
+
+def test_a_notice_older_than_yesterday_is_not_offered():
+    """A desk left closed does not nag with an old action when it opens."""
+    desk = Desk()
+    desk.activity.record("research", "summarise the Kestrel Foods order history")
+
+    desk.clock.ts += 2 * 86400
+    assert desk.builder.refresh() == {"added": 0, "withdrawn": 0}
+    assert desk.builder.waiting() == []
+
+
+def test_an_accepted_notice_raises_its_reason_above_an_untouched_one():
+    """Row 30 through the notice, #548: an accept lifts the notice's reason."""
+    desk = Desk(settings={"recommend_model_rank": False})
+    desk.activity.record("research", "summarise the Kestrel Foods order history")
+    desk.builder.refresh()
+    [first] = _notices(desk)
+    assert _decide(desk, first, "accept").action == "recommend.accepted"
+
+    desk.clock.ts += 86400
+    desk.builder.refresh()
+    assert desk.builder.add_engine_card(title="Review the pricing sheet", body="B") is not None
+
+    rules = [(card.meta["recommendation"])["rule"] for card in desk.builder.waiting()]
+    assert rules == ["noticed", "engine"]
+
+
+def test_two_dismissed_notices_lower_the_next_one_below_an_untouched_one():
+    """Row 30 through the notice, #548: two dismissals demote its reason."""
+    desk = Desk(settings={"recommend_model_rank": False})
+    desk.activity.record("research", "summarise the Kestrel Foods order history")
+    desk.builder.refresh()
+    [first] = _notices(desk)
+    _decide(desk, first, "dismiss")
+
+    desk.clock.ts += 86400
+    desk.builder.refresh()
+    [second] = _notices(desk)
+    _decide(desk, second, "dismiss")
+
+    desk.clock.ts += 86400
+    desk.activity.record("assistant", "draft the Q4 update for Harborlight")
+    desk.builder.refresh()
+    assert desk.builder.add_engine_card(title="Review the pricing sheet", body="B") is not None
+
+    rules = [(card.meta["recommendation"])["rule"] for card in desk.builder.waiting()]
+    assert rules == ["engine", "noticed"]
+    dismissed = [
+        entry for entry in desk.ledger.entries(limit=50)
+        if entry.action == "recommend.dismissed"
+    ]
+    assert [entry.detail["rule"] for entry in dismissed] == ["noticed", "noticed"]

@@ -83,7 +83,7 @@ def _registry_section(status: dict | None) -> str:
 
 def _esc_timeout(status: dict) -> str:
     """The presentation timeout as the form shows it."""
-    return html.escape(str(status.get("presentationTimeout") or "30"))
+    return html.escape(str(status.get("presentationTimeout") or "120"))
 
 
 def _esc_assistant_timeout(status: dict) -> str:
@@ -123,7 +123,7 @@ def _endpoint_form(status: dict) -> str:
         f"value='{_esc_assistant_timeout(status)}' placeholder='60' autocomplete='off'>"
         "<label class='empty' for='presentation-timeout'>Presentation timeout (seconds)</label>"
         f"<input id='presentation-timeout' type='text' name='presentationTimeout' "
-        f"value='{_esc_timeout(status)}' placeholder='30' autocomplete='off'>"
+        f"value='{_esc_timeout(status)}' placeholder='120' autocomplete='off'>"
         "<button class='btn btn-secondary' type='submit'>Save timeouts</button>"
         "</form>"
         "<p class='empty'>Assistant and Research calls default to 60 seconds; "
@@ -1244,18 +1244,18 @@ def _tools_section(excel_status: dict | None, calendar_status: dict | None,
 <a class='btn btn-secondary' href='#workbook-mapping'>Data mapping</a>
 </div>
 {_workbook_mapping_form(excel_status)}"""
-    calendar_editor = f"""<p class='empty'>Pick a JSON file, paste its full path, or upload a
-copy. <a href='/walkthrough/calendar'>Setup guide</a> explains the OneDrive
-cloud flow.</p>
+    calendar_editor = f"""<p class='empty'>Pick a calendar file (.ics or JSON), paste its
+full path, or upload a copy. <a href='/walkthrough/calendar'>Setup guide</a>
+explains both ways in.</p>
 <form method="post" action="/sources/calendar-bridge/path" class="cardform source-editor-form">
 <label class="empty" for="calendar-path">Calendar file path</label>
-<input id="calendar-path" type="text" name="path" value="{calendar_path}" placeholder="Full path to the calendar JSON file" autocomplete="off">
+<input id="calendar-path" type="text" name="path" value="{calendar_path}" placeholder="Full path to the calendar file" autocomplete="off">
 <input type="hidden" name="return_to" value="/settings#tools">
 <button class="btn btn-secondary" type="submit" data-calendar-path>Use this path</button>
 </form>
 <form method="post" action="/sources/calendar-bridge/upload" enctype="multipart/form-data" class="cardform source-editor-form">
-<label class="empty" for="calendar-file">Upload calendar JSON</label>
-<input id="calendar-file" type="file" name="file" accept=".json,application/json">
+<label class="empty" for="calendar-file">Upload calendar file</label>
+<input id="calendar-file" type="file" name="file" accept=".ics,.json,text/calendar,application/json">
 <input type="hidden" name="return_to" value="/settings#tools">
 <button class="btn btn-secondary" type="submit" data-calendar-upload>Upload this file</button>
 </form>
@@ -1706,7 +1706,7 @@ section. Facts themselves have their own switches on the Memory card.</p>"""
 <label class='empty' for='assistant-timeout'>Assistant and Research timeout (seconds)</label>
 <input id='assistant-timeout' type='text' name='assistantTimeout' value='{_esc_assistant_timeout(endpoint_status)}' placeholder='60' autocomplete='off'>
 <label class='empty' for='presentation-timeout'>Presentation timeout (seconds)</label>
-<input id='presentation-timeout' type='text' name='presentationTimeout' value='{_esc_timeout(endpoint_status)}' placeholder='30' autocomplete='off'>
+<input id='presentation-timeout' type='text' name='presentationTimeout' value='{_esc_timeout(endpoint_status)}' placeholder='120' autocomplete='off'>
 <button class='btn btn-secondary' type='submit'>Save timeouts</button>
 </form>
 <p class='empty'>Assistant and Research calls default to 60 seconds;

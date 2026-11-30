@@ -150,48 +150,12 @@ function isHouseDefault(card: MarketCard): boolean {
     && QUIET_RISK.has(card.riskTier.toLowerCase());
 }
 
-// What a shipped plugin draws on the desk, in miniature. Shapes, not
-// numbers: the catalog previews the cell, it does not report data.
-/**
- * Draw the decorative miniature that stands in for a featured plugin's widget.
- *
- * The shape is chosen from the plugin's base id, with any variant suffix
- * dropped, and reports no data: it is hidden from assistive technology
- * because it is illustration, not evidence.
- */
-function Miniature({ id }: { id: string }) {
-  const base = id.split('~')[0];
-  if (base === 'excel-report') {
-    return (
-      <div className="mini mini-pace" aria-hidden="true">
-        <div className="mini-pace-row"><span className="mini-pace-fig">68%</span><span className="mini-x">of month spent · day 17 of 30</span></div>
-        <div className="mini-pace-track"><span style={{ width: '68%' }} /><i style={{ left: '57%' }} /></div>
-      </div>
-    );
-  }
-  if (base === 'competitor-watch') {
-    return (
-      <div className="mini mini-diff" aria-hidden="true">
-        <span className="del">− old line</span>
-        <span className="ins">+ new line</span>
-      </div>
-    );
-  }
-  return (
-    <ol className="mini mini-events" aria-hidden="true">
-      <li><span className="mini-t">09:12</span><span className="mini-line" style={{ width: '70%' }} /></li>
-      <li><span className="mini-t">11:40</span><span className="mini-line" style={{ width: '52%' }} /></li>
-      <li><span className="mini-t">14:05</span><span className="mini-line" style={{ width: '84%' }} /></li>
-    </ol>
-  );
-}
-
 /**
  * Render one catalog row.
  *
  * A house-default plugin is shown without the publisher, verification and
- * source tags the default implies; everything else adds them. `featured` also
- * prepends the miniature and promotes the row.
+ * source tags the default implies; everything else adds them. `featured`
+ * promotes the row to the Featured section.
  */
 function Row({ card, featured = false, deskNetwork }: {
   card: MarketCard; featured?: boolean; deskNetwork?: boolean;
@@ -212,7 +176,6 @@ function Row({ card, featured = false, deskNetwork }: {
         className={`mkt-row${featured ? ' mkt-row-featured' : ''}${card.eligible ? '' : ' mkt-card-blocked'}`}
         aria-label={`${card.name}, version ${card.version}, ${card.publisher}, ${categoryLabel(card.category)}${cannotRun ? '. Cannot run on this desk' : ''}. View plugin details`}
       >
-        {featured ? <Miniature id={card.id} /> : null}
         <span className="mkt-row-name">{card.name}</span>
         <span className="mkt-row-summary">{card.summary}</span>
         {featured ? (

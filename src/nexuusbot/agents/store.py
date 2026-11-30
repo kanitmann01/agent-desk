@@ -107,17 +107,21 @@ class AgentRunStore:
         return rows[0] if rows else None
 
     def update_outcome(self, run_id: int, status: str, artifact: dict | None,
-                       cause: str = "") -> bool:
-        """Replace one run's status, cause and artifact. Used when a paused
-        presentation run is confirmed. Returns False when the id is unknown.
+                       cause: str = "", facts: list | None = None) -> bool:
+        """Replace one run's status, cause and artifact, and its facts when
+        given. Used as a presentation run moves on. Returns False when the
+        id is unknown.
         """
         with self._lock, self.conn:
             cursor = self.conn.execute(
-                "UPDATE agent_runs SET status = ?, cause = ?, artifact = ? WHERE id = ?",
+                "UPDATE agent_runs SET status = ?, cause = ?, artifact = ?"
+                + ("" if facts is None else ", facts = ?")
+                + " WHERE id = ?",
                 (
                     str(status),
                     str(cause),
                     json.dumps(artifact) if artifact is not None else "",
+                    *(() if facts is None else (json.dumps(facts),)),
                     run_id,
                 ),
             )

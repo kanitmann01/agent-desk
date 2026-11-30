@@ -25,9 +25,9 @@ function rendered() {
 }
 
 describe('the fallback rail equals the shell static markup', () => {
-  it('holds all eight paths, both counts and both collapse states in one golden', () => {
+  it('holds all nine paths, both counts and both collapse states in one golden', () => {
     const rows = rendered();
-    expect(rows).toHaveLength(32);
+    expect(rows).toHaveLength(36);
     if (import.meta.env.MODE === 'update') {
       writeFileSync(golden, `${JSON.stringify(rows, null, 2)}\n`, 'utf8');
     }
