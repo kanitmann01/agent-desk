@@ -151,9 +151,8 @@ export default function Brief({
   // Nothing shows under 100 ms; the control that started the walk says so
   // on itself, and a phase line names the step (the strip's pattern).
   const pickShown = useBusy(workbook.busy && workbook.busyKind === 'pick', 100, { quiet: true });
-  const connectShown = useBusy(workbook.busy && workbook.busyKind === 'connect', 100, { quiet: true });
   // The tile whose control started the walk hosts its feedback (the phase
-  // line, the note and the typed-path well) while it runs.
+  // line and the note) while it runs.
   const [connectFrom, setConnectFrom] = useState<'pipeline' | 'moves' | null>(null);
   // The mapping sheet (035-6): the configured Pipeline head's Change data
   // control opens it, over the watch's bounded grid preview.
@@ -251,9 +250,9 @@ export default function Brief({
   // The tiles keep their own way in only while the strip is out of the way
   // (the digest cell's rule): an unconfigured tile offers Connect a
   // workbook, the configured Pipeline head offers Change workbook. Both go
-  // through the one walk above; registering a new path re-points the watch,
-  // so change needs no new endpoint, and the register's poll plus the
-  // reload after a success is the re-test.
+  // through the one walk above; the picker returns a path, registering it
+  // re-points the watch, so change needs no new endpoint, and the
+  // register's poll plus the reload after a success is the re-test.
   const workbookPhase = workbook.busyKind === 'pick'
     ? 'Opening the file dialog'
     : 'Connecting the workbook';
@@ -279,42 +278,17 @@ export default function Brief({
 
   /**
    * The shared walk's live feedback, rendered inside the tile whose control
-   * started it: the phase line, the note and the typed-path well.
+   * started it: the phase line and the note.
    */
   function workbookWalk(origin: 'pipeline' | 'moves') {
     if (showSetup || connectFrom !== origin) return null;
-    if (!workbook.busy && !workbook.note && !workbook.manualOpen) return null;
+    if (!workbook.busy && !workbook.note) return null;
     return (
       <>
         {workbook.busy ? (
           <PhaseLine active text={workbookPhase} phaseKey={workbook.busyKind ?? ''} mood="reading" failed={workbook.note} />
         ) : null}
         {workbook.note ? <p className="alert" role="status">{workbook.note}</p> : null}
-        {workbook.manualOpen ? (
-          <div className="well">
-            <input
-              className="well-input"
-              type="text"
-              name="workbook-path"
-              autoComplete="off"
-              aria-label="Workbook path"
-              placeholder="Full path to the workbook…"
-              value={workbook.pathInput}
-              onChange={(e) => workbook.setPathInput(e.target.value)}
-              onKeyDown={workbook.onPathKey}
-            />
-            <Button
-              tone="primary"
-              className="btn-sm"
-              disabled={workbook.busy}
-              pending={connectShown}
-              pendingLabel="Connecting..." quiet
-              onClick={() => void workbook.connect(workbook.pathInput.trim())}
-            >
-              Connect
-            </Button>
-          </div>
-        ) : null}
       </>
     );
   }

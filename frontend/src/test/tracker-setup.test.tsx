@@ -46,7 +46,7 @@ const setupCard: PluginCard = {
 // sentence below is the server's, rendered verbatim.
 const unavailableAnswer = {
   error: 'config:picker-unavailable',
-  message: "The file dialog could not open on this computer. Type the file's path, or upload the file instead.",
+  message: "The file dialog could not open on this computer. Upload the file instead.",
 };
 
 const openPreview = {
@@ -233,20 +233,20 @@ describe('tracker setup sheet', () => {
 
     await user.click(screen.getByRole('button', { name: 'Set up' }));
     // A fresh Open step shows the disclosure collapsed.
-    expect(screen.getByRole('button', { name: 'Type a path or upload instead' }))
+    expect(screen.getByRole('button', { name: 'Upload a file instead' }))
       .toHaveAttribute('aria-expanded', 'false');
     await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
 
     expect(await screen.findByText(unavailableAnswer.message)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Type a path or upload instead' }))
+    expect(screen.getByRole('button', { name: 'Upload a file instead' }))
       .toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByLabelText('Workbook path')).toBeVisible();
+    expect(screen.queryByLabelText('Workbook path')).toBeNull();
     expect(screen.getByLabelText('Workbook file')).toBeVisible();
     // The dialog keeps its place and its wording.
     expect(screen.getByRole('button', { name: 'Open a workbook' })).toBeInTheDocument();
   });
 
-  it('a typed path posts to stage and lands on the columns step', async () => {
+  it('has the picker and no free-text path, and a picked workbook lands on the columns step', async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
       const target = String(url);
@@ -254,9 +254,6 @@ describe('tracker setup sheet', () => {
         return jsonResponse({ suggest_headers_only: false });
       }
       if (target.endsWith('/pick')) {
-        return jsonResponse(unavailableAnswer, 503);
-      }
-      if (target.endsWith('/instances/main/stage')) {
         return jsonResponse({ preview: openPreview });
       }
       return jsonResponse({}, 404);
@@ -265,22 +262,19 @@ describe('tracker setup sheet', () => {
     render(<TrackerCard card={setupCard} onRefetch={async () => {}} onExpired={() => {}} />);
 
     await user.click(screen.getByRole('button', { name: 'Set up' }));
+    expect(screen.getByRole('button', { name: 'Open a workbook' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Workbook path')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Upload a file instead' }));
+    expect(screen.queryByLabelText('Workbook path')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Use this path' })).toBeNull();
+    expect(screen.getByLabelText('Workbook file')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
-    const path = await screen.findByLabelText('Workbook path');
-    // Both recovery buttons stay disabled until they have something to send.
-    expect(screen.getByRole('button', { name: 'Use this path' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Upload this file' })).toBeDisabled();
-    await user.type(path, '   ');
-    expect(screen.getByRole('button', { name: 'Use this path' })).toBeDisabled();
-    await user.clear(path);
-    await user.type(path, '/workspace/q4.xlsx');
-    await user.click(screen.getByRole('button', { name: 'Use this path' }));
 
     expect(await screen.findByRole('columnheader', { name: 'Booked' })).toBeInTheDocument();
-    const stageInit = fetchMock.mock.calls
-      .find(([target]) => String(target).endsWith('/instances/main/stage'))?.[1];
-    expect(stageInit?.method).toBe('POST');
-    expect(JSON.parse(String(stageInit?.body))).toEqual({ path: '/workspace/q4.xlsx' });
+    const pickInit = fetchMock.mock.calls
+      .find(([target]) => String(target).endsWith('/pick'))?.[1];
+    expect(pickInit?.method).toBe('POST');
+    expect(JSON.parse(String(pickInit?.body))).toEqual({ name: 'Workbook tracker' });
   });
 
   it('a chosen file uploads as octet-stream and lands on the columns step', async () => {
@@ -339,14 +333,15 @@ describe('tracker setup sheet', () => {
     await user.click(screen.getByRole('button', { name: 'Set up' }));
     await user.click(screen.getByRole('button', { name: 'Open a workbook' }));
     expect(await screen.findByText('No file was opened.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Type a path or upload instead' }))
+    expect(screen.getByRole('button', { name: 'Upload a file instead' }))
       .toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByLabelText('Workbook path')).toBeNull();
 
-    // A genuine Cancel is one click away from the same two ways in.
-    await user.click(screen.getByRole('button', { name: 'Type a path or upload instead' }));
-    expect(screen.getByLabelText('Workbook path')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Type a path or upload instead' }))
+    // A genuine Cancel is one click away from an upload, never a typed path.
+    await user.click(screen.getByRole('button', { name: 'Upload a file instead' }));
+    expect(screen.queryByLabelText('Workbook path')).toBeNull();
+    expect(screen.getByLabelText('Workbook file')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Upload a file instead' }))
       .toHaveAttribute('aria-expanded', 'true');
   });
 

@@ -149,15 +149,18 @@ describe('the Get started strip (R24)', () => {
     expect(onRefetch).toHaveBeenCalled();
   });
 
-  it('falls back to the typed path when the file dialog does not open', async () => {
+  it('keeps the picker and no typed path when the file dialog does not open', async () => {
     stubWorkbook(null);
     const user = userEvent.setup();
     render(<Dashboard data={desk(setupData([false, false, false]))} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
     const strip = screen.getByRole('region', { name: STRIP_NAME });
+    expect(within(strip).getByRole('button', { name: 'Open' })).toBeInTheDocument();
     await user.click(within(strip).getByRole('button', { name: 'Open' }));
-    expect(await within(strip).findByText('The file dialog did not open. Type the workbook path below and press Connect.'))
-      .toBeInTheDocument();
-    expect(within(strip).getByLabelText('Workbook path')).toBeInTheDocument();
+    expect(await within(strip).findByText(/The file dialog did not open/)).toBeInTheDocument();
+    expect(within(strip).queryByText(/Type the workbook path/)).toBeNull();
+    expect(within(strip).queryByLabelText('Workbook path')).toBeNull();
+    expect(within(strip).queryByRole('button', { name: 'Connect' })).toBeNull();
+    expect(within(strip).getByRole('button', { name: 'Open' })).toBeInTheDocument();
   });
 
   it('offers sample data while nothing is connected, and a way to hide it while it is in use', async () => {
