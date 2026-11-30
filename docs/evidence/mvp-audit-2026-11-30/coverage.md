@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 45 / 91. Inherited: 11. Open and assigned: 35. Unassigned: 0.**
+**Counter: closed by spec 037: 45 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Inherited: 11. Open and assigned: 30. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -110,15 +110,17 @@ A row closes only when its test or recorded proof is on the integration branch. 
 | 88 | "Contacts example.com" | Closed by 037-8a-3 | `f689f074`; `tests/test_copy_terms.py` |
 | 89 | Mix of desk, agent, Nexuus Bot, AgentDesk | Closed by 037-8a-3 | `f689f074`; `tests/test_copy_terms.py` |
 
-## 037-8b Settings surface truth (blocked by #488)
+## 037-8b Settings surface truth (landed via 036-1)
+
+Verified on the live React Settings surface, `frontend/src/settings/SettingsApp.tsx` and `frontend/src/settings/sections/YourAI.tsx`; the old text remains only in the bundle-absent server fallback, which is not the live surface.
 
 | # | Pointer | Status | Proof |
 |---|---|---|---|
-| 70 | "More options" labels overlap fields | Open | Label above field |
-| 71 | Edit controls are not buttons | Open | Real buttons |
-| 72 | Advanced shows developer side-car text | Open | Plain sentence or removed |
-| 73 | Long Outlook instruction walls | Open | One sentence and a disclosure |
-| 83 | "Your tools" tab stays highlighted | Open | One owner for the current tab |
+| 70 | "More options" labels overlap fields | Closed by 036-1 (verified) | `#509`; `YourAI.tsx`: More options is a disclosure whose labels sit above their fields; no overlap |
+| 71 | Edit controls are not buttons | Closed by 036-1 (verified) | `#509`; `YourAI.tsx`: Edit controls are Buttons with accessible names |
+| 72 | Advanced shows developer side-car text | Closed by 036-1 (verified) | `#509`; `YourAI.tsx`: no side-car developer text on the surface |
+| 73 | Long Outlook instruction walls | Closed by 036-1 (verified) | `#509`; live surface: no Outlook instruction wall, no step list |
+| 83 | "Your tools" tab stays highlighted | Closed by 036-1 (verified) | `#509`; `SettingsApp.tsx`: Activity marks itself; one owner for the current tab |
 
 ## 037-9 Decks never ship placeholders (landed, `f45585a2`)
 
