@@ -171,6 +171,24 @@ def test_three_candidates_become_three_editable_cards_sharing_one_source(boot, a
     assert extractor.calls[0]["content"].startswith("You: we met Tuesday")
 
 
+def test_a_request_and_a_definition_are_not_staged_by_retain(boot, auth):
+    """The manual save-to-memory action runs the same write gate as
+    automatic learning: a refused request and a dictionary definition are
+    not facts and must not become review cards."""
+    _inject(boot, FakeExtractor([
+        CandidateFact(text="The assistant refused to draft the memo."),
+        CandidateFact(text="A pipeline is a series of stages."),
+        MAYA,
+    ]))
+
+    status, _h, body = _retain(boot, auth)
+
+    assert status == 200
+    cards = boot.server.inbox.waiting()
+    assert [c.draft for c in cards] == [MAYA.text]
+    assert json.loads(body)["cards"][0]["draft"] == MAYA.text
+
+
 def test_the_inbox_page_renders_memory_cards_as_editable_drafts(boot, auth):
     _inject(boot, FakeExtractor([MAYA]))
     _retain(boot, auth)

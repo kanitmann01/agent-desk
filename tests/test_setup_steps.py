@@ -234,4 +234,22 @@ def test_an_empty_calendar_is_not_connected(tmp_path, monkeypatch):
         excel=_Workbook(None), calendar=_Calendar(None, state="empty"))
     assert [step["done"] for step in setup["steps"]] == [False, False, False]
     assert setup["steps"][1]["action"] == "/sources/excel-watch/pick"
-    assert setup["steps"][2]["href"] == "/walkthrough/calendar"
+    assert setup["steps"][2]["href"] == "/sources/calendar-bridge/microsoft/connect"
+
+
+def test_an_environment_key_is_connected_on_the_dashboard(monkeypatch):
+    """The dashboard reads the same hub as Settings (finding 7): an AI set
+    in the environment is connected, and the first setup step is done."""
+    monkeypatch.setenv("AGENTDESK_LLM_BASE", "http://127.0.0.1:9/v1")
+    monkeypatch.setenv("AGENTDESK_LLM_KEY", "sk-env-key")
+    monkeypatch.setenv("AGENTDESK_LLM_MODEL", "env-model")
+    booted = _desk()
+    try:
+        auth = booted.exchange()
+        payload = _dashboard(booted, auth)
+        row = _source(payload, "research-endpoint")
+        assert row["status"] == "connected"
+        assert row["detail"] == "AI connected."
+        assert [step["done"] for step in payload["setup"]["steps"]] == [True, False, False]
+    finally:
+        booted.close()

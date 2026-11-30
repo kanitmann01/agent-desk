@@ -150,7 +150,7 @@ def test_without_a_model_the_instruction_is_saved_and_the_card_still_answers(tmp
     assert saved.draft == ""
 
 
-def test_a_form_post_without_a_model_saves_and_shows_the_no_model_message(tmp_path):
+def test_a_form_post_without_a_model_saves_and_confirms_the_instruction(tmp_path):
     from tests.server_harness import Booted
 
     inbox = InboxStore(sqlite3.connect(":memory:", check_same_thread=False), time.time)
@@ -166,6 +166,8 @@ def test_a_form_post_without_a_model_saves_and_shows_the_no_model_message(tmp_pa
     finally:
         booted.close()
     assert status == 303
-    assert "model calls are off" in urllib.parse.unquote_plus(headers.get("Location", ""))
+    # Main's confirmation (spec 037, #506) answers when nothing could be drafted.
+    assert ("The card now asks for more info; your instruction is on the card."
+            in urllib.parse.unquote(headers.get("Location", "")))
     assert saved.meta["instruction"] == INSTRUCTION
     assert saved.draft == ""

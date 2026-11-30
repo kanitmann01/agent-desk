@@ -167,6 +167,8 @@ jobs:
 
   nuitka-probe:
     name: Probe Nuitka availability
+    # Nuitka builds are slow; run them on merges to main, not on every PR commit.
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     outputs:
       available: ${{ steps.probe.outputs.available }}
@@ -189,6 +191,8 @@ jobs:
 
   nuitka-build-smoke:
     name: Nuitka build + smoke
+    # Nuitka builds are slow; run them on merges to main, not on every PR commit.
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     needs: nuitka-probe
     # Non-blocking ONLY when the probe could not install Nuitka (for example
@@ -202,16 +206,17 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - name: Cache Nuitka's download and compile cache
-        # Nuitka fetches its MinGW64 toolchain and caches compiler output
-        # under LOCALAPPDATA on Windows. Keyed on the OS and the build
-        # profile script; a miss is a warning, never a job failure.
-        uses: actions/cache@v4
+      - name: Restore Nuitka's download and compile cache
+        # Nuitka keeps its downloads and clcache (MSVC) output under
+        # LOCALAPPDATA. The run_id suffix makes every main build save a fresh
+        # copy; restore takes the newest one. A miss is never a failure.
+        uses: actions/cache/restore@v4
         with:
           path: ~/AppData/Local/Nuitka
-          key: nuitka-${{ runner.os }}-${{ hashFiles('scripts/build_bundle.py') }}
+          key: nuitka-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pyproject.toml') }}-${{ github.run_id }}
           restore-keys: |
-            nuitka-${{ runner.os }}-
+            nuitka-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pyproject.toml') }}-
+            nuitka-${{ runner.os }}-${{ runner.arch }}-
       - name: Install Nuitka
         id: nuitka-install
         continue-on-error: ${{ needs.nuitka-probe.outputs.available != 'true' }}
@@ -225,6 +230,13 @@ jobs:
       - name: Build one-folder bundle
         if: steps.nuitka-install.outcome == 'success'
         run: python scripts/build_bundle.py build --allow-downloads
+      - name: Save Nuitka's cache (main only)
+        # PRs read main's cache but never write, so they can't evict it.
+        if: steps.nuitka-install.outcome == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/AppData/Local/Nuitka
+          key: nuitka-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pyproject.toml') }}-${{ github.run_id }}
       - name: Verify manifest hashes
         if: steps.nuitka-install.outcome == 'success'
         run: python scripts/build_bundle.py verify
@@ -243,6 +255,8 @@ jobs:
 
   macos-arm64-build-smoke:
     name: macOS arm64 Nuitka build + smoke
+    # Nuitka builds are slow; run them on merges to main, not on every PR commit.
+    if: github.event_name != 'pull_request'
     runs-on: macos-26
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
@@ -259,8 +273,30 @@ jobs:
           python scripts/sbom.py
           python scripts/license_gate.py build/sbom.cdx.json --report build/license-report.txt
           python scripts/third_party_notices.py
+      - name: Install ccache
+        # Nuitka uses ccache when it is on PATH; the runner image has none and
+        # Nuitka won't download it without --assume-yes-for-downloads.
+        run: brew install ccache
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      - name: Restore Nuitka's compile cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/Library/Caches/Nuitka
+          key: nuitka-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pyproject.toml') }}-${{ github.run_id }}
+          restore-keys: |
+            nuitka-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pyproject.toml') }}-
+            nuitka-${{ runner.os }}-${{ runner.arch }}-
       - name: Build native app
         run: python scripts/build_macos.py build --arch arm64
+      - name: Save Nuitka's cache (main only)
+        # PRs read main's cache but never write, so they can't evict it.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/Library/Caches/Nuitka
+          key: nuitka-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pyproject.toml') }}-${{ github.run_id }}
       - name: Verify manifest, signature and architecture
         run: python scripts/build_macos.py verify
       - name: Smoke test /health
@@ -276,6 +312,8 @@ jobs:
 
   macos-x64-build-smoke:
     name: macOS x64 Nuitka build + smoke
+    # Nuitka builds are slow; run them on merges to main, not on every PR commit.
+    if: github.event_name != 'pull_request'
     runs-on: macos-26-intel
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
@@ -292,8 +330,30 @@ jobs:
           python scripts/sbom.py
           python scripts/license_gate.py build/sbom.cdx.json --report build/license-report.txt
           python scripts/third_party_notices.py
+      - name: Install ccache
+        # Nuitka uses ccache when it is on PATH; the runner image has none and
+        # Nuitka won't download it without --assume-yes-for-downloads.
+        run: brew install ccache
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      - name: Restore Nuitka's compile cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/Library/Caches/Nuitka
+          key: nuitka-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pyproject.toml') }}-${{ github.run_id }}
+          restore-keys: |
+            nuitka-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pyproject.toml') }}-
+            nuitka-${{ runner.os }}-${{ runner.arch }}-
       - name: Build native app
         run: python scripts/build_macos.py build --arch x86_64
+      - name: Save Nuitka's cache (main only)
+        # PRs read main's cache but never write, so they can't evict it.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/Library/Caches/Nuitka
+          key: nuitka-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pyproject.toml') }}-${{ github.run_id }}
       - name: Verify manifest, signature and architecture
         run: python scripts/build_macos.py verify
       - name: Smoke test /health

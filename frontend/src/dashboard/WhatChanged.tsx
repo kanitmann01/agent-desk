@@ -116,7 +116,7 @@ export default function WhatChanged({ onRefetch, onExpired, count }: WhatChanged
               const undone = Boolean(entry.undoneBy);
               return (
                 <li className="wc-row" key={entry.id}>
-                  <span className="wc-when mono">{clock(new Date(entry.ts))}</span>
+                  <span className="wc-when mono">{clock(new Date(entry.ts * 1000))}</span>
                   <span className="wc-body">
                     <span className="wc-action">{entry.action}</span>
                     <span className="wc-why">{entry.why || entry.subject}</span>

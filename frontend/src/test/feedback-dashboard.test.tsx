@@ -187,6 +187,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: undefined });
 });
 
 describe('the research command bar and the answer region', () => {
@@ -285,6 +286,63 @@ describe('a saved ask runs into the answer area', () => {
       runGate.resolve(jsonResponse({ status: 'ok', summary: 'Numbers done.' }));
     });
     expect(await within(answerRegion).findByText('Numbers done.')).toBeInTheDocument();
+  });
+});
+
+describe('the answer under the bar', () => {
+  it('shows a successful answer directly after the command bar, before the grid, and focuses it', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url) === '/research') {
+        return jsonResponse({
+          status: 'ok',
+          summary: 'Two reps named Meridian sold to them.',
+          sources: ['crm'],
+        });
+      }
+      return jsonResponse({});
+    }));
+    render(<Dashboard data={DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
+    fireEvent.change(screen.getByLabelText('Research question'), { target: { value: 'What changed?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Research' }));
+    const region = await screen.findByRole('region', { name: 'Research answer' });
+    expect(within(region).getByText('Two reps named Meridian sold to them.')).toBeVisible();
+    // The bar is the element just before the answer, and the grid comes after.
+    const bar = screen.getByRole('region', { name: 'Ask your desk' });
+    expect(bar.nextElementSibling).toBe(region);
+    const grid = document.querySelector('.brief') as HTMLElement;
+    expect(grid.contains(region)).toBe(false);
+    expect(region.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await waitFor(() => expect(region).toHaveFocus());
+  });
+
+  it('shows a failed ask in the same place with Retry and Copy details', async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText } });
+    const error = 'No AI key is saved.';
+    const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url) === '/research') return jsonResponse({ error }, 500);
+      return jsonResponse({});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<Dashboard data={DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
+    fireEvent.change(screen.getByLabelText('Research question'), { target: { value: 'What changed?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Research' }));
+    const bar = screen.getByRole('region', { name: 'Ask your desk' });
+    let region = await screen.findByRole('region', { name: 'Research answer' });
+    expect(bar.nextElementSibling).toBe(region);
+    expect(within(region).getByRole('alert')).toHaveTextContent(error);
+    await waitFor(() => expect(region).toHaveFocus());
+
+    fireEvent.click(within(region).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(
+      fetchMock.mock.calls.filter(([url]) => String(url) === '/research'),
+    ).toHaveLength(2));
+    region = await screen.findByRole('region', { name: 'Research answer' });
+    await within(region).findByRole('alert');
+
+    fireEvent.click(within(region).getByRole('button', { name: 'Copy details' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(error));
+    expect(within(region).getByRole('button', { name: 'Copied' })).toBeInTheDocument();
   });
 });
 
@@ -544,7 +602,7 @@ describe('a sheet closed while its request runs', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Booked' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Row label' }));
     fireEvent.click(screen.getByRole('button', { name: 'Region' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
     await screen.findByRole('button', { name: 'Saving...' });
     // The reader leaves while the sheet is still busy.
