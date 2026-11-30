@@ -2039,16 +2039,25 @@ def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, dat
 """
 
 
-def render_error_page(title: str, message: str) -> str:
+def render_error_page(
+    title: str, message: str, recovery_href: str = "",
+) -> str:
     """The minimal same-language page for 401/403/404 answers.
 
-    The skip link still reaches a main region, so the error page obeys the
-    same keyboard contract as every other page.
+    A 401 may carry one same-origin recovery link. The skip link still reaches a
+    main region, so the error page obeys the same keyboard contract as every page.
     """
+    recovery = ""
+    if recovery_href:
+        recovery = (
+            f'<a class="btn btn-primary" href="{html.escape(recovery_href, quote=True)}">'
+            "Reconnect</a>"
+        )
     return f"""{document_head(f"{title}, {PRODUCT_NAME}")}
 <main id="main" class="error-card">
 <h1>{html.escape(title)}</h1>
 <p>{html.escape(message)}</p>
+{recovery}
 </main>
 </body>
 </html>

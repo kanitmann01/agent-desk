@@ -141,7 +141,8 @@ def test_the_startup_banner_reads_from_the_constant():
 def test_the_authentication_recovery_sentence_reads_from_the_constant():
     from nexuusbot.server.app import SESSION_RECOVERY
     assert SESSION_RECOVERY == (
-        f"Open {APPROVED_NAME} from its shortcut to get a fresh link.")
+        "This desk is still running, but its session ended. "
+        "Reconnect to reopen the page you requested.")
 
 
 def test_the_update_banner_names_the_product():
