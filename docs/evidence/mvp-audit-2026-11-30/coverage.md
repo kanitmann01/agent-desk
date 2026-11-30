@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 43 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Closed by spec 038: 17 / 91. Dropped by owner decision: 1. Inherited: 11. Open and assigned: 14. Unassigned: 0.**
+**Counter: closed by spec 037: 43 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Closed by spec 038: 24 / 91. Dropped by owner decision: 1. Inherited: 11. Open and assigned: 7. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -174,13 +174,13 @@ Verified on the live React Settings surface, `frontend/src/settings/SettingsApp.
 | 58 | Calendar not in the rail | Open | Rail entry |
 | 59 | Linux defaults to a OneDrive path | Open | .ics on any OS |
 | 62 | No .ics upload | Open | Calendar path test |
-| 63 | No Configure action | Open | Configure in the marketplace |
-| 64 | Roll back offered with no earlier version | Open | Hidden without a prior version |
-| 65 | "Verified" beside "unsigned" | Open | Signed only |
-| 66 | Re-test leaves the validator at "Not checked" | Open | Re-test runs the validator |
-| 67 | "Up to date" while disabled | Open | State from the plugin |
-| 68 | "Attention" unexplained; pilot hint | Open | Explained |
-| 69 | Placeholder art, fake meters, empty categories | Open | Removed |
+| 63 | No Configure action | Closed by 038-12 | `74123f28`; `test_installed_summary_says_when_a_plugin_has_settings`, `offers Configure only where the plugin has settings` |
+| 64 | Roll back offered with no earlier version | Closed by 038-12 | `74123f28`; `test_rollback_is_offered_only_with_a_prior_version` |
+| 65 | "Verified" beside "unsigned" | Closed by 038-12 | `74123f28`; `test_verified_requires_a_signature_and_a_known_builder` |
+| 66 | Re-test leaves the validator at "Not checked" | Closed by 038-12 | `74123f28`; `test_retest_runs_the_validator_and_shows_its_new_result` |
+| 67 | "Up to date" while disabled | Closed by 038-12 | `74123f28`; `never says Up to date while the plugin is disabled` |
+| 68 | "Attention" unexplained; pilot hint | Closed by 038-12 | `74123f28`; `explains an attention state that names no cause` |
+| 69 | Placeholder art, fake meters, empty categories | Closed by 038-12 | `74123f28`; `test_catalog_names_only_categories_that_have_plugins`, `offers only the categories the catalog has plugins in` |
 | 75 | registry.read and old rows flood Activity | Open | Hidden by default with a count |
 | 76 | Activity does not show what was sent | Open | Sent text sealed and shown |
 | 77 | No filters or search | Open | Search |
