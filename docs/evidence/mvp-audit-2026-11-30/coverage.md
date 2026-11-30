@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 43 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Closed by spec 038: 24 / 91. Dropped by owner decision: 1. Inherited: 11. Open and assigned: 7. Unassigned: 0.**
+**Counter: closed by spec 037: 43 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Closed by spec 038: 28 / 91. Dropped by owner decision: 1. Inherited: 11. Open and assigned: 3. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -181,7 +181,7 @@ Verified on the live React Settings surface, `frontend/src/settings/SettingsApp.
 | 67 | "Up to date" while disabled | Closed by 038-12 | `74123f28`; `never says Up to date while the plugin is disabled` |
 | 68 | "Attention" unexplained; pilot hint | Closed by 038-12 | `74123f28`; `explains an attention state that names no cause` |
 | 69 | Placeholder art, fake meters, empty categories | Closed by 038-12 | `74123f28`; `test_catalog_names_only_categories_that_have_plugins`, `offers only the categories the catalog has plugins in` |
-| 75 | registry.read and old rows flood Activity | Open | Hidden by default with a count |
-| 76 | Activity does not show what was sent | Open | Sent text sealed and shown |
-| 77 | No filters or search | Open | Search |
-| 78 | Tiny inner scrollbars | Open | One scroller |
+| 75 | registry.read and old rows flood Activity | Closed by 038-11 | `8cb866f6`; `test_the_default_view_hides_the_quiet_rows_with_a_count`, `test_the_show_link_brings_the_quiet_rows_back` |
+| 76 | Activity does not show what was sent | Closed by 038-11 | `8cb866f6`; `test_an_outbound_call_stores_and_reveals_exactly_what_was_sent` |
+| 77 | No filters or search | Closed by 038-11 | `8cb866f6`; `test_search_narrows_the_trail` |
+| 78 | Tiny inner scrollbars | Closed by 038-11 | `8cb866f6`; `test_the_trail_has_one_scroller` |
