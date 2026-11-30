@@ -31,7 +31,8 @@ CREATE TABLE IF NOT EXISTS assistant_log (
   role TEXT NOT NULL,
   text TEXT NOT NULL,
   chat INTEGER NOT NULL DEFAULT 0,
-  sources TEXT NOT NULL DEFAULT ''
+  sources TEXT NOT NULL DEFAULT '',
+  source_facts TEXT NOT NULL DEFAULT '[]'
 );
 CREATE TABLE IF NOT EXISTS assistant_chats (
   id INTEGER PRIMARY KEY,
@@ -218,6 +219,11 @@ def ensure_schema(conn: sqlite3.Connection,
         pass  # column already there
     try:
         conn.execute("ALTER TABLE assistant_log ADD COLUMN sources TEXT NOT NULL DEFAULT ''")
+    except sqlite3.OperationalError:
+        pass  # column already there
+    try:
+        conn.execute(
+            "ALTER TABLE assistant_log ADD COLUMN source_facts TEXT NOT NULL DEFAULT '[]'")
     except sqlite3.OperationalError:
         pass  # column already there
     _fold_pre_chat_rows(conn, clock)

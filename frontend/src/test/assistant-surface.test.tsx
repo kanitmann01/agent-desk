@@ -339,6 +339,57 @@ describe('assistant composer and conversation', () => {
     expect(screen.getByText(/Calendar: Board meeting at 9:00 AM/)).toBeInTheDocument();
   });
 
+  it('names the fact it used and offers Correct and Forget through the memory routes', async () => {
+    const factText = 'I prefer short bullet answers.';
+    const doc: AssistantDocument = {
+      ...documentFor(1),
+      turns: [
+        { ts: 1, role: 'user', text: 'How should I answer?' },
+        {
+          ts: 2,
+          role: 'assistant',
+          text: 'In short bullets.',
+          sources: [`Remembered: ${factText}`],
+          sourceFacts: [{ id: 7, text: factText }],
+        },
+      ],
+    };
+    const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/memory/7/edit') {
+        calls.push({ url, body: requestBody(init) });
+        return response({ id: 7, text: requestBody(init).text, mergedIntoExisting: false });
+      }
+      if (url === '/memory/7/delete') {
+        calls.push({ url, body: requestBody(init) });
+        return response({ deleted: 7 });
+      }
+      return response(doc);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    render(<AssistantApp />);
+
+    expect(await screen.findByText(`Remembered: ${factText}`)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: `Correct fact: ${factText}` }));
+    const field = screen.getByRole('textbox', { name: 'Correct fact' });
+    await user.clear(field);
+    await user.type(field, 'I prefer one-line answers.');
+    await user.click(screen.getByRole('button', { name: 'Save fact' }));
+
+    expect(await screen.findByText('Fact corrected.')).toBeInTheDocument();
+    expect(screen.getByText('Remembered: I prefer one-line answers.')).toBeInTheDocument();
+    expect(calls).toEqual([
+      { url: '/memory/7/edit', body: { text: 'I prefer one-line answers.' } },
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Forget fact: I prefer one-line answers.' }));
+    expect(await screen.findByText('Fact forgotten.')).toBeInTheDocument();
+    expect(screen.queryByText('Remembered: I prefer one-line answers.')).toBeNull();
+    expect(calls[1]).toEqual({ url: '/memory/7/delete', body: {} });
+  });
+
   it('stops a streamed answer and keeps the words that had arrived', async () => {
     let cancelled = false;
     let signal: AbortSignal | undefined;
