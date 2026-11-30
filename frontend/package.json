@@ -2,7 +2,7 @@
   "name": "nexuusbot-dashboard-spa",
   "private": true,
   "license": "SEE LICENSE IN ../LICENSE",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The Nexuus Bot dashboard as a React SPA. The build output is committed into src/nexuusbot/server/static/spa so end users never need node; rebuild with npm ci && npm run build.",
   "type": "module",
   "scripts": {
