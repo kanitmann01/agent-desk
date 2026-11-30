@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 12 / 91. Inherited: 11. Open and assigned: 68. Unassigned: 0.**
+**Counter: closed by spec 037: 19 / 91. Inherited: 11. Open and assigned: 61. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -84,21 +84,26 @@ A row closes only when its test or recorded proof is on the integration branch. 
 | 7 | Environment key shows NONE SAVED | Open | One key state |
 | 8 | Get started never ticks | Open | Tracker workbook ticks it |
 | 9 | No first-run wizard | By design (GLOSSARY bans one) | Strip and Settings do its four jobs |
-| 13 | Sample tile 13:53, clock 01:06 | Open | One clock |
-| 14 | Same meeting 04:06 and 03:06 | Open | One clock |
-| 15 | "0 of 3 sources live" beside sample rows | Open | Value from real state |
-| 16 | Page watch shows a diff it cannot read | Open | Value from real state |
-| 17 | Pipeline headline "101 Rows" | Open | Value from real state |
-| 18 | Digest loses its SAMPLE tag | Open | Tag survives |
 | 35 | New chat makes an empty thread each click | Open | Reuses the empty thread |
 | 36 | Chips fill a disabled input | Open | Chips disabled with the box |
-| 49 | "Memory is empty" under a saved fact | Open | Control inside the island |
 | 81 | Focus ring on a heading at load | Open | Keyboard-only focus |
 | 84 | "model on" beside "AI key" | Open | Copy grep |
 | 85 | The word "degraded" on screen | Open | Copy grep |
 | 86 | Error with an unlinked URL | Open | Linked or plain sentence |
 | 88 | "Contacts example.com" | Open | Copy grep |
 | 89 | Mix of desk, agent, Nexuus Bot, AgentDesk | Open | Copy grep |
+
+## 037-8a-2 Sample data tells the truth (landed, `616fc8ec`)
+
+| # | Pointer | Status | Proof |
+|---|---|---|---|
+| 13 | Sample tile 13:53, clock 01:06 | Closed by 037-8a-2 | `616fc8ec`; `shows the seeded meeting at the calendar time and never invents a second one` |
+| 14 | Same meeting 04:06 and 03:06 | Closed by 037-8a-2 | `616fc8ec`; `shows the seeded meeting at the calendar time and never invents a second one` |
+| 15 | "0 of 3 sources live" beside sample rows | Closed by 037-8a-2 | `616fc8ec`; `counts sample sources as sample instead of zero live` |
+| 16 | Page watch shows a diff it cannot read | Closed by 037-8a-2 | `616fc8ec`; `never shows a sample watch diff the desk says it cannot read` |
+| 17 | Pipeline headline "101 Rows" | Closed by 037-8a-2 | `616fc8ec`; `never prints the workbook row count as the pipeline headline` |
+| 18 | Digest loses its SAMPLE tag | Closed by 037-8a-2 | `616fc8ec`; `shows the seeded meeting at the calendar time and never invents a second one` |
+| 49 | "Memory is empty" under a saved fact | Closed by 037-8a-2 | `616fc8ec`; `keeps the Forget control in step with the facts, never an empty claim` |
 
 ## 037-8b Settings surface truth (blocked by #488)
 
