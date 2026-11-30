@@ -108,6 +108,14 @@ def card_html(card: Card, now_ts: float) -> str:
         "<button class='btn btn-secondary' type='submit'>Ask for more info</button>"
         "</form>",
     ]
+    edit_form = (
+        f"<form method='post' action='/inbox/cards/{card_id}/edit' class='cardform'>"
+        f"<label class='empty' for='draft-{card_id}'>Draft</label>"
+        f"<textarea id='draft-{card_id}' name='draft' rows='2'>"
+        f"{html.escape(card.draft)}</textarea>"
+        "<button class='btn btn-secondary' type='submit'>Save draft</button>"
+        "</form>"
+    )
     if card.kind in _MAIL_KINDS:
         forms.insert(0,
             f"<form method='post' action='/inbox/cards/{card_id}/draft-reply' "
@@ -116,13 +124,10 @@ def card_html(card: Card, now_ts: float) -> str:
             "data-busy='Drafting...' class='cardform'>"
             "<button class='btn btn-secondary' type='submit'>Draft a reply</button>"
             "</form>"
-            f"<form method='post' action='/inbox/cards/{card_id}/edit' class='cardform'>"
-            f"<label class='empty' for='draft-{card_id}'>Draft</label>"
-            f"<textarea id='draft-{card_id}' name='draft' rows='2'>"
-            f"{html.escape(card.draft)}</textarea>"
-            "<button class='btn btn-secondary' type='submit'>Save draft</button>"
-            "</form>"
         )
+        forms.insert(1, edit_form)
+    elif card.kind in {"memory_draft", "memory_reflection"}:
+        forms.insert(0, edit_form)
     if card.kind == "update_consent":
         forms.append(
             f"<form method='post' action='/inbox/cards/{card_id}/accept' class='cardform cardform-wide'>"
