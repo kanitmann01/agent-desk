@@ -1,0 +1,38 @@
+Final audit live spot-check, 2026-11-29
+
+Server: committed bundle served by Python on private port 57931.
+Data: throwaway AGENTDESK_DATA at .audit-live-data inside the audit worktree.
+Port 8765 and the real ~/.agent-desk directory were not used.
+Browser: Playwright API through ZCode's in-app browser, viewport 1280x720.
+Cleanup: browser tab closed, server stopped, .audit-live-data deleted.
+
+A. /assistant
+- Browser history URL: http://127.0.0.1:57931/assistant
+- DOM snapshot showed complementary "Chats", New chat, chat row actions,
+  region "Conversation", log "Messages", textbox "Message the assistant",
+  Send button, and the Enter/Shift+Enter help line.
+- The composer was disabled because this fresh desk had no AI connection,
+  which is the honest configured-state behavior, not a render failure.
+Result: PASS for SPA chat sidebar and composer.
+
+B. /settings#tools
+- DOM snapshot showed heading "Workbook, calendar and mail".
+- Workbook, Calendar and Mail rows each showed an Edit disclosure.
+- Focused DOM read returned three native details elements:
+  editor-workbook, editor-calendar, editor-mail, all tag "details".
+- The workbook disclosure exposed its First sheet select in the snapshot.
+Result: PASS for inline native source edit controls on all three rows.
+
+C. Collapsed rail
+- Clicked the snapshot-proven "Collapse navigation" button.
+- The snapshot changed to "Expand navigation".
+- Visible SPA rail (.sh-rail) computed width: 68px.
+- It carried 8 .sh-rail-icon elements, all SVG, all display:block.
+- The 8 icon path d values were unique.
+- All 8 .sh-rail-label elements computed display:none.
+- SPA toggle aria-expanded=false, aria-label="Expand navigation".
+- Toggle SVG computed transform: matrix(-1, 0, 0, -1, 0, 0), the 180-degree flip.
+- A hidden server fallback rail remained in the Settings document with its
+  own 8 SVG icons; its unactivated toggle remained expanded. The visible,
+  scripted SPA rail is the one measured above.
+Result: PASS for bundled SPA collapsed icons and rotated toggle.
