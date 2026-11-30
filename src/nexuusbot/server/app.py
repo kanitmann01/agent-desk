@@ -41,6 +41,7 @@ from nexuusbot.agents.runner import (
     BRIEF_MAX_CHARS,
     FEEDBACK_MAX_CHARS,
     ENDPOINT_OFF_CAUSE,
+    STATUS_BUILDING,
     STATUS_OK as AGENT_STATUS_OK,
     endpoint_off_run,
     feedback_transcript,
@@ -153,7 +154,11 @@ from nexuusbot.llm import (
     env_config,
     settings_chat,
 )
-from nexuusbot.presentations.artifact import deck_artifact
+from nexuusbot.presentations.artifact import (
+    PHASE_PLANNING,
+    PHASE_WRITTEN,
+    deck_artifact,
+)
 from nexuusbot.presentations.packs import load_packs, resolve_recipe
 from nexuusbot.presentations.tools import (
     ToolError,
@@ -1197,6 +1202,10 @@ class NexuusBotServer(ThreadingHTTPServer):
         self.memory_undo = memory_loop.UndoBuffer(time.time)
         self.memory_capture_lock = threading.Lock()
         self.memory_capture_runner = _background_runner
+        # A deck form answers before its fill: the plan and fill continue
+        # off the request through the same daemon-thread runner, so no
+        # second scheduler or service exists. A test may swap it.
+        self.presentation_run_runner = _background_runner
         self.memory_last_capture: dict | None = None
         # Exact facts forgotten in this server session. Capture checks these
         # before writing so a delayed or repeated turn cannot undo a wipe.
@@ -4142,6 +4151,18 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         timeout = timeout_seconds(
             server.settings.get("presentation_timeout_s") if server.settings is not None else "30"
         )
+        use_research = str(body.get("use_research", "")).lower() in ("1", "true", "on")
+        topic = typed_brief.strip()
+        ideas_text = typed_ideas.strip()
+        if self._is_form_submit():
+            # The form answers before any fill call: the run row is the
+            # progress record the page follows, and the same fill entry
+            # writes the deck when it lands.
+            self._start_presentation_run(
+                server, brief, pack, variant, recipe, recipe_doc, sources,
+                timeout, topic, ideas_text, use_research,
+            )
+            return
         llm = self._effective_llm("presentations")[0]
         delivered = None
         cause = ""
@@ -4150,9 +4171,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             if not parsed:
                 raise ValueError("malformed plan")
             deck_title, planned = parsed
-            if str(body.get("use_research", "")).lower() in ("1", "true", "on"):
+            if use_research:
                 self._pause_for_research(
                     server, brief, pack, variant, recipe, planned, sources, timeout, deck_title,
+                    topic=topic, ideas=ideas_text,
                 )
                 return
             delivered, cause = run_fill(
@@ -4175,6 +4197,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 sources=receipt_lines(sources), fit=[],
                 failures=delivered["failures"], fills=delivered["fills"],
                 plan=planned, timeout=timeout, title=deck_title,
+                topic=topic, ideas=ideas_text,
             )
             run_id = server.agents.record(
                 "presentation", brief, "degraded", cause=cause, artifact=artifact,
@@ -4189,9 +4212,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         prefix = delivered["folder"]
         artifact = deck_artifact(
             pack, variant, recipe, phase="written", folder=prefix, rendered=rendered,
+            looks=delivered.get("looks") or [],
             sources=receipt_lines(sources), fit=fit_notes,
             failures=delivered["failures"], fills=delivered["fills"],
             plan=planned, timeout=timeout, title=deck_title,
+            topic=topic, ideas=ideas_text,
         )
         facts = [
             {"id": row["id"], "text": row["text"]}
@@ -4209,6 +4234,138 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         )
         self._finish_agent_run(run_id, "presentation", "ok", "", "", artifact, facts)
 
+    def _start_presentation_run(self, server, brief, pack, variant, recipe, recipe_doc,
+                                sources, timeout, topic: str, ideas: str,
+                                use_research: bool) -> None:
+        """Record the run in its planning phase and answer at once.
+
+        The form returns before any fill call: the run row is the progress
+        record the page follows, and the plan, fill and write continue
+        through the desk's one off-request runner. Nothing new schedules
+        the work: the same fill entry a JSON caller uses writes the deck.
+        """
+        artifact = deck_artifact(
+            pack, variant, recipe, phase=PHASE_PLANNING,
+            sources=receipt_lines(sources), timeout=timeout,
+            topic=topic, ideas=ideas,
+        )
+        facts = [
+            {"id": row["id"], "text": row["text"]}
+            for row in sources if row["kind"] == "memory"
+        ]
+        run_id = server.agents.record(
+            "presentation", brief, STATUS_BUILDING, artifact=artifact, facts=facts,
+        )
+        self._audit(
+            "agents.run", target="presentation", status="ok",
+            detail=(f"status building; phase {PHASE_PLANNING}; "
+                    f"template {pack.id}@{pack.version}; variant {variant}; "
+                    f"recipe {recipe}"),
+        )
+        runner = getattr(server, "presentation_run_runner", None)
+
+        def job() -> None:
+            """The off-request plan, fill and write for this run."""
+            self._presentation_job(
+                server, run_id, brief, pack, variant, recipe, recipe_doc, sources,
+                timeout, topic, ideas, use_research,
+            )
+
+        if runner is not None:
+            runner(job)
+        else:
+            job()
+        self._send_notice_redirect(
+            "/agents",
+            "Building your deck. This page follows the run; you may leave "
+            "and come back.",
+        )
+
+    def _presentation_job(self, server, run_id: int, brief: str, pack, variant: str,
+                          recipe: str, recipe_doc: dict, sources: list, timeout: float,
+                          topic: str, ideas: str, use_research: bool) -> None:
+        """Plan, fill and write one already-recorded run off the request.
+
+        The phase moves planning, filling and writing on the run's own
+        artifact, so the page's phase line follows the record rather than
+        guessing. A failure lands as the same degraded row the inline run
+        wrote, with the same sentence.
+        """
+        base = deck_artifact(
+            pack, variant, recipe, phase=PHASE_PLANNING,
+            sources=receipt_lines(sources), timeout=timeout,
+            topic=topic, ideas=ideas,
+        )
+        try:
+            llm = self._effective_llm("presentations")[0]
+            parsed = parse_plan(
+                call_model(llm, plan_prompt(brief, recipe_doc), timeout), recipe_doc)
+            if not parsed:
+                raise ValueError("malformed plan")
+            deck_title, planned = parsed
+            base = {**base, "plan": planned, "title": deck_title}
+            if use_research:
+                self._pause_for_research(
+                    server, brief, pack, variant, recipe, planned, sources, timeout,
+                    deck_title, topic=topic, ideas=ideas, run_id=run_id,
+                )
+                return
+
+            def on_phase(phase: str) -> None:
+                """Record the run's phase before the page next polls it."""
+                server.agents.update_outcome(
+                    run_id, STATUS_BUILDING, {**base, "phase": phase}, "")
+
+            delivered, cause = run_fill(
+                pack, variant, recipe_doc, planned, sources, brief, deck_title,
+                llm, timeout, self._presentation_dir(),
+                runner=getattr(server, "presentation_runner", None),
+                on_phase=on_phase,
+            )
+        except (OSError, ValueError, LlmUnavailable) as exc:
+            cause = fill_cause(exc)
+            server.agents.update_outcome(
+                run_id, "degraded", {**base, "phase": "failed"}, cause)
+            self._audit("agents.run", target="presentation", status="error",
+                        detail=f"did not finish; {cause}")
+            return
+        if delivered is None:
+            server.agents.update_outcome(
+                run_id, "degraded", {**base, "phase": "failed"}, cause)
+            self._audit("agents.run", target="presentation", status="error",
+                        detail=f"did not finish; {cause}")
+            return
+        if not delivered.get("folder"):
+            cause = "No planned slide could be filled, so no deck was written."
+            failed = deck_artifact(
+                pack, variant, recipe, phase="fill-failed",
+                sources=receipt_lines(sources), fit=[],
+                failures=delivered["failures"], fills=delivered["fills"],
+                plan=planned, timeout=timeout, title=deck_title,
+                topic=topic, ideas=ideas,
+            )
+            server.agents.update_outcome(run_id, "degraded", failed, cause)
+            self._audit("agents.run", target="presentation", status="error",
+                        detail=f"status degraded; {cause}")
+            return
+        artifact = deck_artifact(
+            pack, variant, recipe, phase=PHASE_WRITTEN,
+            folder=delivered["folder"], rendered=delivered["rendered"],
+            looks=delivered.get("looks") or [],
+            sources=receipt_lines(sources), fit=delivered["fit"],
+            failures=delivered["failures"], fills=delivered["fills"],
+            plan=planned, timeout=timeout, title=deck_title,
+            topic=topic, ideas=ideas,
+        )
+        server.agents.update_outcome(run_id, "ok", artifact, "")
+        used = ", ".join(f"{row['kind']}:{row['id']}" for row in sources) or "none"
+        self._audit(
+            "agents.run", target="presentation", status="ok",
+            detail=(f"status ok; template {pack.id}@{pack.version}; "
+                    f"variant {variant}; recipe {recipe}; sources {used}; "
+                    f"renderer {delivered['rendered']['renderer']}"),
+        )
+
     def _presentation_fill_slot(self, server, run_id: int) -> set | None:
         """Return the run's in-flight latch, or None when it is already filling.
 
@@ -4223,13 +4380,16 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         return None if run_id in inflight else inflight
 
     def _pause_for_research(self, server, brief, pack, variant, recipe, planned, sources, timeout,
-                            deck_title: str = "") -> None:
+                            deck_title: str = "", topic: str = "", ideas: str = "",
+                            run_id: int | None = None) -> None:
         """Store the gathered web sources and wait. The request is not held.
 
         The provider rides the research-web job's resolution (spec 018):
         a bound connection serves with its own base URL and key, and only
         with no connection does the legacy research-provider settings row
-        keep serving (its migration is ticket #234).
+        keep serving (its migration is ticket #234). With `run_id` the
+        already-recorded run is updated in place (the form's off-request
+        run); without it the caller is answered by a fresh row.
         """
         fetch = getattr(server, "research_fetch", None)
         url = ""
@@ -4246,17 +4406,23 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             url = server.settings.get("research_provider_url") or ""
             key = server.settings.get("research_provider_key") or ""
         titles = [section["title"] for section in planned]
+        base = deck_artifact(
+            pack, variant, recipe, plan=planned, title=deck_title,
+            deskSources=sources, timeout=timeout, topic=topic, ideas=ideas,
+        )
         if fetch is None and not url:
             cause = "Web research needs a provider URL in settings."
+            if run_id is not None:
+                server.agents.update_outcome(
+                    run_id, "degraded", {**base, "phase": "research-failed"}, cause)
+                self._audit("agents.run", target="presentation", status="error",
+                            detail="did not finish; research unconfigured")
+                return
             run_id = server.agents.record("presentation", brief, "degraded", cause=cause)
             self._audit("agents.run", target="presentation", status="error",
                         detail=f"did not finish; research unconfigured")
             self._finish_agent_run(run_id, "presentation", "degraded", cause, "", None, [])
             return
-        base = deck_artifact(
-            pack, variant, recipe, plan=planned, title=deck_title,
-            deskSources=sources, timeout=timeout,
-        )
         try:
             if fetch is not None:
                 rows = list(fetch(brief, titles))[:RESULT_LIMIT]
@@ -4265,6 +4431,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         except Exception as exc:  # noqa: BLE001 - a failed gather is a named state
             cause = f"Web research failed: {exc}"
             artifact = {**base, "phase": "research-failed", "webSources": []}
+            if run_id is not None:
+                server.agents.update_outcome(run_id, "degraded", artifact, cause)
+                self._audit("agents.run", target="presentation", status="error",
+                            detail="did not finish; research failed")
+                return
             run_id = server.agents.record(
                 "presentation", brief, "degraded", cause=cause, artifact=artifact,
             )
@@ -4274,6 +4445,14 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         web = as_sources(rows, len(sources) + 1)
         artifact = {**base, "phase": "awaiting-review", "webSources": web, "research": True}
+        if run_id is not None:
+            server.agents.update_outcome(run_id, "awaiting-review", artifact, "")
+            self._audit(
+                "agents.run", target="presentation", status="ok",
+                detail=(f"status awaiting-review; template {pack.id}@{pack.version}; "
+                        f"recipe {recipe}; research on; sources {len(web)}"),
+            )
+            return
         run_id = server.agents.record(
             "presentation", brief, "awaiting-review", artifact=artifact,
         )
@@ -4369,7 +4548,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         # The paused card's research fields ride along; its unkept web
         # sources do not.
         carried = {key: artifact[key] for key in
-                   ("title", "deskSources", "timeout", "plan")
+                   ("title", "deskSources", "timeout", "plan", "topic", "ideas")
                    if key in artifact}
         if not delivered.get("folder"):
             cause = "No planned slide could be filled, so no deck was written."
@@ -4387,7 +4566,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         prefix = delivered["folder"]
         updated = deck_artifact(
             pack, artifact.get("variant"), recipe_name,
-            phase="written", folder=prefix, rendered=rendered,
+            phase=PHASE_WRITTEN, folder=prefix, rendered=rendered,
+            looks=delivered.get("looks") or [],
             **carried, sources=receipt_lines(sources), research=True,
             kept=[source.get("id") for source in chosen], fit=delivered["fit"],
             failures=delivered["failures"], fills=delivered["fills"],
@@ -4435,6 +4615,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         timeout = timeout_seconds(artifact.get("timeout") or 30)
         llm = self._effective_llm("presentations")[0]
+        # The redo rewrites the deck where it already lives: the stored
+        # file names the run folder, so a second folder never appears.
+        stored_file = artifact.get("file")
+        folder_name = (str(stored_file).rsplit("/", 1)[0]
+                       if isinstance(stored_file, str) and "/" in stored_file else "")
         inflight.add(run_id)
         try:
             delivered, cause = run_fill(
@@ -4445,6 +4630,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 runner=getattr(server, "presentation_runner", None),
                 previous=artifact.get("fills"),
                 redo={row.get("index") for row in failures if isinstance(row, dict)},
+                folder_name=folder_name,
             )
         except (OSError, ValueError, LlmUnavailable) as exc:
             delivered, cause = None, fill_cause(exc)
@@ -4458,11 +4644,12 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         rendered = delivered["rendered"]
         carried = {key: artifact[key] for key in
-                   ("title", "deskSources", "research", "kept", "plan")
+                   ("title", "deskSources", "research", "kept", "plan", "topic", "ideas")
                    if key in artifact}
         updated = deck_artifact(
             pack, artifact.get("variant"), artifact.get("recipe"),
-            phase="written", folder=delivered["folder"], rendered=rendered,
+            phase=PHASE_WRITTEN, folder=delivered["folder"], rendered=rendered,
+            looks=delivered.get("looks") or [],
             sources=artifact.get("sources") or [], fit=delivered["fit"],
             failures=delivered["failures"], fills=delivered["fills"],
             timeout=timeout, **carried,
@@ -4741,25 +4928,29 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             else:
                 rel = next((image for image in artifact.get("images") or []
                             if str(image).endswith("/" + part)), None)
+                if rel is None:
+                    rel = _look_part(artifact, part)
         root = self._presentation_dir().resolve()
         path = (root / rel).resolve() if isinstance(rel, str) and rel and ".." not in rel.split("/") else None
         if path is None or root not in path.parents or not path.is_file():
             self._send_json(404, {"error": "this run has no deck to download"})
             return
-        kind = part if part in ("pptx", "pdf") else "png"
+        suffix = str(rel).rsplit(".", 1)[-1].lower()
+        kind = suffix if suffix in ("pptx", "pdf") else "png"
         self._audit(
             "agents.download", target=str(run.get("agentId", "")),
             detail=f"run {run_id}; {kind}",
         )
-        if part == "pdf":
+        short = part.rsplit("/", 1)[-1]
+        if suffix == "pdf":
             content_type = "application/pdf"
-            filename = "deck.pdf"
-        elif part == "pptx":
+            filename = short if short.endswith(".pdf") else "deck.pdf"
+        elif suffix == "pptx":
             content_type = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-            filename = "deck.pptx"
+            filename = short if short.endswith(".pptx") else "deck.pptx"
         else:
             content_type = "image/png"
-            filename = part if part.endswith(".png") else "slide.png"
+            filename = short if short.endswith(".png") else "slide.png"
         self._send_bytes(
             200, path.read_bytes(), content_type,
             {"Content-Disposition": f'attachment; filename="{filename}"'},
@@ -8977,9 +9168,25 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             # close_connection).
             self.send_header("Connection", "close")
 
+def _look_part(artifact: dict, part: str) -> str | None:
+    """One stored look's file, pdf or image whose basename is `part`."""
+    for look in artifact.get("looks") or []:
+        if not isinstance(look, dict):
+            continue
+        for key in ("file", "pdf"):
+            value = look.get(key)
+            if isinstance(value, str) and value.endswith("/" + part):
+                return value
+        for image in look.get("images") or []:
+            if str(image).endswith("/" + part):
+                return str(image)
+    return None
+
+
 def _background_runner(job) -> None:
-    """Run a memory capture off the request thread."""
-    threading.Thread(target=job, name="memory-capture", daemon=True).start()
+    """Run one desk job off the request thread: a memory capture or a
+    deck build, both through the same daemon-thread seam."""
+    threading.Thread(target=job, name="desk-background", daemon=True).start()
 
 
 # Ticket H4 (#442): one interaction asks the local learners to run soon;
