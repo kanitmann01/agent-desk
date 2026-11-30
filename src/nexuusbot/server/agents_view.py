@@ -337,13 +337,13 @@ def _feedback_html(run: dict) -> str:
 
 def _run_html(run: dict) -> str:
     """One run row of the history: what was asked, what happened, what
-    it used, what it produced, and how it landed. A degraded run keeps
-    its cause and renders no artifact, because none existed."""
+    it used, what it produced, and how it landed. A run that did not
+    finish keeps its cause and renders no artifact, because none existed."""
     agent = find_agent(run.get("agentId", ""))
     agent_name = agent.name if agent is not None else run.get("agentId", "")
     ran_at = datetime.fromtimestamp(run["createdTs"]).strftime("%Y-%m-%d %H:%M")
     if run["status"] == STATUS_DEGRADED:
-        state = f"degraded: {_esc(run['cause'])}"
+        state = f"did not finish: {_esc(run['cause'])}"
     else:
         state = "ok"
     return (

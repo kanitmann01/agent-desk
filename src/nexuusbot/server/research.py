@@ -8,6 +8,7 @@ and progress is stated in words while the endpoint is being asked.
 import html
 from datetime import datetime
 
+from nexuusbot.assistant import LEGACY_UNANSWERED_MARKER, UNANSWERED_MARKER
 from nexuusbot.server.core import ATTENTION, FRESH, Freshness
 from nexuusbot.server.pages import page_shell, status_line
 from nexuusbot.server.demo import Widget
@@ -21,12 +22,15 @@ RETAIN_EXCERPT_MAX_CHARS = 4000
 
 def _retain_excerpt(turns: list) -> str:
     """The visible conversation as plain text, turn structure kept
-    ("You: ..." / "Assistant: ..." lines), newest turn last. Recent
+    ("You: ..." / "Assistant: ..." lines), newest turn last. A turn the
+    model did not answer is not part of the conversation to keep. Recent
     turns fill the cap from the end, so an older turn is dropped whole
     rather than cut."""
     lines = [
         ("You" if turn["role"] == "user" else "Assistant") + ": " + turn["text"]
         for turn in turns
+        if turn["role"] == "user" or not turn["text"].startswith(
+                (UNANSWERED_MARKER, LEGACY_UNANSWERED_MARKER))
     ]
     excerpt = ""
     for line in reversed(lines):
@@ -243,6 +247,9 @@ def render_assistant_page(
     if turns:
         blocks = []
         for turn in turns:
+            if turn["role"] != "user" and turn["text"].startswith(
+                    (UNANSWERED_MARKER, LEGACY_UNANSWERED_MARKER)):
+                continue
             role = "You" if turn["role"] == "user" else "Assistant"
             body_class = "ask" if turn["role"] == "user" else "answer reply"
             blocks.append(

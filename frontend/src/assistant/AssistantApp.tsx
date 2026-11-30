@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { getJson, postJson, SESSION_EXPIRED_MESSAGE, SESSION_EXPIRED_TITLE } from '../api';
 import { useFaceWait } from '../face/useFaceWait';
+import { AGENT_NAME } from '../face/name';
 import Button from '../components/Button';
 import Shell from '../shell/Shell';
 import ChatSidebar from './ChatSidebar';
@@ -8,6 +9,9 @@ import Composer from './Composer';
 import Conversation from './Conversation';
 import { assistantPath, useAssistantRouter } from './router';
 import { chatTitle, type AssistantAnswer, type AssistantChat, type AssistantDocument } from './types';
+
+const UNANSWERED_MARKER = '[not answered]';
+const LEGACY_UNANSWERED_MARKER = '[degraded]';
 
 interface AskError {
   message: string;
@@ -56,12 +60,12 @@ export default function AssistantApp() {
         return;
       }
       if (!result.ok || !Array.isArray((result.data as AssistantDocument).chats)) {
-        setLoadError('The assistant could not read its chats. Try again.');
+        setLoadError(`${AGENT_NAME} could not read its chats. Try again.`);
         return;
       }
       setData(result.data as AssistantDocument);
     } catch {
-      if (read === readNumber.current) setLoadError('The assistant could not reach its server. Try again.');
+      if (read === readNumber.current) setLoadError(`${AGENT_NAME} could not reach its server. Try again.`);
     } finally {
       if (read === readNumber.current) setLoading(false);
     }
@@ -101,8 +105,18 @@ export default function AssistantApp() {
     }).catch(() => setActionError('That chat could not be selected. Try another chat.'));
   }
 
-  /** Create an empty chat and make its deep link the current history entry. */
+  /** Create an empty chat, or reuse the one that has no turns yet. */
   async function newChat() {
+    const empty = data?.chats.find((chat) => !chat.title.trim());
+    if (empty) {
+      if (empty.id === data?.activeChat) {
+        setDrawerOpen(false);
+        return;
+      }
+      setDraft('');
+      selectChat(empty.id);
+      return;
+    }
     setMutating(true);
     setActionError('');
     try {
@@ -186,10 +200,11 @@ export default function AssistantApp() {
       if (activeRef.current !== target) return;
       const received = answer.turns?.length ? answer.turns : [
         { ts: Date.now() / 1000, role: 'user' as const, text },
-        { ts: Date.now() / 1000 + 1, role: 'assistant' as const, text: answer.reply || `[degraded] ${answer.cause}` },
+        { ts: Date.now() / 1000 + 1, role: 'assistant' as const, text: answer.reply || `${UNANSWERED_MARKER} ${answer.cause}` },
       ];
       const turns = received.filter((turn) =>
-        !(turn.role === 'assistant' && turn.text.startsWith('[degraded]')));
+        !(turn.role === 'assistant'
+          && (turn.text.startsWith(UNANSWERED_MARKER) || turn.text.startsWith(LEGACY_UNANSWERED_MARKER))));
       setData((current) => current ? {
         ...current,
         turns,
@@ -225,7 +240,7 @@ export default function AssistantApp() {
       <main className="assistant-main" id="assistant-main" tabIndex={-1}>
         {!data || loadError ? (
           <div className="center-card" role={loadError ? 'alert' : 'status'} aria-live="polite">
-            <h1>{expired ? SESSION_EXPIRED_TITLE : loadError ? 'Assistant did not load' : 'Assistant'}</h1>
+            <h1>{expired ? SESSION_EXPIRED_TITLE : loadError ? `${AGENT_NAME} did not load` : AGENT_NAME}</h1>
             <p>{loadError || 'Reading your chats...'}</p>
             {loadError && !expired && <Button onClick={() => setReload((value) => value + 1)}>Try again</Button>}
           </div>
@@ -250,6 +265,7 @@ export default function AssistantApp() {
               turns={data.turns}
               sending={sending}
               aiConnected={data.aiConnected}
+              disabled={!data.aiConnected || mutating || loading}
               error={askError}
               drawerOpen={drawerOpen}
               onToggleDrawer={() => setDrawerOpen((open) => !open)}

@@ -394,6 +394,20 @@ def test_the_assistant_result_page_has_a_status_line_and_a_focusable_heading(boo
     assert "heading.focus()" in pages.APP_JS
 
 
+def test_a_heading_focused_on_load_has_no_ring_while_keyboard_focus_keeps_one():
+    """The landing focus is quiet; the ordinary keyboard ring stays.
+
+    A page opens with its first heading focused so the next Tab starts in
+    the content. That programmatic focus must not draw the ring a person
+    reads as "you are here". The one :focus-visible rule stays for every
+    control a keyboard reaches.
+    """
+    assert "h1[data-quiet-focus]:focus-visible{outline:none}" in pages.STYLES
+    assert "heading.setAttribute('data-quiet-focus', '')" in pages.APP_JS
+    assert "heading.removeAttribute('data-quiet-focus')" in pages.APP_JS
+    assert ":focus-visible{outline:2px solid var(--focus)" in pages.STYLES
+
+
 def test_the_agents_result_page_has_a_status_line_and_a_focusable_heading(booted):
     status, out, page = _post_form(
         booted, "/agents/run",
