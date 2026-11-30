@@ -246,13 +246,13 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
    squeezed. */
 .setting-row > span{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
 .setting-row > .btn,.setting-row > form{flex:none;max-width:100%}
-/* The hint mark on settings rows (035-9): quiet ink and a hairline edge,
-   no new chrome. The sentence itself rides in the label's native title,
-   so the mark only says one is there; it moves with the label's wrap.
-   The mark is aria-hidden and has no title of its own. If it takes the
-   hit, hovering it does not show that sentence. The pointer falls
-   through to the label. */
-.setting-hint{margin-left:8px;color:var(--ink-4);border:1px solid var(--hairline);border-radius:var(--r-control);font-size:11px;font-weight:700;padding:1px 6px;pointer-events:none}
+/* The settings kit's info icon (035-21): quiet token ink at text size,
+   no box of its own. The sentence rides in the label's native title, so
+   the mark only says one is there; it moves with the label's wrap. The
+   mark is aria-hidden and has no title of its own. If it takes the hit,
+   hovering it does not show that sentence. The pointer falls through to
+   the label, while user-select keeps the SVG out of copied row text. */
+.setting-hint{display:inline-flex;align-items:center;margin-left:8px;color:var(--ink-4);width:13px;height:13px;vertical-align:middle;user-select:none;cursor:help;pointer-events:none}
 .rail .user{margin-top:auto;display:flex;gap:10px;align-items:center;padding:10px 8px;border-top:1px solid var(--hairline);min-width:0}
 /* The avatar is a 30px mark: its initials stay on one line and clip
    inside the circle if they somehow outgrow it, so the mark never widens

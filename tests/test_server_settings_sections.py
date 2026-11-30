@@ -290,12 +290,16 @@ def test_every_switch_row_explains_itself_without_script(env, auth):
     for key, label in rows:
         assert "title='" in label, key
         assert "aria-label='" in label, key
-        assert "<span class='setting-hint' aria-hidden='true'>i</span>" in label, key
+        assert ("<svg class='setting-hint' aria-hidden='true' focusable='false'"
+                in label), key
+        assert not re.search(r">\s*i\s*<", label), key
         sentence = re.search(r"title='([^']+)'", label).group(1)
         assert re.search(rf"aria-label='[^']+\.\s*{re.escape(sentence)}'", label), key
 
 
 def test_specific_rows_render_their_own_hint_sentence(env, auth):
+    """A choice row and on/off rows keep the full sentence as both the
+    native title and accessible name; the icon mark stays out of both."""
     page = _page(env, auth)
     sections = _sections(page)
     expected = {
@@ -335,6 +339,8 @@ def test_specific_rows_render_their_own_hint_sentence(env, auth):
     for section, rows in expected.items():
         for key, (label, sentence) in rows.items():
             row = dict(_toggle_rows(sections[section]))[key]
+            assert ("<svg class='setting-hint' aria-hidden='true' focusable='false'"
+                    in row), key
             assert f"title='{sentence}'" in row, key
             assert f"aria-label='{label}. {sentence}'" in row, key
 
