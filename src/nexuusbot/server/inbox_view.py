@@ -71,6 +71,13 @@ def card_html(card: Card, now_ts: float) -> str:
             age += ", window passed"
     expired_class = " amber" if expired else ""
     body_html = f"<p>{html.escape(card.body)}</p>" if card.body else ""
+    # A mail card's text is the thing being accepted, so the card shows it
+    # before the decision, not only inside the edit form.
+    draft_preview = ""
+    if (isinstance((card.meta or {}).get("mailDraft"), dict)
+            and card.draft.strip()):
+        draft_preview = (
+            f"<pre class='draft-preview'>{html.escape(card.draft)}</pre>")
     instruction = (card.meta or {}).get("instruction")
     instruction_html = (
         f"<p class='card-instruction'><span class='empty'>Asked for more "
@@ -134,6 +141,10 @@ def card_html(card: Card, now_ts: float) -> str:
         forms.insert(1, edit_form)
     elif card.kind in {"memory_draft", "memory_reflection"}:
         forms.insert(0, edit_form)
+    elif isinstance((card.meta or {}).get("mailDraft"), dict):
+        # A proposed send's words are editable before Accept, like a
+        # hand-typed reply's; accepting writes the edited draft.
+        forms.insert(0, edit_form)
     if card.kind == "update_consent":
         forms.append(
             f"<form method='post' action='/inbox/cards/{card_id}/accept' class='cardform cardform-wide'>"
@@ -160,6 +171,7 @@ def card_html(card: Card, now_ts: float) -> str:
         f"datetime='{created.isoformat()}'>{html.escape(age)}</time></span></div>"
         f"<h3>{html.escape(card.title)}</h3>"
         f"{body_html}"
+        f"{draft_preview}"
         f"{instruction_html}"
         f"<p class='origin-why'>{html.escape(card.origin)}{window}</p>"
         f"<div class='cardrow card-primary'>{action}</div>"

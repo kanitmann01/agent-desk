@@ -141,6 +141,7 @@ svg{display:block;flex:none}
 .rail .sh-count{margin-left:8px;flex:none;white-space:nowrap;font-family:var(--font-mono);font-size:14px;font-weight:500;background:transparent;color:var(--ink-1);border-radius:0;padding:0}
 .origin-line{font-size:12px;font-weight:700;color:var(--primary);letter-spacing:.06em}
 .origin-why{color:var(--ink-2);font-size:13px;border-top:1px solid var(--hairline);padding-top:8px}
+.draft-preview{white-space:pre-wrap;background:var(--surface-2);border-left:3px solid var(--hairline);border-radius:var(--r-control);padding:8px 10px;margin:8px 0;font-family:inherit;font-size:13px;color:var(--ink-1)}
 .widget h3{font-size:16px;font-weight:800;letter-spacing:-.01em}
 .cardrow{display:flex;gap:10px;margin-top:4px;flex-wrap:wrap}
 .addplugin-form{display:inline-flex;margin:0}

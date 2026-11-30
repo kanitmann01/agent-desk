@@ -342,13 +342,14 @@ def write_reply(
     clock: Callable[[], float] = time.time,
     self_address: str = "",
 ) -> Path:
-    """Write the threaded reply as an .eml file into the outbox folder.
+    """Write the accepted message as an .eml file into the outbox folder.
 
-    The donor's writeReply: proper headers, a fresh Message-ID, In-
-    Reply-To pointing at the original, CRLF line endings. The body is
-    what the user typed on the card; this function is the only place a
-    mail file is ever written, and sending it remains the user's own
-    act in their own mail client.
+    The donor's writeReply: proper headers, a fresh Message-ID, and an
+    In-Reply-To that points at the original when there is one, so a
+    proposed new message carries no reply header. CRLF line endings. The
+    body is what the user accepted on the card; this function is the only
+    place a mail file is ever written, and sending it remains the user's
+    own act in their own mail client.
 
     Header injection guard: to, subject and original_id are written
     verbatim into the header block, and they can arrive from places
@@ -379,13 +380,16 @@ def write_reply(
         f"Subject: {subject}",
         f"Date: {formatdate(stamp / 1000, usegmt=True)}",
         f"Message-ID: {message_id}",
-        f"In-Reply-To: {original_id}",
         "MIME-Version: 1.0",
         "Content-Type: text/plain; charset=utf-8",
         "",
         body,
         "",
     ]
+    # A reply threads to its original; a proposed new message has no
+    # original, so it carries no empty In-Reply-To header.
+    if original_id:
+        headers.insert(4, f"In-Reply-To: {original_id}")
     if from_line:
         headers.insert(0, from_line)
     text = "\r\n".join(headers)
