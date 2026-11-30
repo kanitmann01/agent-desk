@@ -47,12 +47,10 @@ TOGGLES = {
     "suggest_headers_only": False,
     # The memory loop (memory/loop.py): capture facts from what you do,
     # review them before they are saved unless auto-approve is on, and
-    # one switch per channel capture reads. Auto-approve defaults on for
-    # data folders born on this build (spec 016 section 8); create_server
-    # stores an explicit False for a folder an earlier build already
-    # used, so an existing desk keeps "ask me first".
+    # one switch per channel capture reads. Auto-approve defaults off, so a
+    # new folder asks first; a stored value always wins.
     "memory_capture": True,
-    "memory_auto_approve": True,
+    "memory_auto_approve": False,
     "memory_capture_assistant": True,
     "memory_capture_research": True,
     "memory_capture_workbook": True,

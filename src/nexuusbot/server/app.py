@@ -9423,20 +9423,17 @@ def _store_memory_auto_approve_default(
     settings_store: SettingsStore, folder_was_used: bool) -> None:
     """Store the "learn automatically" value a folder does not have yet.
 
-    A folder an earlier build already used keeps "ask me first" (spec 016
-    section 6.5): it stores the explicit False. A folder born on this build
-    stores the explicit True at the boot that creates it (spec 022): without
-    that row its second start looked like an old folder, because by then the
-    folder holds a database, and the desk switched learning off by itself.
-    Only a missing row is ever written, so a value the user set survives. The
-    read runs once at boot, before request threads exist, so the bare
-    statement on the shared connection is safe.
+    Every folder without a row starts with "ask me first" (False), new or
+    old alike, so the boot never turns learning on by itself. Only a missing
+    row is written, so a value the user set survives. The read runs once at
+    boot, before request threads exist, so the bare statement on the shared
+    connection is safe.
     """
     row = settings_store.conn.execute(
         "SELECT value FROM settings WHERE key = 'memory_auto_approve'"
     ).fetchone()
     if row is None:
-        settings_store.set("memory_auto_approve", not folder_was_used)
+        settings_store.set("memory_auto_approve", False)
 
 
 def _entity_names(memory) -> dict[str, str]:
