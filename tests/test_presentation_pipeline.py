@@ -346,6 +346,84 @@ def test_every_recipe_builds_through_the_form_path_on_each_new_template(tmp_path
         mock.shutdown()
 
 
+def test_a_real_executive_run_with_facts_writes_sourced_content_slides():
+    """The shipped Executive recipe must survive plan, fill, write and download."""
+    fact = "Lumen Q4 dispute backlog is 128 cases and 12 SLA breaches."
+    title = "Lumen Dispute Pipeline: Q4 Decision Review"
+    mock = _mock_server()
+    try:
+        port = mock.server_address[1]
+        booted = server_harness.Booted(
+            llm=chat_client(f"http://127.0.0.1:{port}/v1", "", "mock"),
+        )
+        booted.server.llm_endpoint = f"http://127.0.0.1:{port}/v1"
+        try:
+            auth = booted.exchange()
+            status, _h, _body = booted.post_json("/memory/add", {"text": fact}, auth)
+            assert status == 201
+            status, _h, body = booted.post_json(
+                "/agents/run",
+                {"agent": "presentation", "brief": title,
+                 "template": "executive", "variant": "dark", "recipe": "executive-dark",
+                 "use_memory": "1", "use_workbook": "0", "use_watch": "0"},
+                auth,
+            )
+            payload = json.loads(body)
+            assert status == 200 and payload["status"] == "ok", payload
+            assert payload["facts"] == [{"id": 1, "text": fact}]
+            assert payload["artifact"]["sources"] == [
+                {"id": 1, "kind": "memory", "label": "Memory", "text": fact, "at": ""},
+            ]
+            status, _h, blob = booted.request(
+                "GET", f"/agents/runs/{payload['id']}/download", auth,
+            )
+            assert status == 200
+            assert package_problems(blob) == []
+            recipe = json.loads((ROOT / "registry/plugins/presentation-templates/recipes"
+                                 / "executive-dark.json").read_text(encoding="utf-8"))
+            roles = _written_roles(blob, recipe)
+            rows = slide_texts(blob)
+            assert roles[0] == "title" and roles[-1] == "closing"
+            assert rows[0]["texts"] == [title]
+            content = [(role, row) for role, row in zip(roles, rows)
+                       if role not in ("title", "section", "closing")]
+            assert len(rows) >= 5
+            assert len(content) >= 3
+            for role, row in content:
+                assert row["texts"][0].strip(), role
+                assert any(text.strip() for text in row["texts"][1:]), role
+                assert fact in row["notes"], (role, row["notes"])
+        finally:
+            booted.close()
+    finally:
+        mock.shutdown()
+
+
+def test_an_empty_plan_with_no_facts_degrades_instead_of_writing_a_shell():
+    """A zero-section answer is a failed plan, never an ok two-slide deck."""
+    def empty_plan(prompt, timeout=30):
+        return json.dumps({"title": "Lumen Dispute Pipeline: Q4 Decision Review", "sections": []})
+
+    booted = server_harness.Booted(llm=empty_plan)
+    booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    try:
+        auth = booted.exchange()
+        status, _h, body = booted.post_json(
+            "/agents/run",
+            {"agent": "presentation", "brief": "Lumen dispute pipeline",
+             "template": "executive", "variant": "dark", "recipe": "executive-dark",
+             "use_memory": "0", "use_workbook": "0", "use_watch": "0"},
+            auth,
+        )
+        payload = json.loads(body)
+        assert status == 200
+        assert payload["status"] == "degraded", payload
+        assert "plan" in payload["cause"].lower(), payload
+        assert payload["artifact"] is None
+    finally:
+        booted.close()
+
+
 def test_an_unsourced_number_never_reaches_the_deck():
     def llm(prompt, timeout=30):
         if "Presentation plan" in prompt:

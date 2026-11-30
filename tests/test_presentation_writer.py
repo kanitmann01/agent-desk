@@ -10,6 +10,9 @@ import re
 import sys
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 for _p in (str(ROOT / "src"), str(ROOT / "tests")):
@@ -272,6 +275,72 @@ def test_the_download_serves_only_the_run_file(tmp_path):
         assert status == 404
     finally:
         booted.close()
+
+
+def test_the_pdf_and_pptx_download_routes_return_attachment_files():
+    """Both run links return their stored bytes with download headers."""
+    def fake_renderer(argv, timeout):
+        out = Path(argv[argv.index("--outdir") + 1])
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "deck.pdf").write_bytes(b"%PDF-1.4\n")
+        (out / "slide1.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        return SimpleNamespace(returncode=0, renderer="test")
+
+    booted = server_harness.Booted(llm=_scripted_llm())
+    booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    booted.server.presentation_runner = fake_renderer
+    try:
+        auth = booted.exchange()
+        status, _h, body = booted.post_json(
+            "/agents/run",
+            {"agent": "presentation", "brief": "the Q3 review",
+             "template": "starter", "variant": "dark", "recipe": "briefing"},
+            auth,
+        )
+        payload = json.loads(body)
+        assert status == 200 and payload["status"] == "ok", payload
+        assert payload["artifact"]["pdf"]
+        run_id = payload["id"]
+        status, headers, pdf = booted.request(
+            "GET", f"/agents/runs/{run_id}/download?part=pdf", auth,
+        )
+        assert status == 200
+        assert headers["Content-Type"] == "application/pdf"
+        assert headers["Content-Disposition"] == 'attachment; filename="deck.pdf"'
+        assert pdf == b"%PDF-1.4\n"
+        status, headers, deck = booted.request(
+            "GET", f"/agents/runs/{run_id}/download", auth,
+        )
+        assert status == 200
+        assert headers["Content-Type"] == PPTX
+        assert headers["Content-Disposition"] == 'attachment; filename="deck.pptx"'
+        assert package_problems(deck) == []
+        status, _h, page = booted.request("GET", "/agents", auth)
+        assert status == 200
+        assert f"/agents/runs/{run_id}/download?part=pdf".encode() in page
+    finally:
+        booted.close()
+
+
+def test_the_writer_refuses_a_deck_without_content_slides():
+    """Title and closing alone are a failed presentation, not a successful file."""
+    outline = {"title": "No material", "slides": [
+        {"role": "title", "title": "No material"},
+        {"role": "closing"},
+    ]}
+    with pytest.raises(ValueError, match="content slide"):
+        write_deck(build_shell(), RECIPE, outline)
+
+
+def test_the_writer_refuses_an_empty_content_body():
+    """A heading with no body cannot stand in for sourced content."""
+    outline = {"title": "No material", "slides": [
+        {"role": "title", "title": "No material"},
+        {"role": "content", "title": "Nothing to say", "bullets": []},
+        {"role": "closing"},
+    ]}
+    with pytest.raises(ValueError, match="content slide"):
+        write_deck(build_shell(), RECIPE, outline)
 
 
 def test_a_dark_layout_keeps_its_art_footer_and_readable_text():

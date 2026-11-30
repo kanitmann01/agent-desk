@@ -1,7 +1,20 @@
 {
   "id": "working-dark",
   "name": "Working session",
-  "sections": [],
+  "sections": [
+    {
+      "id": "context",
+      "title": "Context"
+    },
+    {
+      "id": "findings",
+      "title": "Findings"
+    },
+    {
+      "id": "next",
+      "title": "What we do next"
+    }
+  ],
   "slides": [
     {
       "role": "title",

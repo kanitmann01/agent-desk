@@ -83,7 +83,7 @@
       "releases": [
         {
           "version": "0.1.0",
-          "sha256": "b7c82a468d847ad29ffa36e123013fd4c0e5e52fd80d98167279f0c798b02b02",
+          "sha256": "8942dae02a0c64a726b396d0e2adb6b250ccbfd05311c9e9da1beb7ad33f48ad",
           "source": "local",
           "yanked": false
         }
