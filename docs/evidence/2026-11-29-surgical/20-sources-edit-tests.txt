@@ -9,24 +9,28 @@ Red-first checks
 Frontend
 - npm ci: passed, 168 packages installed from package-lock.json.
 - npm run check: passed, tsc --noEmit clean.
-- npm test: passed, 59 files, 800 tests.
-- Targeted Installed and manage-instance tests: passed, 2 files, 25 tests.
+- npm test: passed, 801 tests on the final merged sources.
+- Merged-source Installed, manage-instance and tracker setup tests: passed,
+  3 files, 47 tests.
 
 Python
 - Targeted settings sections/API, calendar walkthrough, activity, marketplace,
-  plugin setup HTTP, and Excel mapping families: passed, 192 tests.
-- python tools/ci_local.py: passed, 7/7 gates.
+  plugin setup HTTP, and Excel mapping families before the main merge: passed,
+  192 tests.
+- Merged-source settings, calendar and plugin setup recheck: passed, 102 tests.
+- origin/main at 84bcabd2 was merged locally before the final bundle build.
+- python tools/ci_local.py on the final merged tree: passed, 7/7 gates.
   - py-grammar: 508 files parse under Python 3.10.
-  - pytest: 4375 passed, 5 skipped.
+  - pytest: 4381 passed, 4 skipped.
   - frontend-check: clean.
-  - frontend-tests: 800 passed.
+  - frontend-tests: 801 passed.
   - licenses: clean.
   - registry-ci: pass.
   - brand-leak: pass.
 
 Browser evidence
-- Private backend: http://127.0.0.1:28965 with a temporary AGENTDESK_DATA directory.
-- Private Vite origin: http://localhost:28966.
+- Private backend: http://127.0.0.1:28975 with a temporary AGENTDESK_DATA directory.
+- Private Vite origin: http://localhost:28976.
 - Settings screenshots show each native disclosure expanded, with its fields
   inside the source row, in dark (unkey) and light (momentuum) themes.
 - Installed screenshot shows the Pipeline instance row on the Installed page
