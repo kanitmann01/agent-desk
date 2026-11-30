@@ -16,14 +16,14 @@ interface AskError {
 
 /** The assistant SPA: one read document, client-side chat history, existing POST mutations. */
 export default function AssistantApp() {
-  const { activeChat: requestedChat, navigate } = useAssistantRouter();
+  const { activeChat: requestedChat, preparedQuestion, navigate } = useAssistantRouter();
   const [data, setData] = useState<AssistantDocument | null>(null);
   const [loadError, setLoadError] = useState('');
   const [expired, setExpired] = useState(false);
   const [actionError, setActionError] = useState('');
   const [askError, setAskError] = useState<AskError | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(preparedQuestion);
   const [sending, setSending] = useState(false);
   const [mutating, setMutating] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -71,6 +71,10 @@ export default function AssistantApp() {
     if (requestedChat !== null && data?.activeChat === requestedChat) return;
     void load();
   }, [load, reload, requestedChat]);
+
+  useEffect(() => {
+    if (preparedQuestion) setDraft(preparedQuestion);
+  }, [preparedQuestion]);
 
   useEffect(() => {
     if (!drawerOpen) return undefined;
@@ -180,10 +184,12 @@ export default function AssistantApp() {
       if (!result.ok) throw new Error('ask failed');
       const answer = result.data as AssistantAnswer;
       if (activeRef.current !== target) return;
-      const turns = answer.turns?.length ? answer.turns : [
+      const received = answer.turns?.length ? answer.turns : [
         { ts: Date.now() / 1000, role: 'user' as const, text },
         { ts: Date.now() / 1000 + 1, role: 'assistant' as const, text: answer.reply || `[degraded] ${answer.cause}` },
       ];
+      const turns = received.filter((turn) =>
+        !(turn.role === 'assistant' && turn.text.startsWith('[degraded]')));
       setData((current) => current ? {
         ...current,
         turns,

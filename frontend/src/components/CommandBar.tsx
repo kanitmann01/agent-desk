@@ -190,6 +190,17 @@ export default function CommandBar({ busy, disabled = false, needsAi = false, on
           )}
         </span>
       </div>
+      {disabled ? (
+        <div className="cmd-recovery" role="status">
+          <p>Research is turned off in settings.</p>
+          <a href="/settings#endpoint">Open Settings</a>
+        </div>
+      ) : needsAi ? (
+        <div className="cmd-recovery" role="status">
+          <p>No AI connection. Choose a connection to ask a question.</p>
+          <a href="/settings#ai">Choose a connection</a>
+        </div>
+      ) : null}
     </section>
   );
 }

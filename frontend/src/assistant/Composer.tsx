@@ -44,6 +44,9 @@ export default function Composer({ value, busy, disabled, focusToken, onChange, 
 
   return (
     <form className="assistant-composer" onSubmit={submit}>
+      <div className="assistant-composer-meta">
+        <span className="assistant-scope-chip">Using Dashboard + Memory</span>
+      </div>
       <div className="assistant-composer-well">
         <textarea
           ref={field}

@@ -84,6 +84,11 @@ def _esc_timeout(status: dict) -> str:
     return html.escape(str(status.get("presentationTimeout") or "30"))
 
 
+def _esc_assistant_timeout(status: dict) -> str:
+    """The Assistant and Research timeout as the form shows it."""
+    return html.escape(str(status.get("assistantTimeout") or "60"))
+
+
 def mask_llm_key(key: str) -> str:
     """The page-facing form of a saved key: state only, never the value.
 
@@ -101,8 +106,8 @@ def mask_llm_key(key: str) -> str:
 
 def _endpoint_form(status: dict) -> str:
     """The reduced endpoint card body: the migration pointer, the
-    read-only fallback statement, and the presentation timeout form,
-    the one field the endpoint route still saves (spec 018 #234).
+    read-only fallback statement, and the independent AI timeout forms,
+    the fields the endpoint route still saves (spec 018 #234).
 
     The base URL, API key, model, research URL and research key fields
     retired to the Connections card. The timeout form is a plain form
@@ -111,14 +116,16 @@ def _endpoint_form(status: dict) -> str:
     return (
         ENDPOINT_HINT
         + "<form method='post' action='/settings/endpoint/save' class='cardform'>"
+        "<label class='empty' for='assistant-timeout'>Assistant and Research timeout (seconds)</label>"
+        f"<input id='assistant-timeout' type='text' name='assistantTimeout' "
+        f"value='{_esc_assistant_timeout(status)}' placeholder='60' autocomplete='off'>"
         "<label class='empty' for='presentation-timeout'>Presentation timeout (seconds)</label>"
         f"<input id='presentation-timeout' type='text' name='presentationTimeout' "
         f"value='{_esc_timeout(status)}' placeholder='30' autocomplete='off'>"
-        "<button class='btn btn-secondary' type='submit'>Save timeout</button>"
+        "<button class='btn btn-secondary' type='submit'>Save timeouts</button>"
         "</form>"
-        "<p class='empty'>How long presentation calls wait before the desk "
-        "gives up, from 5 to 300 seconds; every other call keeps the "
-        "10 second cap.</p>"
+        "<p class='empty'>Assistant and Research calls default to 60 seconds; "
+        "presentation calls keep their own 5 to 300 second setting.</p>"
     )
 
 
@@ -1637,12 +1644,14 @@ morning.</p>
 over time (topics and short lines about you), shown in the Memory
 section. Facts themselves have their own switches on the Memory card.</p>"""
     endpoint_body = f"""<form method='post' action='/settings/endpoint/save' class='cardform'>
+<label class='empty' for='assistant-timeout'>Assistant and Research timeout (seconds)</label>
+<input id='assistant-timeout' type='text' name='assistantTimeout' value='{_esc_assistant_timeout(endpoint_status)}' placeholder='60' autocomplete='off'>
 <label class='empty' for='presentation-timeout'>Presentation timeout (seconds)</label>
 <input id='presentation-timeout' type='text' name='presentationTimeout' value='{_esc_timeout(endpoint_status)}' placeholder='30' autocomplete='off'>
-<button class='btn btn-secondary' type='submit'>Save timeout</button>
+<button class='btn btn-secondary' type='submit'>Save timeouts</button>
 </form>
-<p class='empty'>How long presentation calls wait before the desk gives
-up, from 5 to 300 seconds; every other call keeps the 10 second cap.</p>"""
+<p class='empty'>Assistant and Research calls default to 60 seconds;
+presentation calls keep their own 5 to 300 second setting.</p>"""
     registry_body = f"""<p>The plugin registry is a local git checkout of the internal registry
 repository. Installs are pinned by content hash and verified with the
 same validator the registry's CI runs before anything executes. The

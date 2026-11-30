@@ -10,6 +10,7 @@ after today, because a recommendation is about what is still ahead.
 import calendar
 from dataclasses import dataclass
 from datetime import date, datetime, time as dt_time, timedelta
+from urllib.parse import urlencode
 
 from nexuusbot.memory import hybrid
 from nexuusbot.server.demo_data import SAMPLE_MEMORY_SOURCE
@@ -79,6 +80,18 @@ def deadline_candidates(
     return candidates
 
 
+def _prep_assistant_href(subject: str, entity_name: str, facts: list, start) -> str:
+    """Carry the meeting and its saved facts into the assistant composer."""
+    known = "\n".join(f"- {fact.text[:500]}" for fact in facts)
+    prompt = (
+        f"Help me prepare for {subject} at {start.isoformat()}.\n\n"
+        f"What I know about {entity_name}:\n{known}\n\n"
+        "Using Dashboard + Memory, give me a short brief with the key facts, "
+        "risks, open questions and next steps."
+    )
+    return "/assistant?" + urlencode({"question": prompt})
+
+
 def meeting_candidates(
     events: list,
     entity_names: dict[int, str],
@@ -122,7 +135,7 @@ def meeting_candidates(
                 ),
                 body="\n".join(f'"{fact.text}"' for fact in facts),
                 cites=tuple(fact.id for fact in facts),
-                href="/assistant",
+                href=_prep_assistant_href(subject, entity_name, facts, start),
                 action_label="Prep in Assistant",
                 due_ts=start.timestamp(),
                 sample=any(

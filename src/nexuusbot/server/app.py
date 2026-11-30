@@ -49,7 +49,7 @@ from nexuusbot.agents.store import AgentRunStore
 from nexuusbot.assistant import audit as audit_store
 from nexuusbot.briefs import generate_briefs
 from nexuusbot.assistant import threadlog
-from nexuusbot.assistant.context import build_context
+from nexuusbot.assistant.context import build_context, build_conversation_block
 from nexuusbot.assistant.loop import STATUS_OK, assistant_reply, research
 from nexuusbot.assistant.research_store import ResearchStore
 from nexuusbot.assistant.sessions import ChatStore
@@ -138,6 +138,7 @@ from nexuusbot.llm import (
     LlmUnavailable,
     NO_ENDPOINT_CAUSE,
     REQUEST_TIMEOUT_S,
+    assistant_timeout_seconds,
     base_url_problem,
     chat,
     chat_client,
@@ -3015,7 +3016,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         chat_id = self._resolve_chat(requested)
         self._log_activity("assistant", question)
-        answer = self._run_llm_turn(question, summary_mode=False)
+        answer = self._run_llm_turn(question, summary_mode=False, chat_id=chat_id)
         reply = answer.reply if answer.status == "ok" else ""
         self._capture_memory(
             "assistant",
@@ -3236,7 +3237,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         answers[question["id"]] = choice
         return answers, None
 
-    def _run_llm_turn(self, question: str, *, summary_mode: bool):
+    def _run_llm_turn(self, question: str, *, summary_mode: bool, chat_id=None):
         """Answer one question, degraded rather than broken when the endpoint is off.
 
         A disabled endpoint setting short-circuits to a degraded answer carrying the
@@ -3257,10 +3258,21 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                     "this surface is paused. Everything else keeps working."
                 ),
             )
+        excel = server.excel
+        excel_status = excel.status() if excel is not None else None
+        rows_reader = getattr(excel, "context_rows", None)
+        workbook_rows = rows_reader() if callable(rows_reader) else None
+        conversation = ""
+        if not summary_mode and chat_id is not None and server.audit_conn is not None:
+            conversation = build_conversation_block(
+                threadlog.turns(server.audit_conn, chat=chat_id, limit=8))
         context = build_context(
-            server.excel.status() if server.excel is not None else None,
+            excel_status,
             server.calendar.status() if server.calendar is not None else None,
             facts_block=self._facts_block(question) if not summary_mode else "",
+            conversation_block=conversation,
+            question=question,
+            workbook_rows=workbook_rows,
         )
         llm, endpoint, model = self._effective_llm("assistant")
         common = {
@@ -3268,6 +3280,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             "audit_conn": server.audit_conn,
             "endpoint": endpoint,
             "model": model,
+            "timeout": assistant_timeout_seconds(server.settings),
         }
         if summary_mode:
             answer = research(question, context, **common)
@@ -4712,7 +4725,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         """Configured or not, and the truth about the last call. A down
         endpoint shows degraded, never a false green. The form values
         retired to the connections surface (spec 018 #234); the legacy
-        rows themselves stay in the store, read-only."""
+        rows themselves stay in the store, read-only. Assistant and
+        presentation timeouts remain independent settings."""
         server = self.server  # type: ignore[attr-defined]
         settings = server.settings
         saved_base = settings.get("llm_base") if settings is not None else ""
@@ -4723,14 +4737,16 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 if entry["action"].startswith("llm."):
                     last = entry["status"]
                     break
-        timeout = settings.get("presentation_timeout_s") if settings is not None else "30"
+        presentation = settings.get("presentation_timeout_s") if settings is not None else "30"
+        assistant = settings.get("assistant_timeout_s") if settings is not None else "60"
         # A refused timeout comes back in the query so the form shows the
         # typed value beside its cause instead of the last saved one.
-        typed = parse_qs(self.path.partition("?")[2]).get("presentation_timeout", [""])[0]
+        query = parse_qs(self.path.partition("?")[2])
         return {
             "configured": configured,
             "last": last,
-            "presentationTimeout": typed or timeout or "30",
+            "presentationTimeout": query.get("presentation_timeout", [presentation])[0] or presentation,
+            "assistantTimeout": query.get("assistant_timeout", [assistant])[0] or assistant,
         }
 
     def _send_settings_values(self) -> None:
@@ -4746,8 +4762,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         self._send_json(200, self._settings_public_values())
 
     def _endpoint_save(self) -> None:
-        """Save the one field the endpoint route still carries: the
-        presentation timeout.
+        """Save the independent Assistant and presentation timeouts.
 
         The base, key, model and research fields retired to the
         connections surface (spec 018 #234), and the legacy settings
@@ -4758,40 +4773,50 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if settings is None:
             return
         body = self._read_json_body() or {}
-        unknown = sorted(
-            name for name in body if name != "presentationTimeout"
-        )
+        fields = {
+            "presentationTimeout": (
+                "presentation_timeout_s", "presentation timeout", "presentation_timeout"),
+            "assistantTimeout": (
+                "assistant_timeout_s", "Assistant and Research timeout", "assistant_timeout"),
+        }
+        unknown = sorted(name for name in body if name not in fields)
         if unknown:
             self._send_json(400, {"error": (
                 "unknown endpoint field(s): " + ", ".join(unknown)
-                + "; accepted fields are presentationTimeout"
+                + "; accepted fields are presentationTimeout, assistantTimeout"
             )})
             return
-        if "presentationTimeout" in body:
-            timeout_raw = str(body.get("presentationTimeout") or "").strip()
+        saved = {}
+        for field, (key, label, query_key) in fields.items():
+            if field not in body:
+                continue
+            raw = str(body.get(field) or "").strip()
             try:
-                seconds = float(timeout_raw)
+                seconds = float(raw)
             except ValueError:
                 seconds = 0
-            if seconds < 5 or seconds > 300:
-                refusal = {"error": "presentation timeout must be a number of seconds from 5 to 300"}
+            if not (5 <= seconds <= 300):
+                refusal = {"error": f"{label} must be a number of seconds from 5 to 300"}
                 if self._is_form_submit():
                     self._send_redirect(
                         "/settings?connections_error=" + quote(refusal["error"])
-                        + "&presentation_timeout=" + quote(timeout_raw)
+                        + f"&{query_key}=" + quote(raw)
                         + "#endpoint")
                     return
                 self._send_json(400, refusal)
                 return
-            settings.set("presentation_timeout_s", timeout_raw)
+            settings.set(key, raw)
+            saved[field] = settings.get(key)
         if self._is_form_submit():
-            self._send_notice_redirect(
-                "/settings#endpoint", "The presentation timeout is saved.")
+            if set(saved) == {"presentationTimeout"}:
+                notice = "The presentation timeout is saved."
+            elif set(saved) == {"assistantTimeout"}:
+                notice = "The Assistant and Research timeout is saved."
+            else:
+                notice = "The AI timeouts are saved."
+            self._send_notice_redirect("/settings#endpoint", notice)
             return
-        self._send_json(200, {
-            "ok": True,
-            "presentationTimeout": settings.get("presentation_timeout_s"),
-        })
+        self._send_json(200, {"ok": True, **saved})
 
     # -- named connections (spec 018) -------------------------------------
 
