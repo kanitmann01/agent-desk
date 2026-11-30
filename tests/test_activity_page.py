@@ -235,9 +235,12 @@ def test_the_activity_page_shows_the_settings_bar_with_activity_current(env, aut
     bar = page[page.index("data-settings-bar"):]
     bar = bar[:bar.index("</nav>")]
     assert "<a href='/settings/activity' aria-current='page'>Activity</a>" in bar
-    # The other five entries are plain links to their sections.
-    assert "<a href='#ai'>Your AI</a>" in bar
-    assert "<a href='#advanced'>Advanced</a>" in bar
+    # The other five entries open their sections on the Settings document.
+    # A bare #ai stays on this page: the fragment is not here, so the tab
+    # changes the address and nothing else responds.
+    assert "<a href='/settings#ai'>Your AI</a>" in bar
+    assert "<a href='/settings#advanced'>Advanced</a>" in bar
+    assert "<a href='#ai'>" not in bar
     assert bar.count("aria-current") == 1
     # The shell crumb and rail own navigation: no dangling back link.
     assert "Back to settings" not in page

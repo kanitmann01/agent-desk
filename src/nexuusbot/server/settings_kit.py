@@ -149,11 +149,17 @@ def settings_bar(active_href: str | None = None) -> str:
     (the Activity page) marks itself with no script. The main Settings
     page passes nothing: it shows every section at once and its script
     owns aria-current while switching.
+
+    A hash names a card only on the Settings document. From the Activity
+    page a bare #ai changes the address and the other tabs stay on this
+    page, because that fragment is not here. Those entries name /settings.
     """
-    links = "".join(
-        f"<a href='{href}' aria-current='page'>{title}</a>"
-        if href == active_href else f"<a href='{href}'>{title}</a>"
-        for _key, title, href in SETTINGS_SECTIONS)
+    links = []
+    for _key, title, href in SETTINGS_SECTIONS:
+        address = "/settings" + href if active_href and href.startswith("#") else href
+        current = " aria-current='page'" if href == active_href else ""
+        links.append(f"<a href='{address}'{current}>{title}</a>")
+    links = "".join(links)
     return ("<nav class='settings-bar' data-settings-bar"
             " aria-label='Settings sections'>" + links + "</nav>")
 

@@ -37,7 +37,7 @@ PLUGINS = REGISTRY / "plugins"
 LIBRARY = {
     "competitor-watch": "0.1.0",
     "excel-report": "0.1.0",
-    "presentation-starter": "0.1.0",
+    "presentation-starter": "0.1.1",
     "presentation-templates": "0.1.0",
 }
 

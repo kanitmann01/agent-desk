@@ -147,7 +147,7 @@ from nexuusbot.llm import (
     settings_chat,
 )
 from nexuusbot.presentations.artifact import deck_artifact
-from nexuusbot.presentations.packs import load_packs
+from nexuusbot.presentations.packs import load_packs, resolve_recipe
 from nexuusbot.presentations.tools import (
     ToolError,
     resolve_in_root,
@@ -580,7 +580,7 @@ PLUGIN_FILE_PICK_SNIPPET = _PICKER_SNIPPET_TEMPLATE.format(
 # it surfaces: the parser, the refuse-on-spawn path and the setup route.
 _PICKER_UNAVAILABLE = (
     "The file dialog could not open on this computer. "
-    "Type the file's path, or upload the file instead."
+    "Upload the file instead."
 )
 
 def _picker_outcome(stdout: str) -> str | None:
@@ -3859,30 +3859,47 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         template = body.get("template")
         variant = body.get("variant") or "dark"
         recipe = body.get("recipe")
+        named = body.get(f"recipe-{template}") if isinstance(template, str) else None
+        if isinstance(named, str) and named.strip():
+            recipe = named.strip()
         packs = {pack.id: pack for pack in self._presentation_packs()}
         pack = packs.get(template) if isinstance(template, str) else None
-        recipe_ok = False
-        if pack is not None and isinstance(recipe, str):
-            recipe_ok = any(path.endswith(f"/{recipe}.json") or path == f"{recipe}.json"
-                            for path in pack.recipes)
-        if pack is None or variant not in pack.variants or not recipe_ok:
+
+        def refuse(notice: str, *, choose: bool = False) -> None:
+            """The page notice for a form, or JSON for an API call."""
             if self._is_form_submit():
                 self._send_agents_page(
-                    notice="Choose a template, a variant and a recipe from the picker; "
-                           "the page lists what is installed.",
-                    notice_kind="alert", typed_agent="presentation",
+                    notice=notice, notice_kind="alert", typed_agent="presentation",
                     typed_brief=typed_brief, typed_ideas=typed_ideas)
                 return
-            recipe_ids = sorted({
-                path.rsplit("/", 1)[-1].removesuffix(".json")
-                for item in packs.values() for path in item.recipes
-            })
-            self._send_json(
-                400,
-                {"error": "choose a template, a variant and a recipe from the"
-                          " /agents page",
-                 "templates": sorted(packs), "recipes": recipe_ids},
-            )
+            if choose:
+                known = sorted({
+                    path.rsplit("/", 1)[-1].removesuffix(".json")
+                    for item in packs.values() for path in item.recipes
+                })
+                self._send_json(
+                    400,
+                    {"error": "choose a template, a variant and a recipe from the"
+                              " /agents page",
+                     "templates": sorted(packs), "recipes": known},
+                )
+                return
+            self._send_json(400, {"error": notice})
+
+        choose_notice = ("Choose a template, a variant and a recipe from the picker; "
+                         "the page lists what is installed.")
+        if pack is None or not isinstance(variant, str) or variant not in pack.variants:
+            if pack is not None and isinstance(variant, str) and variant not in pack.variants:
+                refuse(f"The variant {variant} is not one this template ships.")
+            else:
+                refuse(choose_notice, choose=True)
+            return
+        if not isinstance(recipe, str) or not recipe.strip():
+            refuse(choose_notice, choose=True)
+            return
+        recipe, why = resolve_recipe(pack, recipe.strip(), variant)
+        if recipe is None:
+            refuse(why)
             return
         recipe_doc = pack.recipe(recipe)
         shell_path = pack.shell_path(variant)
@@ -6901,7 +6918,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 if declared > MAX_UPLOAD_BYTES:
                     raise ConfigError(
                         "config:too-large",
-                        "The file is larger than 4 MB. Save a smaller copy, or type the file's path instead.",
+                        "The file is larger than 4 MB. Save a smaller copy and upload that.",
                     )
                 raw = getattr(self, "_raw_body", b"")
                 self._send_json(200, upload(

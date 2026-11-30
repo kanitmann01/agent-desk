@@ -381,7 +381,7 @@ class TestPickerOutcome:
         assert caught.value.code == "config:picker-unavailable"
         assert caught.value.message == (
             "The file dialog could not open on this computer. "
-            "Type the file's path, or upload the file instead.")
+            "Upload the file instead.")
 
     def test_garbage_raises_picker_unavailable(self):
         with pytest.raises(ConfigError) as caught:

@@ -172,6 +172,7 @@ svg{display:block;flex:none}
 .template-tile{display:flex;flex-direction:column;gap:6px;width:220px;max-width:100%;padding:8px;border:1px solid var(--hairline);border-radius:var(--r-card);background:var(--surface)}
 .template-tile .thumbs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .template-tile img{width:100%;height:auto;aspect-ratio:16/9;background:var(--bg);border-radius:2px}
+.template-tile select{width:100%}
 .variant-row{display:flex;gap:16px;border:0;padding:0;margin:0}
 fieldset:disabled,.presentation-form :disabled{opacity:.55}
 @media (max-width:560px){.template-tile{width:100%}}
@@ -247,8 +248,11 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
 .setting-row > .btn,.setting-row > form{flex:none;max-width:100%}
 /* The hint mark on settings rows (035-9): quiet ink and a hairline edge,
    no new chrome. The sentence itself rides in the label's native title,
-   so the mark only says one is there; it moves with the label's wrap. */
-.setting-hint{margin-left:8px;color:var(--ink-4);border:1px solid var(--hairline);border-radius:var(--r-control);font-size:11px;font-weight:700;padding:1px 6px}
+   so the mark only says one is there; it moves with the label's wrap.
+   The mark is aria-hidden and has no title of its own. If it takes the
+   hit, hovering it does not show that sentence. The pointer falls
+   through to the label. */
+.setting-hint{margin-left:8px;color:var(--ink-4);border:1px solid var(--hairline);border-radius:var(--r-control);font-size:11px;font-weight:700;padding:1px 6px;pointer-events:none}
 .rail .user{margin-top:auto;display:flex;gap:10px;align-items:center;padding:10px 8px;border-top:1px solid var(--hairline);min-width:0}
 /* The avatar is a 30px mark: its initials stay on one line and clip
    inside the circle if they somehow outgrow it, so the mark never widens

@@ -289,7 +289,7 @@ describe('a saved ask runs into the answer area', () => {
 });
 
 describe('the Get started strip and the workbook walk', () => {
-  it('names Opening on the picker and Connecting on the typed path', async () => {
+  it('names Opening on the picker and Connecting once a workbook comes back', async () => {
     const pickGate = deferred<Response>();
     const connectGate = deferred<Response>();
     let pickCalls = 0;
@@ -314,6 +314,7 @@ describe('the Get started strip and the workbook walk', () => {
       },
     };
     render(<Dashboard data={data} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
+    expect(screen.queryByLabelText('Workbook path')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     const opening = await screen.findByRole('button', { name: 'Opening...' });
     expect(opening).toHaveAttribute('aria-busy', 'true');
@@ -321,14 +322,11 @@ describe('the Get started strip and the workbook walk', () => {
     expect(pickCalls).toBe(1);
 
     await act(async () => {
-      pickGate.resolve(jsonResponse({ path: null }));
+      pickGate.resolve(jsonResponse({ path: 'C:/desk/sales.xlsx' }));
     });
-    expect(await screen.findByText(/The file dialog did not open/)).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Workbook path'), { target: { value: 'C:/desk/sales.xlsx' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
-    const connecting = await screen.findByRole('button', { name: 'Connecting...' });
-    expect(connecting).toHaveAttribute('aria-busy', 'true');
-    expect(screen.getByText('Connecting the workbook')).toBeInTheDocument();
+    const connecting = await screen.findByRole('status');
+    expect(connecting).toHaveTextContent('Connecting the workbook');
+    expect(screen.queryByLabelText('Workbook path')).toBeNull();
     await act(async () => {
       connectGate.resolve(jsonResponse({}));
     });

@@ -276,3 +276,33 @@ def file_digest(path: Path) -> str:
     digest = hashlib.sha256()
     digest.update(path.read_bytes())
     return digest.hexdigest()
+
+
+def recipe_ids(pack: TemplatePack) -> list[str]:
+    """Recipe ids in pack order, from each recipe file's name."""
+    ids: list[str] = []
+    for rel in pack.recipes:
+        recipe_id = str(rel).rsplit("/", 1)[-1].removesuffix(".json")
+        if recipe_id and recipe_id not in ids:
+            ids.append(recipe_id)
+    return ids
+
+
+def resolve_recipe(pack: TemplatePack, recipe: str, variant: str) -> tuple[str | None, str]:
+    """The recipe to write for this variant, or (None, why not).
+
+    A recipe named for the other variant is swapped for the same stem in
+    this variant when that file is installed, so dark cannot keep the
+    light ink. A recipe this pack does not list belongs to another template.
+    """
+    ids = recipe_ids(pack)
+    if recipe not in ids:
+        return None, f"The recipe {recipe} belongs to a different template."
+    other = "light" if variant == "dark" else "dark"
+    suffix = f"-{other}"
+    if recipe.endswith(suffix):
+        swapped = recipe[: -len(suffix)] + f"-{variant}"
+        if swapped in ids:
+            return swapped, ""
+        return None, f"The recipe {recipe} does not match the {variant} variant."
+    return recipe, ""
