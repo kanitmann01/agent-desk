@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 30 / 91. Inherited: 11. Open and assigned: 50. Unassigned: 0.**
+**Counter: closed by spec 037: 38 / 91. Inherited: 11. Open and assigned: 42. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -84,14 +84,6 @@ A row closes only when its test or recorded proof is on the integration branch. 
 | 7 | Environment key shows NONE SAVED | Open | One key state |
 | 8 | Get started never ticks | Open | Tracker workbook ticks it |
 | 9 | No first-run wizard | By design (GLOSSARY bans one) | Strip and Settings do its four jobs |
-| 35 | New chat makes an empty thread each click | Open | Reuses the empty thread |
-| 36 | Chips fill a disabled input | Open | Chips disabled with the box |
-| 81 | Focus ring on a heading at load | Open | Keyboard-only focus |
-| 84 | "model on" beside "AI key" | Open | Copy grep |
-| 85 | The word "degraded" on screen | Open | Copy grep |
-| 86 | Error with an unlinked URL | Open | Linked or plain sentence |
-| 88 | "Contacts example.com" | Open | Copy grep |
-| 89 | Mix of desk, agent, Nexuus Bot, AgentDesk | Open | Copy grep |
 
 ## 037-8a-2 Sample data tells the truth (landed, `616fc8ec`)
 
@@ -104,6 +96,19 @@ A row closes only when its test or recorded proof is on the integration branch. 
 | 17 | Pipeline headline "101 Rows" | Closed by 037-8a-2 | `616fc8ec`; `never prints the workbook row count as the pipeline headline` |
 | 18 | Digest loses its SAMPLE tag | Closed by 037-8a-2 | `616fc8ec`; `shows the seeded meeting at the calendar time and never invents a second one` |
 | 49 | "Memory is empty" under a saved fact | Closed by 037-8a-2 | `616fc8ec`; `keeps the Forget control in step with the facts, never an empty claim` |
+
+## 037-8a-3 Copy and small controls stop pretending (landed, `f689f074`)
+
+| # | Pointer | Status | Proof |
+|---|---|---|---|
+| 35 | New chat makes an empty thread each click | Closed by 037-8a-3 | `f689f074`; `reuses the one empty chat instead of creating another` (`frontend/src/test/assistant-surface.test.tsx`) |
+| 36 | Chips fill a disabled input | Closed by 037-8a-3 | `f689f074`; `disables the starter prompts with the composer and they cannot fill it` (`frontend/src/test/assistant-surface.test.tsx`) |
+| 81 | Focus ring on a heading at load | Closed by 037-8a-3 | `f689f074`; `test_a_heading_focused_on_load_has_no_ring_while_keyboard_focus_keeps_one` |
+| 84 | "model on" beside "AI key" | Closed by 037-8a-3 | `f689f074`; `test_the_press_refusals_use_your_ai_and_never_model_on` |
+| 85 | The word "degraded" on screen | Closed by 037-8a-3 | `f689f074`; `test_the_press_refusals_use_your_ai_and_never_model_on`, `tests/test_copy_terms.py` |
+| 86 | Error with an unlinked URL | Closed by 037-8a-3 | `f689f074`; `test_the_base_url_refusals_never_show_a_bare_url` |
+| 88 | "Contacts example.com" | Closed by 037-8a-3 | `f689f074`; `tests/test_copy_terms.py` |
+| 89 | Mix of desk, agent, Nexuus Bot, AgentDesk | Closed by 037-8a-3 | `f689f074`; `tests/test_copy_terms.py` |
 
 ## 037-8b Settings surface truth (blocked by #488)
 
