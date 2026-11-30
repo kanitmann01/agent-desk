@@ -26,6 +26,8 @@ import webbrowser
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime
+from email.parser import BytesParser
+from email.policy import default as email_policy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import urllib.error
@@ -2713,11 +2715,16 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if excel is None:
             return
         body = self._read_json_body()
+        form = self._is_form_submit()
+        target = self._form_return_to(body or {}, "/settings#tools")
         if body is None:
+            if form:
+                self._send_notice_redirect(target, "Choose a worksheet and its columns first.", "alert")
+                return
             self._send_json(400, {"error": 'expected {"mapping": {...}} or {"mapping": null}'})
             return
         mapping = body.get("mapping")
-        if mapping is None and self._is_form_submit():
+        if mapping is None and form:
             # A no-JS form posts the six fields flat; a blank sheet clears.
             sheet = str(body.get("sheet") or "").strip()
             mapping = None if not sheet else {
@@ -2727,12 +2734,15 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if mapping is not None:
             problem = excel.validate_mapping(mapping)
             if problem:
+                if form:
+                    self._send_notice_redirect(target, problem, "alert")
+                    return
                 self._send_json(400, {"error": problem})
                 return
         excel.set_mapping(mapping)
         excel.retest()
-        if self._is_form_submit():
-            self._send_notice_redirect("/", "The sales mapping was saved and the workbook re-tested.")
+        if form:
+            self._send_notice_redirect(target, "The sales mapping was saved and the workbook re-tested.")
             return
         self._send_json(200, excel.status())
 
@@ -2751,15 +2761,17 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         self._send_json(200, {"ok": True})
 
     def _calendar_bridge_retest(self) -> None:
-        """Re-test the calendar bridge and return its status."""
+        """Re-test the calendar bridge and return its status or form notice."""
         calendar = self._require_store(self.server.calendar, "calendar bridge")
         if calendar is None:
             return
+        body = self._read_json_body() or {}
+        target = self._form_return_to(body, "/")
         calendar.retest()
         self._log_activity("plugin.refresh", SRC_CALENDAR)
         self._maybe_briefs()
         if self._is_form_submit():
-            self._send_notice_redirect("/", "Re-tested the calendar just now.")
+            self._send_notice_redirect(target, "Re-tested the calendar just now.")
             return
         self._send_json(200, calendar.status())
 
@@ -2771,17 +2783,25 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         self._send_json(200, {"path": self.server.pick_calendar()})  # type: ignore[attr-defined]
 
     def _calendar_bridge_path(self) -> None:
-        """Store the explicit calendar path the card submitted, then re-poll."""
+        """Store the explicit calendar path, then re-poll or return a form notice."""
         calendar = self._require_store(self.server.calendar, "calendar bridge")
         if calendar is None:
             return
         body = self._read_json_body()
+        form = self._is_form_submit()
+        target = self._form_return_to(body or {}, "/settings#tools")
         if body is None or not isinstance(body.get("path"), str) or not body["path"].strip():
+            if form:
+                self._send_notice_redirect(target, "Paste the full calendar file path first.", "alert")
+                return
             self._send_json(400, {"error": "expected {\"path\": \"...\"}"})
             return
         chosen = body["path"].strip()
         problem = calendar_path_problem(chosen)
         if problem:
+            if form:
+                self._send_notice_redirect(target, problem, "alert")
+                return
             self._send_json(400, {"error": problem})
             return
         # Stored before the poll so the choice survives restarts; the
@@ -2791,41 +2811,67 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         calendar.set_explicit_path(chosen)
         calendar.retest()
         self._maybe_briefs()
+        if form:
+            self._send_notice_redirect(target, "The calendar file path is saved.")
+            return
         self._send_json(200, calendar.status())
 
     def _calendar_bridge_upload(self) -> None:
-        """Store the uploaded calendar document and point the bridge at it."""
+        """Store an uploaded calendar document and point the bridge at it."""
         calendar = self._require_store(self.server.calendar, "calendar bridge")
         if calendar is None:
             return
+        content_type = (self.headers.get("Content-Type") or "").lower()
+        multipart = content_type.startswith("multipart/form-data")
+        fields: dict = {}
         raw = getattr(self, "_raw_body", b"")
+        if multipart:
+            fields, raw = self._multipart_form_body()
+        target = self._form_return_to(fields, "/settings#tools")
         declared = getattr(self, "_content_length", 0)
         if declared > MAX_BODY_BYTES:
+            if multipart:
+                self._send_notice_redirect(target, "The calendar file is larger than 1 MB. Trim the export, or point at the file by path instead.", "alert")
+                return
             self._send_json(400, {"error": "The calendar file is larger than 1 MB. Trim the export, or point at the file by path instead."})
             return
         if not raw.strip():
+            if multipart:
+                self._send_notice_redirect(target, "Choose the calendar JSON file first.", "alert")
+                return
             self._send_json(400, {"error": "Send the calendar JSON as the request body."})
             return
         problem = calendar_document_problem(raw)
         if problem:
+            if multipart:
+                self._send_notice_redirect(target, problem, "alert")
+                return
             self._send_json(400, {"error": problem})
             return
-        target = default_data_dir() / "calendar_sync.json"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(raw)
-        calendar.set_explicit_path(str(target))
+        target_path = default_data_dir() / "calendar_sync.json"
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        target_path.write_bytes(raw)
+        calendar.set_explicit_path(str(target_path))
         calendar.retest()
         self._maybe_briefs()
+        if multipart:
+            self._send_notice_redirect(target, "The calendar JSON file is uploaded.")
+            return
         self._send_json(200, calendar.status())
 
     def _calendar_bridge_reset(self) -> None:
-        """Clear the explicit calendar path, re-poll and return the status."""
+        """Clear the explicit calendar path, re-poll and return status or notice."""
         calendar = self._require_store(self.server.calendar, "calendar bridge")
         if calendar is None:
             return
+        body = self._read_json_body() or {}
+        target = self._form_return_to(body, "/settings#tools")
         calendar.clear_explicit_path()
         calendar.retest()
         self._maybe_briefs()
+        if self._is_form_submit():
+            self._send_notice_redirect(target, "Calendar reset to automatic discovery.")
+            return
         self._send_json(200, calendar.status())
 
     def _research_ask(self) -> None:
@@ -3323,6 +3369,24 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         except (ValueError, UnicodeDecodeError):
             return None
         return parsed if isinstance(parsed, dict) else None
+
+    def _multipart_form_body(self) -> tuple[dict, bytes]:
+        """A multipart form's text fields and its first file, without a dependency."""
+        raw = getattr(self, "_raw_body", b"")
+        content_type = self.headers.get("Content-Type", "")
+        message = BytesParser(policy=email_policy).parsebytes(
+            b"MIME-Version: 1.0\r\nContent-Type: " + content_type.encode("ascii", "replace")
+            + b"\r\n\r\n" + raw)
+        fields: dict[str, str] = {}
+        file_body = b""
+        for part in message.iter_parts():
+            name = part.get_param("name", header="content-disposition")
+            if part.get_filename() is not None:
+                if name == "file" and not file_body:
+                    file_body = part.get_payload(decode=True) or b""
+            elif name:
+                fields[str(name)] = part.get_content()
+        return fields, file_body
 
     # -- helpers ----------------------------------------------------------
 
@@ -4548,7 +4612,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             curator_last_run=(server.skills.curator_state_value("last_run_at")
                               if server.skills is not None else None),
             ai=_ai_summary(server),
-            excel_status=(server.excel.status() if server.excel is not None else None),
+            excel_status=self._excel_status_for_settings(),
             calendar_status=(server.calendar.status() if server.calendar is not None
                              else None),
             notice=parse_qs(self.path.partition("?")[2]).get("notice", [""])[0],
@@ -4570,6 +4634,17 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         listing["saved_path"] = (settings.get(registry_source.SETTINGS_KEY)
                                  if settings is not None else "") or ""
         return listing
+
+    def _excel_status_for_settings(self) -> dict | None:
+        """Workbook status plus the bounded mapping fields the row edits."""
+        excel = self.server.excel  # type: ignore[attr-defined]
+        if excel is None:
+            return None
+        status = excel.status()
+        mapping_status = getattr(excel, "mapping_status", None)
+        if callable(mapping_status):
+            status = {**status, **mapping_status()}
+        return status
 
     def _settings_public_values(self) -> dict:
         """Settings as they may leave the server: the key row is replaced

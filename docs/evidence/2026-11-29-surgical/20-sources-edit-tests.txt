@@ -1,0 +1,43 @@
+Ticket 035-20 verification
+Date: 2026-11-29
+Worktree: D:/20-projects/Personal Agents/agent-desk/.worktrees/035-20-sources
+
+Red-first checks
+- Server settings and calendar tests before implementation: 8 failed, 25 passed.
+- Installed marketplace component tests before implementation: 2 failed, 7 passed.
+
+Frontend
+- npm ci: passed, 168 packages installed from package-lock.json.
+- npm run check: passed, tsc --noEmit clean.
+- npm test: passed, 59 files, 800 tests.
+- Targeted Installed and manage-instance tests: passed, 2 files, 25 tests.
+
+Python
+- Targeted settings sections/API, calendar walkthrough, activity, marketplace,
+  plugin setup HTTP, and Excel mapping families: passed, 192 tests.
+- python tools/ci_local.py: passed, 7/7 gates.
+  - py-grammar: 508 files parse under Python 3.10.
+  - pytest: 4375 passed, 5 skipped.
+  - frontend-check: clean.
+  - frontend-tests: 800 passed.
+  - licenses: clean.
+  - registry-ci: pass.
+  - brand-leak: pass.
+
+Browser evidence
+- Private backend: http://127.0.0.1:28965 with a temporary AGENTDESK_DATA directory.
+- Private Vite origin: http://localhost:28966.
+- Settings screenshots show each native disclosure expanded, with its fields
+  inside the source row, in dark (unkey) and light (momentuum) themes.
+- Installed screenshot shows the Pipeline instance row on the Installed page
+  and the existing setup sheet opened by one Edit click, preloaded with Pipeline.
+- Port 8765 and the real ~/.agent-desk data directory were not used.
+
+Screenshots
+- 20-sources-edit-workbook-dark.png
+- 20-sources-edit-workbook-light.png
+- 20-sources-edit-calendar-dark.png
+- 20-sources-edit-calendar-light.png
+- 20-sources-edit-mail-dark.png
+- 20-sources-edit-mail-light.png
+- 20-sources-edit-installed-tracker.png
