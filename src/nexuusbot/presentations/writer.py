@@ -169,6 +169,7 @@ def write_deck(shell: bytes, recipe: dict, outline: dict, charts: bool = True) -
     slide_ids = []
     section_number = 0
     chart_count = 0
+    content_count = 0
     for index, row in enumerate(outline.get("slides") or [], start=1):
         role = str(row.get("role") or "content")
         if role not in spec:
@@ -180,6 +181,10 @@ def write_deck(shell: bytes, recipe: dict, outline: dict, charts: bool = True) -
             raise ValueError("this template has no layout for that slide")
         title = _title_for(row, rule, layout_part)
         bullets = [str(item) for item in (row.get("bullets") or []) if str(item).strip()]
+        if role not in ("title", "section", "closing"):
+            if not title or (role in ("content", "agenda", "bullets") and not bullets):
+                raise ValueError("a content slide must include a heading and body")
+            content_count += 1
         shapes = _title_shape_for(title, role, layout_part, parts)
         notes = str(row.get("notes") or "")
         chart_rid = ""
@@ -244,6 +249,8 @@ def write_deck(shell: bytes, recipe: dict, outline: dict, charts: bool = True) -
         parts[f"ppt/slides/_rels/slide{index}.xml.rels"] = _rels(rels)
         _override(parts, f"/{slide_name}", _SLIDE_TYPE)
         slide_ids.append(256 + index)
+    if not content_count:
+        raise ValueError("a presentation must include at least one content slide")
     _point_presentation_at(parts, slide_ids)
     _set_title(parts, str(outline.get("title") or "Deck"))
     return pack_zip(parts)

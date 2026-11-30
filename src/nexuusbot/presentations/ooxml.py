@@ -28,6 +28,14 @@ LAYOUT_CLOSING = "Closing"
 SAMPLE_TEXT = "Title goes here"
 CLOSING_TEXT = "Thank you"
 
+# The narrative every role-rich shipped recipe plans against. Keeping the
+# starter's section ids lets the existing planner and mock use one contract.
+DEFAULT_SECTIONS = (
+    {"id": "context", "title": "Context"},
+    {"id": "findings", "title": "Findings"},
+    {"id": "next", "title": "What we do next"},
+)
+
 # Neutral greys. Not taken from any company template.
 _DARK_BG = "1C1C1F"
 _LIGHT_BG = "F7F7F5"
@@ -465,7 +473,7 @@ def executive_recipe(variant: str = "dark") -> dict:
     return {
         "id": "executive-review",
         "name": "Executive review",
-        "sections": [],
+        "sections": [dict(section) for section in DEFAULT_SECTIONS],
         "slides": [
             {"role": "title", "layout": "Title Slide",
              "slots": {"title": {"maxChars": 60},
@@ -590,7 +598,7 @@ def minimal_recipe(variant: str = "dark") -> dict:
     return {
         "id": "minimal",
         "name": "Minimal",
-        "sections": [],
+        "sections": [dict(section) for section in DEFAULT_SECTIONS],
         "slides": [
             {"role": "title", "layout": "Title Slide",
              "slots": {"title": {"maxChars": 60},
@@ -1203,7 +1211,7 @@ def working_recipe(variant: str = "dark") -> dict:
     return {
         "id": "working-tracer",
         "name": "Working session",
-        "sections": [],
+        "sections": [dict(section) for section in DEFAULT_SECTIONS],
         "slides": [
             {"role": "title", "layout": "Title Slide",
              "slots": {"title": {"maxChars": 60},
