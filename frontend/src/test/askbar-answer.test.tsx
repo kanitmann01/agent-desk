@@ -1,7 +1,7 @@
 // The Ask bar's answer (ticket 01): the answer sits directly under the Ask
 // bar in DOM order and takes focus when it arrives, so keyboard and
 // screen-reader users land on it. A refused ask does not steal focus.
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Dashboard from '../dashboard/Dashboard';
 import type { DashboardData } from '../types';
@@ -76,5 +76,25 @@ describe('the Ask bar answer (ticket 01)', () => {
     ask('What moved today?');
     expect(await screen.findByText('The AI is paused.')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Research answer' })).not.toHaveFocus();
+  });
+});
+
+describe('the Ask bar answer sources (ticket 02)', () => {
+  it('lists each source as a From line under the answer', async () => {
+    stubAsk({ status: 'ok', summary: 'Two decks cover it.', sources: ['Deck A', 'Ledger B'] });
+    render(<Dashboard data={DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
+    ask('What moved today?');
+    await screen.findByText('Two decks cover it.');
+    const answer = screen.getByRole('region', { name: 'Research answer' });
+    expect(within(answer).getByText('From: Deck A')).toBeInTheDocument();
+    expect(within(answer).getByText('From: Ledger B')).toBeInTheDocument();
+  });
+
+  it('shows no From line when the answer has no sources', async () => {
+    stubAsk({ status: 'ok', summary: 'Nothing new.', sources: [] });
+    render(<Dashboard data={DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
+    ask('What moved today?');
+    await screen.findByText('Nothing new.');
+    expect(screen.queryByText(/^From:/)).toBeNull();
   });
 });
