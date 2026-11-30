@@ -267,6 +267,7 @@ from nexuusbot.server.core import (
     Freshness,
     SourceStatus,
     _active_version_dir,
+    count_noun,
     plain_preview,
 )
 from nexuusbot.agentloop import AgentLoop, LoopContext, Step, register_step
@@ -669,6 +670,11 @@ def tk_pick_plugin_file() -> str | None:
 # .csv look like workbooks to a manager but cannot be read; naming the
 # supported types up front beats an amber card after registration.
 WORKBOOK_SUFFIXES = (".xlsx", ".xlsm")
+
+# The one tracker whose own workbook is also the desk's sales workbook
+# (ticket 037-4). Its confirmed file feeds Pipeline, Moves and the strip,
+# so the desk never tells two stories about which workbook is connected.
+TRACKER_PLUGIN_ID = "excel-report"
 
 def probe_readable(candidate: Path) -> bool:
     """One open of the file: the honest check that it can be read here
@@ -1651,22 +1657,61 @@ def _tick_plugin_refresh(server: "NexuusBotServer") -> list:
     return refreshed
 
 def _workbook_changed(server: "NexuusBotServer", workbook: str, header: list, delta) -> None:
-    """The memory loop's workbook channel: rows that changed since the
-    watch's 24-hour reference become facts written from the cells, staged
-    for review (or saved, in automatic mode) like any captured fact.
-    Already stored, waiting or rejected facts are not proposed again."""
-    if server.memory is None or server.settings is None:
+    """One workbook change reaches the person and the memory loop.
+
+    The rows that changed since the watch's 24-hour reference become one
+    Inbox card naming the workbook (ticket 037-4), and the same rows become
+    facts written from the cells, staged for review (or saved, in automatic
+    mode) like any captured fact. The card is not a memory draft: it is the
+    desk's one notice that its workbook moved, so it arrives whether or not
+    memory capture is on, and the builder's dedup means a repeated read of
+    the same change never stacks a second card. Already stored, waiting or
+    rejected facts are not proposed again."""
+    if server.settings is None:
         return
     if not bool(server.settings.get("excel_enabled")):
         return
     # A workbook tile set to "when it changes" follows its own watch's signal.
     _refresh_plugins_on(server, "workbook")
     candidates = memory_loop.workbook_candidates(header, delta.added, delta.removed)
-    if not candidates:
+    _add_workbook_changed_card(server, workbook, delta, candidates)
+    if server.memory is None or not candidates:
         return
     _detached_handler(server)._capture_memory(
         "workbook", memory_loop.workbook_excerpt(workbook, candidates), "",
         candidates=candidates,
+    )
+
+def _add_workbook_changed_card(server: "NexuusBotServer", workbook: str,
+                               delta, candidates: list) -> None:
+    """One suggestion card naming the workbook whose rows changed.
+
+    The card goes through the recommendation builder, so it carries the
+    same pending cap, dedup latch and Undo every suggestion has; a desk
+    with no builder, or with recommendations turned off, simply has no
+    card to add. The body names what changed in the desk's own workbook
+    vocabulary, and falls back to the row counts when a change has no
+    readable sentence (a malformed cell is still a change)."""
+    recommender = getattr(server, "recommender", None)
+    if recommender is None:
+        return
+    if candidates:
+        lines = [candidate.text for candidate in candidates[:3]]
+        if len(candidates) > 3:
+            lines.append(f"And {len(candidates) - 3} more changes.")
+        body = " ".join(lines)
+    else:
+        body = (
+            f"{count_noun(len(delta.added), 'row')} added and "
+            f"{count_noun(len(delta.removed), 'row')} removed since the last "
+            "read."
+        )
+    recommender.add_engine_card(
+        title=f"Your workbook changed: {workbook}",
+        body=body,
+        why=f"The desk watches {workbook}; this is what changed since the last read.",
+        href="/",
+        action_label="See the moves",
     )
 
 @dataclass(frozen=True)
@@ -7281,13 +7326,15 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 return
             if action == "confirm":
                 tracking = body.get("tracking") if isinstance(body.get("tracking"), dict) else body
-                self._send_json(200, confirm(
+                saved = confirm(
                     plugins, cap, instance_id, tracking,
                     suggested=bool(body.get("suggested")),
                     header_row=body.get("headerRow"),
                     range_text=body.get("range"),
                     name=body.get("name"),
-                    plugin_id=plugin_id))
+                    plugin_id=plugin_id)
+                self._adopt_tracker_workbook(plugin_id, saved)
+                self._send_json(200, saved)
                 return
             if action == "outside":
                 self._send_json(200, accept_outside(plugins, cap, instance_id, plugin_id=plugin_id))
@@ -7300,6 +7347,36 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._setup_error(exc)
             return
         self._send_json(404, {"error": "not-found", "message": path})
+
+    def _adopt_tracker_workbook(self, plugin_id: str, saved: dict) -> None:
+        """Point the desk's one workbook at the tracker's confirmed file.
+
+        The tracker reads the file it was confirmed on; Pipeline, Moves and
+        the Get started strip must read the same file, not a second
+        registration beside it (ticket 037-4). Only an Excel workbook is
+        adopted, because that is the only kind the desk's workbook source
+        can read; a CSV or JSON tracker keeps its own card and never
+        pretends the sales tiles can read it. A registration that fails
+        never fails the tracker's own confirm: its card still reads the
+        file it was given.
+        """
+        if plugin_id != TRACKER_PLUGIN_ID:
+            return
+        instance = saved.get("instance") if isinstance(saved, dict) else None
+        source = (instance or {}).get("source") or {}
+        path = source.get("path")
+        if not path or not instance.get("confirmedAt"):
+            return
+        if Path(path).suffix.lower() not in WORKBOOK_SUFFIXES:
+            return
+        excel = getattr(self.server, "excel", None)  # type: ignore[attr-defined]
+        if excel is None:
+            return
+        try:
+            excel.register(str(path))
+            excel.start_polling()
+        except Exception:  # noqa: BLE001 - the tracker keeps its own read
+            LOG.exception("the tracker workbook could not join the sales watch")
 
     def _instance_cap(self) -> int:
         """The plugin-instance cap the setup flow enforces.
