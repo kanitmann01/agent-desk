@@ -51,7 +51,7 @@ export function PendingBody({
   );
 }
 
-/** A placeholder that owns its own 100 ms gate and ten-second timer. */
+/** A placeholder that owns its own 100 ms gate and thirty-second timer. */
 export default function PendingShape({
   active,
   phase,
@@ -72,7 +72,7 @@ export default function PendingShape({
 } & FaceWaitOptions) {
   // The phase hook speaks for this wait (it stays mounted past the end);
   // the body's claim merges into it while the shape is up.
-  const { shown, slow } = usePhase(active, phaseKey || phase, 100, 10000, {
+  const { shown, slow } = usePhase(active, phaseKey || phase, 100, 30000, {
     mood,
     failed,
     quiet,

@@ -15,6 +15,7 @@ SPA_DIR = Path(__file__).resolve().parent / "static" / "spa"
 
 COOKIE_NAME = "agentdesk_session"
 SESSION_MAX_AGE = 12 * 60 * 60  # 12 hours, then a fresh auth exchange
+BOOTSTRAP_TOKEN_FILE = "session-bootstrap.token"
 
 # Preferred listen port; when taken the server falls back to an ephemeral
 # one so two copies never fight (the auth URL always names the real port).

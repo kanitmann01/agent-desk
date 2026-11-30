@@ -32,6 +32,7 @@ from nexuusbot.excel import store
 from nexuusbot.excel.core import STATE_FIRST_SNAPSHOT, WorkbookUnreadable
 from nexuusbot.excel.watcher import Adapters, ExcelWatch
 from nexuusbot.excel.xlsx import parse_workbook_bytes, sheet_names
+from nexuusbot.plugins.preview import preview_table
 from excel_fixtures import make_xlsx, make_xlsx_reversed_tabs
 
 # A two-sheet workbook whose declared tab order is the reverse of its
@@ -129,6 +130,18 @@ def test_an_unknown_sheet_name_is_the_unreadable_cause_not_a_crash():
         parse_workbook_bytes(TWO_SHEETS, "No such tab")
 
 
+def test_tracker_preview_probe_reads_the_named_sheets_real_grid(tmp_path):
+    book = tmp_path / "tracker.xlsx"
+    book.write_bytes(TWO_SHEETS)
+    first = preview_table(book, sheet=None, header_row=1, range_text=None)
+    moves = preview_table(book, sheet=SHEET_OTHER, header_row=1, range_text=None)
+    assert first["sheets"] == [SHEET_MAIN, SHEET_OTHER]
+    assert moves["sheets"] == [SHEET_MAIN, SHEET_OTHER]
+    assert moves["sheet"] == SHEET_OTHER
+    assert moves["headers"] == ["Notes", "kept here"]
+    assert moves["rows"] == [["not pipeline data", "1"]]
+
+
 # ---- the watch seam ---------------------------------------------------
 
 
@@ -193,11 +206,11 @@ def test_removing_the_mapping_restores_positional_behavior_byte_for_byte():
     watch.poll()
     # The parse call went back to the one-argument first-sheet shape.
     assert calls[-1] is None
-    # And the stored rows are the parsed rows untouched: positional, header
-    # included, exactly what an unmapped desk has always stored.
+    # And the stored rows are the parsed data rows untouched: positional,
+    # with the header excluded exactly as an unmapped desk now stores them.
     reference = store.load_reference(watch.conn, watch._source, clock.now + 24 * 3600)
     assert reference is not None
-    assert reference[1] == SHEET_B_ROWS
+    assert reference[1] == SHEET_B_ROWS[1:]
 
 
 def test_the_mapping_survives_a_restart():
@@ -219,9 +232,9 @@ def test_a_mapped_column_that_left_the_sheet_is_the_amber_cause():
     result = watch.poll()
     assert result.state == "unreadable"
     assert "Region" in result.cause
-    # The stored snapshot is untouched by a read that cannot honor its map:
-    # only the registration poll's snapshot exists.
-    assert store.snapshot_count(watch.conn, watch._source) == 1
+    # Changing the mapping invalidated the old positional snapshot. A read
+    # that cannot honor the new map writes no replacement.
+    assert store.snapshot_count(watch.conn, watch._source) == 0
 
 
 def test_status_carries_the_mapping_and_the_declared_sheets():

@@ -153,7 +153,7 @@ def test_a_refused_no_script_insight_press_writes_no_activity(env, auth):
     status, _headers, body = _post_press_form(
         env, auth, {"kind": "explain-range", "text": PRESS_TEXT})
     assert status == 200
-    assert b"model calls are off" in body
+    assert b"your AI is turned off" in body
     assert _activity(env) == []
 
 

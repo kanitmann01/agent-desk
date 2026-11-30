@@ -85,6 +85,7 @@ EXPECTED_POST_ROUTES = (
     ("POST", "/api/insight/draft", "_insight_draft", False, "none", ""),
     ("POST", "/insight/press", "_insight_press_page", False, "none", ""),
     ("POST", "/sources/excel-watch/pick", "_excel_watch_pick", False, "none", ""),
+    ("POST", "/sources/excel-watch/upload", "_excel_watch_upload", False, "none", ""),
     ("POST", "/sources/excel-watch", "_excel_watch_register", False, "none", ""),
     ("POST", "/sources/excel-watch/retest", "_excel_watch_retest", False, "none", ""),
     # 035-6: the mapping save (a JSON mapping or null, validated against
@@ -166,6 +167,7 @@ EXPECTED_POST_ROUTES = (
     ("POST", "/agents/run", "_agents_run", False, "none", ""),
     ("POST", "/api/presentation/tools", "_presentation_tool_run", False, "none", ""),
     ("POST", "/agents/runs/", "_agents_feedback", True, "rest", "/feedback"),
+    ("POST", "/agents/runs/", "_agents_redo", True, "rest", "/redo"),
     ("POST", "/agents/runs/", "_agents_sources", True, "rest", "/sources"),
 )
 
@@ -274,7 +276,10 @@ EXPECTED_POST_STATUS = {
     "/settings/mail/fetch-now": 200,
     "/settings/calendar/fetch-now": 200,
     "/settings/preferences": 200,
-    "/settings/registry/path": 303,
+    # 036-1: a JSON client reading the settings surface gets the save's
+    # outcome in place (the empty-body post saves the automatic path);
+    # the form post keeps its 303 to /plugins.
+    "/settings/registry/path": 200,
     "/settings/toggle": 400,
     "/sources/calendar-bridge/path": 400,
     "/oauth/microsoft/disconnect": 200,
@@ -282,6 +287,7 @@ EXPECTED_POST_STATUS = {
     "/sources/calendar-bridge/retest": 200,
     "/sources/calendar-bridge/upload": 400,
     "/sources/excel-watch": 400,
+    "/sources/excel-watch/upload": 400,
     "/widgets/commitments/check": 400,
 }
 

@@ -82,7 +82,7 @@ def test_an_explanation_states_what_travels_and_what_does_not():
                           preferences=_prefs(), complete=None)
     assert caught.value.status == 409
     assert caught.value.code == "insight:model-off"
-    assert "model calls are off" in caught.value.message
+    assert "your AI is turned off" in caught.value.message
     assert "Does not send: the workbook" in caught.value.message
 
 
@@ -177,7 +177,7 @@ def test_a_counter_check_discloses_what_travels_and_refuses_when_the_model_is_of
         )
     assert caught.value.status == 409
     assert caught.value.code == "insight:model-off"
-    assert "model calls are off" in caught.value.message
+    assert "your AI is turned off" in caught.value.message
     assert ("Sends: the stored answer summary and the desk's falsification "
             "criterion.") in caught.value.message
     assert ("Does not send: your workbook, your mail, your calendar, or any "

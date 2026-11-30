@@ -165,6 +165,39 @@ def test_preview_state_shows_rows_summary_and_the_two_actions():
     assert "Escalate it" in page
 
 
+def test_preview_what_it_does_uses_the_description_sentence_not_the_widget_id():
+    description = (
+        "A plugin that reads my watched sales workbook and shows regional "
+        "pipeline movement, grouped by region and change since last read."
+    )
+    session = {
+        "id": "wiz-human",
+        "state": "preview",
+        "description": description,
+        "draft": {
+            "id": "wizard-a-plugin-that-reads-my-watched-sales-wor",
+            "name": "Regional Pipeline Movement",
+            "permissions": {
+                "filesystem": {"read": [], "write": ["${pluginData}"]},
+                "network": {"allow": []},
+                "shell": "none",
+            },
+            "config": {"kinds": ["workbook"]},
+        },
+        "ui_schema": {"title": "Regional Pipeline Movement", "elements": []},
+        "sample_rows": [],
+    }
+
+    page = render_wizard_page(session, VERSION)
+
+    assert "What it does" in page
+    assert description in page
+    assert "Workbook setup is still required" in page
+    assert "choose Region as the label column" in page
+    assert "previous one" in page
+    assert "wizard-a-plugin-that-reads-my-watched-sales-wor" not in page
+
+
 def test_approved_state_shows_summary_pilot_note_and_dashboard_link():
     session = {
         "id": "wiz-9",

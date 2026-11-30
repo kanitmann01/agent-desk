@@ -130,7 +130,9 @@ TEXT_KEYS = {
     "mail_self_address": "",  # the user's own address; empty means mail self-detection is off
     "registry_path": "",  # the local registry checkout the plugins page browses; empty means auto
     "extra_allowed_hosts": "",  # host[:port] entries the guard admits beyond loopback (#61); comma or space separated
-    # Presentation-agent calls only. Other agents stay on the 10s adapter cap.
+    # Assistant and Research calls. Presentations keep their own timeout.
+    "assistant_timeout_s": "60",
+    # Presentation-agent calls only.
     "presentation_timeout_s": "30",
     # Web research for a presentation run (the migrated pair's fallback half).
     "research_provider_url": "",

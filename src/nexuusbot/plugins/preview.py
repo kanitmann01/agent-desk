@@ -13,16 +13,15 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from nexuusbot.excel.xlsx import parse_workbook_file
+from nexuusbot.excel.xlsx import parse_workbook_bytes
 from nexuusbot.plugins.config import ConfigError
 
 
 def preview_table(path, *, sheet, header_row, range_text, limit: int = 20) -> dict:
     """Read the top of a file as a header row plus the data rows under it.
 
-    CSV and JSON are a single sheet named after the file; a workbook reports the
-    sheet names it finds, and ``sheet`` chooses which of them is reported, though the
-    rows themselves come from the workbook parse, which is not sheet-aware here.
+    CSV and JSON are a single sheet named after the file; a workbook reports every
+    sheet and ``sheet`` chooses the rows from that sheet.
     ``limit`` caps the returned rows, not the work: a workbook is parsed whole.
     Raises ``config:missing-file``, ``config:unreadable``, ``config:not-a-table``,
     ``config:empty-table`` or ``config:bad-preview`` with a message meant for the
@@ -43,7 +42,8 @@ def preview_table(path, *, sheet, header_row, range_text, limit: int = 20) -> di
     else:
         sheets = _sheet_names(candidate)
         chosen = sheet if sheet in sheets else (sheets[0] if sheets else "Sheet")
-        grid = [[_cell(value) for value in row] for row in parse_workbook_file(candidate)]
+        grid = [[_cell(value) for value in row] for row in parse_workbook_bytes(
+            candidate.read_bytes(), chosen)]
     header_index = max(int(header_row or 1), 1) - 1
     window = _apply_range(grid, range_text)
     if header_index >= len(window):

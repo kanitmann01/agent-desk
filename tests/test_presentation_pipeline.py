@@ -1,7 +1,7 @@
 """Plan, gather, fill: the deck comes from the mock, numbers stay sourced.
 
 The seam is the run route. A slow call degrades that run. Worksheet brief
-still uses the 10 second cap.
+still uses the 30 second cap.
 """
 
 import json
@@ -50,6 +50,16 @@ RECIPES = {
     "qbr": ["snapshot", "performance", "wins", "risks", "asks"],
     "competitor-brief": ["landscape", "profile", "gaps", "implications", "moves"],
 }
+
+# A model reply recorded from the audit run: the plan asked for a table and
+# the model answered in its own shape, with bullets and metrics and no table.
+BAD_TABLE_REPLY = json.dumps({
+    "role": "table",
+    "title": "The quarter in one table",
+    "bullets": ["The model returned 999 instead of a table."],
+    "metrics": [{"label": "Revenue", "value": 1234.5}],
+    "citations": [1],
+})
 
 
 @pytest.fixture(autouse=True)
@@ -346,6 +356,84 @@ def test_every_recipe_builds_through_the_form_path_on_each_new_template(tmp_path
         mock.shutdown()
 
 
+def test_a_real_executive_run_with_facts_writes_sourced_content_slides():
+    """The shipped Executive recipe must survive plan, fill, write and download."""
+    fact = "Lumen Q4 dispute backlog is 128 cases and 12 SLA breaches."
+    title = "Lumen Dispute Pipeline: Q4 Decision Review"
+    mock = _mock_server()
+    try:
+        port = mock.server_address[1]
+        booted = server_harness.Booted(
+            llm=chat_client(f"http://127.0.0.1:{port}/v1", "", "mock"),
+        )
+        booted.server.llm_endpoint = f"http://127.0.0.1:{port}/v1"
+        try:
+            auth = booted.exchange()
+            status, _h, _body = booted.post_json("/memory/add", {"text": fact}, auth)
+            assert status == 201
+            status, _h, body = booted.post_json(
+                "/agents/run",
+                {"agent": "presentation", "brief": title,
+                 "template": "executive", "variant": "dark", "recipe": "executive-dark",
+                 "use_memory": "1", "use_workbook": "0", "use_watch": "0"},
+                auth,
+            )
+            payload = json.loads(body)
+            assert status == 200 and payload["status"] == "ok", payload
+            assert payload["facts"] == [{"id": 1, "text": fact}]
+            assert payload["artifact"]["sources"] == [
+                {"id": 1, "kind": "memory", "label": "Memory", "text": fact, "at": ""},
+            ]
+            status, _h, blob = booted.request(
+                "GET", f"/agents/runs/{payload['id']}/download", auth,
+            )
+            assert status == 200
+            assert package_problems(blob) == []
+            recipe = json.loads((ROOT / "registry/plugins/presentation-templates/recipes"
+                                 / "executive-dark.json").read_text(encoding="utf-8"))
+            roles = _written_roles(blob, recipe)
+            rows = slide_texts(blob)
+            assert roles[0] == "title" and roles[-1] == "closing"
+            assert rows[0]["texts"] == [title]
+            content = [(role, row) for role, row in zip(roles, rows)
+                       if role not in ("title", "section", "closing")]
+            assert len(rows) >= 5
+            assert len(content) >= 3
+            for role, row in content:
+                assert row["texts"][0].strip(), role
+                assert any(text.strip() for text in row["texts"][1:]), role
+                assert fact in row["notes"], (role, row["notes"])
+        finally:
+            booted.close()
+    finally:
+        mock.shutdown()
+
+
+def test_an_empty_plan_with_no_facts_degrades_instead_of_writing_a_shell():
+    """A zero-section answer is a failed plan, never an ok two-slide deck."""
+    def empty_plan(prompt, timeout=30):
+        return json.dumps({"title": "Lumen Dispute Pipeline: Q4 Decision Review", "sections": []})
+
+    booted = server_harness.Booted(llm=empty_plan)
+    booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    try:
+        auth = booted.exchange()
+        status, _h, body = booted.post_json(
+            "/agents/run",
+            {"agent": "presentation", "brief": "Lumen dispute pipeline",
+             "template": "executive", "variant": "dark", "recipe": "executive-dark",
+             "use_memory": "0", "use_workbook": "0", "use_watch": "0"},
+            auth,
+        )
+        payload = json.loads(body)
+        assert status == 200
+        assert payload["status"] == "degraded", payload
+        assert "plan" in payload["cause"].lower(), payload
+        assert payload["artifact"] is None
+    finally:
+        booted.close()
+
+
 def test_an_unsourced_number_never_reaches_the_deck():
     def llm(prompt, timeout=30):
         if "Presentation plan" in prompt:
@@ -485,7 +573,7 @@ def test_call_model_hands_the_timeout_to_the_client_unchanged():
     assert seen == [45]
 
 
-def test_worksheet_brief_stays_on_the_ten_second_cap():
+def test_worksheet_brief_stays_on_the_thirty_second_cap():
     seen = []
 
     def llm(prompt, timeout=REQUEST_TIMEOUT_S):
@@ -503,7 +591,7 @@ def test_worksheet_brief_stays_on_the_ten_second_cap():
         )
         assert json.loads(body)["status"] == "ok"
         assert seen == [REQUEST_TIMEOUT_S]
-        assert REQUEST_TIMEOUT_S == 10
+        assert REQUEST_TIMEOUT_S == 30
     finally:
         booted.close()
 
@@ -671,9 +759,9 @@ def test_the_section_header_guard_uses_the_union_of_its_rows_citations():
     assert "220" in outline["slides"][3]["bullets"][0]
 
 
-def test_a_wrong_shaped_slide_is_retried_once_then_falls_back_to_bullets(tmp_path):
+def _executive_pack(tmp_path):
+    """A one-recipe executive pack over the shipped shell."""
     from nexuusbot.presentations.ooxml import build_executive_shell, executive_recipe
-    from nexuusbot.presentations.writer import package_problems
 
     pack_dir = tmp_path / "executive"
     (pack_dir / "shells").mkdir(parents=True)
@@ -686,47 +774,235 @@ def test_a_wrong_shaped_slide_is_retried_once_then_falls_back_to_bullets(tmp_pat
         root=pack_dir, variants={"dark": "shells/dark.pptx"},
         recipes=["recipes/form.json"], thumbs={}, source="test",
     )
-    planned = [{"id": "context", "title": "Context", "slides": [
-        {"role": "table", "title": "The quarter in one table", "section": "Context"},
-    ]}]
+    return pack, recipe
+
+
+def test_a_recorded_bad_fill_names_the_slide_and_writes_no_placeholder(tmp_path):
+    """A table reply in the wrong shape is refused twice, recorded as
+    index, role and reason, and the deck is written without the slide and
+    without the old placeholder sentence. The retry quotes the reason."""
+    from nexuusbot.presentations.writer import package_problems
+
+    pack, recipe = _executive_pack(tmp_path)
+    planned = [
+        {"id": "context", "title": "Context", "slides": [
+            {"role": "table", "title": "The quarter in one table", "section": "Context"},
+        ]},
+        {"id": "findings", "title": "Findings", "slides": [
+            {"role": "bullets", "title": "One move this week", "section": "Findings"},
+        ]},
+    ]
     sources = [{"id": 1, "kind": "memory", "label": "Memory", "at": "",
                 "text": "Revenue was 1234.5."}]
     answers = []
 
-    def wrong_twice(prompt, timeout=30):
+    def bad_table(prompt, timeout=30):
         answers.append(prompt)
+        if "Role: table" in prompt:
+            return BAD_TABLE_REPLY
         return json.dumps({
-            "role": "table", "title": "The quarter in one table",
-            "bullets": ["The model returned 999 instead of a table."],
-            "metrics": [{"label": "Revenue", "value": 1234.5}],
+            "role": "bullets", "title": "One move this week",
+            "bullets": ["Agree the price change", "Re-bid freight"],
             "citations": [1],
         })
 
     delivered, cause = run_fill(
         pack, "dark", recipe, planned, sources, "the Q3 review", "Q3 Review",
-        wrong_twice, 30, tmp_path / "decks",
+        bad_table, 30, tmp_path / "decks",
         runner=lambda _argv, _timeout: SimpleNamespace(returncode=1),
     )
     assert cause == ""
-    assert len(answers) == 2
-    assert all("Role: table" in prompt for prompt in answers)
-    assert any("The quarter in one table" in note and "wrong shape" in note
-               for note in delivered["fit"])
+    assert len(answers) == 3
+    assert all("Role: table" in prompt for prompt in answers[:2])
+    assert '"table": {"header"' in answers[0]
+    assert "role table needs a table body" in answers[1]
+    assert delivered["failures"] == [{
+        "index": 1,
+        "role": "table",
+        "title": "The quarter in one table",
+        "reason": ("role table needs a table body, a header row and three to "
+                   "six rows of two to five cells."),
+    }]
+    assert delivered["fills"][0] == [None]
+    assert delivered["fills"][1][0]["role"] == "bullets"
     blob = (tmp_path / "decks" / delivered["folder"] / "deck.pptx").read_bytes()
     assert package_problems(blob) == []
     rows = slide_texts(blob)
     texts = " ".join(" ".join(row["texts"]) for row in rows)
-    assert texts.count("The quarter in one table") == 1
-    assert "1234.5" in [text for row in rows for text in row["texts"]]
-    assert "The model returned [data needed] instead of a table." in texts
+    assert "The model returned the wrong shape for this slide." not in texts
+    assert "The model returned" not in texts
     assert "999" not in texts
+    assert "The quarter in one table" not in texts
+    assert "One move this week" in texts
     assert "Sources:" in " ".join(row["notes"] for row in rows)
+
+
+@pytest.mark.parametrize("body", [
+    {"header": ["Measure", "Reading"],
+     "rows": [["Revenue", "1234.5"], ["Target", "1500"], ["Gap", "265.5"]]},
+    {"table": {"header": ["Measure", "Reading"],
+               "rows": [["Revenue", "1234.5"], ["Target", "1500"], ["Gap", "265.5"]]}},
+])
+def test_a_body_shaped_table_reply_is_accepted(body):
+    """Models answer with the content under `body`; that reply is the
+    same fill, and it passes the outline seam."""
+    from nexuusbot.presentations.pipeline import parse_fill
+    from nexuusbot.presentations.tools import clean_outline
+
+    reply = json.dumps({
+        "role": "table", "title": "The quarter in one table",
+        "body": body, "citations": [1],
+    })
+    slides = parse_fill(reply)
+    assert slides and slides[0]["role"] == "table"
+    assert slides[0]["table"]["rows"] == [
+        ["Revenue", "1234.5"], ["Target", "1500"], ["Gap", "265.5"]]
+    clean_outline({"title": "Q3", "slides": slides}, "Q3")
+
+
+@pytest.mark.parametrize("role", [
+    "title", "agenda", "section", "bullets", "columns", "comparison", "table",
+    "metrics", "bignum", "bars", "timeline", "matrix", "pillars", "steps",
+    "quote", "closing", "content",
+])
+def test_the_fill_prompt_carries_a_concrete_example_for_the_planned_role(role):
+    """One concrete JSON example per planned role, and the example is a
+    valid fill for that role."""
+    from nexuusbot.presentations.tools import clean_outline
+
+    prompt = fill_prompt({"role": role, "title": "A conclusion", "section": "Context"},
+                         [], "the Q3 review")
+    marker = f"Example for {role}:"
+    assert marker in prompt
+    example = json.loads(prompt.split(marker, 1)[1].lstrip("\n").splitlines()[0])
+    assert example["role"] == role
+    assert role == "section" or len(example) >= 3
+    clean_outline({"title": "Example", "slides": [example]}, "Example")
+
+
+def test_the_deck_page_names_a_failed_slide_and_its_redo_retries_it():
+    """The page names the failed planned slide with a redo control; that
+    control asks the model only for the failed slide and writes the deck
+    again with no failure left."""
+    state = {"table_ok": False, "fills": []}
+
+    def llm(prompt, timeout=30):
+        if "Presentation plan" in prompt:
+            return json.dumps({"title": "Q3 Review", "sections": [
+                {"id": "context", "title": "Context", "slides": [
+                    {"role": "table", "title": "The quarter in one table"}]},
+                {"id": "findings", "title": "Findings", "slides": [
+                    {"role": "metrics", "title": "The gap is the decision"}]},
+                {"id": "next", "title": "What we do next", "slides": [
+                    {"role": "bullets", "title": "One move this week"}]},
+            ]})
+        if "Shorten this" in prompt:
+            return prompt.split("\n", 1)[1]
+        state["fills"].append(prompt)
+        if state.get("fail_all"):
+            return BAD_TABLE_REPLY
+        role = next(line.split("Role: ", 1)[1].strip()
+                    for line in prompt.splitlines() if line.startswith("Role: "))
+        if role == "table":
+            if not state["table_ok"]:
+                return BAD_TABLE_REPLY
+            return json.dumps({
+                "role": "table", "title": "The quarter in one table",
+                "body": {"header": ["Measure", "Reading"],
+                         "rows": [["Revenue", "1234.5"], ["Target", "1500"],
+                                  ["Gap", "265.5"]]},
+                "citations": [],
+            })
+        if role == "metrics":
+            return json.dumps({
+                "role": "metrics", "title": "The gap is the decision",
+                "metrics": [{"label": "Revenue", "value": "1234.5"},
+                            {"label": "Target", "value": "1500"}],
+                "citations": [],
+            })
+        return json.dumps({"role": "bullets", "title": "One move this week",
+                           "bullets": ["Agree the price change", "Re-bid freight"],
+                           "citations": []})
+
+    booted = server_harness.Booted(llm=llm)
+    booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    booted.server.presentation_runner = lambda _argv, _timeout: SimpleNamespace(returncode=1)
+    try:
+        auth = booted.exchange()
+        status, _headers, body = booted.post_json("/agents/run", {
+            "agent": "presentation", "brief": "the Q3 review",
+            "template": "executive", "variant": "dark", "recipe": "executive-dark",
+            "use_memory": "0", "use_workbook": "0", "use_watch": "0",
+        }, auth)
+        payload = json.loads(body)
+        assert status == 200, body
+        assert payload["status"] == "ok", payload
+        run_id = payload["id"]
+        assert payload["artifact"]["failures"] == [{
+            "index": 1, "role": "table", "title": "The quarter in one table",
+            "reason": ("role table needs a table body, a header row and three to "
+                       "six rows of two to five cells."),
+        }]
+        deck = booted.request("GET", f"/agents/runs/{run_id}/download", auth)[2]
+        texts = " ".join(" ".join(row["texts"]) for row in slide_texts(deck))
+        assert "The model returned the wrong shape for this slide." not in texts
+        assert "The model returned" not in texts
+        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
+        assert "1 slide needs a redo" in page
+        assert "The quarter in one table" in page
+        assert "role table needs a table body" in page
+        assert f'action="/agents/runs/{run_id}/redo"' in page
+
+        state["table_ok"] = True
+        state["fills"].clear()
+        status, headers, _body = booted.request(
+            "POST", f"/agents/runs/{run_id}/redo",
+            {**auth, "Content-Type": "application/x-www-form-urlencoded"}, b"")
+        assert status == 303, _body
+        assert headers["Location"].startswith("/agents")
+        assert state["fills"] and all("Role: table" in prompt for prompt in state["fills"])
+
+        run = booted.server.agents.get(run_id)
+        assert run["artifact"]["failures"] == []
+        assert run["artifact"]["file"].endswith("/deck.pptx")
+        assert run["artifact"]["title"] == "Q3 Review"
+        deck = booted.request("GET", f"/agents/runs/{run_id}/download", auth)[2]
+        texts = " ".join(" ".join(row["texts"]) for row in slide_texts(deck))
+        assert "The quarter in one table" in texts
+        assert "Revenue" in texts
+        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
+        assert "needs a redo" not in page and "need a redo" not in page
+
+        state["fail_all"] = True
+        status, _headers, body = booted.post_json("/agents/run", {
+            "agent": "presentation", "brief": "the Q3 review",
+            "template": "executive", "variant": "dark", "recipe": "executive-dark",
+            "use_memory": "0", "use_workbook": "0", "use_watch": "0",
+        }, auth)
+        failed = json.loads(body)
+        assert status == 200, body
+        assert failed["status"] == "degraded"
+        assert [row["index"] for row in failed["artifact"]["failures"]] == [1, 2, 3]
+        assert "file" not in failed["artifact"]
+        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
+        assert "3 slides need a redo" in page
+        assert f'action="/agents/runs/{failed["id"]}/redo"' in page
+
+        # A failed redo is a failed request for a fetch caller, not a 200
+        # carrying an error it must read to notice.
+        status, _headers, body = booted.post_json(
+            f"/agents/runs/{failed['id']}/redo", {}, auth)
+        assert status == 502, body
+        assert "The redo failed" in json.loads(body)["error"]
+    finally:
+        booted.close()
 
 
 def test_run_fill_answers_with_the_delivered_deck_or_a_cause():
     """The one fill entry under a fake llm, no server: a good run writes
-    the deck and names its folder, a dead endpoint and a malformed fill
-    come back as the degraded sentences with nothing written."""
+    the deck and names its folder, a dead endpoint comes back as the
+    degraded sentence, and a reply that never parses is a recorded failed
+    slide with no content left, so no deck is written."""
     def runner(_argv, _timeout):
         """A renderer that never succeeds, so the test needs none installed."""
         return SimpleNamespace(returncode=1)
@@ -768,8 +1044,12 @@ def test_run_fill_answers_with_the_delivered_deck_or_a_cause():
             pack, "dark", recipe, planned, [], "the Q3 review",
             "Q3 Review", malformed, 30, deck_dir, runner=runner,
         )
-        assert delivered is None
-        assert cause == "The presentation could not be filled, so no deck was written."
+        assert cause == ""
+        assert not delivered.get("folder")
+        assert delivered["failures"] == [{
+            "index": 1, "role": "content", "title": "Context",
+            "reason": "the reply was not JSON with a slide object",
+        }]
 
 
 def test_a_real_type_error_is_not_tried_twice():

@@ -21,6 +21,8 @@ view keeps: there is no message body here that an answer could leak.
 
 from __future__ import annotations
 
+import re
+from difflib import SequenceMatcher
 from email.utils import parseaddr
 from typing import Any, Callable
 
@@ -37,8 +39,8 @@ KINDS = ("reply-draft", "explain-range", "check-counter")
 # path is off the route refuses, and the refusal repeats what would have
 # travelled so the promise and the refusal are the same sentence.
 MODEL_OFF = (
-    "Nothing was drafted: model calls are off on this desk, so there is no "
-    "model to write with. Turn the model on in Settings, then ask again."
+    "Nothing was drafted: your AI is turned off on this desk, so there is "
+    "nothing to write with. Turn on your AI in Settings, then ask again."
 )
 
 # The draft never quotes a body, because none was read. Saying so on the
@@ -57,13 +59,13 @@ DISCLOSURE = (
 # here, and only its conclusion is worth a model call.
 EXPLAIN_DISCLOSURE = (
     "Sends: the one sentence this card already shows, with its column names, "
-    "its numbers and the chart the desk chose.",
+    "its numbers and the chart the desk chose, plus the desk's interpretation guidance.",
     "Does not send: the workbook, its rows, the calendar, or any memory.",
 )
 
 MODEL_OFF_EXPLAIN = (
-    "Nothing was explained: model calls are off on this desk, so there is no "
-    "model to explain with. Turn the model on in Settings, then ask again."
+    "Nothing was explained: your AI is turned off on this desk, so there is "
+    "nothing to explain with. Turn on your AI in Settings, then ask again."
 )
 
 # A counter-evidence check sends the stored answer and the falsification
@@ -75,8 +77,8 @@ COUNTER_DISCLOSURE = (
 )
 
 MODEL_OFF_COUNTER = (
-    "Nothing was checked: model calls are off on this desk, so there is no "
-    "model to check with. Turn the model on in Settings, then ask again."
+    "Nothing was checked: your AI is turned off on this desk, so there is "
+    "nothing to check with. Turn on your AI in Settings, then ask again."
 )
 
 COUNTER_PROMPT = (
@@ -90,8 +92,10 @@ MAX_FINDING = 400
 
 EXPLAIN_PROMPT = (
     "Explain one pattern a spreadsheet showed its owner, in at most three "
-    "sentences. Say what it means and what to check next. Do not invent a "
-    "cause, a date or a number.\n\nPattern: "
+    "sentences. Do not repeat the pattern or its arithmetic. Say what it means "
+    "for the owner's decision, distinguish association from cause, and say what "
+    "to check next using only the columns, groups and numbers named. Do not "
+    "invent a cause, a date or a number.\n\nPattern: "
 )
 
 # Why the thread behind a press cannot be looked up, each in the two halves
@@ -242,7 +246,7 @@ def _stage_flag(body: dict) -> bool:
 # request may carry besides them. press_to_fields and press_from_form are
 # the pair that spells these the one way a form can carry them.
 _THREAD_KEYS = ("subject", "sender", "last")
-_TOP_KEYS = ("kind", "text")
+_TOP_KEYS = ("kind", "text", "guidance")
 
 
 def press_to_fields(press: dict) -> dict[str, str]:
@@ -492,16 +496,28 @@ def _explain(body: dict, complete: Callable[[str], str] | None) -> dict:
         raise InsightError("insight:bad-request", "That finding is too long to explain.")
     if complete is None:
         raise InsightError("insight:model-off", _say(MODEL_OFF_EXPLAIN, EXPLAIN_DISCLOSURE), 409)
+    guidance = str(body.get("guidance") or "").strip()[:400]
+    prompt = EXPLAIN_PROMPT + text
+    if guidance:
+        prompt += "\n\nInterpretation guidance: " + guidance
     cause = ""
     try:
-        answer = complete(EXPLAIN_PROMPT + text)
+        answer = complete(prompt)
     except Exception as exc:  # noqa: BLE001 - a failed explanation is a sentence, not a crash
         answer = ""
-        # The adapter's pinned cause (a timeout, a rejected key, a
+        # the adapter's pinned cause (a timeout, a rejected key, a
         # redirect) names the recovery; anything else keeps the generic
         # line, because a bare crash's text names nothing.
         cause = str(exc) if isinstance(exc, LlmUnavailable) else ""
     explanation = answer.strip() if isinstance(answer, str) else ""
+    if explanation and guidance and _repeats(explanation, text):
+        return {
+            "status": "draft",
+            "text": guidance,
+            "source": "local",
+            "disclosure": list(EXPLAIN_DISCLOSURE),
+            "note": "The model repeated the finding, so the desk used its local explanation.",
+        }
     if not explanation:
         note = "The model did not answer, so nothing is explained."
         if cause:
@@ -520,6 +536,17 @@ def _explain(body: dict, complete: Callable[[str], str] | None) -> dict:
         "disclosure": list(EXPLAIN_DISCLOSURE),
         "note": "",
     }
+
+
+def _repeats(explanation: str, finding: str) -> bool:
+    """Whether a model answer just echoes the finding instead of interpreting it."""
+    left = re.sub(r"[^a-z0-9]+", " ", explanation.casefold()).strip()
+    right = re.sub(r"[^a-z0-9]+", " ", finding.casefold()).strip()
+    if not left or not right:
+        return False
+    if left in right or right in left:
+        return True
+    return SequenceMatcher(None, left, right).ratio() >= 0.72
 
 
 def _counter(body: dict, complete: Callable[[str], str] | None) -> dict:

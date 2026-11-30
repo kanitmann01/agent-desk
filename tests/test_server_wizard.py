@@ -417,7 +417,9 @@ def test_second_approve_form_post_refuses_and_never_installs_twice(env, auth):
     post_form(env, f"/wizard/{started['id']}/approve", {}, auth)
     status, headers, body = post_form(env, f"/wizard/{started['id']}/approve", {}, auth)
     assert status == 303
-    assert headers["Location"] == f"/wizard/{started['id']}"
+    # The refusal rides back as a sentence on the session page.
+    assert headers["Location"].startswith(f"/wizard/{started['id']}?notice_kind=alert&notice=")
+    assert "This%20walk%20is%20not%20at%20its%20preview%20step" in headers["Location"]
     assert b'"error"' not in body  # a form post never gets the raw refusal
     assert len(env.server.plugins.list_records()) == 1
     page = env.request("GET", f"/wizard/{started['id']}", auth)[2].decode("utf-8")
@@ -710,6 +712,40 @@ def no_ai_env(tmp_path, monkeypatch):
         yield booted
     finally:
         booted.close()
+
+
+def test_offline_wizard_keeps_human_identity_through_preview_and_install(no_ai_env):
+    description = (
+        "A plugin that reads my watched sales workbook and shows regional "
+        "pipeline movement, grouped by region and change since last read."
+    )
+    auth = no_ai_env.exchange()
+    started = json.loads(no_ai_env.post_json(
+        "/wizard/start", {"description": description}, auth)[2])
+    status, _h, body = no_ai_env.post_json(
+        f"/wizard/{started['id']}/answer",
+        {"answers": {"source": "An Excel workbook", "show": "How it moved",
+                     "update": "When I open the desk"}},
+        auth,
+    )
+    assert status == 200
+    preview = json.loads(body)
+    assert preview["draft"]["name"] == "Regional Pipeline Movement"
+    assert preview["draft"]["id"] == "wizard-a-plugin-that-reads-my-watched-sales-wor"
+    assert preview["approval"]["does"] == description
+
+    status, _h, body = no_ai_env.post_json(
+        f"/wizard/{started['id']}/approve", {}, auth)
+    assert status == 200
+    plugin_id = json.loads(body)["install"]["id"]
+    status, _h, body = no_ai_env.request(
+        "GET", "/api/marketplace/installed", auth)
+    row = next(item for item in json.loads(body)["plugins"] if item["id"] == plugin_id)
+    assert row["name"] == "Regional Pipeline Movement"
+    status, _h, body = no_ai_env.request(
+        "GET", f"/api/marketplace/plugin/{plugin_id}", auth)
+    assert status == 200
+    assert json.loads(body)["plugin"]["name"] == "Regional Pipeline Movement"
 
 
 def test_start_without_an_ai_connection_fills_from_the_words(no_ai_env):

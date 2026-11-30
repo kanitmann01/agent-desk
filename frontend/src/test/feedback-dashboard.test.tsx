@@ -2,7 +2,7 @@
 // says so on the control that started it, the region that will receive
 // the result shows its shape, a failure is said in place, and the first
 // load is the brief's own geometry. Fake timers pin the 100 ms gate and
-// the ten-second honesty line; the rest runs on real timers so the
+// the thirty-second honesty line; the rest runs on real timers so the
 // rendered result is the one a person sees.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -187,6 +187,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: undefined });
 });
 
 describe('the research command bar and the answer region', () => {
@@ -239,7 +240,7 @@ describe('the research command bar and the answer region', () => {
     expect(onRefetch).toHaveBeenCalled();
   });
 
-  it('says it is taking longer than usual after ten seconds, then names the failure in place and keeps the typed question', async () => {
+  it('says it is taking longer than usual after thirty seconds, then names the failure in place and keeps the typed question', async () => {
     vi.useFakeTimers();
     const { gate } = heldFetch();
     render(<Dashboard data={DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
@@ -250,7 +251,7 @@ describe('the research command bar and the answer region', () => {
       await vi.advanceTimersByTimeAsync(100);
     });
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(10000);
+      await vi.advanceTimersByTimeAsync(30000);
     });
     const status = screen.getByRole('status');
     expect(status).toHaveTextContent('taking longer than usual');
@@ -285,6 +286,63 @@ describe('a saved ask runs into the answer area', () => {
       runGate.resolve(jsonResponse({ status: 'ok', summary: 'Numbers done.' }));
     });
     expect(await within(answerRegion).findByText('Numbers done.')).toBeInTheDocument();
+  });
+});
+
+describe('the answer under the bar', () => {
+  it('shows a successful answer directly after the command bar, before the grid, and focuses it', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url) === '/research') {
+        return jsonResponse({
+          status: 'ok',
+          summary: 'Two reps named Meridian sold to them.',
+          sources: ['crm'],
+        });
+      }
+      return jsonResponse({});
+    }));
+    render(<Dashboard data={DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
+    fireEvent.change(screen.getByLabelText('Research question'), { target: { value: 'What changed?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Research' }));
+    const region = await screen.findByRole('region', { name: 'Research answer' });
+    expect(within(region).getByText('Two reps named Meridian sold to them.')).toBeVisible();
+    // The bar is the element just before the answer, and the grid comes after.
+    const bar = screen.getByRole('region', { name: 'Ask your desk' });
+    expect(bar.nextElementSibling).toBe(region);
+    const grid = document.querySelector('.brief') as HTMLElement;
+    expect(grid.contains(region)).toBe(false);
+    expect(region.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await waitFor(() => expect(region).toHaveFocus());
+  });
+
+  it('shows a failed ask in the same place with Retry and Copy details', async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText } });
+    const error = 'No AI key is saved.';
+    const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url) === '/research') return jsonResponse({ error }, 500);
+      return jsonResponse({});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<Dashboard data={DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
+    fireEvent.change(screen.getByLabelText('Research question'), { target: { value: 'What changed?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Research' }));
+    const bar = screen.getByRole('region', { name: 'Ask your desk' });
+    let region = await screen.findByRole('region', { name: 'Research answer' });
+    expect(bar.nextElementSibling).toBe(region);
+    expect(within(region).getByRole('alert')).toHaveTextContent(error);
+    await waitFor(() => expect(region).toHaveFocus());
+
+    fireEvent.click(within(region).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(
+      fetchMock.mock.calls.filter(([url]) => String(url) === '/research'),
+    ).toHaveLength(2));
+    region = await screen.findByRole('region', { name: 'Research answer' });
+    await within(region).findByRole('alert');
+
+    fireEvent.click(within(region).getByRole('button', { name: 'Copy details' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(error));
+    expect(within(region).getByRole('button', { name: 'Copied' })).toBeInTheDocument();
   });
 });
 
@@ -544,7 +602,7 @@ describe('a sheet closed while its request runs', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Booked' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Row label' }));
     fireEvent.click(screen.getByRole('button', { name: 'Region' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
     await screen.findByRole('button', { name: 'Saving...' });
     // The reader leaves while the sheet is still busy.
@@ -557,7 +615,7 @@ describe('a sheet closed while its request runs', () => {
   });
 });
 
-describe('the first load and the poll', () => {  it('draws the bento skeleton after 100 ms and the ten-second line after ten seconds', async () => {
+describe('the first load and the poll', () => {  it('draws the bento skeleton after 100 ms and the thirty-second line after thirty seconds', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
     render(<App />);
@@ -578,7 +636,7 @@ describe('the first load and the poll', () => {  it('draws the bento skeleton af
     expect(status).toHaveTextContent('Reading the dashboard…');
     expect(status).toHaveAttribute('aria-busy', 'true');
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(10000);
+      await vi.advanceTimersByTimeAsync(30000);
     });
     expect(screen.getByRole('status')).toHaveTextContent('taking longer than usual');
   });

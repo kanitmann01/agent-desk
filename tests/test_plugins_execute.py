@@ -105,7 +105,7 @@ def test_first_poll_is_fresh_with_baseline_note(workspace, tmp_path):
 
 
 def test_delta_binds_after_the_window(workspace, tmp_path):
-    workbook = FakeWorkbook([["North", 10]])
+    workbook = FakeWorkbook([["Region", "Sales"], ["North", 10]])
     clock = [1_000_000.0]
     runner = _runner(workspace, workbook, clock)
     version_dir = tmp_path / "plugin"
@@ -116,7 +116,7 @@ def test_delta_binds_after_the_window(workspace, tmp_path):
         {"type": "text", "binding": "windowNote"},
     ])
     runner.attach("p1", _manifest(tmp_path), version_dir, tmp_path / "data")
-    workbook.rows = [["North", 10], ["South", 20]]
+    workbook.rows = [["Region", "Sales"], ["North", 10], ["South", 20]]
     clock[0] += DAY + 60
     status = runner.retest("p1")
     assert status["status"] == "fresh"
@@ -178,7 +178,7 @@ def test_no_matching_file_is_attention(workspace, tmp_path):
 
 
 def test_unknown_binding_renders_a_blank_element(workspace, tmp_path):
-    workbook = FakeWorkbook([["North", 10]])
+    workbook = FakeWorkbook([["Region", "Sales"], ["North", 10]])
     clock = [1_000_000.0]
     runner = _runner(workspace, workbook, clock)
     version_dir = tmp_path / "plugin"
@@ -215,7 +215,7 @@ def test_unknown_element_kind_raises(workspace, tmp_path):
 
 
 def test_runtime_installs_executes_and_retests_the_widget(workspace, tmp_path):
-    workbook = FakeWorkbook([["North", 10]])
+    workbook = FakeWorkbook([["Region", "Sales"], ["North", 10]])
     clock = [1_000_000.0]
     runner = _runner(workspace, workbook, clock)
     runtime = PluginRuntime(plugins_dir=tmp_path / "plugins",
@@ -234,7 +234,7 @@ def test_runtime_installs_executes_and_retests_the_widget(workspace, tmp_path):
     metrics = [e["value"] for e in payload["elements"] if e["kind"] == "metric"]
     assert metrics == ["First snapshot taken; changes show on the next refresh."]
 
-    workbook.rows = [["North", 10], ["South", 20], ["East", 5], ["West", 1]]
+    workbook.rows = [["Region", "Sales"], ["North", 10], ["South", 20], ["East", 5], ["West", 1]]
     clock[0] += DAY + 60
     runtime.retest("sales-delta-widget")
     cards = runtime.widget_cards()
@@ -1000,7 +1000,7 @@ def test_excel_header_mapping_builds_rows_table_and_aging_buckets(workspace, tmp
     result, bindings = runner._read_pair("p1")
     assert result.state == "ok"
     assert bindings["value"] == 2000  # Gamma's 400 is outside the 90d window
-    assert bindings["rowsSeen"] == 4
+    assert bindings["rowsSeen"] == 3
     assert bindings["direction"] == "flat"
     assert bindings["columns"] == ["Customer", "Balance", "DueDate"]
     assert bindings["rows"] == [

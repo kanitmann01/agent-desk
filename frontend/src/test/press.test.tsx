@@ -230,10 +230,10 @@ describe('the press on a card', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it("shows the desk's sentence when model calls are off", async () => {
+  it("shows the desk's sentence when your AI is off", async () => {
     const user = userEvent.setup();
     const modelOff =
-      'Nothing was explained: model calls are off on this desk, so there is no model to explain with. Turn the model on in Settings, then ask again.';
+      'Nothing was explained: your AI is turned off on this desk, so there is nothing to explain with. Turn on your AI in Settings, then ask again.';
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ error: modelOff, code: 'insight:model-off' }, 409)));
     render(<TrackerCard card={workbookCard} onRefetch={async () => {}} onExpired={() => {}} />);
 
@@ -350,10 +350,10 @@ describe('the counter-evidence press (ticket 06)', () => {
     expect(calls[0].body).toEqual(verbatim);
   });
 
-  it("shows the desk's refusal sentence when the model is off", async () => {
+  it("shows the desk's refusal sentence when your AI is off", async () => {
     const user = userEvent.setup();
     const modelOff =
-      'Nothing was checked: model calls are off on this desk, so there is no model to check with. Turn the model on in Settings, then ask again.';
+      'Nothing was checked: your AI is turned off on this desk, so there is nothing to check with. Turn on your AI in Settings, then ask again.';
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ error: modelOff, code: 'insight:model-off' }, 409)));
     render(<PluginCardView card={COUNTER_CARD} onRefetch={async () => {}} onExpired={() => {}} />);
 

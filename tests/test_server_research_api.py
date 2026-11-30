@@ -255,3 +255,146 @@ def test_failed_research_answers_are_not_stored(env, auth):
     env.server.llm = lambda prompt: real_chat("http://127.0.0.1:9", "k", "m", prompt)
     env.post_json("/research", {"question": "q"}, auth)
     assert env.server.research_store.latest() is None
+
+
+def test_assistant_answers_from_the_full_workbook_not_only_the_delta(
+        env, auth, stub, tmp_path):
+    """A largest-deal question must see an unchanged row outside the diff.
+
+    Lumen is the only changed row, but Atlas is larger in the current
+    workbook. The prompt carries a bounded query result over every row and
+    names the workbook and value behind it.
+    """
+    import datetime
+    import sqlite3
+
+    from nexuusbot.excel.watcher import Adapters, ExcelWatch
+    from nexuusbot.excel.xlsx import parse_workbook_bytes
+    from excel_fixtures import make_xlsx
+
+    today = datetime.date.today()
+    quarter_start = datetime.date(today.year, ((today.month - 1) // 3) * 3 + 1, 1)
+    close_at = quarter_start + datetime.timedelta(days=10)
+    header = ["Deal", "Stage", "Amount", "Close Date"]
+    before = [
+        header,
+        ["Lumen", "Open", 240000, close_at.isoformat()],
+        ["Atlas", "Open", 275000, close_at.isoformat()],
+    ]
+    after = [
+        header,
+        ["Lumen", "Open", 245000, close_at.isoformat()],
+        ["Atlas", "Open", 275000, close_at.isoformat()],
+    ]
+    workbook = tmp_path / "Q4-sales.xlsx"
+    workbook.write_bytes(make_xlsx(before))
+    clock = [1_000_000.0]
+    watch = ExcelWatch(
+        sqlite3.connect(":memory:", check_same_thread=False),
+        Adapters(
+            copy_shadow=lambda p: Path(p),
+            parse_workbook=lambda p: parse_workbook_bytes(Path(p).read_bytes()),
+            clock=lambda: clock[0],
+        ),
+    )
+    old_llm = env.server.llm
+    old_excel = env.server.excel
+    env.server.excel = watch
+    env.server.llm = stub.adapter
+    stub.content = (
+        "Atlas is the biggest open deal this quarter at $275,000. "
+        "Source: Q4-sales.xlsx, Amount column."
+    )
+    try:
+        watch.register(str(workbook))
+        workbook.write_bytes(make_xlsx(after))
+        clock[0] += 25 * 60 * 60
+        watch.poll()
+        status, _h, body = env.post_json(
+            "/assistant/ask",
+            {"question": "Biggest open deal this quarter?"},
+            auth,
+        )
+    finally:
+        env.server.llm = old_llm
+        env.server.excel = old_excel
+
+    assert status == 200
+    payload = json.loads(body)
+    assert payload["status"] == "ok"
+    assert "Atlas" in payload["reply"] and "$275,000" in payload["reply"]
+    sent_prompt = stub.requests[0]["body"]["messages"][0]["content"]
+    assert "Workbook query result" in sent_prompt
+    assert "Atlas" in sent_prompt and "$275,000" in sent_prompt
+    assert "Q4-sales.xlsx" in sent_prompt
+    assert "Lumen" in sent_prompt and "245000" in sent_prompt
+    # The full-row query is compact: the delta and a small result, not an
+    # unbounded workbook dump.
+    assert len(sent_prompt) < 40_000
+
+
+def test_assistant_uses_a_long_default_timeout_and_the_saved_override(env, auth):
+    seen = []
+
+    def recording_llm(prompt, timeout=None):
+        seen.append(timeout)
+        return "The workbook answer."
+
+    env.server.llm = recording_llm
+    env.server.settings.set("memory_capture_assistant", False)
+    status, _h, body = env.post_json(
+        "/assistant/ask", {"question": "What is open?"}, auth)
+    assert status == 200
+    assert json.loads(body)["status"] == "ok"
+    assert seen[0] >= 60
+
+    env.server.settings.set("assistant_timeout_s", "75")
+    status, _h, body = env.post_json(
+        "/assistant/ask", {"question": "What changed?"}, auth)
+    assert status == 200
+    assert json.loads(body)["status"] == "ok"
+    assert seen[1] == 75
+
+
+def test_assistant_followup_keeps_the_active_chat_context(env, auth, stub):
+    env.server.settings.set("memory_capture_assistant", False)
+    stub.content = "Atlas is your focus."
+    first = env.post_json(
+        "/assistant/ask", {"question": "My focus is Atlas."}, auth)
+    assert first[0] == 200
+    second = env.post_json(
+        "/assistant/ask", {"question": "What is my focus?"}, auth)
+    assert second[0] == 200
+    followup_prompt = stub.requests[1]["body"]["messages"][0]["content"]
+    assert "My focus is Atlas." in followup_prompt
+    assert "Atlas is your focus." in followup_prompt
+
+
+def test_workbook_query_scans_past_the_bounded_preview_without_dumping_rows():
+    import datetime
+
+    from nexuusbot.assistant.context import build_context
+
+    today = datetime.date.today()
+    quarter_start = datetime.date(today.year, ((today.month - 1) // 3) * 3 + 1, 1)
+    close_at = (quarter_start + datetime.timedelta(days=10)).isoformat()
+    rows = [["Deal", "Stage", "Amount", "Close Date"]]
+    rows += [["Lumen", "Open", 240000, close_at]]
+    rows += [[f"Deal {number}", "Open", number, close_at] for number in range(600)]
+    rows += [["Atlas", "Open", 275000, close_at]]
+    status = {
+        "configured": True,
+        "path": "C:/private/Q4-sales.xlsx",
+        "state": "healthy",
+        "delta": {"added": [rows[1]], "removed": []},
+        "examples": [rows[1]],
+    }
+
+    context = build_context(
+        status, None, question="Biggest open deal this quarter?", workbook_rows=rows)
+
+    assert "Workbook query result" in context
+    assert "Atlas" in context and "$275,000" in context
+    assert "Q4-sales.xlsx" in context
+    assert "Deal 599" not in context
+    assert len(context) < 40_000

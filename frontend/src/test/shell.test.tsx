@@ -429,6 +429,25 @@ describe('the research command bar', () => {
     );
     expect(onAsk).not.toHaveBeenCalled();
   });
+
+  it('keeps the pause reason and Settings action visible when the hint is hidden', () => {
+    render(<CommandBar busy={false} disabled onAsk={vi.fn().mockResolvedValue(true)} />);
+    const recovery = screen.getByRole('status');
+    expect(recovery).toHaveTextContent('Research is turned off in settings.');
+    expect(screen.getByRole('link', { name: 'Open Settings' })).toHaveAttribute('href', '/settings#endpoint');
+  });
+
+  it('explains Enter with no AI connection and keeps the typed question', async () => {
+    const onAsk = vi.fn().mockResolvedValue(true);
+    const user = userEvent.setup();
+    render(<CommandBar busy={false} needsAi onAsk={onAsk} />);
+    const field = screen.getByLabelText('Research question');
+    await user.type(field, 'Biggest open deal?{Enter}');
+    expect(onAsk).not.toHaveBeenCalled();
+    expect(field).toHaveValue('Biggest open deal?');
+    expect(screen.getByRole('status')).toHaveTextContent('No AI connection.');
+    expect(screen.getByRole('link', { name: 'Choose a connection' })).toHaveAttribute('href', '/settings#ai');
+  });
 });
 
 describe('the centered app states', () => {

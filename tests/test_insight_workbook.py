@@ -120,7 +120,10 @@ def test_a_table_that_clears_no_threshold_gets_a_note():
     )
     reading = workbook.derive(_card(payload), payload, _context())
     assert reading.elements == []
-    assert "too small or too flat" in reading.note
+    assert reading.note == (
+        "These rows do not yet show a clear difference or trend. "
+        "Try a wider date range or another column to compare."
+    )
 
 
 # -- findings --------------------------------------------------------------

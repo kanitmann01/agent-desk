@@ -12,7 +12,7 @@ import sqlite3
 import sys
 import time
 from pathlib import Path
-from urllib.parse import quote, urlencode
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 import pytest
 
@@ -224,6 +224,15 @@ def test_the_agents_page_renders_roster_and_history_as_plain_forms(env, auth):
     assert "used nothing" in page
 
 
+def test_presentation_primary_action_precedes_template_choices(env, auth):
+    status, _h, body = env.request("GET", "/agents", auth)
+    page = body.decode("utf-8")
+    assert status == 200
+    assert page.index("Run Presentation") < page.index('class="template-tiles"')
+    assert 'aria-label="Recipe for' not in page
+    assert 'aria-label="Slide outline for' in page
+
+
 def test_model_output_is_escaped_never_raw_html(env, auth):
     hostile = "See <script>alert(1)</script> and <img src=x>"
     env.server.llm = CaptureLlm(reply=hostile)
@@ -384,6 +393,31 @@ def test_a_form_post_redirects_back_to_the_agents_page(env, auth):
     assert len(_runs(env)) == 1
 
 
+def test_the_rendered_run_row_says_did_not_finish_never_degraded(env, auth):
+    env.server.settings.set("endpoint_enabled", False)
+    _run(env, auth)
+    status, _h, body = env.request("GET", "/agents", auth)
+    assert status == 200
+    page = body.decode("utf-8")
+    assert "did not finish" in page
+    assert "degraded" not in page.lower()
+
+
+def test_a_failed_form_run_notice_never_says_degraded(env, auth):
+    env.server.settings.set("endpoint_enabled", False)
+    body = "agent=worksheet-brief&brief=the+Q3+review".encode("utf-8")
+    headers = {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Content-Length": str(len(body)),
+        **auth,
+    }
+    status, headers_out, _b = env.request("POST", "/agents/run", headers, body)
+    assert status == 303
+    notice = parse_qs(urlsplit(headers_out["Location"]).query).get("notice", [""])[0]
+    assert "did not finish" in notice
+    assert "degraded" not in notice.lower()
+
+
 def test_an_unknown_agent_id_is_refused_with_a_named_error(env, auth):
     status, _h, body = env.post_json(
         "/agents/run", {"agent": "chef", "brief": "cook"}, auth
@@ -449,7 +483,7 @@ def test_a_form_post_with_an_unknown_template_lands_back_with_a_notice(env, auth
     assert status == 200
     assert "text/html" in headers_out.get("Content-Type", "")
     page = body.decode("utf-8")
-    assert "Choose a template, a variant and a recipe" in page
+    assert "Choose a template, a variant and a slide outline" in page
     assert "the Q3 review" in page  # the typed topic survives
     assert _runs(env) == []
 

@@ -135,7 +135,9 @@ def test_fix_fail_latch_and_reset(tmp_path, monkeypatch):
 
 def test_retired_plugins_is_one_ask_card(tmp_path):
     """The retired-plugins check asks once, by card, never by uninstalling."""
-    runtime = base.plugin_runtime(tmp_path, **{"retired-thing": "enabled"})
+    runtime = base.plugin_runtime(
+        tmp_path, sources={"retired-thing": "bundled"},
+        **{"retired-thing": "enabled"})
     inbox = base.inbox_store(tmp_path / "inbox")
     ctx = _ctx(tmp_path, inbox=inbox, plugins=runtime,
                catalog_ids=frozenset({"kept-plugin"}))
@@ -163,6 +165,7 @@ def _installed_runtime(tmp_path, plugin_id="retired-thing"):
     entry = {
         "id": plugin_id,
         "state": "enabled",
+        "source": "bundled",
         "versions": [],
         "pending_update": None,
         "schedules": [],

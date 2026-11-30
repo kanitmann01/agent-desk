@@ -363,8 +363,8 @@ def test_settings_chat_honours_an_explicit_timeout():
         stub.close()
 
 
-def test_settings_chat_and_chat_client_default_to_the_ten_second_cap():
-    """Omitting the keyword keeps the adapter's 10 second cap: the default
+def test_settings_chat_and_chat_client_default_to_the_thirty_second_cap():
+    """Omitting the keyword keeps the adapter's 30 second cap: the default
     is on the closure's signature, which is exactly the contract the
     introspection-free presentation calls rely on."""
     import inspect
@@ -376,7 +376,7 @@ def test_settings_chat_and_chat_client_default_to_the_ten_second_cap():
                    chat_client("http://127.0.0.1:9/v1", "k", "m"),
                    env_chat()):
         default = inspect.signature(client).parameters["timeout"].default
-        assert default == REQUEST_TIMEOUT_S == 10
+        assert default == REQUEST_TIMEOUT_S == 30
 
 
 def test_gateway_headers_ride_on_top_of_the_auth_headers():
@@ -500,9 +500,9 @@ def test_a_degraded_ask_stores_its_turn_in_its_own_chat(booted, auth):
     # whose-turn-is-whose assertions read the thread region alone.
     thread_a = page_a.split('id="assistant-thread"', 1)[1]
     thread_b = page_b.split('id="assistant-thread"', 1)[1]
-    assert "the A question" in thread_a and "[degraded]" in thread_a
+    assert "the A question" in thread_a and "[not answered]" not in thread_a
     assert "the B question" not in thread_a
-    assert "the B question" in thread_b and "[degraded]" in thread_b
+    assert "the B question" in thread_b and "[not answered]" not in thread_b
     assert "the A question" not in thread_b
 
 

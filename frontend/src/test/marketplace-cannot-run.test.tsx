@@ -94,6 +94,29 @@ describe('a plugin that asks for the web', () => {
     expect(screen.getByRole('button', { name: 'Purge data' })).toBeInTheDocument();
   });
 
+  it('says an installed policy refusal is permanent and offers no retry', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(detailResponse({
+      plugin: detail({
+        id: 'competitor-watch', name: 'Competitor Watch',
+        capabilities: WEB_CAPABILITIES,
+        eligible: false,
+        ineligibleReasons: [{
+          code: 'policy:risk-ceiling',
+          message: 'risk tier T2 exceeds the policy ceiling T1',
+        }],
+      }),
+      installed: installed({ id: 'competitor-watch', name: 'Competitor Watch' }),
+      deskNetwork: true,
+    }))));
+    render(<MarketplaceApp />);
+
+    expect(await screen.findByText('Permanently blocked on this desk.')).toBeInTheDocument();
+    expect(screen.getByText('risk tier T2 exceeds the policy ceiling T1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Re-test|Re-run/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Uninstall' })).toHaveClass('btn-danger');
+    expect(screen.getByRole('button', { name: 'Purge data' })).toHaveClass('btn-danger');
+  });
+
   it('shows no notice when the desk has web access', async () => {
     stubDetail(true);
     render(<MarketplaceApp />);
@@ -159,7 +182,7 @@ describe('an installed plugin that cannot run', () => {
     expect(await screen.findByText('Cannot run on this desk')).toBeInTheDocument();
     expect(screen.getByText(NOTICE)).toBeInTheDocument();
     const uninstall = screen.getByRole('button', { name: 'Uninstall' });
-    expect(uninstall).toHaveClass('btn-primary');
+    expect(uninstall).toHaveClass('btn-danger');
     expect(screen.queryByRole('button', { name: /Re-test/ })).not.toBeInTheDocument();
     // Uninstall and Purge data are the two honest actions: one stops the
     // plugin and keeps its folder, the other deletes the folder. Nothing that
@@ -182,22 +205,57 @@ describe('an installed plugin that cannot run', () => {
     expect(await screen.findByRole('dialog', { name: 'Uninstall Competitor Watch' })).toBeInTheDocument();
   });
 
-  it('shows no state and reads no detail when the desk has web access', async () => {
+  it('shows an installed policy block even when the desk has web access', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      if (url === '/api/marketplace/installed') {
+        return jsonResponse(installedResponse([
+          installed({ id: 'competitor-watch', name: 'Competitor Watch' }),
+        ], true));
+      }
+      if (url.includes('/api/marketplace/plugin/')) {
+        return jsonResponse(detailResponse({
+          plugin: detail({
+            id: 'competitor-watch', name: 'Competitor Watch', capabilities: WEB_CAPABILITIES,
+            eligible: false,
+            ineligibleReasons: [{
+              code: 'policy:risk-ceiling',
+              message: 'risk tier T2 exceeds the policy ceiling T1',
+            }],
+          }),
+          deskNetwork: true,
+        }));
+      }
+      throw new Error('unexpected request: ' + url);
+    }));
+    render(<MarketplaceApp />);
+
+    expect(await screen.findByText('Permanently blocked on this desk.')).toBeInTheDocument();
+    expect(screen.getByText('risk tier T2 exceeds the policy ceiling T1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Re-test/ })).not.toBeInTheDocument();
+    expect(urls.some((url) => url.includes('/api/marketplace/plugin/'))).toBe(true);
+  });
+
+  it('shows no blocked state for an eligible plugin when the desk has web access', async () => {
     const urls = stubInstalled(true);
     render(<MarketplaceApp />);
 
     await screen.findByRole('heading', { level: 2, name: 'Competitor Watch' });
     expect(screen.queryByText('Cannot run on this desk')).not.toBeInTheDocument();
-    expect(urls.filter((url) => url.includes('/api/marketplace/plugin/'))).toEqual([]);
+    expect(screen.queryByText('Permanently blocked on this desk.')).not.toBeInTheDocument();
+    expect(urls.filter((url) => url.includes('/api/marketplace/plugin/'))).toHaveLength(1);
   });
 
-  it('shows no state and reads no detail when the server omits the field', async () => {
+  it('shows no blocked state for an eligible plugin when the server omits the field', async () => {
     const urls = stubInstalled(undefined);
     render(<MarketplaceApp />);
 
     await screen.findByRole('heading', { level: 2, name: 'Competitor Watch' });
     expect(screen.queryByText('Cannot run on this desk')).not.toBeInTheDocument();
-    expect(urls.filter((url) => url.includes('/api/marketplace/plugin/'))).toEqual([]);
+    expect(screen.queryByText('Permanently blocked on this desk.')).not.toBeInTheDocument();
+    expect(urls.filter((url) => url.includes('/api/marketplace/plugin/'))).toHaveLength(1);
   });
 
   function deferredDetail() {

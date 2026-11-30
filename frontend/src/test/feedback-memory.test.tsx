@@ -1,6 +1,6 @@
 // Feedback on every wait in the two memory islands: the 100 ms gate, the
 // control's own busy state, the region placeholder from one second, the
-// ten second slow line, in-place results and errors, stale refetches.
+// thirty second slow line, in-place results and errors, stale refetches.
 // Fake timers pin the gates; the fetch mock can hold each response.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -208,17 +208,17 @@ describe('loop feedback', () => {
     await act(async () => held.release());
     await flush();
     expect(container.querySelector('.ml-skeleton')).toBeNull();
-    expect(screen.getByText(/facts the assistant can recall/)).toBeTruthy();
+    expect(screen.getByText(/facts Nexuus Bot can recall/)).toBeTruthy();
   });
 
   it('keeps the page when a poll fails and says it is the previous content', async () => {
     const server = serve();
     render(<MemoryLoop pollMs={8000} />);
     await flush();
-    expect(screen.getByText(/facts the assistant can recall/)).toBeTruthy();
+    expect(screen.getByText(/facts Nexuus Bot can recall/)).toBeTruthy();
     server.failGet();
     await flush(8000);
-    expect(screen.getByText(/facts the assistant can recall/)).toBeTruthy();
+    expect(screen.getByText(/facts Nexuus Bot can recall/)).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toMatch(/previous content/);
     expect(screen.queryByText('Memory could not be read.')).toBeNull();
   });
@@ -315,13 +315,13 @@ describe('loop feedback', () => {
     expect(within(screen.getByRole('tabpanel')).getByRole('status').textContent).toMatch(/waiting in the review queue/);
   });
 
-  it('names the slow wait after ten seconds and says the reader may leave', async () => {
+  it('names the slow wait after thirty seconds and says the reader may leave', async () => {
     const server = serve(state(), { '/memory/reflect': { ok: true, status: 'ok' } });
     render(<MemoryLoop pollMs={0} />);
     await flush();
     fireEvent.click(screen.getByRole('tab', { name: /Observations/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Ask your AI for observations' }));
-    await flush(10000);
+    await flush(30000);
     const panel = screen.getByRole('tabpanel');
     expect(within(panel).getByRole('status').textContent).toMatch(/taking longer than usual/);
     expect(within(panel).getByRole('status').textContent).toMatch(/leave this page/);

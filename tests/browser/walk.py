@@ -150,7 +150,7 @@ def step_ai(page, desk, mock_port: int):
 
 
 def step_workbook(page, desk, data_dir: Path):
-    """4. Connect the workbook and see its first state."""
+    """4. Connect the workbook through both the broken and working dialog."""
     def run(assertions: list[str]) -> None:
         real = data_dir.parent / "real"
         real.mkdir(exist_ok=True)
@@ -167,25 +167,42 @@ def step_workbook(page, desk, data_dir: Path):
         assertions.append(f"workbook connect buttons: {buttons}, in strip: {strip_buttons}")
         assert buttons == 1, f"expected one workbook connect button, found {buttons}"
         assert strip_buttons == 1, "the workbook connect button is not in the setup strip"
-        # A headless browser cannot choose a native file. The picker answer
-        # is the path the dialog would have returned; the strip posts it.
+
+        # Variant one: the native dialog cannot open. The strip must show
+        # the server's own sentence and both ways on, not a dead end. The
+        # route's envelope is the real one: the pick route answers 503
+        # with the code and the sentence when the picker raises
+        # (test_a_broken_picker_answers_503_with_its_code_and_sentence),
+        # and Tk cannot be made to fail on demand from the walk.
+        sentence = "The file dialog could not open on this computer. Upload the file instead."
         page.route(
             "**/sources/excel-watch/pick",
             lambda route: route.fulfill(
-                status=200,
+                status=503,
                 content_type="application/json",
-                body=json.dumps({"path": str(target)}),
+                body=json.dumps({
+                    "error": "config:picker-unavailable",
+                    "message": sentence,
+                }),
             ),
         )
         strip = page.locator("#get-started")
-        assert strip.get_by_label("Workbook path").count() == 0
+        strip.get_by_role("button", name="Open", exact=True).click()
+        _wait_text(page, sentence, 30000)
+        assert strip.get_by_label("Workbook file").is_visible()
+        assert strip.get_by_label("Workbook path").is_visible()
+        assertions.append("the unavailable dialog showed the server sentence, upload and path")
         with page.expect_response(
-            lambda response: response.url.endswith("/sources/excel-watch")
+            lambda response: response.url.endswith("/sources/excel-watch/upload")
             and response.request.method == "POST",
-        ) as registered:
-            strip.get_by_role("button", name="Open", exact=True).click()
-        assert registered.value.status == 200, f"registering the workbook answered {registered.value.status}"
-        assert registered.value.json()["path"] == str(target)
+        ) as uploaded:
+            strip.get_by_label("Workbook file").set_input_files(str(target))
+            strip.get_by_role("button", name="Upload this file").click()
+        assert uploaded.value.status == 200, f"uploading the workbook answered {uploaded.value.status}"
+        # A new workbook opens its mapping sheet, even when it came by upload.
+        mapping = page.get_by_role("dialog", name="Change sales data")
+        mapping.wait_for(timeout=60000)
+        mapping.get_by_role("button", name="Cancel").click()
         page.wait_for_function(
             "() => Array.from(document.querySelectorAll('#get-started .gs-step'))"
             ".some(row => row.textContent.includes('Open your sales workbook')"
@@ -194,10 +211,40 @@ def step_workbook(page, desk, data_dir: Path):
         )
         page.unroute("**/sources/excel-watch/pick")
         body = _text(page)
-        assertions.append("the setup strip connected the workbook and the pipeline took its first snapshot")
+        assert "First snapshot taken" in body
+        assert "pipeline.xlsx" in body
+        assertions.append("the upload connected the workbook and took its first snapshot")
+
+        # Variant two: put the strip away, then pick the workbook through
+        # the configured Pipeline head's Change workbook control.
+        strip.get_by_role("button", name="Not now").click()
+        page.route(
+            "**/sources/excel-watch/pick",
+            lambda route: route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps({"path": str(target)}),
+            ),
+        )
+        with page.expect_response(
+            lambda response: response.url.endswith("/sources/excel-watch")
+            and response.request.method == "POST",
+        ) as registered:
+            page.get_by_role("button", name="Change workbook (file)").click()
+        assert registered.value.status == 200, f"registering the workbook answered {registered.value.status}"
+        mapping = page.get_by_role("dialog", name="Change sales data")
+        mapping.wait_for(timeout=60000)
+        mapping.get_by_role("button", name="Cancel").click()
+        page.wait_for_function(
+            "() => document.body.innerText.includes('pipeline.xlsx')",
+            timeout=60000,
+        )
+        page.unroute("**/sources/excel-watch/pick")
+        body = _text(page)
         assert "First snapshot taken" in body
         assert "pipeline.xlsx" in body
         assert page.get_by_role("button", name=connect_name).count() == 0
+        assertions.append("the picker variant connected a changed workbook through Change workbook")
     _step(page, "04-connect-workbook", run)
 
 
@@ -233,7 +280,9 @@ def step_delta(page, desk, data_dir: Path):
         book.save(target)
         page.goto(desk.base + "/", wait_until="domcontentloaded")
         page.wait_for_selector(".app", timeout=30000)
-        page.get_by_role("button", name="Retest", exact=True).click()
+        page.get_by_role(
+            "button", name=re.compile(r"^(Retest|Refresh from workbook)$", re.I),
+        ).click()
         page.wait_for_function(
             "() => { const t = document.body.innerText;"
             " return t.includes('Rows changed') || t.includes('Walk renewal')"
@@ -293,11 +342,17 @@ def step_dismiss(page, desk, data_dir: Path, keychain: Path):
         assertions.append(f"learned before dismiss: {learned_before}")
         assert learned_before >= 1
         page.goto(desk.base + "/inbox", wait_until="domcontentloaded")
-        page.wait_for_selector("button[data-dismiss]", timeout=30000)
+        page.wait_for_selector("article.widget", timeout=30000)
         _shot(page, "08-dismiss-and-learn", "inbox-before")
         button = page.locator("button[data-dismiss]").first
         card_id = button.get_attribute("data-dismiss")
         assert card_id
+        # Dismiss is a secondary action behind the card's More actions
+        # disclosure; open it before the visible click.
+        card = page.locator(f"article#card-{card_id}")
+        disclosure = card.locator("details.card-secondary").first
+        if disclosure.count() and not disclosure.evaluate("el => el.open"):
+            disclosure.locator("summary").click()
         button.click()
         page.wait_for_function(
             "id => !document.querySelector(`button[data-dismiss='${id}']`)",

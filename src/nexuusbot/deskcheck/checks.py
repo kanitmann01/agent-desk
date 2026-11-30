@@ -235,6 +235,7 @@ def retired_plugins_installed(ctx, should_fix: bool) -> CheckResult:
     retired = sorted(
         record["id"] for record in ctx.plugins.list_records()
         if record.get("state") != "uninstalled"
+        and record.get("source") == "bundled"
         and record.get("id") not in catalog_ids
     )
     if not retired:

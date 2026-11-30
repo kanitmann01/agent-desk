@@ -7,9 +7,10 @@
 //
 // While the Sample data switch is on, a cell with no real source shows
 // the sample world (sampleDesk.ts) and says so once, in its header.
-import { useRef, useState, type ReactNode } from 'react';
-import type { DashboardData, PluginCard } from '../types';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { DashboardData, PluginCard, SalesStatus } from '../types';
 import Button from '../components/Button';
+import ModalSheet from '../components/ModalSheet';
 import SalesMappingSheet from '../components/SalesMappingSheet';
 import { postJson } from '../api';
 import { PhaseLine } from '../components/feedback';
@@ -19,8 +20,10 @@ import PluginCardView from './PluginCardView';
 import SkillsCard from './SkillsCard';
 import SetupStrip from './SetupStrip';
 import OutlookConnect from './OutlookConnect';
+import WorkbookFallback from '../components/WorkbookFallback';
 import { pluginKind, kindTag } from './pluginKind';
 import { useWorkbookConnect } from './useWorkbookConnect';
+import { workbookPhase } from './useWorkbookConnect';
 import {
   MOVER_CAP,
   agentCheckedLine,
@@ -32,7 +35,10 @@ import {
   moversFromDelta,
   netByStage,
   netPipeline,
+  pipelineChangeSentence,
   recommendationRows,
+  type Mover,
+  type MoverKind,
 } from './briefModel';
 import {
   CellHead,
@@ -113,6 +119,48 @@ function fromIso(value: string | null | undefined): string {
   return Number.isNaN(at.getTime()) ? '-' : clock(at);
 }
 
+/** One deal's projected workbook row before and after the compared snapshots. */
+function MoveDetail({ mover, status, onClose }: {
+  mover: Mover;
+  status: SalesStatus;
+  onClose: () => void;
+}) {
+  const fields = ['Deal', 'Region', 'Stage', 'Amount', 'Close date'];
+  /** One projected field as display text, with amounts grouped. */
+  const value = (row: unknown[] | null, index: number) => {
+    if (!row) return 'Not present';
+    const cell = row[index] ?? '';
+    return index === 3 && typeof cell === 'number' ? formatAmount(cell) : String(cell);
+  };
+  /** One snapshot timestamp, or the honest reason it is absent. */
+  const stamp = (at: number | null | undefined, label: string, missing: string) => at == null ? (
+    <p>{label}: {missing}.</p>
+  ) : (
+    <p>{label}: <time dateTime={new Date(at * 1000).toISOString()}>{clock(new Date(at * 1000))}</time></p>
+  );
+  return (
+    <ModalSheet open title={mover.deal} onClose={onClose}>
+      <div className="move-detail">
+        <p className="sales-mapping-lead">This deal's workbook values on each side of the comparison.</p>
+        {stamp(status.reference_ts, 'Previous snapshot', 'no previous snapshot')}
+        {stamp(status.last_ok_ts, 'Workbook snapshot', 'not read yet')}
+        <table className="matrix">
+          <thead><tr><th scope="col">Field</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+          <tbody>
+            {fields.map((field, index) => (
+              <tr key={field}>
+                <th scope="row">{field}</th>
+                <td>{value(mover.before, index)}</td>
+                <td>{value(mover.after, index)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </ModalSheet>
+  );
+}
+
 interface Lower {
   key: string;
   kind: string;
@@ -142,6 +190,9 @@ export default function Brief({
   skillBusyId = null, onRunSkill = () => {},
 }: BriefProps) {
   const [movesOpen, setMovesOpen] = useState(false);
+  const [selectedStage, setSelectedStage] = useState<string | null>(null);
+  const [moveKind, setMoveKind] = useState<MoverKind | 'all'>('all');
+  const [selectedMover, setSelectedMover] = useState<Mover | null>(null);
   const [retestBusy, setRetestBusy] = useState(false);
   const [retestNote, setRetestNote] = useState('');
   const [now] = useState(() => new Date());
@@ -163,7 +214,7 @@ export default function Brief({
   // cards' gates, whose phase lines carry the face).
   const retestShown = useBusy(retestBusy, 100, {
     mood: 'reading',
-    label: 'Re-testing the workbook',
+    label: 'Refreshing from the workbook',
     failed: retestNote,
   });
 
@@ -176,12 +227,30 @@ export default function Brief({
   // current pipeline move presents old numbers as today's. The card
   // already says it is stale, so drop the delta until the next good read.
   const delta = status?.state === 'stale' ? null : (status?.delta ?? null);
-  const movers = delta ? moversFromDelta(delta) : [];
-  const net = delta ? netPipeline(delta) : 0;
-  const stages = netByStage(movers);
+  const firstBaseline = status?.state === 'first' && Boolean(delta);
+  const movers = firstBaseline || !delta ? [] : moversFromDelta(delta);
+  const net = firstBaseline ? 0 : delta ? netPipeline(delta) : 0;
+  const stages = firstBaseline
+    ? (status?.stages ?? []).map((entry) => ({ ...entry, net: 0 }))
+    : netByStage(movers);
   const changedCount = movers.filter((mover) => mover.kind === 'changed').length;
-  const addedCount = movers.filter((mover) => mover.kind === 'added').length;
-  const removedCount = movers.filter((mover) => mover.kind === 'removed').length;
+  const addedCount = firstBaseline
+    ? delta?.added.length ?? 0
+    : movers.filter((mover) => mover.kind === 'added').length;
+  const removedCount = firstBaseline
+    ? delta?.removed.length ?? 0
+    : movers.filter((mover) => mover.kind === 'removed').length;
+  useEffect(() => {
+    if (workbook.mappingRequested && configured) {
+      setMappingOpen(true);
+      workbook.acknowledgeMapping();
+    }
+  }, [workbook.mappingRequested, workbook.acknowledgeMapping, configured]);
+  useEffect(() => {
+    setSelectedStage(null);
+    setMoveKind('all');
+    setSelectedMover(null);
+  }, [status?.path]);
   // The stored layout is the truth: a plugin card the layout does not
   // list is hidden, and the layout's order is the order the plugin cells
   // render in. The server resolves every installed plugin into the
@@ -254,9 +323,7 @@ export default function Brief({
   // through the one walk above; the picker returns a path, registering it
   // re-points the watch, so change needs no new endpoint, and the
   // register's poll plus the reload after a success is the re-test.
-  const workbookPhase = workbook.busyKind === 'pick'
-    ? 'Opening the file dialog'
-    : 'Connecting the workbook';
+  const workbookPhaseText = workbookPhase(workbook.busyKind);
 
   /** The tile's connect control: the server's picker first. */
   function workbookButton(origin: 'pipeline' | 'moves', label: string) {
@@ -269,7 +336,7 @@ export default function Brief({
         pendingLabel="Opening..." quiet
         onClick={() => {
           setConnectFrom(origin);
-          void workbook.pick();
+          void workbook.pick(configured && origin === 'pipeline');
         }}
       >
         {label}
@@ -283,13 +350,22 @@ export default function Brief({
    */
   function workbookWalk(origin: 'pipeline' | 'moves') {
     if (showSetup || connectFrom !== origin) return null;
-    if (!workbook.busy && !workbook.note) return null;
+    if (!workbook.busy && !workbook.note && !workbook.fallback) return null;
     return (
       <>
         {workbook.busy ? (
-          <PhaseLine active text={workbookPhase} phaseKey={workbook.busyKind ?? ''} mood="reading" failed={workbook.note} />
+          <PhaseLine active text={workbookPhaseText} phaseKey={workbook.busyKind ?? ''} mood="reading" failed={workbook.note} />
         ) : null}
         {workbook.note ? <p className="alert" role="status">{workbook.note}</p> : null}
+        {workbook.fallback ? (
+          <WorkbookFallback
+            busy={workbook.busy}
+            uploading={workbook.busyKind === 'upload'}
+            connecting={workbook.busyKind === 'connect'}
+            onUpload={(file) => void workbook.upload(file)}
+            onPath={(path) => void workbook.connectPath(path)}
+          />
+        ) : null}
       </>
     );
   }
@@ -302,12 +378,12 @@ export default function Brief({
       const res = await postJson('/sources/excel-watch/retest');
       if (res.status === 401) { onExpired(); return; }
       if (!res.ok) {
-        setRetestNote('The re-test did not run; try again in a moment.');
+        setRetestNote('The workbook refresh did not run; try again in a moment.');
         return;
       }
       await onRefetch();
     } catch {
-      setRetestNote('The dashboard could not reach its own server; the re-test did not run. Try again.');
+      setRetestNote('The dashboard could not reach its own server; the workbook refresh did not run. Try again.');
     } finally {
       setRetestBusy(false);
     }
@@ -399,7 +475,12 @@ export default function Brief({
   const digestItems = event
     ? [{ at: new Date(event.start), source: 'CAL' as const, title: event.subject, detail: [event.location, event.attendees ? `${event.attendees} people` : ''].filter(Boolean).join(', ') }]
     : sample ? sampleDigest(now) : [];
-  const digestIsSample = !event && sample;
+  // The digest is sample content whether the sample world fills it or a
+  // seeded sample calendar event does: the tag follows the source, not
+  // the empty case.
+  const calendarIsSample = sourceStatus('calendar-bridge') === 'sample'
+    || SAMPLE_FILE.test(data.commitments.status?.path ?? '');
+  const digestIsSample = sample && (!event || calendarIsSample);
 
   // ---- desk health ----------------------------------------------------
   const commitments = data.commitments.status;
@@ -447,6 +528,12 @@ export default function Brief({
     };
   });
   const sourceLive = sourceRows.filter((row) => row.live).length;
+  const sourceSample = sourceRows.filter((row) => row.status === 'sample').length;
+  // A sample source is showing something, and it is not live, so the
+  // header says what it is instead of counting it as a missing live one.
+  const sourceMeta = sourceSample > 0
+    ? `${sourceSample} of ${sourceRows.length} sources showing sample${sourceLive > 0 ? `, ${sourceLive} live` : ''}`
+    : `${sourceLive} of ${sourceRows.length} sources live`;
 
   const LIST = new Intl.ListFormat('en-US', { style: 'long', type: 'conjunction' });
   /** The names as an English conjunction list, e.g. "A, B, and C". */
@@ -460,7 +547,7 @@ export default function Brief({
     wide: true,
     node: (
       <>
-        <CellHead tag="DESK HEALTH" meta={<span className="mono">{sourceLive} of {sourceRows.length} sources live</span>} />
+        <CellHead tag="DESK HEALTH" meta={<span className="mono">{sourceMeta}</span>} />
         <HealthMatrix sources={sourceRows} plugins={pluginRows} />
         <p className="cell-foot health-foot">
           {(() => {
@@ -541,13 +628,12 @@ export default function Brief({
     lower.push({
       key: 'watch',
       kind: 'watch',
-      node: sample ? (
+      // A sample diff is only shown where the desk could really read a
+      // page: a watch the desk says it cannot read must not carry one.
+      node: sample && !noWebTransport ? (
         <>
           <CellHead tag="PAGE WATCH" sample />
           <WatchDiff view={sampleWatch(now)} />
-          {noWebTransport ? (
-            <p className="cell-foot">{NO_WEB_WATCH_NOTE}</p>
-          ) : null}
         </>
       ) : (
         <>
@@ -615,8 +701,16 @@ export default function Brief({
   let narrowIndex = 0;
   const spans = lower.map((cell) => (cell.wide ? 12 : narrowSpans[narrowIndex++]));
 
-  const shown = movesOpen ? movers : movers.slice(0, MOVER_CAP);
-  const maxMove = Math.max(1, ...movers.map((m) => Math.abs(m.delta)));
+  const visibleMovers = movers.filter((mover) =>
+    (!selectedStage || mover.stage === selectedStage) && (moveKind === 'all' || mover.kind === moveKind));
+  const shown = movesOpen ? visibleMovers : visibleMovers.slice(0, MOVER_CAP);
+  const moveFilters: Array<{ kind: MoverKind | 'all'; label: string }> = [
+    { kind: 'all', label: 'All' },
+    { kind: 'added', label: 'Added' },
+    { kind: 'removed', label: 'Removed' },
+    { kind: 'changed', label: 'Changed' },
+  ];
+  const maxMove = Math.max(1, ...visibleMovers.map((m) => Math.abs(m.delta)));
 
   // Sales owns the pipeline and moves cells; commitments owns the
   // decisions and digest cells. A hidden card drops its column; the
@@ -637,10 +731,10 @@ export default function Brief({
             meta={configured && status?.path ? <span className="mono">{status.path.split(/[\\/]/).pop()}</span> : undefined}
             action={configured && !showSetup ? (
               <>
-                {workbookButton('pipeline', 'Change workbook')}
+                {workbookButton('pipeline', 'Change workbook (file)')}
                 {/* 035-6: the sheet and columns feeding the tiles. */}
                 <Button tone="secondary" className="btn-sm" onClick={() => setMappingOpen(true)}>
-                  Change data
+                  Change data (mapping)
                 </Button>
               </>
             ) : undefined}
@@ -650,31 +744,31 @@ export default function Brief({
               <div className="hero-grid">
                 <div className="hero-figure">
                   <div className="kpi">
-                    <div className={`value${delta && net < 0 ? ' down' : ''}${!delta || net === 0 ? ' flat' : ''}`}>
-                      {delta ? formatSigned(net) : (status?.rowsSeen ?? 0).toLocaleString('en-US')}
+                    <div className={delta ? `value${net < 0 ? ' down' : ''}${net === 0 ? ' flat' : ''}` : 'value flat ghost'}>
+                      {delta ? formatSigned(net) : '-'}
                     </div>
                   </div>
-                  <p className="brief-label">{delta ? 'Net pipeline, last 24 hours' : 'Rows in the workbook'}</p>
+                  <p className="brief-label">{firstBaseline ? 'Net pipeline, new workbook baseline' : delta ? 'Net pipeline, last 24 hours' : 'Net pipeline'}</p>
                   {delta ? (
-                    <dl className="hero-stats">
-                      {[
-                        { label: 'Changed', count: changedCount },
-                        { label: 'Added', count: addedCount },
-                        { label: 'Removed', count: removedCount },
-                      ].map((stat) => (
-                        <div key={stat.label}>
-                          <dt>{stat.label}</dt>
-                          <dd title={`${stat.label}: ${stat.count.toLocaleString('en-US')}`}>
-                            {stat.count.toLocaleString('en-US')}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  ) : (
+                    <p className="pipeline-sentence">
+                      {pipelineChangeSentence(net, changedCount, addedCount, removedCount)}
+                    </p>
+                  ) : status?.state === 'first' ? (
                     <p className="brief-quiet">First snapshot taken. The 24-hour change starts at the next read.</p>
+                  ) : (
+                    <p className="brief-quiet">The workbook has no current reading, so there is no pipeline figure yet.</p>
                   )}
+                  {firstBaseline ? (
+                    <p className="brief-quiet">First snapshot taken. No change. This new baseline added {addedCount} {addedCount === 1 ? 'deal' : 'deals'}.</p>
+                  ) : null}
                 </div>
-                {delta && stages.length > 0 ? <StageChart stages={stages} /> : (
+                {stages.length > 0 ? (
+                  <StageChart
+                    stages={stages}
+                    selectedStage={selectedStage}
+                    onSelect={(stage) => setSelectedStage((current) => current === stage ? null : stage)}
+                  />
+                ) : (
                   <div className="stage-chart">
                     <p className="chart-cap">Net change by stage</p>
                     <WireChart bars={5} label="No change yet; the chart fills after the next read" />
@@ -686,9 +780,9 @@ export default function Brief({
                   onClick={() => void retestWorkbook()}
                   disabled={retestBusy}
                   pending={retestShown}
-                  pendingLabel="Retesting..." quiet
+                  pendingLabel="Refreshing..." quiet
                 >
-                  Retest
+                  Refresh from workbook
                 </Button>
               </div>
               {workbookWalk('pipeline')}
@@ -718,18 +812,36 @@ export default function Brief({
             tag="MOVES"
             label={layoutTitleFor('sales')}
             sample={salesIsSample && movers.length > 0}
-            meta={movers.length > 0 ? <span className="mono">{shown.length} of {movers.length}</span> : undefined}
+            meta={movers.length > 0 ? (
+              <span className="mono">{selectedStage ? `${selectedStage}: ` : ''}{shown.length} of {visibleMovers.length}</span>
+            ) : undefined}
           />
-          {delta && movers.length > 0 ? (
+          {movers.length > 0 ? (
             <>
+              <div className="move-filters" role="group" aria-label="Filter deal moves">
+                {moveFilters.map((filter) => (
+                  <button
+                    type="button"
+                    key={filter.kind}
+                    aria-pressed={moveKind === filter.kind}
+                    onClick={() => {
+                      setMoveKind(filter.kind);
+                      setMovesOpen(false);
+                    }}
+                  >
+                    {filter.label}
+                  </button>
+                ))}
+              </div>
               <div className="table-scroll">
-                <table className="moves">
+                <table className="moves" aria-label="Deal moves">
                   <thead>
                     <tr>
                       <th scope="col">Deal</th>
                       <th scope="col">Stage</th>
+                      <th scope="col">Account</th>
                       <th scope="col" className="num">Close</th>
-                      <th scope="col" className="num">Was → now</th>
+                      <th scope="col" className="num">Before and after</th>
                       <th scope="col" className="num">Change</th>
                     </tr>
                   </thead>
@@ -737,10 +849,13 @@ export default function Brief({
                     {shown.map((mover, index) => (
                       <tr key={`${mover.name}-${index}`}>
                         <th scope="row">
-                          <span className="deal">{mover.deal}</span>
+                          <button type="button" className="text-btn deal" onClick={() => setSelectedMover(mover)}>
+                            {mover.deal}
+                          </button>
                           {mover.previousName ? <span className="deal-was">was {mover.previousName}</span> : null}
                         </th>
-                        <td className="stage-cell">{mover.stage || '-'}<span className="region mono">{mover.region}</span></td>
+                        <td className="stage-cell">{mover.stage || '-'}</td>
+                        <td className="account-cell">{mover.region || '-'}</td>
                         <td className="num mono">{mover.close || '-'}</td>
                         <td className="num mono was-now">
                           {mover.kind === 'changed' ? (
@@ -759,24 +874,31 @@ export default function Brief({
                   </tbody>
                 </table>
               </div>
-              {movers.length > MOVER_CAP ? (
+              {visibleMovers.length === 0 ? <p className="empty">No moves match this filter.</p> : null}
+              {visibleMovers.length > MOVER_CAP ? (
                 <button type="button" className="text-btn" onClick={() => setMovesOpen((open) => !open)}>
-                  {movesOpen ? `Show top ${MOVER_CAP}` : `See all ${movers.length}`}
+                  {movesOpen ? `Show top ${MOVER_CAP}` : `See all ${visibleMovers.length}`}
                 </button>
               ) : null}
             </>
+          ) : configured ? (
+            <p className="empty">
+              {firstBaseline
+                ? `No change. This new workbook baseline added ${addedCount} ${addedCount === 1 ? 'deal' : 'deals'}.`
+                : 'No change in the last 24 hours.'}
+            </p>
           ) : (
             <>
               <div className="moves-wire" aria-hidden="true">
-                <div className="mw-row mw-head"><span>Deal</span><span>Stage</span><span>Close</span><span>Was → now</span><span>Change</span></div>
+                <div className="mw-row mw-head"><span>Deal</span><span>Stage</span><span>Account</span><span>Close</span><span>Before and after</span><span>Change</span></div>
                 {[58, 72, 44, 66, 50].map((w, i) => (
                   <div className="mw-row" key={i}>
-                    <i style={{ width: `${w}%` }} /><i style={{ width: '60%' }} /><i style={{ width: '50%' }} /><i style={{ width: '70%' }} /><i style={{ width: '45%' }} />
+                    <i style={{ width: `${w}%` }} /><i style={{ width: '60%' }} /><i style={{ width: '50%' }} /><i style={{ width: '40%' }} /><i style={{ width: '70%' }} /><i style={{ width: '45%' }} />
                   </div>
                 ))}
               </div>
-              <p className="cell-foot">{configured ? 'No deal has moved in the last 24 hours.' : 'Deals that move show here once a sales workbook is connected.'}</p>
-              {!showSetup && !configured ? (
+              <p className="cell-foot">Deals that move show here once a sales workbook is connected.</p>
+              {!showSetup ? (
                 <>
                   {workbookButton('moves', 'Connect a workbook')}
                   {workbookWalk('moves')}
@@ -817,7 +939,7 @@ export default function Brief({
           </section>
         ) : null}
         <article className={digestItems.length > 0 ? 'cell cell-digest' : 'cell cell-digest is-empty'} aria-labelledby="cell-digest">
-          <CellHead id="cell-digest" tag="DIGEST" label={layoutTitleFor('commitments')} sample={digestIsSample} meta={digestItems.length > 0 ? <span className="mono">{digestItems.length} items</span> : undefined} />
+          <CellHead id="cell-digest" tag="DIGEST" label={layoutTitleFor('commitments')} sample={digestIsSample} meta={digestItems.length > 0 ? <span className="mono">{digestItems.length} {digestItems.length === 1 ? 'item' : 'items'}</span> : undefined} />
           {digestItems.length > 0 ? <DigestList items={digestItems} /> : (
             <div className="digest-empty">
               <p>Nothing on the calendar yet.</p>
@@ -843,6 +965,9 @@ export default function Brief({
 
   return (
     <div className="brief">
+      {selectedMover && status ? (
+        <MoveDetail mover={selectedMover} status={status} onClose={() => setSelectedMover(null)} />
+      ) : null}
       {mappingOpen && configured && status ? (
         <SalesMappingSheet
           status={status}

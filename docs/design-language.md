@@ -178,7 +178,7 @@ first second; the region that will receive the result owns the rest.
   the plugin wizard fills the choices in from a description or writes
   the card.
 - **F4. Labels are honest.** A phase is named only while it is really
-  happening. After 10 seconds without a change the line says it is taking
+  happening. After 30 seconds without a change the line says it is taking
   longer than usual and that the reader may leave this page.
 - **F5. The result replaces the placeholder in place.** Success is said
   where the reader is looking, in a `role="status"` line. A failure is

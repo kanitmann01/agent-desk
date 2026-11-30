@@ -12,7 +12,7 @@ import urllib.request
 from urllib.parse import urlsplit
 
 RESULT_LIMIT = 5
-FETCH_TIMEOUT_S = 10
+FETCH_TIMEOUT_S = 30
 MAX_RESPONSE_BYTES = 1_000_000
 
 # Loopback hosts never leave this machine, so a research provider running

@@ -1,15 +1,15 @@
 """The inbox page: cards, their age, their way back.
 
-Server-rendered in the design language. The empty state is a good empty:
-it names the object, says what will appear, and links to the recent
-activity, because an empty inbox should still tell you where to look.
+Server-rendered in the design language. Each waiting card has one primary
+action; the reversible and follow-up actions sit in a native disclosure.
+The empty state names what will appear and links to recent activity.
 """
 
 import html
 from datetime import datetime
+from urllib.parse import quote
 
-from nexuusbot.inbox.core import STATUS_DISMISSED, Card
-from nexuusbot.server.core import ATTENTION, FRESH, Freshness
+from nexuusbot.inbox.core import Card
 from nexuusbot.server.demo import Widget  # noqa: F401  (contract reference)
 from nexuusbot.server.demo_data import is_sample_card
 from nexuusbot.server.pages import page_shell, status_line
@@ -25,16 +25,42 @@ _KIND_LABEL = {
     "memory_draft": "Save to memory",
     "memory_reflection": "Save observation",
 }
+_MAIL_KINDS = {"mail_digest", "mail_follow_up"}
+CLEAR_DISMISSED_ID = "__clear_all__"
 
 
 def _sample_tag(card: Card) -> str:
-    """The Sample tag, shared by the waiting card and the recovery
-    shelf, so a dismissed sample card cannot surface unlabelled."""
+    """The Sample tag, shared by the waiting card and recovery shelf."""
     return " <span class='tag-sample'>Sample</span>" if is_sample_card(card) else ""
 
 
+def _local_href(value: object) -> str:
+    """A safe same-desk link, or an empty string for an absent or external one."""
+    if not isinstance(value, str) or not value.startswith("/"):
+        return ""
+    return "" if value.startswith(("//", "/\\")) else value
+
+
+def _source_href(card: Card, recommendation: dict) -> str:
+    """The card's own source: its recommendation page or the mail message."""
+    explicit = _local_href((card.meta or {}).get("sourceHref"))
+    if explicit:
+        return explicit
+    if card.kind == "mail_follow_up":
+        message_id = (card.meta or {}).get("messageId")
+        if isinstance(message_id, str) and message_id:
+            return "/mail/" + quote(message_id, safe="")
+    if card.kind == "mail_digest":
+        return "/mail"
+    if card.kind in {"memory_draft", "memory_reflection"}:
+        return "/memory"
+    if card.kind == "brief":
+        return "/walkthrough/calendar"
+    return _local_href(recommendation.get("href")) or "/activity"
+
+
 def card_html(card: Card, now_ts: float) -> str:
-    """One card: origin line, title, body, actions, visible aging."""
+    """One card with one primary action, a source link and secondary actions."""
     created = datetime.fromtimestamp(card.created_ts)
     age = f"Waiting since {created.strftime('%H:%M')}"
     expired = card.is_expired(now_ts)
@@ -45,50 +71,34 @@ def card_html(card: Card, now_ts: float) -> str:
             age += ", window passed"
     expired_class = " amber" if expired else ""
     body_html = f"<p>{html.escape(card.body)}</p>" if card.body else ""
+    instruction = (card.meta or {}).get("instruction")
+    instruction_html = (
+        f"<p class='card-instruction'><span class='empty'>Asked for more "
+        f"info:</span> {html.escape(instruction)}</p>"
+        if isinstance(instruction, str) and instruction.strip() else ""
+    )
     recommendation = (card.meta or {}).get("recommendation")
     recommendation = recommendation if isinstance(recommendation, dict) else {}
-    href = recommendation.get("href")
+    href = _local_href(recommendation.get("href"))
     label = card.action_label or recommendation.get("actionLabel") or "Open"
     card_id = html.escape(card.id)
-    if isinstance(href, str) and href.startswith("/"):
-        # The label promises a page ("Prep in Assistant"), so the action
-        # must open it. Accepting would consume the card and land nowhere.
+    if href:
+        # A page label opens that page. Accepting would consume the card.
         action = (
             f"<a class='btn btn-primary' href='{html.escape(href)}'>"
             f"{html.escape(label)}</a>"
         )
     else:
-        # The no-script form around the same button: with script the click
-        # handler runs and the submit never fires; without it the plain
-        # post answers with the same notice redirect.
         action = (
             f"<form method='post' action='/inbox/cards/{card_id}/accept'>"
             f"<button class='btn btn-primary' data-accept='{html.escape(card.id)}'>"
             f"{html.escape(label)}</button>"
             "</form>"
         )
-    # The no-JS actions: draft the reply, edit the draft, snooze, ask for
-    # more info. Plain forms, the wizard's style; each POSTs urlencoded and
-    # lands back on the inbox via redirect. One grouping head and one
-    # shared grid keep the four forms proportional and their buttons on one
-    # baseline. The draft form's wait attributes are the shared busy
-    # vocabulary (data-wait, shape, label): with script the answer lands on
-    # the card itself instead of a redirect.
-    forms = (
-        "<div class='cardrow cardforms'>"
-        "<div class='subhead subhead-tight'>Ask the agent to follow up</div>"
-        f"<form method='post' action='/inbox/cards/{card_id}/draft-reply' "
-        f"data-draft-reply='{card_id}' data-wait='#card-{card_id}' "
-        "data-wait-shape='answer' data-wait-label='Drafting the reply...' "
-        "data-busy='Drafting...' class='cardform'>"
-        "<button class='btn btn-secondary' type='submit'>Draft a reply</button>"
-        "</form>"
-        f"<form method='post' action='/inbox/cards/{card_id}/edit' class='cardform'>"
-        f"<label class='empty' for='draft-{card_id}'>Draft</label>"
-        f"<textarea id='draft-{card_id}' name='draft' rows='2'>"
-        f"{html.escape(card.draft)}</textarea>"
-        "<button class='btn btn-secondary' type='submit'>Save draft</button>"
-        "</form>"
+    forms = [
+        f"<form method='post' action='/inbox/cards/{card_id}/dismiss'>"
+        f"<button class='btn btn-secondary' data-dismiss='{html.escape(card.id)}'>Dismiss</button>"
+        "</form>",
         f"<form method='post' action='/inbox/cards/{card_id}/snooze' class='cardform'>"
         f"<label class='empty' for='snooze-{card_id}'>Snooze</label>"
         f"<select id='snooze-{card_id}' name='choice'>"
@@ -96,31 +106,49 @@ def card_html(card: Card, now_ts: float) -> str:
         "<option value='tomorrow'>Tomorrow morning</option>"
         "</select>"
         "<button class='btn btn-secondary' type='submit'>Snooze</button>"
-        "</form>"
+        "</form>",
         f"<form method='post' action='/inbox/cards/{card_id}/more-info' class='cardform'>"
-        f"<label class='empty' for='info-{card_id}'>More info</label>"
+        f"<label class='empty' for='info-{card_id}'>Clarify</label>"
         f"<input id='info-{card_id}' type='text' name='instruction' "
-        "placeholder='What should the agent clarify?'>"
+        "placeholder='What should the agent clarify?' required>"
         "<button class='btn btn-secondary' type='submit'>Ask for more info</button>"
+        "</form>",
+    ]
+    edit_form = (
+        f"<form method='post' action='/inbox/cards/{card_id}/edit' class='cardform'>"
+        f"<label class='empty' for='draft-{card_id}'>Draft</label>"
+        f"<textarea id='draft-{card_id}' name='draft' rows='2'>"
+        f"{html.escape(card.draft)}</textarea>"
+        "<button class='btn btn-secondary' type='submit'>Save draft</button>"
         "</form>"
     )
+    if card.kind in _MAIL_KINDS:
+        forms.insert(0,
+            f"<form method='post' action='/inbox/cards/{card_id}/draft-reply' "
+            f"data-draft-reply='{card_id}' data-wait='#card-{card_id}' "
+            "data-wait-shape='answer' data-wait-label='Drafting the reply...' "
+            "data-busy='Drafting...' class='cardform'>"
+            "<button class='btn btn-secondary' type='submit'>Draft a reply</button>"
+            "</form>"
+        )
+        forms.insert(1, edit_form)
+    elif card.kind in {"memory_draft", "memory_reflection"}:
+        forms.insert(0, edit_form)
     if card.kind == "update_consent":
-        # The scope choice the consents store keys on: accepting with the
-        # box checked allows this exact widening for this plugin forever
-        # (process lifetime), so identical re-asks never re-prompt. The
-        # wide form takes its own full-width band under the grid.
-        forms += (
+        forms.append(
             f"<form method='post' action='/inbox/cards/{card_id}/accept' class='cardform cardform-wide'>"
             "<label class='empty'>"
             "<input type='checkbox' name='for_plugin' value='1'>"
             " Also allow this exact widening for this plugin"
             "</label>"
-            "<button class='btn btn-primary' type='submit'>Accept</button>"
+            "<button class='btn btn-secondary' type='submit'>Allow and accept</button>"
             "</form>"
         )
-    forms += "</div>"
-    # A seeded card says Sample twice: the tag beside its kind, and the
-    # origin line's own "Sample data:" opener. It can never read as live.
+    source_href = _source_href(card, recommendation)
+    source = (
+        f"<a class='card-source' href='{html.escape(source_href)}'>Open source</a>"
+        if source_href else ""
+    )
     return (
         f"<article class='widget{expired_class}' id='card-{html.escape(card.id)}' "
         f"data-freshness-status='{'attention' if expired else 'fresh'}'>"
@@ -128,17 +156,16 @@ def card_html(card: Card, now_ts: float) -> str:
         f"<span class='origin-line nowrap'>{html.escape(_KIND_LABEL.get(card.kind, card.kind))}</span>"
         f"{_sample_tag(card)}"
         f"<span class='stamp'><span class='dot{' amber' if expired else ''}' aria-hidden='true'></span>"
-        f"{html.escape(age)}</span></div>"
+        f"<time data-inbox-time data-created-ts='{card.created_ts}' "
+        f"datetime='{created.isoformat()}'>{html.escape(age)}</time></span></div>"
         f"<h3>{html.escape(card.title)}</h3>"
         f"{body_html}"
+        f"{instruction_html}"
         f"<p class='origin-why'>{html.escape(card.origin)}{window}</p>"
-        "<div class='cardrow'>"
-        f"{action}"
-        f"<form method='post' action='/inbox/cards/{card_id}/dismiss'>"
-        f"<button class='btn btn-secondary' data-dismiss='{html.escape(card.id)}'>Dismiss</button>"
-        "</form>"
-        "</div>"
-        f"{forms}"
+        f"<div class='cardrow card-primary'>{action}</div>"
+        f"{source}"
+        "<details class='card-secondary'><summary>More actions</summary>"
+        f"<div class='cardrow cardforms'>{''.join(forms)}</div></details>"
         "</article>"
     )
 
@@ -151,16 +178,11 @@ def render_inbox_page(
     sample_data_on: bool = False,
     notice: str = "",
     notice_kind: str = "status",
+    notice_href: str = "",
+    notice_label: str = "",
 ) -> str:
-    """The full inbox document, with the good empty and the recovery shelf.
-
-    `notice` names the outcome of an inbox decision or of a save-to-memory
-    post where the reader is looking; the dismissed shelf below is the
-    restore the line promises.
-    """
+    """The full inbox with a body count and a destructive dismissed-pile clear."""
     if waiting:
-        # The spaced stack: the audit measured 0px between consecutive
-        # cards, so they read as one merged block.
         cards_html = (
             "<div class='card-stack'>"
             + "".join(card_html(c, now_ts) for c in waiting)
@@ -169,9 +191,6 @@ def render_inbox_page(
         empty = ""
     else:
         cards_html = ""
-        # The fresh desk's one offer: see the inbox working with labelled
-        # sample data. A plain no-JS form post, the page's own style; the
-        # switch also lives in Settings for later.
         offer = (
             "<form method='post' action='/settings/toggle' class='cardform'>"
             "<input type='hidden' name='key' value='sample_data'>"
@@ -193,6 +212,11 @@ def render_inbox_page(
             "<p><a href='/what-this-touches'>See what the app has been doing</a></p>"
             "</div>"
         )
+    count = len(waiting)
+    count_html = (
+        f"<p class='inbox-count' data-inbox-count role='status'>"
+        f"{count} waiting {('card' if count == 1 else 'cards')}</p>"
+    )
     if dismissed:
         shelf = "".join(
             f"<div class='ask'><b>{html.escape(c.title)}</b>{_sample_tag(c)} "
@@ -203,14 +227,24 @@ def render_inbox_page(
             "Restore</button></form></div>"
             for c in dismissed
         )
-        shelf = f"<h2>Dismissed</h2>{shelf}"
+        shelf = (
+            "<section class='dismissed-pile' aria-labelledby='dismissed-title'>"
+            "<div class='dismissed-head'><h2 id='dismissed-title'>Dismissed</h2>"
+            f"<form method='post' action='/inbox/dismissed/{CLEAR_DISMISSED_ID}/restore'>"
+            "<button class='btn btn-danger' data-clear-dismissed>Clear all dismissed</button>"
+            "</form></div>"
+            "<p class='empty'>Clearing permanently removes these cards. "
+            "Waiting cards are not affected.</p>"
+            f"{shelf}</section>"
+        )
     else:
         shelf = "<p class='empty'>Dismissed cards stay recoverable here for 30 days. Nothing expires silently.</p>"
     content = f"""<h1>Inbox</h1>
-{status_line(notice, notice_kind)}
+{status_line(notice, notice_kind, notice_href, notice_label)}
 <p>Everything the agent initiates waits here under your interruption
 budget: quiet hours 18:00-08:00, at most three notifications a day.</p>
+{count_html}
 {empty}
 {cards_html}
 {shelf}"""
-    return page_shell("Inbox", "/inbox", content, version, inbox_count=len(waiting))
+    return page_shell("Inbox", "/inbox", content, version, inbox_count=count)

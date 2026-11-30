@@ -450,7 +450,7 @@ def test_the_dashboard_card_payload_is_pinned_for_a_live_card(
             "checked_at": stamp,
             "source": {
                 "type": "excel-watch",
-                "value": 2,
+                "value": 1,
                 "asOf": stamp,
                 "source": str(workbook),
                 "state": "ok",

@@ -73,7 +73,9 @@ describe('installed plugins', () => {
     expect(screen.getByText('sha256:aaaaaaaaaaaa')).toBeInTheDocument();
     expect(screen.getByText('Pilot: 2 of 3 views left')).toBeInTheDocument();
     expect(screen.getByText('Pilot: 2 of 3 views left'))
-      .toHaveAttribute('title', 'Pilot: 2 of 3 views left');
+      .toHaveAttribute('title', expect.stringContaining('A view is one dashboard opening'));
+    expect(screen.getByText('Pilot: 2 of 3 views left'))
+      .toHaveAttribute('title', expect.stringContaining('At zero, the Pilot badge ends'));
     expect(screen.getByText('Shared')).toBeInTheDocument();
     expect(screen.getByText(/2\.0 KB/)).toBeInTheDocument();
 
@@ -81,6 +83,37 @@ describe('installed plugins', () => {
     expect(await screen.findByText('AR Aging is now disabled.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Enable' })).toBeInTheDocument();
     expect(fetchMock.mock.calls.filter((call) => (call[1] as RequestInit | undefined)?.method === 'POST')).toHaveLength(1);
+  });
+
+  it('explains the zero pilot state without hiding the existing budget field', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(installedResponse([
+      installed({ pilot: { views: 5, remaining: 0 } }),
+    ]))));
+    render(<MarketplaceApp />);
+
+    const budget = await screen.findByText('Pilot: 0 of 5 views left');
+    expect(budget).toHaveAttribute('title', expect.stringContaining('keeps running'));
+    expect(budget).toHaveAttribute('title', expect.stringContaining('At zero, the Pilot badge ends'));
+  });
+
+  it('marks Purge and Uninstall as destructive without changing their confirmations', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(installedResponse())));
+    const user = userEvent.setup();
+    render(<MarketplaceApp />);
+
+    await screen.findByRole('heading', { level: 2, name: 'AR Aging' });
+    expect(screen.getByRole('button', { name: 'Purge data' })).toHaveClass('btn-danger');
+    expect(screen.getByRole('button', { name: 'Uninstall' })).toHaveClass('btn-danger');
+
+    await user.click(screen.getByRole('button', { name: 'Purge data' }));
+    const purge = screen.getByRole('dialog', { name: 'Purge data for AR Aging' });
+    expect(within(purge).getByRole('button', { name: 'Purge data' })).toHaveClass('btn-danger');
+    expect(within(purge).getByRole('button', { name: 'Purge data' })).toBeDisabled();
+    await user.click(within(purge).getByRole('button', { name: 'Cancel' }));
+
+    await user.click(screen.getByRole('button', { name: 'Uninstall' }));
+    const uninstall = screen.getByRole('dialog', { name: 'Uninstall AR Aging' });
+    expect(within(uninstall).getByRole('button', { name: 'Uninstall' })).toHaveClass('btn-danger');
   });
 
   it('opens an installed tracker instance setup sheet in one click, preloaded with that instance', async () => {
@@ -273,6 +306,30 @@ describe('installed plugins', () => {
     const row = screen.getByRole('link', { name: /Open The Q3 Review/ });
     expect(row).toHaveAttribute('href', '/agents/runs/7/download');
     expect(screen.getByText('starter · dark')).toBeInTheDocument();
+  });
+
+  it('says so when the decks read fails, and Retry reads again', async () => {
+    let calls = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/marketplace/decks') {
+        calls += 1;
+        if (calls === 1) {
+          return jsonResponse({ error: 'decks:failed', message: 'the deck list was refused' }, 500);
+        }
+        return jsonResponse({ decks: [] });
+      }
+      return jsonResponse(installedResponse([installed()]));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    render(<MarketplaceApp />);
+
+    const note = await screen.findByRole('alert');
+    expect(note).toHaveTextContent('Your decks could not be read');
+    expect(note).toHaveTextContent('the deck list was refused');
+    await user.click(within(note).getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('No decks yet.')).toBeInTheDocument();
   });
 
   it('says so plainly when no deck has been written', async () => {

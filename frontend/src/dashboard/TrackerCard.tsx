@@ -91,7 +91,7 @@ export default function TrackerCard({ card, onRefetch, onExpired }: TrackerCardP
       {wizardFace ? null : live && tracker ? (
         <TrackerFigure
           view={tracker}
-          action={<Button tone="secondary" className="btn-sm" onClick={() => setOpen(true)}>Edit</Button>}
+          action={<Button tone="secondary" className="btn-sm" onClick={() => setOpen(true)}>Change dimension</Button>}
         />
       ) : (
         <>

@@ -18,7 +18,7 @@ from typing import Callable
 from nexuusbot.probe.core import MICROSOFT_URLS, OneDriveInfo, ReachResult, RunResult
 
 DEFAULT_TIMEOUT_S = 120
-REACH_TIMEOUT_S = 10
+REACH_TIMEOUT_S = 30
 
 
 def subprocess_runner(cmd: list[str], timeout: int = DEFAULT_TIMEOUT_S) -> RunResult:

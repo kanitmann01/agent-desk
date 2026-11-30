@@ -86,6 +86,11 @@ def _esc_timeout(status: dict) -> str:
     return html.escape(str(status.get("presentationTimeout") or "30"))
 
 
+def _esc_assistant_timeout(status: dict) -> str:
+    """The Assistant and Research timeout as the form shows it."""
+    return html.escape(str(status.get("assistantTimeout") or "60"))
+
+
 def mask_llm_key(key: str) -> str:
     """The page-facing form of a saved key: state only, never the value.
 
@@ -103,8 +108,8 @@ def mask_llm_key(key: str) -> str:
 
 def _endpoint_form(status: dict) -> str:
     """The reduced endpoint card body: the migration pointer, the
-    read-only fallback statement, and the presentation timeout form,
-    the one field the endpoint route still saves (spec 018 #234).
+    read-only fallback statement, and the independent AI timeout forms,
+    the fields the endpoint route still saves (spec 018 #234).
 
     The base URL, API key, model, research URL and research key fields
     retired to the Connections card. The timeout form is a plain form
@@ -113,14 +118,16 @@ def _endpoint_form(status: dict) -> str:
     return (
         ENDPOINT_HINT
         + "<form method='post' action='/settings/endpoint/save' class='cardform'>"
+        "<label class='empty' for='assistant-timeout'>Assistant and Research timeout (seconds)</label>"
+        f"<input id='assistant-timeout' type='text' name='assistantTimeout' "
+        f"value='{_esc_assistant_timeout(status)}' placeholder='60' autocomplete='off'>"
         "<label class='empty' for='presentation-timeout'>Presentation timeout (seconds)</label>"
         f"<input id='presentation-timeout' type='text' name='presentationTimeout' "
         f"value='{_esc_timeout(status)}' placeholder='30' autocomplete='off'>"
-        "<button class='btn btn-secondary' type='submit'>Save timeout</button>"
+        "<button class='btn btn-secondary' type='submit'>Save timeouts</button>"
         "</form>"
-        "<p class='empty'>How long presentation calls wait before the desk "
-        "gives up, from 5 to 300 seconds; every other call keeps the "
-        "10 second cap.</p>"
+        "<p class='empty'>Assistant and Research calls default to 60 seconds; "
+        "presentation calls keep their own 5 to 300 second setting.</p>"
     )
 
 
@@ -172,6 +179,18 @@ def _theme_tiles() -> str:
         for tid, name, note in _THEMES
     )
     return f"<div class='theme-tiles' role='radiogroup' aria-label='Theme'>{tiles}</div>"
+
+
+def _quiet_hours_card(settings_values: dict) -> str:
+    """The existing quiet-hours switch in a visible Preferences card."""
+    on = bool(settings_values.get("quiet_hours"))
+    body = f"""<p>Hold notifications between 18:00 and 08:00. The desk keeps
+working and records decisions; they wait until the quiet hours end.</p>
+<div class='settings-block'>
+{toggle_row("quiet_hours", on, section="quiet-hours")}
+</div>"""
+    return settings_card("quiet-hours", "Quiet hours",
+                         "QUIET HOURS ON" if on else "QUIET HOURS OFF", body)
 
 
 _PREFERENCE_CHOICES = (
@@ -613,9 +632,26 @@ def _connection_rows(connections: list[dict]) -> str:
         model = html.escape(str(c.get("model") or "(default)"))
         base = html.escape(str(c.get("baseUrl", "")))
         connection_id = html.escape(str(c.get("id", "")), quote=True)
-        status = html.escape(str(c.get("status") or "unknown"))
-        cause = html.escape(str(c.get("lastError", "") or ""))
-        cause_line = f"<br><span class='empty'>{cause}</span>" if cause else ""
+        call = c.get("lastCall") or {}
+        call_last = str(call.get("last") or "never")
+        if call_last == "error":
+            status = "error"
+            status_label = "Call failed"
+            cause = str(call.get("lastCause") or "The last model call did not succeed.")
+            cause_line = (f"<br><span class='empty'>Last call: error. "
+                          f"{html.escape(cause)}</span>")
+        elif call_last == "ok":
+            status = "ok"
+            status_label = "Working"
+            cause_line = ""
+        else:
+            status = str(c.get("status") or "unknown")
+            if status not in ("ok", "error"):
+                status = "unknown"
+            status_label = {"ok": "Test passed", "error": "Test failed",
+                            "unknown": "Not tested"}[status]
+            cause = html.escape(str(c.get("lastError", "") or ""))
+            cause_line = f"<br><span class='empty'>{cause}</span>" if cause else ""
         checked = c.get("lastCheckedAt")
         when = (
             f"<br><span class='empty mono'>checked "
@@ -636,7 +672,7 @@ def _connection_rows(connections: list[dict]) -> str:
             f"<td>{html.escape(preset_name)}</td>"
             f"<td>{key_cell}</td>"
             f"<td class='mono conn-url'>{base}</td>"
-            f"<td class='conn-state'><span class='conn-status conn-{status}'>{status}</span>"
+            f"<td class='conn-state'><span class='conn-status conn-{status}'>{status_label}</span>"
             f"{cause_line}{when}{models_line}</td>"
             f"<td class='conn-actions'><form method='post' action='/api/connections/{connection_id}/test'"
             " class='inlineform'>"
@@ -783,6 +819,7 @@ def _connections_section(
     editing: dict | None,
     keychain_available: bool,
     notice: str = "",
+    ai: dict | None = None,
 ) -> str:
     """The keys card: the connections list, then the add/edit form.
 
@@ -792,6 +829,10 @@ def _connections_section(
     all. The edit
     semantic is the one rule everywhere: an empty key field keeps the
     stored key, and only the separate clear action removes it.
+
+    The stamp counts saved AIs, and names an AI set in the environment
+    as in use: `ai` is the same summary the status line above reads, so
+    a working key can never be NONE SAVED beside it (finding 7).
     """
     if connections is None:
         body = (
@@ -802,11 +843,6 @@ def _connections_section(
     else:
         notice_block = (
             f"<div class='alert'><p>{html.escape(notice)}</p></div>" if notice else ""
-        )
-        keychain_block = "" if keychain_available else (
-            "<div class='alert'><p>This machine has no keychain, so secrets"
-            " cannot be stored here. Local presets still work without a"
-            " key, and environment variables still resolve.</p></div>"
         )
         if connections:
             listing = _connection_rows(connections)
@@ -890,11 +926,23 @@ def _connections_section(
             "" if editing is None else
             "<p class='empty'>Saving with the key field empty keeps the stored"
             " key; Remove the stored key is the only action that deletes it.</p>")
+        # One keychain sentence, chosen by this machine's real backend
+        # (finding 6): a machine without one must not be told the key is
+        # kept in it.
+        keychain_rule = (
+            "<p class='empty'>The key is kept in this computer's keychain;"
+            " the desk keeps a masked hint (first three and last four"
+            " characters) and never writes the key to a file.</p>"
+            if keychain_available else
+            "<div class='alert'><p>This machine has no keychain, so the key"
+            " cannot be stored here; local AI servers still work without a"
+            " key, and an AI set in the environment still answers.</p></div>"
+        )
         form = f"""<h3>{heading}</h3>
 <div id='connections-wait'></div>
 <form method='post' action='{action}' class='cardform' id='connection-form'
  data-wait='#connections-wait' data-wait-shape='panel'
- data-wait-label='Saving your AI. The key goes to this computer&apos;s keychain, then the address is checked.'
+ data-wait-label='Saving your AI, then checking it.'
  data-busy='Saving...'>
 {_provider_select(selected)}
 <label class='empty' for='conn-key'>API key</label>
@@ -908,13 +956,13 @@ that instead.</p>
 <button class='btn btn-primary' type='submit'>Save</button>{cancel}
 </form>
 {keep_rule}
-<p class='empty'>The key is kept in this computer's keychain. The desk keeps
-a masked hint (first three and last four characters) and never writes the
-key to a file. Local servers (Ollama, LM Studio, vLLM) need no key.</p>
+{keychain_rule}
 {_health_forms(editing)}
 {_console_links()}"""
-        stamp = f"{len(connections)} SAVED" if connections else "NONE SAVED"
-        body = notice_block + keychain_block + listing + form
+        stamp = (f"{len(connections)} SAVED" if connections
+                 else "IN USE" if (ai or {}).get("connected")
+                 else "NONE SAVED")
+        body = notice_block + listing + form
     intro = """<p>Pick who you have a key from, paste the key and save. One saved AI
 answers everything; add a second only if you want a different one for
 something.</p>"""
@@ -991,7 +1039,7 @@ that folder, checks every file against the manifest, and never installs a
 version that fails its own check. It never restarts by itself.</p>
 <form method='post' action='/settings/update/channel' class='cardform'>
 <label class='empty' for='update-channel'>Update share</label>
-<input id='update-channel' type='text' name='path' value="{html.escape(channel, quote=True)}" placeholder="//fileserver/AgentDesk/stable" autocomplete='off'>
+<input id='update-channel' type='text' name='path' value="{html.escape(channel, quote=True)}" placeholder="//fileserver/agent-desk/stable" autocomplete='off'>
 <button class='btn btn-secondary' type='submit'>Save folder</button>
 </form>
 <div class='settings-block'>
@@ -1135,6 +1183,20 @@ Leave the worksheet on First sheet to clear a saved mapping.</p>
 </form></div>"""
 
 
+def _mail_folder_card(mail_folder: str) -> str:
+    """The existing folder form, visible beside the source controls."""
+    folder = html.escape(mail_folder, quote=True)
+    body = f"""<p>Choose the folder of exported .eml files the desk reads. Only
+headers are read; message bodies are discarded.</p>
+<form method="post" action="/settings/mail/folder" class="cardform">
+<label class="empty" for="mail-folder">Mail folder</label>
+<input id="mail-folder" type="text" name="folder" value="{folder}" placeholder="C:/Users/you/mail-exports" autocomplete="off">
+<button class="btn btn-secondary" type="submit">Save folder</button>
+</form>"""
+    return settings_card("mail-folder-card", "Mail folder",
+                         "FOLDER SET" if mail_folder else "CHOOSE A FOLDER", body)
+
+
 def _tools_section(excel_status: dict | None, calendar_status: dict | None,
                    settings_values: dict, mail_folder: str,
                    mail_self_address: str,
@@ -1170,7 +1232,6 @@ def _tools_section(excel_status: dict | None, calendar_status: dict | None,
     else:
         calendar_state = "Reading your calendar."
     mail_on = bool(values.get("mail_enabled"))
-    folder = html.escape(mail_folder, quote=True)
     mail_state = ("On. Only the headers of the .eml files in the folder are read."
                   if mail_on else "Off. Nothing is read.")
     mail_switch = toggle_row("mail_enabled", mail_on, section="tools")
@@ -1218,11 +1279,6 @@ discarded as the file is read and nothing is sent to any model. Reply
 drafts you accept are written to the local outbox folder for you to send
 yourself. With the switch off, no watcher runs and no mail cards are
 created. <a href="/mail">Open the mail page</a> to see the digest once it is on.</p>
-<form method="post" action="/settings/mail/folder" class="cardform source-editor-form">
-<label class="empty" for="mail-folder">Mail folder</label>
-<input id="mail-folder" type="text" name="folder" value="{folder}" placeholder="C:/Users/you/mail-exports" autocomplete="off">
-<button class="btn btn-secondary" type="submit">Save folder</button>
-</form>
 <form method="post" action="/settings/mail/address" class="cardform source-editor-form">
 <label class="empty" for="mail-self-address">Your mail address</label>
 <input id="mail-self-address" type="text" name="address" value="{address}" placeholder="you@company.com" autocomplete="off">
@@ -1232,7 +1288,7 @@ created. <a href="/mail">Open the mail page</a> to see the digest once it is on.
 address inside the From header), so threads you already answered stop
 producing follow-up cards. With no address set, self-detection is simply
 off: the digest works, follow-up cards are not filed.</p>"""
-    mail_editor = mail_editor.replace("{folder}", folder).replace(
+    mail_editor = mail_editor.replace(
         "{address}", html.escape(mail_self_address, quote=True))
     body = f"""<div class='settings-block'>
 {_source_editor_row('Workbook', workbook_state, 'workbook', '', workbook_editor)}
@@ -1242,34 +1298,26 @@ off: the digest works, follow-up cards are not filed.</p>"""
 <p class='alert' id='pick-note' hidden></p>
 {_outlook_alerts_section(values, mail_fetch)}
 {_calendar_feeder_section(values, calendar_fetch)}"""
-    return settings_card("sources", "Workbook, calendar and mail", "", body)
+    return (_mail_folder_card(mail_folder)
+            + settings_card("sources", "Workbook, calendar and mail", "", body))
 
 
 def _memory_card(settings_values: dict) -> str:
-    """The Memory card: how memory works in plain words, the learning
-    switches and the way to forget everything (spec 022).
+    """The Memory card: how memory works and how to forget everything.
 
-    Every switch is server-rendered from the store. "Forget everything"
+    The finer learning switches live in Advanced with the other learning
+    controls, keeping the everyday Memory card short. "Forget everything"
     posts to the Memory page's own form, which asks once before it acts,
     so a click here can never delete anything on its own.
     """
-    values = settings_values or {}
-    switches = "".join(
-        toggle_row(key, values.get(key), section="memory")
-        for key in ("memory_auto_approve", "memory_capture_assistant",
-                    "memory_capture_research")
-    )
     links = settings_links(
         "<a class='btn btn-secondary' href='/memory'>Open the Memory page</a>")
     body = f"""<p>{PRODUCT_NAME} remembers facts about you and your work, such as who owns a
 renewal or when a deadline falls, and uses them when you ask a question.
 It learns as you work: from what you tell the Assistant and from what you
-ask in Research, and only while the switches below are on. Everything it
-holds is on the Memory page with where it came from, and you can edit or
+ask in Research, while the learning controls in Advanced are on. Everything
+it holds is on the Memory page with where it came from, and you can edit or
 forget any of it.</p>
-<div class='settings-block'>
-{switches}
-</div>
 <p class='empty'>With Learn automatically on, a fact is saved as soon as the
 desk notices it. Off, it waits for you in the inbox.</p>
 {links}
@@ -1279,6 +1327,28 @@ desk notices it. Off, it waits for you in the inbox.</p>
 <p class='empty'>Forgetting cannot be undone, so the desk asks you to confirm
 on the Memory page first.</p>"""
     return settings_card("memory-settings", "Memory", "ON THIS COMPUTER", body)
+
+
+def _feeder_run_state(fetch: dict, next_read: str) -> str:
+    """One feeder's last-run line, with failures promoted to an alert."""
+    result = str(fetch.get("lastResult", "") or "")
+    collector = str(fetch.get("collector", "") or "")
+    if not fetch:
+        return ("<p class='empty'>Not run yet. The first pass runs with the "
+                f"{next_read}, or press Fetch now.</p>")
+    parts = []
+    if collector:
+        parts.append(f"Collector <b class='mono'>{html.escape(collector)}</b>")
+    if fetch.get("lastRunTs"):
+        parts.append(f"last run <span class='mono'>{_agent_clock(fetch['lastRunTs'])}</span>")
+    parts.append(f"result <b class='mono'>{html.escape(result or 'unknown')}</b>")
+    summary = " · ".join(parts) + "."
+    if result in ("error", "unavailable") or collector == "manual":
+        error = html.escape(str(fetch.get("lastError", "") or ""))
+        cause = f" {error}" if error else ""
+        return ("<div class='settings-run-alert' role='alert'>"
+                f"<p><b>Last run needs attention.</b> {summary}{cause}</p></div>")
+    return f"<p class='empty'>{summary}</p>"
 
 
 def _outlook_alerts_section(settings_values: dict, mail_fetch: dict | None) -> str:
@@ -1299,18 +1369,9 @@ def _outlook_alerts_section(settings_values: dict, mail_fetch: dict | None) -> s
     written = fetch.get("written")
     attention = (result in ("error", "unavailable", "busy", "running")
                  or collector == "manual")
-    if not fetch:
-        state = ("<p class='empty'>Not run yet. The first pass runs with the "
-                 "next mail poll, or press Fetch now.</p>")
-    else:
-        parts = []
-        if collector:
-            parts.append(f"Collector <b class='mono'>{html.escape(collector)}</b>")
-        if fetch.get("lastRunTs"):
-            parts.append(f"last run <span class='mono'>"
-                         f"{_agent_clock(fetch['lastRunTs'])}</span>")
-        parts.append(f"result <b class='mono'>{html.escape(result or 'unknown')}</b>")
-        state = "<p class='empty'>" + " · ".join(parts) + ".</p>"
+    alerted = result in ("error", "unavailable") or collector == "manual"
+    state = _feeder_run_state(fetch, "next mail poll")
+    if fetch:
         if result in ("busy", "running"):
             state += ("<p class='empty'>Another pass is already running; "
                       "nothing new ran.</p>")
@@ -1325,7 +1386,7 @@ def _outlook_alerts_section(settings_values: dict, mail_fetch: dict | None) -> s
                       f"{_agent_clock(coverage_from)}</span> to "
                       f"<span class='mono'>{_agent_clock(coverage_to)}</span>, "
                       "the oldest and newest alert in this fetch.</p>")
-        if error:
+        if error and not alerted:
             state += f"<div class='alert'><p>{error}</p></div>"
         if platform == "darwin" and "Full Disk Access" in error:
             state += ("<p class='empty'>On a Mac the fix is Full Disk Access "
@@ -1382,18 +1443,9 @@ def _calendar_feeder_section(settings_values: dict, calendar_fetch: dict | None)
     skipped = fetch.get("skipped")
     attention = (result in ("error", "unavailable", "busy", "running")
                  or collector == "manual")
-    if not fetch:
-        state = ("<p class='empty'>Not run yet. The first pass runs with the "
-                 "next calendar read, or press Fetch now.</p>")
-    else:
-        parts = []
-        if collector:
-            parts.append(f"Collector <b class='mono'>{html.escape(collector)}</b>")
-        if fetch.get("lastRunTs"):
-            parts.append(f"last run <span class='mono'>"
-                         f"{_agent_clock(fetch['lastRunTs'])}</span>")
-        parts.append(f"result <b class='mono'>{html.escape(result or 'unknown')}</b>")
-        state = "<p class='empty'>" + " · ".join(parts) + ".</p>"
+    alerted = result in ("error", "unavailable") or collector == "manual"
+    state = _feeder_run_state(fetch, "next calendar read")
+    if fetch:
         if result in ("busy", "running"):
             state += ("<p class='empty'>Another pass is already running; "
                       "nothing new ran.</p>")
@@ -1412,7 +1464,7 @@ def _calendar_feeder_section(settings_values: dict, calendar_fetch: dict | None)
                       f"{_agent_clock(coverage_from)}</span> to "
                       f"<span class='mono'>{_agent_clock(coverage_to)}</span>, "
                       "the earliest and latest reminder in this fetch.</p>")
-        if error:
+        if error and not alerted:
             state += f"<div class='alert'><p>{error}</p></div>"
         if attention:
             state += ("<p class='empty'>No reminder count is shown while the "
@@ -1593,7 +1645,7 @@ def render_settings_page(
     desk_toggles = "".join(
         toggle_row(key, settings_values[key]) for key in (
             "excel_enabled", "calendar_enabled", "endpoint_enabled",
-            "quiet_hours", "daily_cap", "sample_data", "semantic_memory",
+            "daily_cap", "sample_data", "semantic_memory",
             "suggest_headers_only", "plugin_instance_cap",
         )
     )
@@ -1606,21 +1658,26 @@ def render_settings_page(
     )
     learning_toggles = "".join(
         toggle_row(key, settings_values.get(key))
-        for key in ("learn_topics", "learn_profile")
+        for key in ("learn_topics", "learn_profile", "memory_auto_approve",
+                    "memory_capture_assistant", "memory_capture_research")
     )
     ai_html = (
         f"<p class='settings-status' id='ai-status'>{ai_status}</p>"
         + _connections_section(connections, editing_connection, keychain_available,
-                               connections_notice)
+                               connections_notice, ai=ai)
         + _jobs_section(bindings, connections, ai))
     tools_html = _tools_section(excel_status, calendar_status, settings_values,
                                 mail_folder, mail_self_address, mail_fetch,
                                 calendar_fetch, outlook)
     memory_html = _memory_card(settings_values) + _learned_section(learned, settings_values)
-    preferences_html = _preferences_section(preferences, preference_notice) + settings_card(
-        "appearance", "Appearance", "THIS BROWSER",
-        f"""{_theme_tiles()}
+    preferences_html = (
+        _preferences_section(preferences, preference_notice)
+        + _quiet_hours_card(settings_values)
+        + settings_card(
+            "appearance", "Appearance", "THIS BROWSER",
+            f"""{_theme_tiles()}
 <p class='empty'>The theme is kept in this browser and applies to every page of the desk.</p>""")
+    )
     desk_body = f"""<div class='settings-block'>
 {desk_toggles}
 </div>
@@ -1646,12 +1703,14 @@ morning.</p>
 over time (topics and short lines about you), shown in the Memory
 section. Facts themselves have their own switches on the Memory card.</p>"""
     endpoint_body = f"""<form method='post' action='/settings/endpoint/save' class='cardform'>
+<label class='empty' for='assistant-timeout'>Assistant and Research timeout (seconds)</label>
+<input id='assistant-timeout' type='text' name='assistantTimeout' value='{_esc_assistant_timeout(endpoint_status)}' placeholder='60' autocomplete='off'>
 <label class='empty' for='presentation-timeout'>Presentation timeout (seconds)</label>
 <input id='presentation-timeout' type='text' name='presentationTimeout' value='{_esc_timeout(endpoint_status)}' placeholder='30' autocomplete='off'>
-<button class='btn btn-secondary' type='submit'>Save timeout</button>
+<button class='btn btn-secondary' type='submit'>Save timeouts</button>
 </form>
-<p class='empty'>How long presentation calls wait before the desk gives
-up, from 5 to 300 seconds; every other call keeps the 10 second cap.</p>"""
+<p class='empty'>Assistant and Research calls default to 60 seconds;
+presentation calls keep their own 5 to 300 second setting.</p>"""
     registry_body = f"""<p>The plugin registry is a local git checkout of the internal registry
 repository. Installs are pinned by content hash and verified with the
 same validator the registry's CI runs before anything executes. The

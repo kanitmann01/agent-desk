@@ -15,7 +15,7 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 for _p in (str(ROOT / "src"), str(ROOT / "tests")):
@@ -408,7 +408,9 @@ def test_form_replay_redirects_instead_of_erroring(env, auth):
     status, headers, _b = env.post_json(
         f"/inbox/cards/{card['id']}/accept", {}, form_headers)
     assert status == 303  # a double-clicked form lands back on the inbox
-    assert headers["Location"] == "/inbox"
+    # The replay answers with the refusal as a sentence, not a bare page.
+    assert headers["Location"].startswith("/inbox?notice_kind=alert&notice=")
+    assert "already%20decided" in headers["Location"]
     assert len(list(env.outbox.glob("*.eml"))) == 1
 
 
@@ -494,15 +496,161 @@ def test_touches_page_states_mail_honestly(env, auth):
     assert "never" in page  # "never read" / "never sent" in the statements
 
 
-def test_mail_folder_save_via_form_redirects_back_to_settings(env, auth):
-    _enable_mail(env, auth)
-    headers = {"Content-Type": "application/x-www-form-urlencoded"}
-    body = f"folder={quote(str(FIXTURES))}".encode("utf-8")
-    status, resp_headers, _b = env.request("POST", "/settings/mail/folder", {
-        **headers, "Content-Length": str(len(body)), **auth}, body)
+def _post_mail_form(env, path, fields, auth):
+    body = urlencode(fields).encode("utf-8")
+    headers = {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Content-Length": str(len(body)),
+        **auth,
+    }
+    return env.request("POST", path, headers, body)
+
+
+def _redirect_notice(headers):
+    location = urlsplit(headers["Location"])
+    query = parse_qs(location.query)
+    return location.path, query.get("notice", [""])[0], query.get("notice_kind", ["status"])[0]
+
+
+def test_mail_folder_save_via_form_repoints_the_watch_and_redirects_with_a_notice(env, auth):
+    _enable_mail(env, auth, folder=env.server.outbox_dir.parent / "deleted-sample-mail")
+    assert env.server.mail.status()["state"] == "error"
+    status, resp_headers, response_body = _post_mail_form(
+        env, "/settings/mail/folder", {"folder": str(FIXTURES)}, auth)
     assert status == 303
-    assert resp_headers["Location"].split("?", 1)[0] == "/settings"
+    assert response_body == b""
+    path, notice, kind = _redirect_notice(resp_headers)
+    assert (path, notice, kind) == ("/settings", "The mail folder is saved.", "status")
     assert env.server.settings.get("mail_folder") == str(FIXTURES)
+    assert env.server.mail.status()["folder"] == str(FIXTURES)
+    assert env.server.mail.status()["state"] == "watching"
+    page = env.request("GET", "/settings?notice=" + quote(notice), auth)[2].decode("utf-8")
+    assert notice in page
+
+
+def test_mail_address_save_via_form_redirects_with_a_notice(env, auth):
+    _enable_mail(env, auth, folder=FIXTURES)
+    status, resp_headers, response_body = _post_mail_form(
+        env, "/settings/mail/address", {"address": "employee@example.com"}, auth)
+    assert status == 303
+    assert response_body == b""
+    path, notice, kind = _redirect_notice(resp_headers)
+    assert (path, notice, kind) == ("/settings", "Your mail address is saved.", "status")
+    assert env.server.settings.get("mail_self_address") == "employee@example.com"
+    assert env.server.mail.status()["selfDetection"] is True
+
+
+@pytest.mark.parametrize("path,field,key,value", [
+    ("/settings/mail/folder", "folder", "mail_folder", str(FIXTURES)),
+    ("/settings/mail/address", "address", "mail_self_address", "employee@example.com"),
+])
+def test_mail_setting_json_posts_keep_the_json_contract(env, auth, path, field, key, value):
+    _enable_mail(env, auth)
+    status, _headers, body = env.post_json(path, {field: value}, auth)
+    assert status == 200
+    assert json.loads(body) == {"key": key, "value": value}
+    assert env.server.settings.get(key) == value
+
+
+@pytest.mark.parametrize("path,field,word", [
+    ("/settings/mail/folder", "folder", "folder"),
+    ("/settings/mail/address", "address", "address"),
+])
+def test_mail_setting_form_without_its_value_gets_a_friendly_redirect(
+        env, auth, path, field, word):
+    _enable_mail(env, auth, folder=FIXTURES)
+    key = "mail_folder" if field == "folder" else "mail_self_address"
+    previous = env.server.settings.get(key)
+    status, headers, response_body = _post_mail_form(env, path, {}, auth)
+    assert status == 303
+    assert response_body == b""
+    redirect_path, notice, kind = _redirect_notice(headers)
+    assert redirect_path == "/settings"
+    assert kind == "alert"
+    assert word in notice.lower()
+    assert "expected {" not in notice
+    assert env.server.settings.get(key) == previous
+    page = env.request("GET", headers["Location"].split("#", 1)[0], auth)[2].decode("utf-8")
+    assert notice in page
+
+
+@pytest.mark.parametrize("path,field,word", [
+    ("/settings/mail/folder", "folder", "folder"),
+    ("/settings/mail/address", "address", "address"),
+])
+def test_mail_setting_json_without_its_value_gets_a_friendly_json_error(
+        env, auth, path, field, word):
+    status, _headers, body = env.post_json(path, {}, auth)
+    assert status == 400
+    error = json.loads(body)["error"]
+    assert word in error.lower()
+    assert "expected {" not in error
+
+
+def test_mail_address_form_with_a_line_break_gets_a_friendly_redirect(env, auth):
+    _enable_mail(env, auth, folder=FIXTURES)
+    status, headers, response_body = _post_mail_form(
+        env, "/settings/mail/address", {"address": "you@example.com\r\nBcc: other@example.com"}, auth)
+    assert status == 303
+    assert response_body == b""
+    _path, notice, kind = _redirect_notice(headers)
+    assert kind == "alert"
+    assert "line break" in notice
+    assert env.server.settings.get("mail_self_address") == "employee@example.com"
+
+
+@pytest.mark.parametrize("as_form", [False, True])
+def test_saving_an_empty_mail_folder_clears_the_choice_and_the_watch(
+        env, auth, as_form):
+    _enable_mail(env, auth, folder=FIXTURES)
+    if as_form:
+        status, headers, _body = _post_mail_form(
+            env, "/settings/mail/folder", {"folder": "   "}, auth)
+        assert status == 303
+        _path, notice, kind = _redirect_notice(headers)
+        assert kind == "status"
+        assert "cleared" in notice.lower()
+    else:
+        status, _headers, body = env.post_json("/settings/mail/folder", {"folder": ""}, auth)
+        assert status == 200
+        assert json.loads(body) == {"key": "mail_folder", "value": ""}
+    assert env.server.settings.get("mail_folder") == ""
+    assert env.server.mail.status()["state"] == "unconfigured"
+    assert env.server.mail.status()["configured"] is False
+    page = env.request("GET", "/mail", auth)[2].decode("utf-8")
+    assert "No mail folder is chosen" in page
+    assert "Choose folder" in page
+    assert "href='/settings#mail-folder'" in page
+
+
+def test_missing_folder_gets_recovery_actions_and_the_last_successful_read(env, auth, tmp_path):
+    _enable_mail(env, auth, folder=FIXTURES)
+    missing = tmp_path / "deleted-sample-mail"
+    env.server.settings.set("mail_folder", str(missing))
+    status, _headers, body = env.post_json("/mail/retest", {}, auth)
+    payload = json.loads(body)
+    assert status == 200
+    assert payload["state"] == "error"
+    assert payload["folder"] == str(missing)
+    assert payload["cause"] == (
+        "Nexuus can't find your mail folder. Choose the folder in Settings, then try again.")
+    assert payload["lastSuccessfulReadTs"] == SAMPLE_NOW
+    assert payload["lastSuccessfulFolder"] == str(FIXTURES)
+    status, headers, _body = _post_mail_form(env, "/mail/retest", {}, auth)
+    assert status == 303
+    _path, notice, kind = _redirect_notice(headers)
+    assert kind == "alert"
+    assert notice == payload["cause"]
+    page = env.request("GET", "/mail", auth)[2].decode("utf-8")
+    assert "Nexuus can't find your mail folder" in page
+    assert "Choose folder" in page
+    assert "href='/settings#mail-folder'" in page
+    assert "Retry" in page
+    assert "Last successful read" in page
+    assert datetime.fromtimestamp(SAMPLE_NOW).astimezone().strftime("%Y-%m-%d %H:%M") in page
+    assert str(missing) in page
+    assert "WinError" not in page
+    assert "Budget notes" not in page  # stale mail is not presented as a current read
 
 
 def _audit_entries(env):

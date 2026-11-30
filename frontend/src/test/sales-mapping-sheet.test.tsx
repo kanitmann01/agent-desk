@@ -136,8 +136,7 @@ describe('the sales mapping sheet', () => {
     await user.click(screen.getByRole('radio', { name: 'Stage' }));
     await user.click(headerOf('Stage'));
     expect(chip('stage')).toContain('Stage');
-    await user.click(screen.getByRole('radio', { name: 'Close date' }));
-    await user.click(headerOf('Close date'));
+    // Close date is already assigned by the positional default.
     expect(chip('close')).toContain('Close date');
     // One column serves one role: assigning Stage to a header Deal held
     // takes it away from Deal.
@@ -214,10 +213,10 @@ describe('the sales mapping sheet', () => {
     const user = userEvent.setup();
     render(<Brief data={BASE} onRefetch={NOOP_REFETCH} onExpired={NOOP} setupDismissed onDismissSetup={NOOP} />);
     const hero = document.querySelector('.cell-hero') as HTMLElement;
-    expect(within(hero).getByRole('button', { name: 'Change data' })).toBeInTheDocument();
-    await user.click(within(hero).getByRole('button', { name: 'Change data' }));
+    expect(within(hero).getByRole('button', { name: 'Change data (mapping)' })).toBeInTheDocument();
+    await user.click(within(hero).getByRole('button', { name: 'Change data (mapping)' }));
     expect(screen.getByRole('dialog', { name: 'Change sales data' })).toBeInTheDocument();
     // The workbook walk stays a separate control beside it.
-    expect(within(hero).getByRole('button', { name: 'Change workbook' })).toBeInTheDocument();
+    expect(within(hero).getByRole('button', { name: 'Change workbook (file)' })).toBeInTheDocument();
   });
 });

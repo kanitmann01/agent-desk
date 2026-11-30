@@ -123,7 +123,7 @@ def test_a_deselected_source_never_appears_and_the_query_is_only_the_topic():
         rows = [row for row in audit_store.entries(booted.server.audit_conn)
                 if row["action"] == "agents.run"]
         assert any("research on" in row["detail"] and f"kept {kept_id}" in row["detail"] for row in rows)
-        assert FETCH_TIMEOUT_S == 10
+        assert FETCH_TIMEOUT_S == 30
     finally:
         booted.close()
 

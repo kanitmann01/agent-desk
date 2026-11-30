@@ -108,23 +108,20 @@ def test_the_stylesheet_lays_the_quick_actions_on_a_shared_grid(booted):
     rule = re.search(r"\.cardforms\{[^}]*\}", css)
     assert rule, "no .cardforms grid rule"
     assert "display:grid" in rule.group(0), rule.group(0)
-    # Proportional columns: at least two flexible fr columns, never the
-    # natural-width row the audit measured.
-    assert re.search(r"grid-template-columns:[^;}]*1\.\d+fr[^;}]*1\.\d*fr", rule.group(0)), \
-        rule.group(0)
+    # Equal flexible columns on one shared grid, never the natural-width
+    # row the audit measured.
+    assert re.search(r"grid-template-columns:[^;}]*1fr", rule.group(0)), rule.group(0)
 
 
-def test_the_quick_action_forms_share_rows_so_buttons_align(booted):
+def test_the_quick_action_forms_stack_in_their_columns(booted):
     css = _stylesheet(booted)
-    # The forms take their rows from the shared grid (subgrid), so the
-    # labels, the controls and the buttons land on one baseline each.
+    # Each form is a flex column inside its grid cell, so labels, controls
+    # and buttons stack cleanly inside the collapsed More actions area.
     sub = re.search(r"\.cardforms \.cardform\{[^}]*\}", css)
     assert sub, "no .cardforms .cardform rule"
-    assert "grid-template-rows:subgrid" in sub.group(0), sub.group(0)
-    # A graceful fallback keeps the buttons bottom-aligned without
-    # subgrid support.
-    fallback = re.search(r"@supports not \(grid-template-rows: subgrid\)\{[^{]*\{[^}]*\}[^}]*\}", css)
-    assert fallback and "margin-top:auto" in fallback.group(0), css[-2000:]
+    assert "display:flex" in sub.group(0), sub.group(0)
+    assert "flex-direction:column" in sub.group(0), sub.group(0)
+    assert "gap:8px" in sub.group(0), sub.group(0)
 
 
 def test_every_quick_action_control_is_styled_to_the_same_height(booted):
@@ -155,7 +152,7 @@ def test_the_consent_checkbox_keeps_its_system_size(booted):
 
 def test_the_quick_actions_carry_a_grouping_head(booted):
     page = _sample_inbox_page(booted)
-    assert "Ask the agent" in page, "the three follow-up forms carry no grouping head"
+    assert "More actions" in page, "the secondary actions have no disclosure head"
 
 
 # -- The wizard's description field ---------------------------------------

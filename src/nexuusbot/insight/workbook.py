@@ -33,6 +33,7 @@ def derive(card: dict, payload: dict, context: InsightContext) -> InsightReading
     table = relations.read_table(tracker.get("table"))
     if table is None:
         return _note("This workbook card carries no table yet, so there is nothing to compare.")
+    table = _chosen_dimension(table, tracker)
 
     numbers = [column for column in table.columns if column.kind == "number"]
     dated = [column for column in table.columns if column.kind == "date"]
@@ -51,7 +52,8 @@ def derive(card: dict, payload: dict, context: InsightContext) -> InsightReading
                 "Only one column here reads as a number, so there is nothing to hold it against."
             )
         return _note(
-            "This range is too small or too flat to support a claim, so the card says nothing more."
+            "These rows do not yet show a clear difference or trend. "
+            "Try a wider date range or another column to compare."
         )
 
     elements = [
@@ -77,7 +79,11 @@ def derive(card: dict, payload: dict, context: InsightContext) -> InsightReading
     )
     # The press carries the sentence it would explain, so a client never has
     # to re-derive which finding the button belonged to.
-    press = dict(PRESS, text=found[0].text[: press_module.MAX_FINDING])
+    press = dict(
+        PRESS,
+        text=found[0].text[: press_module.MAX_FINDING],
+        guidance=_guidance(found[0]),
+    )
     # The table is the only thing this reading read, and the chart setting is
     # a receipt only once it is off auto: that is when it changed the sentence.
     used = ("chart",) if preference != "auto" else ()
@@ -100,6 +106,61 @@ def derive(card: dict, payload: dict, context: InsightContext) -> InsightReading
         used=used,
         inputs=("rows",),
         why=why,
+    )
+
+
+def _guidance(finding: relations.Finding) -> str:
+    """One interpretation the desk can use if a model only repeats the finding."""
+    return {
+        "trend": "The direction is consistent, so check whether a process or mix change explains it.",
+        "correlation": "The columns move together, but check timing and shared drivers before treating one as a cause.",
+        "share": "The total depends heavily on one group, so check that group's rows before treating the total as broad-based.",
+        "ratio": "The leading groups are close, so compare their deal mix rather than calling one the clear leader.",
+        "outlier": "One row bends the average, so verify that row before using the average for a decision.",
+    }.get(finding.key, "Check the rows behind the pattern before using it for a decision.")
+
+
+def _chosen_dimension(table: relations.Table, tracker: dict) -> relations.Table:
+    """Keep the tracker's chosen numeric metric and the columns that give it context.
+
+    Other numeric columns remain available to the tracker itself, but they do
+    not compete with the chosen dimension or turn a Probability share into the
+    card's leading insight.
+    """
+    wanted = str(tracker.get("valueColumn") or "").strip().casefold()
+    if not wanted:
+        return table
+    chosen = next(
+        (column for column in table.columns
+         if column.kind == "number" and column.name.casefold() == wanted),
+        None,
+    )
+    if chosen is None:
+        kept = [column for column in table.columns if column.kind != "number"]
+        indexes = [column.index for column in kept]
+        return relations.Table(
+            headers=tuple(table.headers[index] for index in indexes),
+            rows=tuple(tuple(row[index] for index in indexes) for row in table.rows),
+            columns=tuple(
+                relations.Column(index=position, name=column.name, kind=column.kind,
+                                 percent=column.percent)
+                for position, column in enumerate(kept)
+            ),
+        )
+    kept = [
+        column for column in table.columns
+        if column.kind != "number" or column.index == chosen.index
+    ]
+    indexes = [column.index for column in kept]
+    columns = tuple(
+        relations.Column(index=position, name=column.name, kind=column.kind,
+                         percent=column.percent)
+        for position, column in enumerate(kept)
+    )
+    return relations.Table(
+        headers=tuple(table.headers[index] for index in indexes),
+        rows=tuple(tuple(row[index] for index in indexes) for row in table.rows),
+        columns=columns,
     )
 
 

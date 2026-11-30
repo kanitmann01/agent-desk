@@ -129,7 +129,7 @@ describe('the Decisions cell', () => {
       research: { enabled: true, lastAnsweredTs: 1_700_000_000 },
     });
     expect(screen.queryByText('Acme')).not.toBeInTheDocument();
-    expect(screen.getByText('No deal has moved in the last 24 hours.')).toBeInTheDocument();
+    expect(screen.getByText('No change in the last 24 hours.')).toBeInTheDocument();
   });
 
   it('shows the staged update banner above the grid', () => {
@@ -188,7 +188,7 @@ describe('the Brief workbook status', () => {
       />,
     );
     expect(screen.getByText('First snapshot taken. The 24-hour change starts at the next read.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Retest' }));
+    await user.click(screen.getByRole('button', { name: 'Refresh from workbook' }));
     expect(fetchMock.mock.calls.some(([url]) => String(url) === '/sources/excel-watch/retest')).toBe(true);
     expect(onRefetch).toHaveBeenCalled();
   });
@@ -212,12 +212,12 @@ describe('the Brief workbook status', () => {
         onExpired={NOOP_EXPIRED}
       />,
     );
-    await user.click(screen.getByRole('button', { name: 'Retest' }));
+    await user.click(screen.getByRole('button', { name: 'Refresh from workbook' }));
     await waitFor(() => {
       const entry = listFaceActivities().find((item) => item.mood === 'reading');
       expect(entry).toBeTruthy();
       expect(entry?.source).toBe('request');
-      expect(entry?.label).toBe('Re-testing the workbook');
+      expect(entry?.label).toBe('Refreshing from the workbook');
     });
     await act(async () => {
       release?.(Response.json({}));
@@ -245,11 +245,11 @@ describe('the Brief workbook status', () => {
         onExpired={NOOP_EXPIRED}
       />,
     );
-    await user.click(screen.getByRole('button', { name: 'Retest' }));
+    await user.click(screen.getByRole('button', { name: 'Refresh from workbook' }));
     await waitFor(() => {
       const entry = listFaceActivities().find(
         (item) => item.mood === 'blocked'
-          && item.label === 'The re-test did not run; try again in a moment.',
+          && item.label === 'The workbook refresh did not run; try again in a moment.',
       );
       expect(entry).toBeTruthy();
     });
@@ -366,16 +366,12 @@ const RICH: DashboardData = {
 };
 
 describe('the brief groups its numbers and its health rows', () => {
-  it('prints a grouped headline, grouped header counts and titled stats', () => {
+  it('prints a grouped headline and a sentence with grouped exact counts', () => {
     show(RICH);
     expect(document.querySelector('.kpi .value')).toHaveTextContent('+1,234,567');
-    const stats = Array.from(document.querySelectorAll('.hero-stats dd'));
-    expect(stats.map((dd) => dd.textContent)).toEqual(['1,234', '0', '0']);
-    expect(stats.map((dd) => dd.getAttribute('title'))).toEqual([
-      'Changed: 1,234',
-      'Added: 0',
-      'Removed: 0',
-    ]);
+    expect(document.querySelector('.pipeline-sentence')).toHaveTextContent(
+      'Net pipeline rose $1,234,567: 1,234 changed.',
+    );
   });
 
   it('counts the three desk sources and labels the plugin rows separately', () => {
@@ -445,5 +441,81 @@ describe('the brief groups its numbers and its health rows', () => {
     expect(() => show(broken)).not.toThrow();
     expect(screen.getByText('Broken meeting')).toBeInTheDocument();
     expect(document.querySelector('.digest-time')?.textContent).toBe('');
+  });
+});
+
+describe('the sample world tells one time and its real state', () => {
+  const SAMPLE_WORKBOOK = 'C:/desk-data/sample/sample-sales.xlsx';
+  const SAMPLE_CALENDAR = 'C:/desk-data/sample/sample-calendar.json';
+  // No offset: the browser reads it as its own wall clock, so the
+  // assertion does not depend on the test machine's timezone.
+  const MEETING_START = '2026-11-30T11:00:00';
+
+  function sampleData(event: boolean): DashboardData {
+    return {
+      ...BASE,
+      sample: true,
+      sources: {
+        connected: 0,
+        total: 3,
+        items: [
+          { id: 'excel-watch', status: 'sample', detail: 'Showing the sample workbook.' },
+          { id: 'calendar-bridge', status: 'sample', detail: 'Showing the sample calendar.' },
+          { id: 'research-endpoint', status: 'not_connected', detail: '' },
+        ],
+      },
+      sales: {
+        enabled: true,
+        mode: 'live',
+        status: {
+          configured: true,
+          state: 'first',
+          path: SAMPLE_WORKBOOK,
+          rowsSeen: 100,
+          delta: { added: [], removed: [], unchanged: 0 },
+        },
+      },
+      commitments: {
+        enabled: true,
+        mode: 'live',
+        status: {
+          state: event ? 'healthy' : 'clear',
+          path: SAMPLE_CALENDAR,
+          generatedAt: '2026-11-30T09:00:00',
+          keyEvent: event ? {
+            id: 'sample-evt-1',
+            subject: 'Q4 pipeline review',
+            start: MEETING_START,
+            end: '2026-11-30T12:00:00',
+            location: 'Room Beaufort',
+            attendees: 6,
+          } : null,
+        },
+      },
+    };
+  }
+
+  it('shows the seeded meeting at the calendar time and never invents a second one', () => {
+    show(sampleData(true));
+    const digest = document.querySelector('.cell-digest') as HTMLElement;
+    expect(within(digest).getByText('Q4 pipeline review')).toBeInTheDocument();
+    expect(within(digest).getByText('11:00')).toBeInTheDocument();
+    // The seeded event fills the digest; the Sample tag stays.
+    expect(within(digest).getByText('SAMPLE DATA')).toBeInTheDocument();
+    cleanup();
+    show(sampleData(false));
+    const clearDigest = document.querySelector('.cell-digest') as HTMLElement;
+    // With no upcoming event the sample digest lists the sample mails,
+    // not a second, invented time for the same meeting.
+    expect(within(clearDigest).queryByText('Q4 pipeline review')).toBeNull();
+    expect(within(clearDigest).queryByText('11:00')).toBeNull();
+    expect(within(clearDigest).getByText('SAMPLE DATA')).toBeInTheDocument();
+  });
+
+  it('counts sample sources as sample instead of zero live', () => {
+    show(sampleData(true));
+    const health = document.querySelector('.cell-health') as HTMLElement;
+    expect(within(health).queryByText('0 of 3 sources live')).toBeNull();
+    expect(within(health).getByText('2 of 3 sources showing sample')).toBeInTheDocument();
   });
 });

@@ -16,6 +16,7 @@ import json
 import re
 import sqlite3
 import sys
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -152,8 +153,8 @@ def test_the_script_has_one_delegated_capture_listener_and_a_back_restore():
     assert "data-wait-ph" in source
     # F1: nothing shows under 100 milliseconds.
     assert "BUSY_DELAY_MS = 100" in source
-    # F4: the ten second line.
-    assert "TAKING_LONGER_MS = 10000" in source
+    # F4: the thirty second line.
+    assert "TAKING_LONGER_MS = 30000" in source
     assert "taking longer than usual" in source
 
 
@@ -301,7 +302,7 @@ def test_every_declared_wait_on_memory_inbox_and_settings_names_a_result_region(
         booted, path):
     booted.server.memory.add("Priya owns the Acme renewal.", source="page")
     booted.server.inbox.add(
-        kind="suggestion", origin="a test", title="Follow up",
+        kind="mail_follow_up", origin="a test", title="Follow up",
         body="A card", action_label="Do it")
     page = _get(booted, path)
     forms = re.findall(
@@ -389,8 +390,27 @@ def test_the_assistant_result_page_has_a_status_line_and_a_focusable_heading(boo
     assert ('<p class="page-status" role="status" data-outcome="success">Your answer is below.</p>'
             in page)
     assert "<h1>" in page or "<h1 " in page
-    assert "heading.setAttribute('tabindex', '-1')" in pages.APP_JS
-    assert "heading.focus()" in pages.APP_JS
+    # The heading is reachable through the skip link, and the page does
+    # not move focus to it on load: DESIGN says focus is always visible,
+    # so a landing focus would either draw a ring or need it hidden.
+    assert "heading.focus()" not in pages.APP_JS
+
+
+def test_a_heading_focused_on_load_has_no_ring_while_keyboard_focus_keeps_one():
+    """A page never focuses its heading on load, so nothing draws a ring
+    on arrival; the one :focus-visible rule stays for every control a
+    keyboard reaches.
+
+    The landing focus was removed rather than hidden: DESIGN says focus is
+    always visible, so a programmatic heading focus must show its ring,
+    and a ring on arrival reads as "you are here" when the reader has not
+    moved.
+    """
+    assert "data-quiet-focus" not in pages.STYLES
+    assert "data-quiet-focus" not in pages.APP_JS
+    assert "heading.setAttribute('tabindex', '-1')" not in pages.APP_JS
+    assert "heading.focus()" not in pages.APP_JS
+    assert ":focus-visible{outline:2px solid var(--focus)" in pages.STYLES
 
 
 def test_the_agents_result_page_has_a_status_line_and_a_focusable_heading(booted):
@@ -593,6 +613,116 @@ def test_an_update_consent_accept_keeps_its_form_and_records_the_allow(booted):
         "ar-aging", "filesystem.read: ${workspace}/sales/**")
 
 
+def test_a_snooze_says_when_the_card_returns_without_script(booted):
+    card = _seed_card(booted)
+    status, headers, _body = _post_form(
+        booted, f"/inbox/cards/{card.id}/snooze", {"choice": "tomorrow"})
+    assert status == 303, status
+    page = _get(booted, headers["Location"])
+    assert ('<p class="page-status" role="status" data-outcome="success">'
+            "Snoozed until tomorrow morning, 08:00.</p>") in page
+    assert booted.server.inbox.get(card.id).snoozed_until is not None
+
+
+def test_a_one_hour_snooze_names_its_return_time_without_script(booted):
+    card = _seed_card(booted)
+    status, headers, _body = _post_form(
+        booted, f"/inbox/cards/{card.id}/snooze", {"choice": "1h"})
+    assert status == 303, status
+    until = booted.server.inbox.get(card.id).snoozed_until
+    when = datetime.fromtimestamp(until).strftime("%H:%M")
+    page = _get(booted, headers["Location"])
+    assert f"Snoozed until {when}." in page
+
+
+def test_an_unknown_snooze_choice_is_refused_inline_without_script(booted):
+    card = _seed_card(booted)
+    status, headers, _body = _post_form(
+        booted, f"/inbox/cards/{card.id}/snooze", {"choice": "next week"})
+    assert status == 303, status
+    page = _get(booted, headers["Location"])
+    assert ('<p class="page-status" role="alert" data-outcome="failure">'
+            "Choose one hour or tomorrow morning; nothing was snoozed.</p>") in page
+    assert booted.server.inbox.get(card.id).snoozed_until is None
+
+
+def test_an_empty_more_info_is_refused_inline_without_script(booted):
+    card = _seed_card(booted)
+    status, headers, _body = _post_form(
+        booted, f"/inbox/cards/{card.id}/more-info", {"instruction": "  "})
+    assert status == 303, status
+    page = _get(booted, headers["Location"])
+    assert ('<p class="page-status" role="alert" data-outcome="failure">'
+            "Type the clarification first: the box was empty, so nothing "
+            "was sent.</p>") in page
+    assert "instruction" not in booted.server.inbox.get(card.id).meta
+
+
+def test_more_info_with_text_confirms_and_shows_it_on_the_card_without_script(booted):
+    card = _seed_card(booted)
+    instruction = "Which numbers should the reply cite?"
+    status, headers, _body = _post_form(
+        booted, f"/inbox/cards/{card.id}/more-info", {"instruction": instruction})
+    assert status == 303, status
+    page = _get(booted, headers["Location"])
+    assert ('<p class="page-status" role="status" data-outcome="success">'
+            "The card now asks for more info; your instruction is on the "
+            "card.</p>") in page
+    assert "Asked for more info:" in page
+    assert instruction in page
+
+
+def test_drafting_a_reply_without_an_ai_key_names_the_key_and_links_it(booted):
+    card = booted.server.inbox.add(
+        "mail_follow_up", "A reply is waiting.", "Q4 numbers",
+        body="Please send the revised numbers before Thursday.")
+    status, headers, _body = _post_form(
+        booted, f"/inbox/cards/{card.id}/draft-reply", {})
+    assert status == 303, status
+    page = _get(booted, headers["Location"])
+    assert ('<p class="page-status" role="alert" data-outcome="failure">'
+            "Drafting a reply needs your AI key. Add one in Settings, then "
+            'try again. <a href="/settings#ai">Add your AI key</a></p>') in page
+
+
+def test_the_calendar_fetch_now_button_confirms_without_script(booted):
+    booted.close()
+    from datetime import timedelta
+
+    now = datetime.now().astimezone().replace(
+        hour=12, minute=0, second=0, microsecond=0)
+    document = json.dumps({
+        "generatedAt": now.isoformat(),
+        "events": [{
+            "id": "evt-1",
+            "subject": "Q4 pipeline review",
+            "start": (now + timedelta(hours=2)).isoformat(),
+            "end": (now + timedelta(hours=3)).isoformat(),
+            "location": "Room Beaufort",
+            "attendees": 6,
+        }],
+    }).encode("utf-8")
+    bridge = CalendarBridge(
+        sqlite3.connect(":memory:", check_same_thread=False),
+        CalendarAdapters(
+            read_calendar=lambda: ("calendar_sync.json", document),
+            clock=lambda: now.timestamp(),
+        ),
+        feeder=lambda: {"lastResult": "ok", "written": 0, "skipped": 0},
+    )
+    wired = server_harness.Booted(calendar=bridge)
+    try:
+        status, headers, _body = _post_form(
+            wired, "/settings/calendar/fetch-now",
+            {"return_to": "/settings#tools"})
+        assert status == 303, status
+        page = _get(wired, headers["Location"])
+        assert ('<p class="page-status" role="status" data-outcome="success">'
+                "Fetched the calendar reminders just now.</p>") in page
+    finally:
+        wired.close()
+
+
 def _stale_excel():
     """An excel watch whose one good poll went stale, so the dashboard
     shows the amber widget with its Re-test action."""
@@ -641,6 +771,25 @@ def test_a_skill_run_works_without_script(booted):
     assert ('<p class="page-status" role="status" data-outcome="success">'
             "The saved ask ran.</p>") in page
     assert skills.get(created["id"])["use_count"] == 1
+
+
+def test_a_blank_agents_feedback_is_refused_inline_without_script(booted):
+    status, headers, body = _post_form(
+        booted, "/agents/runs/1/feedback", {"feedback": "   "})
+    assert status == 303, body
+    page = _get(booted, headers["Location"])
+    assert "the feedback is blank" in page
+
+
+def test_a_skill_feedback_refusal_is_shown_inline_without_script(booted):
+    created = booted.server.skills.activate(
+        "Mine", "The words I wrote", "Summarise this week", created_by="user")
+    status, headers, body = _post_form(
+        booted, f"/skills/{created['id']}/feedback",
+        {"text": "shorter", "return_to": "/settings#skills"})
+    assert status == 303, body
+    page = _get(booted, headers["Location"])
+    assert "only skills the desk made take feedback" in page
 
 
 def test_the_calendar_retest_works_without_script(booted):

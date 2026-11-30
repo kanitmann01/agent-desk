@@ -70,7 +70,7 @@ def _post(booted, auth, card_id, form=False):
 
 def test_a_waiting_card_draws_the_draft_reply_control():
     inbox = InboxStore(sqlite3.connect(":memory:", check_same_thread=False), time.time)
-    card = inbox.add("suggestion", "origin", "Overnight sales update")
+    card = inbox.add("mail_follow_up", "origin", "Overnight sales update")
     markup = card_html(card, time.time())
     assert "Draft a reply" in markup
     assert "action='/inbox/cards/" in markup
@@ -79,7 +79,7 @@ def test_a_waiting_card_draws_the_draft_reply_control():
 
 def test_the_draft_control_carries_the_wait_the_walk_reads():
     inbox = InboxStore(sqlite3.connect(":memory:", check_same_thread=False), time.time)
-    card = inbox.add("suggestion", "origin", "Overnight sales update")
+    card = inbox.add("mail_follow_up", "origin", "Overnight sales update")
     markup = card_html(card, time.time())
     assert "data-wait='#card-" in markup
     assert "data-wait-shape='answer'" in markup
@@ -164,7 +164,7 @@ def test_model_off_refuses_by_name_and_records_the_error_row(tmp_path, monkeypat
     finally:
         booted.close()
     assert status == 409
-    assert "model calls are off on this desk" in payload["error"]
+    assert "your AI is turned off on this desk" in payload["error"]
     assert len(rows) == 1
     assert rows[0]["status"] == "error"
 

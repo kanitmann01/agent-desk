@@ -61,10 +61,16 @@ class RecommendationBuilder:
         if not self._settings.get("recommendations"):
             return {"added": 0, "withdrawn": 0}
         live = self._live()
-        withdrawn, live = self._withdraw_stale(
-            live, self._meeting_candidate_keys()
+        dismissed = [
+            card for card in self._inbox.all_cards()
+            if card.status == "dismissed" and _recommendation(card)
+        ]
+        candidates = self._candidates()
+        withdrawn, kept = self._withdraw_stale([*live, *dismissed], candidates)
+        kept_ids = {card.id for card in kept}
+        added = self._add_candidates(
+            [card for card in live if card.id in kept_ids], candidates
         )
-        added = self._add_candidates(live)
         return {"added": added, "withdrawn": withdrawn}
 
     def waiting(self) -> list:
@@ -153,8 +159,8 @@ class RecommendationBuilder:
             raise
         return card, entry
 
-    def _add_candidates(self, live: list) -> int:
-        """Add cards for kept candidates until the pending cap is reached."""
+    def _candidates(self) -> list[Candidate]:
+        """The current derived recommendations from the standing facts."""
         candidates: list[Candidate] = []
         if self._settings.get("recommend_deadlines"):
             candidates.extend(deadline_candidates(
@@ -174,6 +180,10 @@ class RecommendationBuilder:
                 )
             )
         candidates.sort(key=lambda candidate: (candidate.due_ts or 0.0, candidate.key))
+        return candidates
+
+    def _add_candidates(self, live: list, candidates: list[Candidate]) -> int:
+        """Add cards for kept candidates until the pending cap is reached."""
         taken = {self._key(card) for card in live}
         added = 0
         for candidate in candidates:
@@ -202,40 +212,76 @@ class RecommendationBuilder:
             added += 1
         return added
 
-    def _withdraw_stale(self, live: list, meeting_keys: set[str] | None) -> tuple[int, list]:
-        """Dismiss cards whose facts are gone, or whose meeting left the window.
+    def _withdraw_stale(self, cards: list, candidates: list[Candidate]) -> tuple[int, list]:
+        """Remove derived cards whose source or rendered content is stale.
 
-        A card with no cites cannot prove its fact went away, so it is left
-        alone rather than withdrawn on a guess. A meeting card whose start is
-        already past is kept too; the user may still want the prep notes.
+        Waiting and dismissed recommendation rows are both checked, so an
+        edit cannot leave an orphan in the recovery pile. A user-dismissed
+        card whose fact is unchanged stays dismissed and keeps its latch.
         """
         existing = {fact.id for fact in self._memory.all()}
         superseded = set(self._memory.superseded_map())
         now_ts = self._now_aware().timestamp()
+        current = {(candidate.rule, candidate.key): candidate for candidate in candidates}
+        meetings_authoritative = self._meetings_authoritative()
         withdrawn = 0
         kept: list = []
-        for card in live:
+        for card in cards:
             metadata = _recommendation(card) or {}
             cites = [cite for cite in metadata.get("cites") or [] if isinstance(cite, int)]
             rule = str(metadata.get("rule") or "")
-            due = metadata.get("dueTs")
-            meeting_gone = (
-                meeting_keys is not None
-                and rule == "meeting-prep"
-                and isinstance(due, (int, float))
-                and due >= now_ts
-                and str(metadata.get("key") or "") not in meeting_keys
+            key = str(metadata.get("key") or "")
+            candidate = current.get((rule, key))
+            derived_gone = False
+            content_changed = False
+            if rule == "deadline" and self._settings.get("recommend_deadlines"):
+                derived_gone = candidate is None
+                content_changed = candidate is not None and (
+                    self._fingerprint(card) != self._fingerprint(candidate)
+                )
+            elif rule == "meeting-prep" and meetings_authoritative:
+                due = metadata.get("dueTs")
+                derived_gone = (
+                    candidate is None
+                    and isinstance(due, (int, float))
+                    and due >= now_ts
+                )
+                content_changed = candidate is not None and (
+                    self._fingerprint(card) != self._fingerprint(candidate)
+                )
+            cites_gone = bool(cites) and all(
+                cite in superseded or cite not in existing for cite in cites
             )
-            if meeting_gone or (cites and all(cite in superseded or cite not in existing for cite in cites)):
-                origin = MEETING_WITHDRAWN_ORIGIN if meeting_gone else WITHDRAWN_ORIGIN
-                self._withdraw(card, metadata, origin)
+            if derived_gone or content_changed or cites_gone:
+                origin = (
+                    MEETING_WITHDRAWN_ORIGIN
+                    if derived_gone and rule == "meeting-prep"
+                    else WITHDRAWN_ORIGIN
+                )
+                self._withdraw(
+                    card, metadata, origin, release_latch=content_changed
+                )
                 withdrawn += 1
             else:
                 kept.append(card)
         return withdrawn, kept
 
-    def _withdraw(self, card, metadata: dict, origin: str) -> None:
-        """Dismiss one awaiting card and record why the desk took it back."""
+    @staticmethod
+    def _fingerprint(source) -> str:
+        """The rendered recommendation content that an edit can make stale."""
+        if isinstance(source, Candidate):
+            body, due, cites = source.body, source.due_ts, list(source.cites)
+        else:
+            metadata = _recommendation(source) or {}
+            body = source.body
+            due, cites = metadata.get("dueTs"), metadata.get("cites") or []
+        # Ranking may replace the visible why line. Only source-derived content
+        # participates in staleness, so a ranked card is not recreated hourly.
+        payload = json.dumps([body, due, cites], ensure_ascii=False)
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+    def _withdraw(self, card, metadata: dict, origin: str, *, release_latch: bool = False) -> None:
+        """Record one withdrawal, then remove its card from active and dismissed piles."""
         self._inbox.withdraw(card.id, origin)
         candidate = Candidate(
             rule=str(metadata.get("rule") or ""),
@@ -250,6 +296,9 @@ class RecommendationBuilder:
             sample=bool(metadata.get("sample")),
         )
         self._record("recommend.withdrawn", card, candidate, origin, undo_kind="none")
+        self._inbox.delete(card.id)
+        if release_latch:
+            self._ledger.unlatch(LATCH_PREFIX + candidate.key)
 
     def _record(self, action: str, card, candidate: Candidate, why: str, *, undo_kind: str):
         """Append the ledger entry that the Activity page shows.
@@ -292,27 +341,16 @@ class RecommendationBuilder:
             return []
         return self._calendar.upcoming(self._now_aware(), within_hours=24)
 
-    def _meeting_candidate_keys(self) -> set[str] | None:
-        """The meeting keys still inside the window, for the withdrawal check.
+    def _meetings_authoritative(self) -> bool:
+        """Whether an empty current meeting list can prove a card is stale.
 
-        None means there is no trustworthy view of the calendar yet, so the
-        meeting cards keep waiting. A bridge that has never read a document
-        answers with no events, which must not be mistaken for an empty day.
+        A missing calendar, or a bridge that has never read a document, is
+        not an empty day. Its existing meeting cards keep waiting.
         """
         if not self._settings.get("recommend_meetings") or self._calendar is None:
-            return None
+            return False
         has_document = getattr(self._calendar, "has_document", None)
-        if callable(has_document) and not has_document():
-            return None
-        return {
-            candidate.key
-            for candidate in meeting_candidates(
-                self._calendar_events(),
-                self._entity_id_names(),
-                self._facts_by_entity(),
-                self._now_aware(),
-            )
-        }
+        return not callable(has_document) or bool(has_document())
 
     def _entity_id_names(self) -> dict[int, str]:
         """The account-like entities the meeting rule may match.

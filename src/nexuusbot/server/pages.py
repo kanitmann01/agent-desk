@@ -128,7 +128,7 @@ svg{display:block;flex:none}
 .brand b,.brand-name{font-family:var(--font-display);font-size:20px;font-weight:560;letter-spacing:-.02em;min-width:0}
 .sh-rail-icon{display:none;width:16px;height:16px;flex:none}
 .phone-bar{display:none}
-.rail a,.rail .nav-off{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-control);color:var(--ink-2);text-decoration:none;font-weight:600;transition:background var(--dur) ease,color var(--dur) ease;min-width:0}
+.rail a,.rail .nav-off{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 10px;border-radius:var(--r-control);color:var(--ink-2);text-decoration:none;font-weight:600;transition:background var(--dur) ease,color var(--dur) ease;min-width:0}
 /* A rail entry's name is an identifier a person matches exactly, so it
    keeps one line and gives way inside the rail rather than breaking; the
    link's own aria-label is the reachable full name, and the waiting
@@ -183,27 +183,24 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
    (the same release the inbox grid gives its consent checkbox). */
 .cardform input[type="checkbox"],.cardform input[type="radio"]{min-height:0;padding:0}
 .cardform input:focus,.cardform select:focus,.cardform textarea:focus{outline:2px solid var(--focus);outline-offset:1px}
-/* The inbox card's quick actions: one shared grid so the three forms
-   keep proportional columns and land their labels, controls and buttons
-   on the same three baselines. The audit measured natural-width columns
-   (162/132/175px), a native 17px select, and buttons on y=501/521/541;
-   the subgrid rows answer all three. The .doc prefix outranks
-   .doc .cardrow's flex, which would otherwise win on specificity and
-   source order. */
-.doc .cardrow.cardforms{display:grid;grid-template-columns:1.4fr 1fr 1.2fr;gap:12px;margin:12px 0 0;align-items:stretch}
-.cardforms .subhead{grid-column:1/-1}
-.cardforms .cardform{margin:0;max-width:none;display:grid;grid-template-rows:subgrid;grid-row:span 3;gap:8px}
-.cardforms .cardform-wide{grid-column:1/-1;grid-row:span 2}
+/* Inbox follow-up actions stay in a native disclosure. The forms wrap
+   into readable columns and keep their own labels, fields and buttons. */
+.card-secondary{margin-top:4px;border-top:1px solid var(--hairline);padding-top:4px}
+.card-secondary summary{display:flex;align-items:center;min-height:44px;cursor:pointer;color:var(--ink-2);font-weight:600}
+.doc .cardrow.cardforms{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:12px 0 0;align-items:start}
+.cardforms .cardform{margin:0;max-width:none;display:flex;flex-direction:column;gap:8px}
+.cardforms .cardform-wide{grid-column:1/-1}
 .cardforms input,.cardforms textarea,.cardforms select{width:100%}
-/* The consent checkbox rides inside a label: it keeps its 18px system
-   size, never the column width. */
 .cardforms input[type="checkbox"]{width:18px;height:18px;min-height:0;accent-color:var(--primary);margin:0 4px 0 0;vertical-align:middle}
 .cardforms textarea{field-sizing:content;min-height:60px}
 .cardforms .btn{width:100%;justify-content:center}
-@supports not (grid-template-rows: subgrid){
-  .cardforms .cardform{display:flex;flex-direction:column}
-  .cardforms .cardform .btn{margin-top:auto}
-}
+.card-source{display:inline-flex;align-items:center;min-height:44px;color:var(--ink-2);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.inbox-count{color:var(--ink-2);font-weight:600}
+.dismissed-pile{margin-top:24px;border-top:1px solid var(--hairline);padding-top:12px}
+.dismissed-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.dismissed-head h2{margin:0}
+.dismissed-pile .ask{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--hairline)}
+.dismissed-pile .ask form{margin:0}
 /* Waiting inbox cards rest in a spaced stack: the audit measured 0px
    between consecutive cards, so they read as one merged block. */
 .card-stack{display:flex;flex-direction:column;gap:16px}
@@ -245,6 +242,8 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
    squeezed. */
 .setting-row > span{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
 .setting-row > .btn,.setting-row > form{flex:none;max-width:100%}
+.setting-form{display:inline-flex;align-items:center;gap:8px}
+.setting-state{color:var(--ink-3);font-size:12px;font-weight:600}
 /* The settings kit's info icon (035-21): quiet token ink at text size,
    no box of its own. The sentence rides in the label's native title, so
    the mark only says one is there; it moves with the label's wrap. The
@@ -301,7 +300,7 @@ main{padding:28px 36px 60px;max-width:1200px;width:100%;min-width:0;margin:0 aut
 .dot{width:7px;height:7px;border-radius:999px;background:var(--good);display:inline-block}
 .dot.amber{background:var(--attention-ink)}
 .dot.sample{background:var(--ink-4)}
-.btn{display:inline-flex;align-items:center;gap:8px;border-radius:var(--r-control);padding:8px 14px;font-weight:700;white-space:nowrap;max-width:100%;overflow-x:auto;transition:background var(--dur) ease,box-shadow var(--dur) ease,color var(--dur) ease;min-height:36px}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:var(--r-control);padding:8px 14px;font-weight:700;white-space:nowrap;max-width:100%;overflow-x:auto;transition:background var(--dur) ease,box-shadow var(--dur) ease,color var(--dur) ease;min-height:44px}
 /* F1, the server pages: a pressed submit button keeps its box and says
    what it is doing. The idle and busy labels sit in one grid cell, and
    the busy label is in the layout from load, so the box is the same
@@ -356,7 +355,7 @@ main{padding:28px 36px 60px;max-width:1200px;width:100%;min-width:0;margin:0 aut
 .btn-primary{background:var(--accent);color:var(--on-accent);box-shadow:none;border:1px solid var(--accent)}
 .btn-secondary{background:var(--surface);color:var(--ink-1);box-shadow:inset 0 0 0 1px var(--hairline)}
 .btn-secondary:hover:not(:disabled){background:var(--surface-2)}
-.btn-danger{background:var(--surface);color:var(--bad);box-shadow:inset 0 0 0 1px var(--hairline)}
+.btn-danger{background:var(--surface);color:var(--bad);border:1px solid var(--bad)}
 .btn-danger:hover:not(:disabled){background:var(--surface-2)}
 .icon-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:var(--r-inner);color:var(--ink-3);transition:background var(--dur) ease,color var(--dur) ease}
 .icon-btn:hover{background:var(--surface-2);color:var(--ink-1)}
@@ -371,7 +370,7 @@ main{padding:28px 36px 60px;max-width:1200px;width:100%;min-width:0;margin:0 aut
    its one line inside its own scroller instead of widening the header. */
 .w-head .origin-line{flex:1 1 120px;min-width:0;overflow-wrap:anywhere}
 .origin-line.nowrap{overflow-x:auto}
-.stamp{margin-left:auto;display:flex;align-items:center;gap:7px;flex:none;max-width:100%;overflow-x:auto;white-space:nowrap;font-size:12px;color:var(--ink-3);font-weight:600}
+.stamp{margin-left:auto;display:flex;align-items:center;gap:7px;flex:none;max-width:100%;overflow-x:auto;white-space:nowrap;font-size:13px;color:var(--ink-2);font-weight:600}
 .w-head .badge-pilot,.w-head .icon-btn{flex:none;max-width:100%}
 .w-foot{display:flex;align-items:flex-start;gap:10px;border-top:1px solid var(--hairline);padding-top:12px;font-size:12px;line-height:1.5;color:var(--ink-3)}
 .kpi{display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -434,7 +433,7 @@ table.rows td.neg{color:var(--bad)}
 .decision-why{font-size:12.5px;color:var(--ink-3);line-height:1.4}
 .decision-actions{display:flex;flex:0 0 auto;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin-left:auto;max-width:100%}
 .decision-actions form{margin:0}
-.btn-sm{min-height:28px;padding:4px 10px;font-size:12.5px}
+.btn-sm{min-height:44px;padding:8px 10px;font-size:12.5px}
 .doc{max-width:720px;margin:32px auto;padding:0 16px}
 .doc.doc-wide{max-width:1160px}
 .doc h1{font-size:20px;font-weight:700;margin-bottom:6px;letter-spacing:-.01em}
@@ -517,7 +516,7 @@ input[type="radio"]:checked::after{content:"";width:8px;height:8px;border-radius
    control that needs script is hidden until the script runs, so the page
    never offers a button that cannot work. */
 .settings-bar{display:flex;flex-wrap:wrap;gap:4px;margin-top:16px;margin-bottom:16px;border-bottom:1px solid var(--hairline)}
-.settings-bar a{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-bottom:2px solid transparent;margin-bottom:-1px;border-radius:var(--r-inner) var(--r-inner) 0 0;color:var(--ink-2);font-size:14px;font-weight:600;text-decoration:none}
+.settings-bar a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-bottom:2px solid transparent;margin-bottom:-1px;border-radius:var(--r-inner) var(--r-inner) 0 0;color:var(--ink-2);font-size:14px;font-weight:600;text-decoration:none}
 .settings-bar a:hover{background:var(--surface-2);color:var(--ink-1)}
 .settings-bar a[aria-current="page"]{color:var(--accent-text);border-bottom-color:var(--accent-text);background:var(--surface)}
 .settings-section{display:flex;flex-direction:column;gap:16px}
@@ -525,6 +524,12 @@ input[type="radio"]:checked::after{content:"";width:8px;height:8px;border-radius
 .settings-section-title{margin:8px 0 0;font-size:12px;font-weight:700;color:var(--ink-3);letter-spacing:.06em;text-transform:uppercase}
 .js-settings .settings-section-title{display:none}
 .settings-status{margin:0 0 -8px;font-size:15px}
+.app:has(.settings-stack) .rail a{min-height:44px}
+.doc .settings-card .btn{min-height:44px}
+.doc .settings-card .cardform input:not([type="checkbox"]):not([type="radio"]),.doc .settings-card .cardform select,.doc .settings-card .cardform textarea{min-height:44px}
+.settings-disclosure>summary,.console-links summary{display:inline-flex;align-items:center;min-height:44px}
+.settings-run-alert{border:1px solid var(--hairline);border-left:3px solid var(--bad);border-radius:var(--r-control);background:var(--surface);color:var(--ink-1);padding:10px 14px}
+.doc .settings-card .settings-run-alert p{margin:0}
 .needs-script{display:none}
 .js-settings .needs-script{display:inline-flex}
 .settings-disclosure{margin-top:4px}
@@ -625,7 +630,7 @@ function post(url, body) {
 // then reloads reloads only after a success; a failure is said in the
 // page's own note.
 var BUSY_DELAY_MS = 100;
-var TAKING_LONGER_MS = 10000;
+var TAKING_LONGER_MS = 30000;
 var BUSY_WATCHDOG_MS = 180000;
 var STUCK_NOTE = 'This is taking too long. Check that the desk is still running, then try again.';
 
@@ -990,18 +995,6 @@ if (!window.__nexuusAppEventsBound) {
 Array.prototype.forEach.call(
   document.querySelectorAll('form button[type="submit"]'), stackButton);
 
-// A navigation lands on the page's main heading, so the next Tab starts
-// in the content rather than the browser chrome. A hash keeps its own
-// destination.
-(function () {
-  if (window.location.hash) return;
-  var main = document.getElementById('main') || document.querySelector('main');
-  var heading = main && main.querySelector('h1');
-  if (!heading) return;
-  heading.setAttribute('tabindex', '-1');
-  heading.focus();
-})();
-
 // Workbook connect: the app opens the native file dialog, the chosen
 // path registers the watch, and the dashboard reloads with real data.
 // The picker is the only connect path (never a typed one); a cancelled
@@ -1219,9 +1212,110 @@ document.querySelectorAll('[data-accept]').forEach(function (btn) {
   inboxDecision(btn, '/inbox/cards/' + btn.dataset.accept + '/accept',
     'The card was accepted.');
 });
+function syncInboxCount() {
+  var cards = document.querySelectorAll('.card-stack > article.widget');
+  var count = cards.length;
+  document.querySelectorAll('[data-inbox-count]').forEach(function (line) {
+    line.textContent = count + ' waiting ' + (count === 1 ? 'card' : 'cards');
+  });
+  document.querySelectorAll('.sh-rail a[href="/inbox"],.rail a[href="/inbox"]').forEach(function (link) {
+    link.setAttribute('aria-label', count ? 'Inbox, ' + count + ' waiting' : 'Inbox');
+    link.querySelectorAll('.sh-count').forEach(function (badge) {
+      badge.textContent = String(count);
+      badge.hidden = count === 0;
+    });
+  });
+}
+function inboxNotice(message, undoId) {
+  document.querySelectorAll('[data-inbox-undo-note]').forEach(function (note) { note.remove(); });
+  var note = document.createElement('div');
+  note.className = 'page-status';
+  note.setAttribute('data-inbox-undo-note', '1');
+  note.setAttribute('role', 'status');
+  note.appendChild(document.createTextNode(message + ' '));
+  if (undoId) {
+    var undo = document.createElement('button');
+    undo.type = 'button';
+    undo.className = 'btn btn-secondary';
+    undo.setAttribute('data-undo-dismiss', undoId);
+    undo.textContent = 'Undo';
+    note.appendChild(undo);
+  }
+  var heading = document.querySelector('.doc > h1');
+  if (heading) heading.insertAdjacentElement('afterend', note);
+}
+document.querySelectorAll('[data-inbox-time]').forEach(function (time) {
+  var at = new Date(Number(time.getAttribute('data-created-ts')) * 1000);
+  if (!Number.isFinite(at.getTime())) return;
+  var hh = String(at.getHours()).padStart(2, '0');
+  var mm = String(at.getMinutes()).padStart(2, '0');
+  var expired = time.closest('article') && time.closest('article').classList.contains('amber');
+  time.textContent = 'Waiting since ' + hh + ':' + mm + (expired ? ', window passed' : '');
+});
 document.querySelectorAll('[data-dismiss]').forEach(function (btn) {
-  inboxDecision(btn, '/inbox/cards/' + btn.dataset.dismiss + '/dismiss',
-    'The card moved to Dismissed at the bottom of the inbox. Restore it there for 30 days.');
+  btn.addEventListener('click', function (event) {
+    event.preventDefault();
+    if (btn.getAttribute('aria-disabled') === 'true') return;
+    var card = btn.closest('article.widget');
+    var id = btn.getAttribute('data-dismiss');
+    beginControl(btn);
+    postResult('/inbox/cards/' + id + '/dismiss')
+      .then(function (res) {
+        setButtonBusy(btn, false);
+        if (!res.ok || res.data.error) {
+          showNote(causeOf(res));
+          return;
+        }
+        if (card) card.remove();
+        syncInboxCount();
+        inboxNotice('Card dismissed.', id);
+      })
+      .catch(function () {
+        setButtonBusy(btn, false);
+        showNote('The dashboard could not reach its own server; nothing changed.');
+      });
+  });
+});
+document.addEventListener('click', function (event) {
+  var undo = event.target.closest && event.target.closest('[data-undo-dismiss]');
+  if (!undo) return;
+  event.preventDefault();
+  var id = undo.getAttribute('data-undo-dismiss');
+  beginControl(undo);
+  postResult('/inbox/dismissed/' + id + '/restore')
+    .then(function (res) {
+      setButtonBusy(undo, false);
+      if (!res.ok || res.data.error) {
+        showNote(causeOf(res));
+        return;
+      }
+      location.assign('/inbox?notice=' + encodeURIComponent('The card is back in your inbox.'));
+    })
+    .catch(function () {
+      setButtonBusy(undo, false);
+      showNote('The dashboard could not reach its own server; nothing changed.');
+    });
+});
+document.querySelectorAll('[data-clear-dismissed]').forEach(function (btn) {
+  btn.addEventListener('click', function (event) {
+    event.preventDefault();
+    if (!window.confirm('Permanently delete all dismissed cards? Waiting cards are not affected.')) return;
+    if (btn.getAttribute('aria-disabled') === 'true') return;
+    beginControl(btn);
+    postResult(btn.form.action)
+      .then(function (res) {
+        setButtonBusy(btn, false);
+        if (!res.ok || res.data.error) {
+          showNote(causeOf(res));
+          return;
+        }
+        location.assign('/inbox?notice=' + encodeURIComponent('Dismissed cards cleared.'));
+      })
+      .catch(function () {
+        setButtonBusy(btn, false);
+        showNote('The dashboard could not reach its own server; nothing changed.');
+      });
+  });
 });
 document.querySelectorAll('[data-restore]').forEach(function (btn) {
   inboxDecision(btn, '/inbox/dismissed/' + btn.dataset.restore + '/restore',
@@ -1356,13 +1450,57 @@ document.querySelectorAll('[data-setting]').forEach(function (btn) {
       window.requestAnimationFrame(function () { window.scrollTo(0, 0); });
     }
   }
+  // history.pushState and replaceState change the address without emitting
+  // hashchange. Keep those deep links on the same path as ordinary fragment
+  // navigation, and restore the native methods when a swapped page unbinds.
+  var nativePushState = window.history.pushState;
+  var nativeReplaceState = window.history.replaceState;
+  var syncTimer = null;
+  function scheduleSync() {
+    if (syncTimer !== null) window.clearTimeout(syncTimer);
+    syncTimer = window.setTimeout(function () {
+      syncTimer = null;
+      sync();
+    }, 0);
+  }
+  function historyWrite(method) {
+    return function () {
+      var before = window.location.hash;
+      var result = method.apply(window.history, arguments);
+      if (window.location.hash !== before) scheduleSync();
+      return result;
+    };
+  }
+  var settingsPushState = historyWrite(nativePushState);
+  var settingsReplaceState = historyWrite(nativeReplaceState);
+  window.history.pushState = settingsPushState;
+  window.history.replaceState = settingsReplaceState;
+  function syncClick() { scheduleSync(); }
+  links.forEach(function (a) {
+    a.addEventListener('click', syncClick);
+  });
   window.addEventListener('hashchange', sync);
+  window.addEventListener('popstate', sync);
   // The browser jumps to the fragment once more when the page finishes
   // loading, so the same address is settled again then.
   window.addEventListener('load', sync);
   window.__nexuusUnbindPage = function () {
+    if (syncTimer !== null) {
+      window.clearTimeout(syncTimer);
+      syncTimer = null;
+    }
+    links.forEach(function (a) {
+      a.removeEventListener('click', syncClick);
+    });
     window.removeEventListener('hashchange', sync);
+    window.removeEventListener('popstate', sync);
     window.removeEventListener('load', sync);
+    if (window.history.pushState === settingsPushState) {
+      window.history.pushState = nativePushState;
+    }
+    if (window.history.replaceState === settingsReplaceState) {
+      window.history.replaceState = nativeReplaceState;
+    }
     window.__nexuusUnbindPage = null;
   };
   sync();
@@ -1863,7 +2001,8 @@ def page_footer(version: str, note: str = "", touches: bool = True) -> str:
 NOTICE_MAX_CHARS = 300
 
 
-def status_line(text: str, kind: str = "status") -> str:
+def status_line(text: str, kind: str = "status",
+                href: str = "", label: str = "") -> str:
     """The one line that names an outcome where the reader is looking.
 
     `kind` is "status" for a success and "alert" for a failure. The role
@@ -1872,6 +2011,9 @@ def status_line(text: str, kind: str = "status") -> str:
     crafted link must not close the attribute and inject markup. The line
     is escaped here and omitted when `text` is empty; a notice longer
     than NOTICE_MAX_CHARS is cut, so a URL cannot paste a wall of text.
+    `href` and `label` add the one next step as a link inside the line,
+    and only a same-desk path qualifies: an outcome line never becomes an
+    open redirect.
     """
     if not text:
         return ""
@@ -1880,9 +2022,14 @@ def status_line(text: str, kind: str = "status") -> str:
         text = text[:NOTICE_MAX_CHARS].rstrip()
     role = "alert" if kind == "alert" else "status"
     outcome = "failure" if role == "alert" else "success"
+    link = ""
+    if (label and href.startswith("/")
+            and not href.startswith(("//", "/\\"))):
+        link = (f' <a href="{html.escape(href, quote=True)}">'
+                f"{html.escape(label)}</a>")
     return (
         f'<p class="page-status" role="{role}" data-outcome="{outcome}">'
-        f'{html.escape(text)}</p>'
+        f'{html.escape(text)}{link}</p>'
     )
 
 
@@ -2058,20 +2205,43 @@ def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, dat
 """
 
 
-def render_error_page(title: str, message: str) -> str:
-    """The minimal same-language page for 401/403/404 answers.
+def render_error_page(
+    title: str, message: str, recovery_href: str = "",
+) -> str:
+    """The minimal same-language page for 401/403 answers.
 
-    The skip link still reaches a main region, so the error page obeys the
-    same keyboard contract as every other page.
+    A 401 may carry one same-origin recovery link. The skip link still reaches a
+    main region, so the error page obeys the same keyboard contract as every page.
     """
+    recovery = ""
+    if recovery_href:
+        recovery = (
+            f'<a class="btn btn-primary" href="{html.escape(recovery_href, quote=True)}">'
+            "Reconnect</a>"
+        )
     return f"""{document_head(f"{title}, {PRODUCT_NAME}")}
 <main id="main" class="error-card">
 <h1>{html.escape(title)}</h1>
 <p>{html.escape(message)}</p>
+{recovery}
 </main>
 </body>
 </html>
 """
+
+
+def render_not_found_page(message: str, version: str) -> str:
+    """The 404 as a full app page: the shared shell keeps the navigation,
+    and one Home link gives a wrong address a way back.
+
+    `message` names what was not found; it is escaped here.
+    """
+    content = (
+        "<h1>Nothing here</h1>"
+        f"<p>{html.escape(message)}</p>"
+        '<p><a class="btn btn-primary" href="/">Home</a></p>'
+    )
+    return page_shell("Nothing here", "", content, version)
 
 
 def render_press_page(

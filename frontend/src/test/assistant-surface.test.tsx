@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AssistantApp from '../assistant/AssistantApp';
@@ -128,6 +128,43 @@ describe('assistant chat sidebar', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Berlin office' })).toBeInTheDocument();
   });
 
+  it('reuses the one empty chat instead of creating another', async () => {
+    const empty = { id: 3, title: '', createdTs: 3, updatedTs: 30 };
+    const withEmpty = { ...documentFor(1), chats: [empty, ...documentFor(1).chats] };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/select')) return response({ id: 3 });
+      if (url.includes('chat=3')) return response({ ...withEmpty, activeChat: 3, active: 3, turns: [] });
+      return response(withEmpty);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    render(<AssistantApp />);
+    await screen.findByRole('heading', { level: 1, name: 'Berlin office' });
+
+    const sidebar = screen.getByRole('complementary', { name: 'Chats' });
+    await user.click(within(sidebar).getAllByRole('button', { name: 'New chat' })[0]);
+    expect(await screen.findByRole('heading', { level: 1, name: 'New chat' })).toBeInTheDocument();
+    expect(window.location.search).toBe('?chat=3');
+    expect(fetchMock.mock.calls.some(([url]) => String(url) === '/assistant/new')).toBe(false);
+  });
+
+  it('does not make a second empty chat when New chat is pressed on the empty one', async () => {
+    const empty = { id: 3, title: '', createdTs: 3, updatedTs: 30 };
+    const doc = { ...documentFor(3), chats: [empty, ...documentFor(1).chats], turns: [] };
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) => response(doc));
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    render(<AssistantApp />);
+    await screen.findByRole('heading', { level: 1, name: 'New chat' });
+
+    const sidebar = screen.getByRole('complementary', { name: 'Chats' });
+    await user.click(within(sidebar).getAllByRole('button', { name: 'New chat' })[0]);
+    expect(within(sidebar).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(sidebar).getAllByRole('button', { name: 'New chat' })).toHaveLength(2);
+    expect(fetchMock.mock.calls.some(([url]) => String(url) === '/assistant/new')).toBe(false);
+  });
+
   it('follows browser back and forward between chat deep links', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
       response(String(input).includes('chat=2') ? documentFor(2) : documentFor(1)));
@@ -169,7 +206,7 @@ describe('assistant composer and conversation', () => {
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
     render(<AssistantApp />);
-    const composer = await screen.findByRole('textbox', { name: 'Message the assistant' });
+    const composer = await screen.findByRole('textbox', { name: 'Message Nexuus Bot' });
 
     await user.type(composer, 'First line');
     await user.keyboard('{Shift>}{Enter}{/Shift}Second line');
@@ -180,7 +217,7 @@ describe('assistant composer and conversation', () => {
     expect(await screen.findByText((_content, element) =>
       element?.classList.contains('assistant-message-text') === true
       && element.textContent === 'First line\nSecond line')).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'Assistant is working' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Nexuus Bot is working' })).toBeInTheDocument();
     expect(composer).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
     expect(scroll).toHaveBeenCalled();
@@ -200,7 +237,7 @@ describe('assistant composer and conversation', () => {
       ],
     })));
     expect(await screen.findByText('The server answer.')).toBeInTheDocument();
-    expect(screen.queryByRole('status', { name: 'Assistant is working' })).toBeNull();
+    expect(screen.queryByRole('status', { name: 'Nexuus Bot is working' })).toBeNull();
     expect(composer).toBeEnabled();
   });
 
@@ -217,7 +254,7 @@ describe('assistant composer and conversation', () => {
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
     render(<AssistantApp />);
-    const composer = await screen.findByRole('textbox', { name: 'Message the assistant' });
+    const composer = await screen.findByRole('textbox', { name: 'Message Nexuus Bot' });
     await user.type(composer, 'Do not lose this question');
     await user.keyboard('{Enter}');
 
@@ -233,7 +270,7 @@ describe('assistant composer and conversation', () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(documentFor(1, true))));
     const user = userEvent.setup();
     render(<AssistantApp />);
-    const composer = await screen.findByRole('textbox', { name: 'Message the assistant' });
+    const composer = await screen.findByRole('textbox', { name: 'Message Nexuus Bot' });
     expect(screen.getByText('What would you like to understand?')).toBeInTheDocument();
     const starters = screen.getAllByRole('button', { name: /Use prompt:/ });
     expect(starters).toHaveLength(3);
@@ -242,13 +279,25 @@ describe('assistant composer and conversation', () => {
     expect(composer).toHaveFocus();
   });
 
+  it('disables the starter prompts with the composer and they cannot fill it', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response({ ...documentFor(1, true), aiConnected: false })));
+    render(<AssistantApp />);
+    const composer = await screen.findByRole('textbox', { name: 'Message Nexuus Bot' });
+    expect(composer).toBeDisabled();
+    const starters = screen.getAllByRole('button', { name: /Use prompt:/ });
+    expect(starters).toHaveLength(3);
+    for (const starter of starters) expect(starter).toBeDisabled();
+    fireEvent.click(starters[0]);
+    expect(composer).toHaveValue('');
+  });
+
   it('copies each assistant message from the conversation', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(documentFor(1))));
     const user = userEvent.setup();
     render(<AssistantApp />);
-    const copy = await screen.findByRole('button', { name: 'Copy assistant message 1' });
+    const copy = await screen.findByRole('button', { name: 'Copy Nexuus Bot message 1' });
     await user.click(copy);
-    expect(await screen.findByRole('button', { name: 'Copy assistant message 1' })).toHaveTextContent('Copied');
+    expect(await screen.findByRole('button', { name: 'Copy Nexuus Bot message 1' })).toHaveTextContent('Copied');
     expect(await navigator.clipboard.readText()).toBe('Renewal is due soon.\nCheck the owner.');
   });
 
@@ -256,7 +305,7 @@ describe('assistant composer and conversation', () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(documentFor(1))));
     const user = userEvent.setup();
     render(<AssistantApp />);
-    await screen.findByRole('heading', { name: 'Berlin office' });
+    await screen.findByRole('heading', { level: 1, name: 'Berlin office' });
     const toggle = screen.getByRole('button', { name: 'Chats' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await user.click(toggle);
@@ -264,5 +313,73 @@ describe('assistant composer and conversation', () => {
     expect(screen.getByRole('dialog', { name: 'Chats' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Close chats' }));
     expect(screen.queryByRole('dialog', { name: 'Chats' })).toBeNull();
+  });
+
+  it('names the Dashboard and Memory scope beside the pinned composer', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response(documentFor(1))));
+    render(<AssistantApp />);
+    await screen.findByRole('heading', { level: 1, name: 'Berlin office' });
+    expect(screen.getByText('Using Dashboard + Memory')).toBeInTheDocument();
+    expect(document.querySelector('.assistant-composer')).not.toBeNull();
+  });
+
+  it('offers connection and Settings actions when no AI is connected', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response({ ...documentFor(1), aiConnected: false })));
+    render(<AssistantApp />);
+    await screen.findByRole('heading', { level: 1, name: 'Berlin office' });
+    expect(screen.getByText(/No AI connection/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Choose a connection' })).toHaveAttribute('href', '/settings#ai');
+    expect(screen.getByRole('link', { name: 'Open Settings' })).toHaveAttribute('href', '/settings');
+    expect(screen.getByRole('textbox', { name: 'Message Nexuus Bot' })).toBeDisabled();
+  });
+
+  it('names the agent and the product the way the glossary does', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response({ ...documentFor(1, true), aiConnected: false })));
+    render(<AssistantApp />);
+    await screen.findByRole('heading', { level: 1, name: 'Berlin office' });
+    const copy = document.body.textContent ?? '';
+    expect(copy).toContain('Nexuus Bot');
+    expect(copy).not.toMatch(/\bdegraded\b/i);
+    expect(copy).not.toMatch(/\bthe assistant\b/i);
+    expect(copy).not.toMatch(/\bmodel on\b/i);
+    expect(copy).not.toMatch(/AgentDesk/);
+    expect(copy).not.toMatch(/Contacts example\.com/);
+  });
+
+  it('renders a timeout as a recovery card instead of a bare degraded message', async () => {
+    const cause = 'the AI provider did not answer within 60 seconds (timeout)';
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/assistant/ask') {
+        return response({
+          status: 'degraded', summary: '', sources: [], reply: '', cause, chat: 1,
+          turns: [
+            { ts: 3, role: 'user', text: 'What is open?' },
+            { ts: 4, role: 'assistant', text: `[not answered] ${cause}` },
+            { ts: 5, role: 'assistant', text: `[degraded] ${cause}` },
+          ],
+        });
+      }
+      return response(init?.method === 'POST' ? { id: 1 } : documentFor(1));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    render(<AssistantApp />);
+    const composer = await screen.findByRole('textbox', { name: 'Message Nexuus Bot' });
+    await user.type(composer, 'What is open?');
+    await user.keyboard('{Enter}');
+    const recovery = await screen.findByRole('alert');
+    expect(recovery).toHaveTextContent(cause);
+    expect(within(recovery).getByRole('link', { name: 'Choose a connection' })).toHaveAttribute('href', '/settings#ai');
+    expect(within(recovery).getByRole('link', { name: 'Open Settings' })).toHaveAttribute('href', '/settings');
+    expect(screen.queryByText(/\[not answered\]/)).toBeNull();
+    expect(screen.queryByText(/\[degraded\]/)).toBeNull();
+  });
+
+  it('prefills the composer from a prepared question deep link', async () => {
+    const prepared = 'Help me prepare for Harborlight Freight renewal call.\nGive me a short brief.';
+    window.history.replaceState({}, '', `/assistant?chat=1&question=${encodeURIComponent(prepared)}`);
+    vi.stubGlobal('fetch', vi.fn(async () => response(documentFor(1, true))));
+    render(<AssistantApp />);
+    expect(await screen.findByRole('textbox', { name: 'Message Nexuus Bot' })).toHaveValue(prepared);
   });
 });

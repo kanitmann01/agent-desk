@@ -21,11 +21,11 @@ if str(ROOT / "src") not in sys.path:
 
 from nexuusbot.inbox.core import STATUS_DISMISSED
 from nexuusbot.inbox.service import evaluate
-from nexuusbot.inbox.store import InboxStore
+from nexuusbot.inbox.store import InboxStore, UnknownCard
 from nexuusbot.ledger.store import Ledger
 from nexuusbot.ledger.undo import undo
 from nexuusbot.memory.store import MemoryStore
-from nexuusbot.recommend.builder import MAX_PENDING, WITHDRAWN_ORIGIN, RecommendationBuilder
+from nexuusbot.recommend.builder import MAX_PENDING, RecommendationBuilder
 from nexuusbot.server import demo_data
 from nexuusbot.settings import SettingsStore
 
@@ -85,6 +85,22 @@ def test_refresh_idempotent():
     assert len(added) == 1
 
 
+def test_a_ranked_why_line_does_not_make_the_card_stale():
+    desk = Desk()
+    desk.memory.add("Sign the Harborlight renewal before December 15.")
+    assert desk.builder.refresh() == {"added": 1, "withdrawn": 0}
+    [card] = desk.builder.waiting()
+    meta = dict(card.meta)
+    recommendation = dict(meta["recommendation"])
+    recommendation["score"] = 0.9
+    recommendation["whySource"] = "model"
+    meta["recommendation"] = recommendation
+    desk.inbox.update_meta(card.id, meta, origin="The model's ranked why line.")
+
+    assert desk.builder.refresh() == {"added": 0, "withdrawn": 0}
+    assert [card.id for card in desk.builder.waiting()] == [card.id]
+
+
 def test_cap_five_soonest_first():
     desk = Desk()
     for day in range(1, 8):
@@ -127,10 +143,10 @@ def test_withdraw_on_delete_and_supersede():
 
     desk.memory.remove_facts([deleted.id])
     assert desk.builder.refresh() == {"added": 0, "withdrawn": 1}
-    gone = desk.inbox.get(by_cite[deleted.id].id)
-    assert gone.status == STATUS_DISMISSED
-    assert gone.origin == WITHDRAWN_ORIGIN
+    with pytest.raises(UnknownCard):
+        desk.inbox.get(by_cite[deleted.id].id)
     assert len(desk.builder.waiting()) == 1
+    assert not [card for card in desk.inbox.dismissed() if card.meta.get("recommendation")]
 
     replacement = desk.memory.add("The second renewal moved.")
     desk.memory.mark_superseded(superseded.id, replacement.id)
