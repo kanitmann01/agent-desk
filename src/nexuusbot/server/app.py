@@ -981,6 +981,7 @@ class NexuusBotServer(ThreadingHTTPServer):
         keys_store: KeysStore | None = None,
         keychain=None,
         connection_check=None,
+        model_check=None,
         extractor=None,
         reflector=None,
         skills_snapshots_dir: Path | str | None = None,
@@ -1091,13 +1092,18 @@ class NexuusBotServer(ThreadingHTTPServer):
         # keyring-backed one, tests pass the in-memory fake.
         self.keys = keys_store
         self.keychain = keychain if keychain is not None else KeychainSecrets()
-        # The save-time key prober (spec 018 story 3): the free
-        # model-list GET a save with a key performs. Injectable so a
-        # hermetic boot answers instantly; the explicit Test, refresh
-        # and deeper-check routes use the real health module, so they
-        # are exercised against loopback stubs instead.
+        # The two key probers. The model check is the one a save with a
+        # key runs before anything is stored (finding 5): one token on
+        # the model the save names. The listing follows a save to fill
+        # the models cache (spec 018 story 3). Both are injectable so a
+        # hermetic boot answers instantly; the explicit Test, refresh and
+        # deeper-check routes use the real health module, so they are
+        # exercised against loopback stubs instead.
         self.connection_check = (
             connection_check if connection_check is not None else health.check_models
+        )
+        self.model_check = (
+            model_check if model_check is not None else health.deep_check
         )
         # Where the curator's snapshots land; None resolves to
         # <data>/skills-snapshots at step time (tests inject their own).
@@ -5202,6 +5208,18 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if values["apiKey"] and not server.keychain.available():
             self._connections_refusal(NO_KEYCHAIN_NOTICE)
             return
+        # Finding 5: prove the key against the model it will send before
+        # the row or the keychain is written. A rejected key stops here,
+        # so a typo never lands and never replaces the stored one.
+        checked_model = values["model"] or preset.default_model
+        key_check = None
+        if values["apiKey"] and not preset.local:
+            key_check = _pre_save_key_check(
+                server, base, values["apiKey"], checked_model, values["headers"])
+            refusal = _key_check_refusal(key_check)
+            if refusal:
+                self._connections_refusal(refusal)
+                return
         previous_default = next(
             (c for c in server.keys.all() if c.is_default), None)
         try:
@@ -5230,8 +5248,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         self._audit("keys.create", target=connection.id,
                     detail=f"{connection.label} ({preset.name})")
         if self._is_form_submit():
-            self._send_notice_redirect(
-                "/settings#connections", "Saved. The connection is live.")
+            notice = (_key_check_notice(key_check, checked_model)
+                      if key_check is not None
+                      else "Saved. The connection is live.")
+            self._send_notice_redirect("/settings#connections", notice)
             return
         self._send_json(201, _connection_payload(connection))
 
@@ -5274,15 +5294,27 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if api_key and not server.keychain.available():
             self._connections_refusal(NO_KEYCHAIN_NOTICE)
             return
-        previous_secret = server.keychain.fetch(existing.id) if api_key else None
-        if api_key and not server.keychain.store(existing.id, api_key):
-            self._connections_refusal("the keychain refused the key; nothing changed")
-            return
         model = values["model"]
         if model is None and self._is_form_submit():
             # The form always posts its model field, so one missing from a
             # form post was blank: the user clearing it is saved as cleared.
             model = ""
+        # A typed key is proven against the model this connection will
+        # send before the stored secret is replaced (finding 5); a
+        # rejected key changes nothing.
+        effective_model = existing.model if model is None else model
+        key_check = None
+        if api_key and not preset.local:
+            key_check = _pre_save_key_check(
+                server, base, api_key, effective_model, values["headers"])
+            refusal = _key_check_refusal(key_check)
+            if refusal:
+                self._connections_refusal(refusal)
+                return
+        previous_secret = server.keychain.fetch(existing.id) if api_key else None
+        if api_key and not server.keychain.store(existing.id, api_key):
+            self._connections_refusal("the keychain refused the key; nothing changed")
+            return
         try:
             connection = server.keys.update(
                 existing.id, label=values["label"], provider=preset.id,
@@ -5323,8 +5355,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                     "/settings?connections_error=" + quote(clear_notice)
                     + "#connections")
             else:
-                self._send_notice_redirect(
-                    "/settings#connections", "Saved. The connection is live.")
+                notice = (_key_check_notice(key_check, effective_model)
+                          if key_check is not None
+                          else "Saved. The connection is live.")
+                self._send_notice_redirect("/settings#connections", notice)
             return
         payload = _connection_payload(connection)
         if clear_notice:
@@ -8891,6 +8925,7 @@ def create_server(
     keys_store: KeysStore | None = None,
     keychain=None,
     connection_check=None,
+    model_check=None,
     extractor=None,
     reflector=None,
     skills_snapshots_dir: Path | str | None = None,
@@ -9044,6 +9079,7 @@ def create_server(
             keys_store=keys_store,
             keychain=keychain,
             connection_check=connection_check,
+            model_check=model_check,
             extractor=extractor,
             reflector=reflector,
             skills_snapshots_dir=skills_snapshots_dir,
@@ -10284,18 +10320,67 @@ def _apply_health(keys: KeysStore, connection: Connection,
     return connection
 
 
-def _check_after_save(server, connection: Connection, api_key: str) -> Connection:
-    """The free check that rides a save (spec 018 story 3): one
-    model-list GET with the just-saved key, its outcome stamped into the
-    row and carried by the save response, so a typo'd key is caught on
-    the Settings page instead of at the first broken answer.
+def _pre_save_key_check(server, base_url: str, api_key: str,
+                        model: str, headers: dict | None) -> health.ProbeResult:
+    """The check a save with a key runs before anything is stored.
 
-    Never a chat, and never a refusal: a rejected, unreachable or
-    slow check leaves the save standing (the research pattern, a
-    discovery failure must not block saving) and the badge tells the
-    truth. Callers invoke this only when a key was typed and the preset
-    is not a local one, so local presets and empty-key edits check
-    nothing at all.
+    Finding 5: the key is proven against the model the save names, one
+    token, with the key still in memory and nothing written anywhere.
+    Without a model the free listing stands in, because the endpoint
+    cannot complete a call without one. Never raises: a check that
+    cannot run is a transient result, and an unreachable endpoint is not
+    a rejected key, so the caller still stores the key and says it could
+    not be checked.
+    """
+    try:
+        if model:
+            return server.model_check(base_url, api_key, model,
+                                      extra_headers=headers)
+        return server.connection_check(base_url, api_key, extra_headers=headers)
+    except Exception:  # noqa: BLE001 - a check never breaks a save
+        LOG.warning("the pre-save key check could not run", exc_info=True)
+        return health.ProbeResult(
+            health.OUTCOME_TRANSIENT, "the key check could not run")
+
+
+def _key_check_refusal(result: health.ProbeResult) -> str | None:
+    """The refusal a rejected key answers with, or None to store it.
+
+    Only a rejected key or model stops the save: a quota answer, a
+    missing listing or an unreachable endpoint all store the key, and
+    the notice says what the check found.
+    """
+    if result.outcome != health.OUTCOME_ERROR:
+        return None
+    cause = (result.cause or "the provider rejected the key").rstrip()
+    if not cause.endswith("."):
+        cause += "."
+    return f"The key did not work, so nothing was saved: {cause}"
+
+
+def _key_check_notice(result: health.ProbeResult, model: str) -> str:
+    """The result a saved connection shows (finding 5): the pass, the
+    quota note, or the honest could-not-check sentence."""
+    if result.outcome == health.OUTCOME_OK:
+        return (f"Saved. The key answered for {model}." if model
+                else "Saved. The key works.")
+    if result.outcome == health.OUTCOME_LIMITED:
+        return "Saved. The provider is rate limiting this key right now."
+    return ("Saved. The key could not be checked: "
+            f"{result.cause or result.outcome}.")
+
+
+def _check_after_save(server, connection: Connection, api_key: str) -> Connection:
+    """The free listing that follows a save (spec 018 story 3): one
+    model-list GET with the just-saved key, its outcome stamped into the
+    row and its models cached, so the edit form can suggest them.
+
+    The key itself was already proven against the model before the save
+    stored it (finding 5), so this pass is the cache and the badge, not
+    the gate. It is never a refusal: a rejected, unreachable or slow
+    listing leaves the save standing and the badge tells the truth.
+    Callers invoke this only when a key was typed and the preset is not a
+    local one, so local presets and empty-key edits check nothing at all.
     """
     try:
         result = server.connection_check(

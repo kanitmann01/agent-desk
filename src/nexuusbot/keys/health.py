@@ -2,10 +2,11 @@
 
 Testing a connection is a GET of the model list at its base URL with its
 key: free, and independent of any model. The one-token completion
-(max_tokens=1) exists only as the explicit deeper check for endpoints
-without a listing; neither ever runs as part of saving. Every failure is
-classified with the adapter's own plain-language vocabulary into the
-outcomes the store and the badge consume:
+(max_tokens=1) runs as the explicit deeper check for endpoints without a
+listing, and once on a save with a key, before anything is stored
+(finding 5), so a saved key is proven against the model it will send.
+Every failure is classified with the adapter's own plain-language
+vocabulary into the outcomes the store and the badge consume:
 
 - ok: the listing answered, so the key works; the models refresh the cache.
 - limited: a 429 quota answer. The connection is fine; the note says so,
@@ -232,10 +233,10 @@ def deep_check(
 ) -> ProbeResult:
     """One max_tokens=1 chat completion with the typed model.
 
-    The only chat the keys surface ever sends, and only because the user
-    pressed the deeper-check button: save and Test never complete one.
-    The reply's content is discarded; what matters is that the endpoint
-    accepted the key and the model, which answers ok.
+    The chat the keys surface sends: once on a save with a key, before
+    the key is stored, and when the deeper-check button is pressed. Test
+    never completes one. The reply's content is discarded; what matters
+    is that the endpoint accepted the key and the model, which answers ok.
     """
     timeout = CHECK_TIMEOUT_S if timeout is None else timeout
     refusal = _base_problem(base_url)
