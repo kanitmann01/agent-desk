@@ -65,6 +65,21 @@ def test_every_page_carries_the_rail_marking_the_active_entry(booted, path, labe
     assert current == expected, (path, current)
 
 
+def test_the_404_keeps_the_shell_and_a_home_link(booted):
+    """A wrong address is not a dead end: the page carries the shared
+    navigation and a Home link, so the reader can leave the mistake
+    (audit finding 90)."""
+    headers = booted.exchange()
+    status, _headers, body = booted.request("GET", "/no-such-page", headers)
+    assert status == 404
+    page = body.decode("utf-8")
+    assert '<nav class="rail"' in page and 'aria-label="Main"' in page
+    assert "Nothing here" in page
+    assert "No page lives at this address." in page
+    assert re.search(r'<a [^>]*href="/"[^>]*>Home</a>', page), "a Home link"
+    assert re.search(r'<a [^>]*href="/settings"[^>]*>', page), "the rail entries"
+
+
 @pytest.mark.parametrize("path,label,_active", SHELL_PAGES)
 def test_every_page_ends_in_the_shared_footer(booted, path, label, _active):
     page = _get(booted, path)

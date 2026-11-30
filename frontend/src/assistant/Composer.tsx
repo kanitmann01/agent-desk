@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { AGENT_NAME } from '../face/name';
 
 interface ComposerProps {
   value: string;
@@ -54,8 +55,8 @@ export default function Composer({ value, busy, disabled, focusToken, onChange, 
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={keyDown}
           rows={1}
-          aria-label="Message the assistant"
-          placeholder="Message the assistant"
+          aria-label={`Message ${AGENT_NAME}`}
+          placeholder={`Message ${AGENT_NAME}`}
           disabled={disabled || busy}
           style={{ height: `${height}px` }}
         />

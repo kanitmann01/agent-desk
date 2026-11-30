@@ -6,7 +6,7 @@
 // acceptance; this file only adapts the dashboard's API envelope onto
 // its answers.
 import { useEffect, useRef, useState } from 'react';
-import { postFile, postJson, type ApiResult } from '../api';
+import { getJson, postFile, postJson, type ApiResult } from '../api';
 import Button from '../components/Button';
 import InstanceWalk, {
   type ChooseCtx,
@@ -27,6 +27,7 @@ interface Preview {
   headers: string[];
   rows: string[][];
   sheet: string;
+  sheets?: string[];
 }
 
 interface Proposal {
@@ -137,6 +138,7 @@ export default function TrackerSetup({
   const suggestUrl = `${base}/suggest`;
   const confirmUrl = `${base}/confirm`;
   const outsideUrl = `${base}/outside`;
+  const previewUrl = `${base}/preview`;
   // The file name is a path segment: the server drops the query string
   // before routing, so an encoded name is the only place it survives.
   const uploadUrl = `${base}/upload/`;
@@ -166,6 +168,26 @@ export default function TrackerSetup({
     return { ok: false, message: (res.data as { message?: string }).message || 'The file was not opened.' };
   }
 
+  /** Read one declared sheet's grid from the already opened workbook. */
+  async function probeSheet(sheet: string): Promise<WalkOpen> {
+    try {
+      const res = await getJson(previewUrl + `?sheet=${encodeURIComponent(sheet)}`);
+      if (res.status === 401) { onExpired(); return { ok: false }; }
+      const next = (res.data as { preview?: Preview } | null)?.preview;
+      if (!res.ok || !next || !Array.isArray(next.headers) || !Array.isArray(next.rows)) {
+        return {
+          ok: false,
+          message: (res.data as { message?: string } | null)?.message
+            || (res.data as { error?: string } | null)?.error
+            || 'The sheet could not be read. Try again.',
+        };
+      }
+      return { ok: true, preview: next };
+    } catch {
+      return { ok: false, message: 'The dashboard could not reach its own server; the sheet was not read.' };
+    }
+  }
+
   /** One open request, caught like every call the desk makes. */
   async function open(way: OpenWay): Promise<WalkOpen> {
     try {
@@ -189,6 +211,7 @@ export default function TrackerSetup({
 
   const requests: InstanceWalkRequests = {
     open,
+    probeSheet,
     confirm: async (choice) => {
       try {
         const res = await postJson(confirmUrl, {
@@ -356,12 +379,25 @@ export default function TrackerSetup({
         </div>
       )}
       allowEmptyRows
+      valueMustBeNumeric
       onChoiceChanged={() => {
         setProposals([]);
         setSuggested(false);
       }}
       chooseLead={(ctx) => (
         <>
+          {ctx.probeSheet && (ctx.preview.sheets?.length ?? 0) > 1 ? (
+            <label className="setup-field">Sheet
+              <select
+                aria-label="Sheet"
+                value={ctx.preview.sheet || ''}
+                disabled={ctx.busy}
+                onChange={(event) => void ctx.probeSheet?.(event.target.value)}
+              >
+                {ctx.preview.sheets?.map((sheet) => <option key={sheet} value={sheet}>{sheet}</option>)}
+              </select>
+            </label>
+          ) : null}
           {/* The working line leads the step, above the toolbar and the
             * grid, so it is visible while the headers are being scanned. */}
           {suggesting ? (
@@ -461,6 +497,15 @@ export default function TrackerSetup({
           ) : null}
           {/* Continue stays reachable beside any proposal, so no reading
             * ever takes over the step's only way forward. */}
+          {!ctx.ready ? (
+            <p className="setup-note">
+              {!ctx.choice.valueColumn && !ctx.choice.labelColumn
+                ? 'Choose a column for Value and a column for Row label before continuing.'
+                : !ctx.choice.valueColumn
+                  ? 'Choose a column for Value before continuing.'
+                  : 'Choose a column for Row label before continuing.'}
+            </p>
+          ) : null}
           <Button
             tone="primary"
             className="setup-continue"
