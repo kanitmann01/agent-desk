@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 19 / 91. Inherited: 11. Open and assigned: 61. Unassigned: 0.**
+**Counter: closed by spec 037: 21 / 91. Inherited: 11. Open and assigned: 59. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -42,12 +42,12 @@ A row closes only when its test or recorded proof is on the integration branch. 
 |---|---|---|---|
 | 79 | Client themes in the public repo | Closed by 037-3 | `70fcacf0`; brand-leak gate PASS over 3,340 roots; zero tracked hits for either client theme name or its font; `ships one default theme, with no client theme in the public tree` (`frontend/src/test/tokens.test.ts`) |
 
-## 037-4 One workbook across the desk
+## 037-4 One workbook across the desk (landed, `8a8cf4c8`)
 
 | # | Pointer | Status | Proof |
 |---|---|---|---|
-| 11 | Two workbook concepts (tracker reads its own) | Open | Strip counts a tracker workbook |
-| 51 | No real card from real behaviour | Open | Walk step 5 and 8 with a real workbook |
+| 11 | Two workbook concepts (tracker reads its own) | Closed by 037-4 | `8a8cf4c8`; `test_a_tracker_connect_ticks_the_workbook_step_and_names_one_path`; browser walk 8/8, "Your workbook changed: pipeline.xlsx" |
+| 51 | No real card from real behaviour | Closed by 037-4 | `8a8cf4c8`; `test_a_workbook_change_after_a_tracker_connect_lands_one_card`; browser walk 8/8, "Your workbook changed: pipeline.xlsx" |
 
 ## 037-5 The Ask bar shows its answer (landed, `b4073409`)
 
