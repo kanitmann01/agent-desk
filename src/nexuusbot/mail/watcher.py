@@ -25,6 +25,7 @@ from nexuusbot.mail.core import (
     DIGEST_HOURS,
     FOLLOW_UP_DAYS,
     digest_details,
+    folder_error_message,
     follow_up_details,
     read_eml_folder_reported,
     recent_threads,
@@ -121,6 +122,8 @@ class MailWatch:
         self._state = STATE_UNCONFIGURED
         self._cause = ""
         self._folder: str | None = None
+        self._last_successful_read_ts: float | None = None
+        self._last_successful_folder: str | None = None
         self._message_count = 0
         self._unparsed = 0
         self._digest: list[str] = []
@@ -156,6 +159,7 @@ class MailWatch:
         """The poll's body; the caller already holds the poll lock."""
         folder = resolve_folder(self.folder_provider())
         if folder is None:
+            self._folder = None
             self._state, self._cause = STATE_UNCONFIGURED, ""
             return self._settled()
         # The folder is known before the read: a failed first contact is
@@ -168,10 +172,7 @@ class MailWatch:
             messages, unparsed = self.adapters.read_folder(folder)
         except OSError as exc:
             self._state = STATE_ERROR
-            self._cause = (
-                "The mail folder could not be read: "
-                f"{exc}. Check the path in settings."
-            )
+            self._cause = folder_error_message(exc)
             self._audit("mail.poll", "error")
             return self._settled()
         self._unparsed = unparsed
@@ -179,6 +180,8 @@ class MailWatch:
         self._audit("mail.poll", "ok")
         messages = with_threads(messages)
         now = self.adapters.clock()
+        self._last_successful_read_ts = now
+        self._last_successful_folder = str(folder)
         handled = self.store.handled()
         self._digest = recent_threads(messages, now, hours=self.digest_hours)
         self._follow_ups = [
@@ -333,17 +336,22 @@ class MailWatch:
             "handled": sorted(self.store.handled()),
             "followUpDays": self.follow_up_days,
             "fetch": self._fetch,
+            "lastSuccessfulReadTs": self._last_successful_read_ts,
+            "lastSuccessfulFolder": self._last_successful_folder,
         }
         if folder is None:
             return payload
+        payload["folder"] = str(folder)
         try:
             raw_messages, unparsed = self.adapters.read_folder(folder)
         except OSError as exc:
             payload["state"] = STATE_ERROR
-            payload["cause"] = f"The mail folder could not be read: {exc}"
+            payload["cause"] = folder_error_message(exc)
             return payload
         messages = with_threads(raw_messages)
         now = self.adapters.clock()
+        self._last_successful_read_ts = now
+        self._last_successful_folder = str(folder)
         handled = self.store.handled()
         payload.update({
             "state": STATE_WATCHING,
@@ -366,6 +374,8 @@ class MailWatch:
             "state": self._state,
             "cause": self._cause,
             "folder": self._folder,
+            "lastSuccessfulReadTs": self._last_successful_read_ts,
+            "lastSuccessfulFolder": self._last_successful_folder,
             "messageCount": self._message_count,
             "unparsedFiles": self._unparsed,
             "digestThreads": list(self._digest),

@@ -13,7 +13,7 @@ from urllib.parse import quote
 
 from nexuusbot.server.pages import page_shell, status_line
 from nexuusbot.mail.core import format_header_ts
-from nexuusbot.mail.watcher import STATE_ERROR
+from nexuusbot.mail.watcher import STATE_ERROR, STATE_UNCONFIGURED
 
 
 def _off_page(version: str, off_reason: str, inbox_count: int = 0,
@@ -66,12 +66,50 @@ def _status_line(view: dict) -> str:
     )
 
 
-def _retest_form() -> str:
+def _retest_form(label: str = "Check the folder now") -> str:
     """The no-JS form that asks the server to re-read the watched folder now."""
     return (
         "<form method='post' action='/mail/retest' class='cardform'>"
-        "<button class='btn btn-secondary' type='submit'>Check the folder now</button>"
+        f"<button class='btn btn-secondary' type='submit'>{html.escape(label)}</button>"
         "</form>"
+    )
+
+
+def _folder_recovery(view: dict) -> str:
+    """The unconfigured or unreadable folder, with one path back to mail.
+
+    A failed read shows no stale messages. The last successful read is kept
+    separately by the watcher so the reader can tell a new failure from a
+    folder that has never worked.
+    """
+    folder = html.escape(view.get("folder") or "")
+    if view.get("state") == STATE_UNCONFIGURED:
+        return (
+            "<div class='alert' id='mail-folder-unconfigured'>"
+            "<h2>No mail folder is chosen</h2>"
+            "<p>Choose a folder of exported .eml files to start the mail digest.</p>"
+            "<a class='btn btn-primary' href='/settings#mail-folder'>Choose folder</a>"
+        "</div>"
+    )
+    cause = html.escape(view.get("cause") or "", quote=False)
+    last_ts = view.get("lastSuccessfulReadTs")
+    last_read = format_header_ts(last_ts) if isinstance(last_ts, (int, float)) else "never"
+    last_folder = view.get("lastSuccessfulFolder")
+    last_folder_line = (
+        f"<br><span class='empty'>Folder: <span class='mono'>{html.escape(str(last_folder))}</span></span>"
+        if last_folder else ""
+    )
+    return (
+        "<div class='alert' id='mail-folder-error'>"
+        "<h2>Mail folder needs attention</h2>"
+        f"<p>{cause}</p>"
+        f"<p>Folder: <span class='mono'>{folder}</span></p>"
+        f"<p>Last successful read in this session: "
+        f"<span class='mono'>{html.escape(last_read)}</span>"
+        f"{last_folder_line}</p>"
+        "<a class='btn btn-primary' href='/settings#mail-folder'>Choose folder</a> "
+        + _retest_form("Retry")
+        + "</div>"
     )
 
 
@@ -201,13 +239,20 @@ def render_mail_page(version: str, view: dict | None, off_reason: str = "",
     if view is None:
         return _off_page(version, off_reason, inbox_count,
                          notice=notice, notice_kind=notice_kind)
-    content = f"""<h1>Mail</h1>
-{status_line(notice, notice_kind)}
-<p>A metadata-only digest of the folder you chose: thread names, senders
+    intro = """<p>A metadata-only digest of the folder you chose: thread names, senders
 and dates. Message bodies are discarded the moment the file is read;
 nothing goes to any model; reply drafts contain the words you type
 here, and accepting one writes a file to your local outbox to send
-yourself.</p>
+yourself.</p>"""
+    if view.get("state") in (STATE_ERROR, STATE_UNCONFIGURED):
+        content = f"""<h1>Mail</h1>
+{status_line(notice, notice_kind)}
+{intro}
+{_folder_recovery(view)}"""
+    else:
+        content = f"""<h1>Mail</h1>
+{status_line(notice, notice_kind)}
+{intro}
 {_status_line(view)}
 {_retest_form()}
 {_digest_section(view)}

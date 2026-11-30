@@ -259,9 +259,51 @@ def test_missing_folder_is_an_error_state_and_is_audited(tmp_path):
     case.folder.rmdir()
     status = case.watch.poll()  # the folder is resolved, then fails to read
     assert status["state"] == STATE_ERROR
-    assert status["cause"]
+    assert status["cause"] == (
+        "Nexuus can't find your mail folder. Choose the folder in Settings, then try again.")
     assert status["created"] == 0  # the one shape, whatever path answered
     assert case.audit == [("mail.poll", "mail", "error")]
+
+
+def test_a_folder_error_keeps_the_last_successful_read_for_the_page(tmp_path):
+    case = WatchCase(tmp_path, mailbox=FIXTURES)
+    case.watch.poll()
+    missing = tmp_path / "deleted-sample-mail"
+    case.folder = missing
+    status = case.watch.poll()
+    assert status["state"] == STATE_ERROR
+    assert status["lastSuccessfulReadTs"] == SAMPLE_NOW
+    assert status["lastSuccessfulFolder"] == str(FIXTURES)
+    view = case.watch.view()
+    assert view["state"] == STATE_ERROR
+    assert view["folder"] == str(missing)
+    assert view["messages"] == []  # a failed read is not padded with stale messages
+    assert view["lastSuccessfulReadTs"] == SAMPLE_NOW
+    assert view["lastSuccessfulFolder"] == str(FIXTURES)
+    assert "WinError" not in view["cause"]
+
+
+def test_a_path_to_a_file_gets_a_plain_folder_error(tmp_path):
+    case = WatchCase(tmp_path)
+    case.folder.rmdir()
+    case.folder.write_text("not a folder", encoding="utf-8")
+    status = case.watch.poll()
+    assert status["state"] == STATE_ERROR
+    assert status["cause"] == (
+        "The mail folder path points to a file, not a folder. Choose a folder in Settings.")
+
+
+def test_a_permission_error_gets_a_plain_folder_error(tmp_path):
+    case = WatchCase(tmp_path)
+
+    def denied(_folder):
+        raise PermissionError("denied by the operating system")
+
+    case.watch.adapters = Adapters(read_folder=denied, clock=lambda: case.now)
+    status = case.watch.poll()
+    assert status["state"] == STATE_ERROR
+    assert status["cause"] == (
+        "Nexuus can't open your mail folder. Check that this app has permission to read it.")
 
 
 def test_view_returns_the_page_payload_without_filing_cards(tmp_path):
