@@ -129,7 +129,7 @@ describe('the Decisions cell', () => {
       research: { enabled: true, lastAnsweredTs: 1_700_000_000 },
     });
     expect(screen.queryByText('Acme')).not.toBeInTheDocument();
-    expect(screen.getByText('No deal has moved in the last 24 hours.')).toBeInTheDocument();
+    expect(screen.getByText('No change in the last 24 hours.')).toBeInTheDocument();
   });
 
   it('shows the staged update banner above the grid', () => {

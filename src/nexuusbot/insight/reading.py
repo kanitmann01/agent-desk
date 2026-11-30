@@ -52,7 +52,7 @@ DEFAULT_PRESS_LABEL = "Ask the model"
 
 # The request-shaped fields a press may carry: what the action needs, and
 # nothing about how a surface draws it. A client posts these verbatim.
-PRESS_KEYS = ("label", "route", "kind", "thread", "text")
+PRESS_KEYS = ("label", "route", "kind", "thread", "text", "guidance")
 THREAD_KEYS = ("subject", "sender", "last")
 
 # The why drilldown's bounds: a claim or rule short enough to read at a
@@ -159,6 +159,9 @@ def press(value: object) -> dict | None:
     text = str(value.get("text") or "").strip()
     if text:
         resolved["text"] = text
+    guidance = str(value.get("guidance") or "").strip()
+    if guidance:
+        resolved["guidance"] = guidance
     return resolved
 
 

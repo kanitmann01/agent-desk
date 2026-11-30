@@ -153,6 +153,19 @@ def _healthy_body(status: dict) -> str:
     return "".join(parts)
 
 
+def _first_snapshot_body(status: dict) -> str:
+    """The new workbook's data-row count, with no invented comparison."""
+    delta = status.get("delta") or {}
+    added = len(delta.get("added") or [])
+    removed = len(delta.get("removed") or [])
+    return (
+        '<div class="kpi"><div><div class="label">Deals in new baseline</div>'
+        f'<div class="value">{added}</div>'
+        '<div class="sub">No previous workbook was compared</div></div></div>'
+        f'<p class="empty">First snapshot taken. No change. Added {added}, removed {removed}.</p>'
+    )
+
+
 def _amber_body(cause: str, with_retest: bool) -> str:
     """Body HTML for a blocked or stale poll: the cause, plus the Re-test button.
 
@@ -178,11 +191,7 @@ def render_sales_widget(status: dict) -> Widget:
     if state == STATE_HEALTHY:
         body = _healthy_body(status)
     elif state == STATE_FIRST_SNAPSHOT:
-        body = (
-            '<div class="well"><p class="q">First snapshot taken. '
-            "The 24-hour view starts with the next poll; nothing is invented "
-            "in the meantime.</p></div>"
-        )
+        body = _first_snapshot_body(status)
     elif state == "stale":
         body = _amber_body(
             "This data is old, so it is shown as stale rather than current. "

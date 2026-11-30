@@ -56,7 +56,11 @@ function stageRank(stage: string): number {
 }
 
 /** Net change per stage as diverging columns on one zero line. */
-export function StageChart({ stages }: { stages: StageNet[] }) {
+export function StageChart({ stages, onSelect, selectedStage }: {
+  stages: StageNet[];
+  onSelect?: (stage: string) => void;
+  selectedStage?: string | null;
+}) {
   const ordered = [...stages].sort((a, b) => stageRank(a.stage) - stageRank(b.stage));
   const up = Math.max(0, ...ordered.map((s) => s.net));
   const down = Math.max(0, ...ordered.map((s) => -s.net));
@@ -72,7 +76,14 @@ export function StageChart({ stages }: { stages: StageNet[] }) {
           const height = (Math.abs(s.net) / span) * 100;
           const isUp = s.net >= 0;
           return (
-            <div className="stage-col" key={s.stage} aria-hidden="true">
+            <button
+              type="button"
+              className="stage-col"
+              key={s.stage}
+              aria-label={`${s.stage}, ${s.deals} ${s.deals === 1 ? 'deal' : 'deals'}, net ${formatSigned(s.net)}`}
+              aria-pressed={selectedStage === s.stage}
+              onClick={() => onSelect?.(s.stage)}
+            >
               <span
                 className={isUp ? 'stage-bar up' : 'stage-bar down'}
                 style={isUp
@@ -88,7 +99,7 @@ export function StageChart({ stages }: { stages: StageNet[] }) {
               >
                 {s.net > 0 ? '+' : s.net < 0 ? '−' : ''}{formatCompact(Math.abs(s.net))}
               </span>
-            </div>
+            </button>
           );
         })}
       </div>

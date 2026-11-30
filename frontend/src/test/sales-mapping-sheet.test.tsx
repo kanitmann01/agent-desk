@@ -136,8 +136,7 @@ describe('the sales mapping sheet', () => {
     await user.click(screen.getByRole('radio', { name: 'Stage' }));
     await user.click(headerOf('Stage'));
     expect(chip('stage')).toContain('Stage');
-    await user.click(screen.getByRole('radio', { name: 'Close date' }));
-    await user.click(headerOf('Close date'));
+    // Close date is already assigned by the positional default.
     expect(chip('close')).toContain('Close date');
     // One column serves one role: assigning Stage to a header Deal held
     // takes it away from Deal.

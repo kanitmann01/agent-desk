@@ -33,13 +33,21 @@ def _excel_lines(excel_status: dict | None) -> list[str]:
     lines.append(f"Sales data state: {state}")
     delta = excel_status.get("delta")
     if delta:
-        lines.append(
-            f"Changed in the last 24 hours: {len(delta.get('added', []))} rows added,"
-            f" {len(delta.get('removed', []))} rows removed."
-        )
-        for row in delta.get("added", [])[:3]:
+        added = delta.get("added", [])
+        removed = delta.get("removed", [])
+        if state == "first":
+            lines.append(
+                f"New workbook baseline: {len(added)} rows added,"
+                f" {len(removed)} rows removed. No prior workbook was compared."
+            )
+        else:
+            lines.append(
+                f"Changed in the last 24 hours: {len(added)} rows added,"
+                f" {len(removed)} rows removed."
+            )
+        for row in added[:3]:
             lines.append(f"  added row: {json.dumps(row, ensure_ascii=False)}")
-        for row in delta.get("removed", [])[:3]:
+        for row in removed[:3]:
             lines.append(f"  removed row: {json.dumps(row, ensure_ascii=False)}")
     else:
         # No delta yet (first snapshot): the current shape still helps.
