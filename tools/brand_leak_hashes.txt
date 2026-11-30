@@ -3,3 +3,9 @@
 # Optional untracked hashes: tools/brand_leak.local.txt (same shape, not committed).
 # Add a token with:
 #   python -c "import hashlib; print(hashlib.sha256(b'the-token').hexdigest())"
+
+# The two removed client theme names and their font. Hashes only, never the
+# tokens themselves.
+d67200d6eadbdbeb8f709584d72293fd2ee23ebe67eedf09f4a0107c279dc508
+107d04d33d24e616b514f54e5a6258d57978ed2acda1fb49bf252794b188aa2d
+3eeceb71042dec77ae77ec287f60791f14bf16f26a602ae5537e899621f9821a

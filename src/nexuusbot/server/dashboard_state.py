@@ -253,9 +253,14 @@ def refresh_note(activity, subject: str, now_ts: float) -> str:
     """
     if activity is None:
         return ""
+    # End at the log's own clock. The dashboard's datetime is microsecond
+    # precise while the log's time.time() is not, so a refresh written on
+    # the same instant could otherwise fall just past the upper bound.
+    clock = getattr(activity, "clock", None)
     try:
+        until = clock() if callable(clock) else now_ts
         count = activity.count_since(
-            "plugin.refresh", subject, now_ts - REFRESH_WINDOW_SECONDS, now_ts)
+            "plugin.refresh", subject, until - REFRESH_WINDOW_SECONDS, until)
     except Exception:  # noqa: BLE001 - a note never breaks the dashboard
         return ""
     if count < REFRESH_NOTE_THRESHOLD:

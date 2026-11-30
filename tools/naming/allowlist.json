@@ -167,7 +167,7 @@
     {
       "category": "environment-and-tooling",
       "identifier": "AGENTDESK_DATA",
-      "context_paths": ["src/*", "tools/*", "scripts/*", "README.md", "docs/ops/*", "docs/known-limitations.md", "docs/presentation-packs.md", ".github/workflows/enterprise.yml"],
+      "context_paths": ["src/*", "tools/*", "scripts/*", "README.md", "DESIGN.md", "docs/ops/*", "docs/known-limitations.md", "docs/presentation-packs.md", ".github/workflows/enterprise.yml"],
       "context": "The data-root override variable: name and precedence kept in code, tooling and operator documentation.",
       "purpose": "Existing environments keep working.",
       "owner": "Spec 032 story 36, out-of-scope item 2",
@@ -252,6 +252,15 @@
       "context": "The templates override variable: name and precedence kept.",
       "purpose": "Existing environments keep working.",
       "owner": "Spec 032 story 36, out-of-scope item 2",
+      "review_trigger": "A founder-approved migration spec."
+    },
+    {
+      "category": "environment-and-tooling",
+      "identifier": "AGENTDESK_THEME_OVERLAY",
+      "context_paths": ["src/*", "tools/*", "scripts/*", "tests/*", "README.md", "DESIGN.md", "docs/ops/*"],
+      "context": "The optional private theme overlay path: name and precedence kept in code, tests and operator documentation.",
+      "purpose": "Existing environments keep working.",
+      "owner": "Spec 037 wave 0 (ticket 037-3, issue 503)",
       "review_trigger": "A founder-approved migration spec."
     },
     {

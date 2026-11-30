@@ -30,7 +30,7 @@ def _args(**overrides):
     values = {
         "conditions": "fresh",
         "widths": "1024,1280,800,1920",
-        "themes": "unkey,coforge,momentuum",
+        "themes": "unkey",
         "routes": "",
         "no_stress": False,
         "only_condition": "",
@@ -69,7 +69,7 @@ def test_build_combos_rejects_unsupported_width():
 
 
 def test_build_combos_rejects_unknown_theme():
-    """A theme outside the three shipped themes is a hard error."""
+    """A theme outside the one shipped theme is a hard error."""
     with pytest.raises(audit.AuditError, match="unsupported theme"):
         audit.build_combos(_args(themes="bogus"))
 
@@ -92,12 +92,12 @@ def test_build_combos_rejects_empty_band():
         audit.build_combos(_args(conditions="data", widths="800", themes="unkey"))
 
 
-def test_build_combos_contains_the_three_bands_for_fresh():
-    """fresh has base, theme and extreme rows; long-values has only base."""
+def test_build_combos_contains_the_base_and_extreme_bands_for_fresh():
+    """fresh has base and extreme rows; long-values has only base."""
     fresh = audit.build_combos(_args(conditions="fresh"))
     widths = {(combo["width"], combo["theme"]) for combo in fresh}
     assert (1024, "unkey") in widths
-    assert (1280, "coforge") in widths
+    assert (1280, "unkey") in widths
     assert (800, "unkey") in widths
     long_values = audit.build_combos(_args(conditions="long-values"))
     assert long_values
@@ -497,7 +497,7 @@ def test_pending_summary_names_quiet_reads(tmp_path):
 
 def test_pending_started_request_with_an_instant_page_change_is_instant():
     """A request beside an immediate visible change is instant, not silent."""
-    control = {"text": "Coforge theme", "tag": "button"}
+    control = {"text": "Save", "tag": "button"}
     state = {"control": {"disabled": False}, "indicators": [],
              "labelChanged": False, "ariaBusy": False}
     verdict, evidence = audit._pending_verdict(
@@ -655,7 +655,7 @@ def test_signature_sees_each_part_of_the_page():
     assert audit._signature_changed(
         before, _signature(html="<body><p>After</p></body>")) is True
     assert audit._signature_changed(
-        before, _signature(htmlAttrs=[["data-theme", "coforge"]])) is True
+        before, _signature(htmlAttrs=[["data-theme", "private"]])) is True
     assert audit._signature_changed(
         before, _signature(scroll=[0, 240])) is True
     assert audit._signature_changed(
@@ -667,7 +667,7 @@ def test_signature_sees_each_part_of_the_page():
 def test_signature_reasons_name_every_change():
     """The reasons list is the readable evidence beside a changed signature."""
     reasons = audit._signature_reasons(_signature(), _signature(
-        html="<body>changed</body>", htmlAttrs=[["data-theme", "coforge"]],
+        html="<body>changed</body>", htmlAttrs=[["data-theme", "private"]],
         scroll=[0, 10], location="/inbox#card-1", title="Card"))
     assert reasons == ["structure-or-text", "document-attributes", "scroll",
                        "location", "title"]
@@ -746,9 +746,9 @@ def test_fieldset_disabled_controls_read_as_disabled():
 
 def test_pending_fresh_pages_repin_the_requested_theme():
     """Every fresh page sets the requested theme before its scripts run."""
-    script = audit._theme_init_script("momentuum")
+    script = audit._theme_init_script("unkey")
     assert "agentdesk.theme" in script
-    assert '"momentuum"' in script or "'momentuum'" in script
+    assert '"unkey"' in script or "'unkey'" in script
     assert script.rstrip().endswith("})();")
     source = inspect.getsource(audit._run_pending_audit)
     assert "add_init_script(script=_theme_init_script(combo[\"theme\"]))" in source

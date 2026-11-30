@@ -1,9 +1,9 @@
-"""Fail a build when a committed template pack carries a denylisted fingerprint.
+"""Fail a build when the public tree carries a denylisted fingerprint.
 
 The denylist is hashes only. A token is a lower-cased run of letters and
-digits. A media fingerprint is the sha256 of a file's bytes. The committed
-list starts empty; the owner appends hashes locally. An optional untracked
-file of the same shape is read when it sits next to the committed list.
+digits. A media fingerprint is the sha256 of a file's bytes. An optional
+untracked file of the same shape is read when it sits next to the
+committed list.
 
 This module does not contain the denylisted words. Add a token with:
 

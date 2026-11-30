@@ -1,4 +1,4 @@
-/* Nexuus Bot. One bento language, three themes.
+/* Nexuus Bot. One bento language, one theme.
 
    Every component reads the semantic tokens below and nothing else:
    canvas, surface, rule, text, muted, accent, accent-tint, focus and
@@ -6,20 +6,14 @@
    accent-text, on-accent, live, bad). A theme is one block that sets them.
    No component carries a hex.
 
-   Unkey (default, dark): near-black canvas, 1px rules, Geist and Geist
-   Mono, one yellow-green accent, the only theme with the dot texture
-   and the radial light on the hero.
-   Coforge: navy canvas, coral as the one accent, the brand gray ramp
-   for muted text. Flat.
-   Momentuum blue: a light canvas, white cells, navy headings, brand
-   blue as the one accent; orange appears only as the live dot. Flat. */
+   The default theme is dark: near-black canvas, 1px rules, Geist and
+   Geist Mono, one yellow-green accent, the dot texture and the radial
+   light on the hero. A private overlay may add tokens at install time. */
 @import "@fontsource/geist/400.css";
 @import "@fontsource/geist/500.css";
 @import "@fontsource/geist/600.css";
 @import "@fontsource/geist-mono/400.css";
 @import "@fontsource/geist-mono/500.css";
-@import "@fontsource/montserrat/600.css";
-@import "@fontsource/montserrat/700.css";
 
 :root,
 :root[data-theme="unkey"],
@@ -49,62 +43,6 @@
   --font-heading:"Geist","Segoe UI",sans-serif;
   --heading-weight:560;
   --chevron:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%238E8E93' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");
-}
-:root[data-theme="coforge"],
-[data-theme-preview="coforge"]{
-  color-scheme: dark;
-  --canvas:#082340;
-  --surface:#0C2A4A;
-  --surface-2:#10315A;
-  --surface-3:#153A68;
-  --rule:#1E4472;
-  --rule-strong:#2C5486;
-  --text:#FFFFFF;
-  --text-2:#EBEBEB;
-  --muted:#A0A1A2;
-  --faint:#787A7A;
-  --heading:#FFFFFF;
-  --accent:#F15840;
-  --accent-text:#F68076;
-  --accent-tint:rgb(241 88 64 / .12);
-  --on-accent:#082340;
-  --focus:#F68076;
-  --live:#F15840;
-  --bad:#FF6B6B;
-  --scrim:rgb(4 17 32 / .78);
-  --cell-texture:none;
-  --hero-light:none;
-  --font-heading:"Geist","Segoe UI",sans-serif;
-  --heading-weight:560;
-  --chevron:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23A0A1A2' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");
-}
-:root[data-theme="momentuum"],
-[data-theme-preview="momentuum"]{
-  color-scheme: light;
-  --canvas:#F3F6FA;
-  --surface:#FFFFFF;
-  --surface-2:#F7F9FC;
-  --surface-3:#EDF1F7;
-  --rule:#D5DDE8;
-  --rule-strong:#B8C4D4;
-  --text:#3A4A63;
-  --text-2:#3A4A63;
-  --muted:#5B6B82;
-  --faint:#A9B6C8;
-  --heading:#082340;
-  --accent:#2470B0;
-  --accent-text:#1F6BA8;
-  --accent-tint:rgb(36 112 176 / .10);
-  --on-accent:#FFFFFF;
-  --focus:#2470B0;
-  --live:#F75C1F;
-  --bad:#B42318;
-  --scrim:rgb(8 35 64 / .45);
-  --cell-texture:none;
-  --hero-light:none;
-  --font-heading:"Montserrat","Geist","Segoe UI",sans-serif;
-  --heading-weight:700;
-  --chevron:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%235B6B82' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");
 }
 :root{
   --r-card:8px;
@@ -191,7 +129,6 @@ input[type="text"],input[type="search"],input[type="url"],input:not([type]),text
 .brand{display:flex;align-items:center;gap:8px;padding:2px 8px 18px}
 .brand .mark{display:none}
 .brand .brand-name{font-family:var(--font-display);font-size:20px;font-weight:var(--heading-weight);letter-spacing:-.02em;white-space:normal;min-width:0}
-:root[data-theme="momentuum"] .brand .brand-name,[data-theme-preview="momentuum"] .brand .brand-name{font-size:16px}
 
 .dot{width:7px;height:7px;border-radius:var(--r-pill);background:var(--accent);display:inline-block;flex:none}
 .dot.amber{background:var(--accent)}
@@ -570,7 +507,6 @@ table.rows td.neg{color:var(--text-2)}
   font-family:var(--font-mono);font-size:56px;font-weight:500;line-height:1;letter-spacing:-.03em;
   color:var(--accent-text);font-variant-numeric:tabular-nums;white-space:nowrap;
 }
-:root[data-theme="momentuum"] .kpi .value,:root[data-theme="coforge"] .kpi .value{color:var(--heading)}
 .kpi .value.down,.kpi .value.flat{color:var(--heading)}
 .kpi .value.ghost{color:var(--faint)}
 .brief-label{font-size:15px;font-weight:600;margin:0;color:var(--heading)}
@@ -877,27 +813,6 @@ table.rows td.neg{color:var(--text-2)}
 .verdict-tag.is-unchecked{border-style:dashed}
 .setup-check-note{margin:0;font-size:12px;color:var(--muted);max-width:62ch}
 
-/* ---- Theme picker ------------------------------------------------------ */
-.theme-swatch{
-  position:relative;display:block;flex:none;background:var(--canvas);border:1px solid var(--rule-strong);
-  border-radius:var(--r-inner);overflow:hidden;
-}
-.theme-swatch-accent{position:absolute;right:0;bottom:0;background:var(--accent)}
-.theme-strip{display:flex;gap:6px}
-.theme-dot{padding:3px;border-radius:var(--r-control);border:1px solid transparent;line-height:0}
-.theme-dot .theme-swatch{width:22px;height:16px}
-.theme-dot .theme-swatch-accent{width:9px;height:16px}
-.theme-dot:hover{border-color:var(--rule)}
-.theme-dot[aria-checked="true"]{border-color:var(--accent)}
-.theme-dot:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
-.theme-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,200px));gap:12px}
-.theme-tile{display:flex;flex-direction:column;gap:10px;padding:8px;text-align:left;border:1px solid var(--rule);border-radius:var(--r-card);background:var(--surface)}
-.theme-tile .theme-swatch{width:100%;height:84px}
-.theme-tile .theme-swatch-accent{width:30%;height:8px;left:12px;bottom:12px;right:auto;border-radius:2px}
-.theme-tile[aria-checked="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.theme-tile-text{display:flex;flex-direction:column;padding:0 4px 2px}
-.theme-tile-name{font-weight:600;color:var(--heading)}
-.theme-tile-note{font-size:12px;color:var(--muted)}
 @media (max-width:980px){
   .app{display:block}
   .app{margin:0;border:none;box-shadow:none;min-height:100vh}
@@ -958,7 +873,6 @@ table.rows td.neg{color:var(--text-2)}
   .change-bar{display:none}
   .change{min-width:0}
   .moves tbody th{min-width:0}
-  .theme-tiles{grid-template-columns:minmax(0,1fr)}
   /* The greeting band stacks: the source line becomes a full-width
      quiet line instead of a squeezed pill that breaks mid-word. */
   .hero-meta{display:block}
@@ -1013,15 +927,6 @@ table.rows td.neg{color:var(--text-2)}
   .face-box,.face-eye{transition:none!important}
 }
 
-/* The shared shell's theme footer folds with the rail: the label hides
-   and the swatches stack down the middle of the column. The face sheet's
-   older rail markup keeps the same contract on its original selectors. */
-.rail-collapsed .sh-rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}
-.rail-collapsed .sh-rail-theme-label{display:none}
-.rail-collapsed .sh-rail .theme-strip{flex-direction:column;align-items:center;gap:8px}
-.rail-collapsed .rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}
-.rail-collapsed .rail-theme-label{display:none}
-.rail-collapsed .rail .theme-strip{flex-direction:column;align-items:center;gap:8px}
 
 /* 035-13: the column readings as choices. The disclosure sentence stays
    above; each reading is one button with its pairing as the label and

@@ -10,14 +10,12 @@ import { isCurrentPath, RAIL_ENTRIES } from '../shell/navigation';
 import Shell from '../shell/Shell';
 import MarketplaceApp from '../marketplace/MarketplaceApp';
 import { catalog } from './marketplace-fixtures';
-import { THEME_KEY } from '../theme/theme';
 import type { DashboardData } from '../types';
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   localStorage.removeItem('agentdesk.railCollapsed');
-  localStorage.removeItem(THEME_KEY);
 });
 
 // Today's rail, held as literals: the eight entries in order with the
@@ -140,14 +138,6 @@ describe('the shell chrome', () => {
     await user.click(screen.getByRole('button', { name: 'Expand navigation' }));
     expect(localStorage.getItem('agentdesk.railCollapsed')).toBe('0');
   });
-
-  it('writes the stored theme the theme boot script reads, from the rail', async () => {
-    const user = userEvent.setup();
-    render(<Shell inboxWaiting={0} />);
-    await user.click(screen.getByRole('radio', { name: 'Coforge theme' }));
-    expect(localStorage.getItem(THEME_KEY)).toBe('coforge');
-    expect(document.documentElement.dataset.theme).toBe('coforge');
-  });
 });
 
 describe('the Inbox count on the Plugins pages', () => {
@@ -207,49 +197,5 @@ describe('the Inbox count on the Plugins pages', () => {
     // The failed tick is not a user action: the rail shows no badge and raises nothing.
     expect(screen.getByRole('link', { name: 'Inbox' })).toBeInTheDocument();
     expect(document.querySelector('.sh-rail .sh-count')).toBeNull();
-  });
-});
-
-describe('the theme control from the rail on both routes', () => {
-  const DATA: DashboardData = {
-    version: '0.0.0-test',
-    flags: { excelEnabled: false, calendarEnabled: false, endpointEnabled: false },
-    sources: { connected: 0, total: 0, items: [] },
-    sales: { enabled: false, mode: 'unconfigured', status: null },
-    commitments: { enabled: false, mode: 'unavailable', status: null },
-    research: { enabled: false, lastAnsweredTs: null },
-    inbox: { waiting: 0 },
-    skills: [],
-    layout: { cards: [] },
-    plugins: { cards: [] },
-  };
-
-  it('works on the Dashboard route', async () => {
-    const user = userEvent.setup();
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json(DATA)));
-    const { default: App } = await import('../App');
-    render(<App />);
-    await screen.findByRole('navigation', { name: 'Main' });
-    await user.click(screen.getByRole('radio', { name: 'Momentuum blue theme' }));
-    expect(localStorage.getItem(THEME_KEY)).toBe('momentuum');
-    expect(document.documentElement.dataset.theme).toBe('momentuum');
-  });
-
-  it('works on the Plugins route', async () => {
-    const user = userEvent.setup();
-    window.history.replaceState({}, '', '/marketplace');
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: RequestInfo | URL) =>
-        String(url) === '/api/dashboard'
-          ? Response.json(DATA)
-          : Response.json(catalog()),
-      ),
-    );
-    render(<MarketplaceApp />);
-    await screen.findByRole('navigation', { name: 'Main' });
-    await user.click(screen.getByRole('radio', { name: 'Coforge theme' }));
-    expect(localStorage.getItem(THEME_KEY)).toBe('coforge');
-    window.history.replaceState({}, '', '/');
   });
 });

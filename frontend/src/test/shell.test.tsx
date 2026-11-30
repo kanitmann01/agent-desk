@@ -258,21 +258,6 @@ describe('the collapsed rail reads at a glance', () => {
     expect(serverPages).toContain('for item in _NAVIGATION:');
   });
 
-  it('collapses the theme footer in the SPA and server sheets', () => {
-    const footerRules = [
-      '.rail-collapsed .sh-rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}',
-      '.rail-collapsed .sh-rail-theme-label{display:none}',
-      '.rail-collapsed .sh-rail .theme-strip{flex-direction:column;align-items:center;gap:8px}',
-    ];
-    for (const [name, sheet] of [
-      ['the SPA sheet', spaSheet],
-      ['the shell sheet', shellSheet],
-      ['the server sheet', serverSheet],
-    ] as Array<[string, string]>) {
-      for (const rule of footerRules) expect(sheet, `${name} misses ${rule}`).toContain(rule);
-    }
-  });
-
   it('keeps the collapsed column at 68px in both sheets', () => {
     for (const [name, sheet] of [
       ['the SPA sheet', spaSheet],

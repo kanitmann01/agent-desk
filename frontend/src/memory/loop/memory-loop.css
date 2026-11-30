@@ -1,6 +1,6 @@
 /* The Memory page. Server-page tokens only (src/nexuusbot/server/pages.py
-   theme blocks): surfaces, hairline, the ink ramp, the one accent. No
-   colour literal lives here, so Unkey, Coforge and Momentuum blue all
+   theme block): surfaces, hairline, the ink ramp, the one accent. No
+   colour literal lives here, so the desk theme and a private overlay
    come from the same rules. One bento language with the dashboard:
    1px hairlines, 8px cells, mono eyebrow labels, Geist Mono figures. */
 #memory-loop-root{font-family:var(--font-ui)}

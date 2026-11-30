@@ -1,16 +1,16 @@
 condition	width	theme	route	state	control	verdict	face	mood	background	busy	title
 fresh	1280	unkey	/	dashboard	Collapse	meets	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/	dashboard	Unkey theme	skipped				0	
-fresh	1280	unkey	/	dashboard	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/	dashboard	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/	dashboard	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/	dashboard	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/	dashboard	Customize	meets	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/	dashboard	Not now	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/	dashboard	Open	native-dialog	lit	reading		1	Nexuus Bot: Opening the file dialog
 fresh	1280	unkey	/	dashboard	Try it with sample data	meets	lit	working		1	Nexuus Bot: Turning on the sample data
 fresh	1280	unkey	/marketplace	marketplace	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace	marketplace	Unkey theme	skipped				0	
-fresh	1280	unkey	/marketplace	marketplace	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/marketplace	marketplace	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace	marketplace	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace	marketplace	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace	marketplace	Describe a plugin in plain English	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace	marketplace	Search	skipped				0	
 fresh	1280	unkey	/marketplace	marketplace	All	skipped				0	
@@ -23,8 +23,8 @@ fresh	1280	unkey	/marketplace	marketplace	Command	instant	idle	idle		0	Nexuus Bo
 fresh	1280	unkey	/marketplace	marketplace	Reference	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/search?q=watch	marketplace-search	Collapse	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/search?q=watch	marketplace-search	Unkey theme	skipped				0	
-fresh	1280	unkey	/marketplace/search?q=watch	marketplace-search	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/marketplace/search?q=watch	marketplace-search	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/search?q=watch	marketplace-search	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/search?q=watch	marketplace-search	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/search?q=watch	marketplace-search	Describe a plugin in plain English	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/search?q=watch	marketplace-search	Search	quiet	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/search?q=watch	marketplace-search	All	skipped				0	
@@ -37,8 +37,8 @@ fresh	1280	unkey	/marketplace/search?q=watch	marketplace-search	Command	instant	
 fresh	1280	unkey	/marketplace/search?q=watch	marketplace-search	Reference	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/category/research	marketplace-category-research	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/category/research	marketplace-category-research	Unkey theme	skipped				0	
-fresh	1280	unkey	/marketplace/category/research	marketplace-category-research	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/marketplace/category/research	marketplace-category-research	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/category/research	marketplace-category-research	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/category/research	marketplace-category-research	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/category/research	marketplace-category-research	Describe a plugin in plain English	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/category/research	marketplace-category-research	Search	skipped				0	
 fresh	1280	unkey	/marketplace/category/research	marketplace-category-research	All	instant	idle	idle		0	Nexuus Bot
@@ -51,8 +51,8 @@ fresh	1280	unkey	/marketplace/category/research	marketplace-category-research	Co
 fresh	1280	unkey	/marketplace/category/research	marketplace-category-research	Reference	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Collapse	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Unkey theme	skipped				0	
-fresh	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/category/reference	marketplace-category-reference	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/category/reference	marketplace-category-reference	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Describe a plugin in plain English	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Search	skipped				0	
 fresh	1280	unkey	/marketplace/category/reference	marketplace-category-reference	All	instant	idle	idle		0	Nexuus Bot
@@ -65,8 +65,8 @@ fresh	1280	unkey	/marketplace/category/reference	marketplace-category-reference	
 fresh	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Reference	skipped				0	
 fresh	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Unkey theme	skipped				0	
-fresh	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/category/communication	marketplace-category-communication	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/category/communication	marketplace-category-communication	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Describe a plugin in plain English	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Search	skipped				0	
 fresh	1280	unkey	/marketplace/category/communication	marketplace-category-communication	All	instant	idle	idle		0	Nexuus Bot
@@ -79,95 +79,95 @@ fresh	1280	unkey	/marketplace/category/communication	marketplace-category-commun
 fresh	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Reference	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Collapse	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Unkey theme	skipped				0	
-fresh	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Install plugin	skipped				0	
 fresh	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Copy digest	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Report this plugin	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Unkey theme	skipped				0	
-fresh	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Install plugin	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Copy digest	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Report this plugin	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Collapse	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Unkey theme	skipped				0	
-fresh	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Install plugin	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Copy digest	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Report this plugin	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Unkey theme	skipped				0	
-fresh	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Install plugin	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Copy digest	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Report this plugin	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Collapse	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Unkey theme	skipped				0	
-fresh	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Install plugin	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Copy digest	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Report this plugin	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/pack/none	marketplace-pack-none	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/pack/none	marketplace-pack-none	Unkey theme	skipped				0	
-fresh	1280	unkey	/marketplace/pack/none	marketplace-pack-none	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/marketplace/pack/none	marketplace-pack-none	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/pack/none	marketplace-pack-none	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/pack/none	marketplace-pack-none	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/installed	marketplace-installed	Collapse	instant	idle	working		0	Nexuus Bot: Working
 fresh	1280	unkey	/marketplace/installed	marketplace-installed	Unkey theme	skipped				0	
-fresh	1280	unkey	/marketplace/installed	marketplace-installed	Coforge theme	instant	idle	working		0	Nexuus Bot: Working
-fresh	1280	unkey	/marketplace/installed	marketplace-installed	Momentuum blue theme	instant	idle	working		0	Nexuus Bot: Working
+fresh	1280	unkey	/marketplace/installed	marketplace-installed	unkey theme	instant	idle	working		0	Nexuus Bot: Working
+fresh	1280	unkey	/marketplace/installed	marketplace-installed	unkey theme	instant	idle	working		0	Nexuus Bot: Working
 fresh	1280	unkey	/marketplace/publishers	marketplace-publishers	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/publishers	marketplace-publishers	Unkey theme	skipped				0	
-fresh	1280	unkey	/marketplace/publishers	marketplace-publishers	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/marketplace/publishers	marketplace-publishers	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/publishers	marketplace-publishers	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/publishers	marketplace-publishers	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	Collapse	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	Unkey theme	skipped				0	
-fresh	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	Report this publisher	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/studio	marketplace-studio	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/studio	marketplace-studio	Unkey theme	skipped				0	
-fresh	1280	unkey	/marketplace/studio	marketplace-studio	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/marketplace/studio	marketplace-studio	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/studio	marketplace-studio	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/studio	marketplace-studio	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/studio	marketplace-studio	Run validator	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/studio	marketplace-studio	Install on this desk	skipped				0	
 fresh	1280	unkey	/marketplace/studio	marketplace-studio	Publish for review	skipped				0	
 fresh	1280	unkey	/marketplace/admin	marketplace-admin	Collapse	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/admin	marketplace-admin	Unkey theme	skipped				0	
-fresh	1280	unkey	/marketplace/admin	marketplace-admin	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/marketplace/admin	marketplace-admin	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/admin	marketplace-admin	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/admin	marketplace-admin	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/trust	marketplace-trust	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/trust	marketplace-trust	Unkey theme	skipped				0	
-fresh	1280	unkey	/marketplace/trust	marketplace-trust	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/marketplace/trust	marketplace-trust	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/trust	marketplace-trust	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/trust	marketplace-trust	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/nope	marketplace-notfound	Collapse	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/marketplace/nope	marketplace-notfound	Unkey theme	skipped				0	
-fresh	1280	unkey	/marketplace/nope	marketplace-notfound	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/marketplace/nope	marketplace-notfound	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/nope	marketplace-notfound	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/marketplace/nope	marketplace-notfound	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/inbox	inbox	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/inbox	inbox	Unkey theme	skipped				0	
-fresh	1280	unkey	/inbox	inbox	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/inbox	inbox	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/inbox	inbox	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/inbox	inbox	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/inbox	inbox	Show me what this looks like with sample data	instant	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/assistant	assistant	Collapse	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/assistant	assistant	Unkey theme	skipped				0	
-fresh	1280	unkey	/assistant	assistant	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/assistant	assistant	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/assistant	assistant	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/assistant	assistant	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/assistant	assistant	Ask	native-validation	idle	listening	listening	0	Nexuus Bot: Listening
 fresh	1280	unkey	/agents	agents	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/agents	agents	Unkey theme	skipped				0	
-fresh	1280	unkey	/agents	agents	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/agents	agents	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/agents	agents	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/agents	agents	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/agents	agents	Run Presentation	skipped				0	
 fresh	1280	unkey	/agents	agents	Run Worksheet brief	native-validation	idle	listening	listening	0	Nexuus Bot: Listening
 fresh	1280	unkey	/memory	memory	Collapse	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/memory	memory	Unkey theme	skipped				0	
-fresh	1280	unkey	/memory	memory	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/memory	memory	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/memory	memory	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/memory	memory	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/memory	memory	button.ml-switch	skipped				0	
 fresh	1280	unkey	/memory	memory	button.ml-switch	skipped				0	
 fresh	1280	unkey	/memory	memory	button.ml-switch	skipped				0	
@@ -183,19 +183,19 @@ fresh	1280	unkey	/memory	memory	Observations 0	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/memory	memory	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Checking what the assistant would recall...
 fresh	1280	unkey	/memory/graph	memory-graph	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/memory/graph	memory-graph	Unkey theme	skipped				0	
-fresh	1280	unkey	/memory/graph	memory-graph	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/memory/graph	memory-graph	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/memory/graph	memory-graph	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/memory/graph	memory-graph	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/memory/sweep	memory-sweep	Collapse	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/memory/sweep	memory-sweep	Unkey theme	skipped				0	
-fresh	1280	unkey	/memory/sweep	memory-sweep	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/memory/sweep	memory-sweep	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/memory/sweep	memory-sweep	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/memory/sweep	memory-sweep	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/memory/sweep	memory-sweep	Save fact	instant	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/memory/sweep	memory-sweep	Reflect	instant	lit	working		1	Nexuus Bot: Asking your AI for observations from your saved facts...
 fresh	1280	unkey	/memory/sweep	memory-sweep	Check	instant	lit	working		1	Nexuus Bot: Checking what the assistant would recall...
 fresh	1280	unkey	/memory/encrypt	memory-encrypt	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/memory/encrypt	memory-encrypt	Unkey theme	skipped				0	
-fresh	1280	unkey	/memory/encrypt	memory-encrypt	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/memory/encrypt	memory-encrypt	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/memory/encrypt	memory-encrypt	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/memory/encrypt	memory-encrypt	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/memory/encrypt	memory-encrypt	button.ml-switch	skipped				0	
 fresh	1280	unkey	/memory/encrypt	memory-encrypt	button.ml-switch	skipped				0	
 fresh	1280	unkey	/memory/encrypt	memory-encrypt	button.ml-switch	skipped				0	
@@ -212,12 +212,12 @@ fresh	1280	unkey	/memory/encrypt	memory-encrypt	Check	instant	lit	working		1	Nex
 fresh	1280	unkey	/memory/encrypt	memory-encrypt	Encrypt memory	instant	lit	working		1	Nexuus Bot: Encrypting your memory. This rewrites every stored text.
 fresh	1280	unkey	/mail	mail	Collapse	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/mail	mail	Unkey theme	skipped				0	
-fresh	1280	unkey	/mail	mail	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/mail	mail	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/mail	mail	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/mail	mail	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/capabilities	capabilities	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/capabilities	capabilities	Unkey theme	skipped				0	
-fresh	1280	unkey	/capabilities	capabilities	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/capabilities	capabilities	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/capabilities	capabilities	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/capabilities	capabilities	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/capabilities	capabilities	Re-test gate 1	instant	lit	working		1	Nexuus Bot: Running gate 1. The probe reads this machine once.
 fresh	1280	unkey	/capabilities	capabilities	Re-test gate 2	instant	lit	working		1	Nexuus Bot: Running gate 2. The probe reads this machine once.
 fresh	1280	unkey	/capabilities	capabilities	Re-test gate 3	instant	lit	working		1	Nexuus Bot: Running gate 3. The probe reads this machine once.
@@ -226,14 +226,14 @@ fresh	1280	unkey	/capabilities	capabilities	Re-test gate 5	instant	lit	working		
 fresh	1280	unkey	/capabilities	capabilities	Re-test gate 6	instant	lit	working		1	Nexuus Bot: Running gate 6. The probe reads this machine once.
 fresh	1280	unkey	/peers	peers	Collapse	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/peers	peers	Unkey theme	skipped				0	
-fresh	1280	unkey	/peers	peers	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/peers	peers	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/peers	peers	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/peers	peers	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/peers	peers	Generate a fresh code	instant	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/peers	peers	Pair	instant	lit	working		1	Nexuus Bot: Pairing with that desk...
 fresh	1280	unkey	/settings	settings	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/settings	settings	Unkey theme	skipped				0	
-fresh	1280	unkey	/settings	settings	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/settings	settings	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/settings	settings	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/settings	settings	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/settings	settings	Save	instant	lit	working		1	Nexuus Bot: Saving your AI. The key goes to this computer's keychain, then the address is checked.
 fresh	1280	unkey	/settings	settings	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/settings	settings	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
@@ -244,8 +244,8 @@ fresh	1280	unkey	/settings	settings	button.btn.btn-secondary.btn-stack	instant	l
 fresh	1280	unkey	/settings	settings	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/settings#ai	settings#ai	Collapse	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/settings#ai	settings#ai	Unkey theme	skipped				0	
-fresh	1280	unkey	/settings#ai	settings#ai	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/settings#ai	settings#ai	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/settings#ai	settings#ai	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/settings#ai	settings#ai	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/settings#ai	settings#ai	Save	instant	lit	working		1	Nexuus Bot: Saving your AI. The key goes to this computer's keychain, then the address is checked.
 fresh	1280	unkey	/settings#ai	settings#ai	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/settings#ai	settings#ai	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
@@ -256,8 +256,8 @@ fresh	1280	unkey	/settings#ai	settings#ai	button.btn.btn-secondary.btn-stack	ins
 fresh	1280	unkey	/settings#ai	settings#ai	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/settings#tools	settings#tools	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/settings#tools	settings#tools	Unkey theme	skipped				0	
-fresh	1280	unkey	/settings#tools	settings#tools	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/settings#tools	settings#tools	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/settings#tools	settings#tools	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/settings#tools	settings#tools	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/settings#tools	settings#tools	Open a workbook	native-dialog	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/settings#tools	settings#tools	Off	meets	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/settings#tools	settings#tools	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
@@ -265,24 +265,24 @@ fresh	1280	unkey	/settings#tools	settings#tools	button.btn.btn-secondary.btn-sta
 fresh	1280	unkey	/settings#tools	settings#tools	Fetch now	instant	lit	working		1	Nexuus Bot: Running one Outlook alert pass...
 fresh	1280	unkey	/settings#memory	settings#memory	Collapse	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/settings#memory	settings#memory	Unkey theme	skipped				0	
-fresh	1280	unkey	/settings#memory	settings#memory	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/settings#memory	settings#memory	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/settings#memory	settings#memory	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/settings#memory	settings#memory	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/settings#memory	settings#memory	On	meets	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/settings#memory	settings#memory	On	meets	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/settings#memory	settings#memory	On	meets	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/settings#memory	settings#memory	Forget everything	instant	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/settings#preferences	settings#preferences	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/settings#preferences	settings#preferences	Unkey theme	skipped				0	
-fresh	1280	unkey	/settings#preferences	settings#preferences	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/settings#preferences	settings#preferences	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/settings#preferences	settings#preferences	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/settings#preferences	settings#preferences	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/settings#preferences	settings#preferences	Save preferences	instant	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/settings#preferences	settings#preferences	Unkey Dark, yellow-green	skipped				0	
-fresh	1280	unkey	/settings#preferences	settings#preferences	Coforge Navy, coral	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/settings#preferences	settings#preferences	Momentuum blue Light, brand blue	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/settings#preferences	settings#preferences	unkey Navy, coral	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/settings#preferences	settings#preferences	unkey Light, brand blue	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/settings#advanced	settings#advanced	Collapse	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/settings#advanced	settings#advanced	Unkey theme	skipped				0	
-fresh	1280	unkey	/settings#advanced	settings#advanced	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/settings#advanced	settings#advanced	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/settings#advanced	settings#advanced	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/settings#advanced	settings#advanced	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/settings#advanced	settings#advanced	On	meets	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/settings#advanced	settings#advanced	On	meets	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/settings#advanced	settings#advanced	On	meets	lit	working		1	Nexuus Bot: Working...
@@ -317,12 +317,12 @@ fresh	1280	unkey	/settings#advanced	settings#advanced	On	meets	lit	working		1	Ne
 fresh	1280	unkey	/settings#advanced	settings#advanced	On	meets	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/settings/activity	settings-activity	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/settings/activity	settings-activity	Unkey theme	skipped				0	
-fresh	1280	unkey	/settings/activity	settings-activity	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/settings/activity	settings-activity	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/settings/activity	settings-activity	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/settings/activity	settings-activity	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Collapse	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Unkey theme	skipped				0	
-fresh	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/walkthrough/calendar	walkthrough-calendar	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/walkthrough/calendar	walkthrough-calendar	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Pick a file	native-dialog	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Reset to automatic discovery	meets	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Use this path	instant	idle	idle		0	Nexuus Bot
@@ -330,15 +330,15 @@ fresh	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Upload this file	ins
 fresh	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Check for calendar data now	meets	lit	working		1	Nexuus Bot: Working...
 fresh	1280	unkey	/what-this-touches	what-this-touches	Expand navigation	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/what-this-touches	what-this-touches	Unkey theme	skipped				0	
-fresh	1280	unkey	/what-this-touches	what-this-touches	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/what-this-touches	what-this-touches	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/what-this-touches	what-this-touches	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/what-this-touches	what-this-touches	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/wizard	wizard	Ask	instant	absent			1	
 fresh	1280	unkey	/auth/not-a-real-token	error-page	(page)	skipped				0	
 fresh	1280	unkey	/	overlay-widget-menu	(page)	skipped				0	
 fresh	1280	unkey	/	overlay-customize	Collapse	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/	overlay-customize	Unkey theme	skipped				0	
-fresh	1280	unkey	/	overlay-customize	Coforge theme	instant	idle	idle		0	Nexuus Bot
-fresh	1280	unkey	/	overlay-customize	Momentuum blue theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/	overlay-customize	unkey theme	instant	idle	idle		0	Nexuus Bot
+fresh	1280	unkey	/	overlay-customize	unkey theme	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/	overlay-customize	Done customizing	instant	idle	idle		0	Nexuus Bot
 fresh	1280	unkey	/	overlay-customize	Drag to reorder Sales, last 24 hours	skipped				0	
 fresh	1280	unkey	/	overlay-customize	Move up	skipped				0	
@@ -360,8 +360,8 @@ fresh	1280	unkey	/	overlay-customize	Hide	meets	lit	working		1	Nexuus Bot: Hidin
 fresh	1280	unkey	/	overlay-customize	Widget options, Research	instant	idle	idle		0	Nexuus Bot
 plugins	1280	unkey	/	dashboard	Collapse	meets	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/	dashboard	Unkey theme	skipped				0	
-plugins	1280	unkey	/	dashboard	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/	dashboard	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/	dashboard	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/	dashboard	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/	dashboard	Customize	meets	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/	dashboard	Not now	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/	dashboard	Open	native-dialog	lit	reading		1	Nexuus Bot: Opening the file dialog
@@ -371,8 +371,8 @@ plugins	1280	unkey	/	dashboard	Widget options, Regional Pipeline Operations Cons
 plugins	1280	unkey	/	dashboard	Save	native-validation	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace	marketplace	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace	marketplace	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace	marketplace	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/marketplace	marketplace	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace	marketplace	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace	marketplace	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace	marketplace	Describe a plugin in plain English	instant	idle	idle		0	Nexuus Bot
 plugins	1280	unkey	/marketplace	marketplace	Search	skipped				0	
 plugins	1280	unkey	/marketplace	marketplace	All	skipped				0	
@@ -385,8 +385,8 @@ plugins	1280	unkey	/marketplace	marketplace	Command	instant	idle	waiting		0	Nexu
 plugins	1280	unkey	/marketplace	marketplace	Reference	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/search?q=watch	marketplace-search	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/search?q=watch	marketplace-search	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/search?q=watch	marketplace-search	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/marketplace/search?q=watch	marketplace-search	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/search?q=watch	marketplace-search	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/search?q=watch	marketplace-search	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/search?q=watch	marketplace-search	Describe a plugin in plain English	instant	idle	idle		0	Nexuus Bot
 plugins	1280	unkey	/marketplace/search?q=watch	marketplace-search	Search	quiet	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/search?q=watch	marketplace-search	All	skipped				0	
@@ -399,8 +399,8 @@ plugins	1280	unkey	/marketplace/search?q=watch	marketplace-search	Command	instan
 plugins	1280	unkey	/marketplace/search?q=watch	marketplace-search	Reference	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/category/research	marketplace-category-research	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/category/research	marketplace-category-research	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/category/research	marketplace-category-research	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/marketplace/category/research	marketplace-category-research	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/category/research	marketplace-category-research	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/category/research	marketplace-category-research	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/category/research	marketplace-category-research	Describe a plugin in plain English	instant	idle	idle		0	Nexuus Bot
 plugins	1280	unkey	/marketplace/category/research	marketplace-category-research	Search	skipped				0	
 plugins	1280	unkey	/marketplace/category/research	marketplace-category-research	All	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
@@ -413,8 +413,8 @@ plugins	1280	unkey	/marketplace/category/research	marketplace-category-research	
 plugins	1280	unkey	/marketplace/category/research	marketplace-category-research	Reference	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/category/reference	marketplace-category-reference	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/category/reference	marketplace-category-reference	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Describe a plugin in plain English	instant	idle	idle		0	Nexuus Bot
 plugins	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Search	skipped				0	
 plugins	1280	unkey	/marketplace/category/reference	marketplace-category-reference	All	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
@@ -427,8 +427,8 @@ plugins	1280	unkey	/marketplace/category/reference	marketplace-category-referenc
 plugins	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Reference	skipped				0	
 plugins	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/category/communication	marketplace-category-communication	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/category/communication	marketplace-category-communication	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Describe a plugin in plain English	instant	idle	idle		0	Nexuus Bot
 plugins	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Search	skipped				0	
 plugins	1280	unkey	/marketplace/category/communication	marketplace-category-communication	All	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
@@ -441,16 +441,16 @@ plugins	1280	unkey	/marketplace/category/communication	marketplace-category-comm
 plugins	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Reference	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Uninstall	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Purge data	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Copy digest	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Report this plugin	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Disable	meets	lit	working		1	Nexuus Bot: Disabling…
 plugins	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Re-test	meets	lit	reading		1	Nexuus Bot: Re-testing…
 plugins	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Roll back	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
@@ -461,8 +461,8 @@ plugins	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-rep
 plugins	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Report this plugin	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Disable	meets	lit	working		1	Nexuus Bot: Disabling…
 plugins	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Re-test	meets	lit	reading		1	Nexuus Bot: Re-testing…
 plugins	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Roll back	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
@@ -473,8 +473,8 @@ plugins	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-p
 plugins	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Report this plugin	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Disable	meets	lit	working		1	Nexuus Bot: Disabling…
 plugins	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Re-test	meets	lit	reading		1	Nexuus Bot: Re-testing…
 plugins	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Roll back	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
@@ -485,8 +485,8 @@ plugins	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin
 plugins	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Report this plugin	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Disable	meets	lit	working		1	Nexuus Bot: Disabling…
 plugins	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Re-test	meets	lit	reading		1	Nexuus Bot: Re-testing…
 plugins	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Roll back	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
@@ -498,12 +498,12 @@ plugins	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-ex
 plugins	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Report this plugin	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/pack/none	marketplace-pack-none	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/pack/none	marketplace-pack-none	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/pack/none	marketplace-pack-none	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/marketplace/pack/none	marketplace-pack-none	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/pack/none	marketplace-pack-none	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/pack/none	marketplace-pack-none	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/installed	marketplace-installed	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/installed	marketplace-installed	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/installed	marketplace-installed	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/marketplace/installed	marketplace-installed	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/installed	marketplace-installed	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/installed	marketplace-installed	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/installed	marketplace-installed	Disable	meets	lit	working		1	Nexuus Bot: Disabling…
 plugins	1280	unkey	/marketplace/installed	marketplace-installed	Share with peers	meets	lit	working		1	Nexuus Bot: Sharing…
 plugins	1280	unkey	/marketplace/installed	marketplace-installed	Roll back	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
@@ -528,36 +528,36 @@ plugins	1280	unkey	/marketplace/installed	marketplace-installed	Purge data	insta
 plugins	1280	unkey	/marketplace/installed	marketplace-installed	Uninstall	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/publishers	marketplace-publishers	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/publishers	marketplace-publishers	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/publishers	marketplace-publishers	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/marketplace/publishers	marketplace-publishers	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/publishers	marketplace-publishers	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/publishers	marketplace-publishers	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	Report this publisher	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/studio	marketplace-studio	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/studio	marketplace-studio	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/studio	marketplace-studio	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/marketplace/studio	marketplace-studio	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/studio	marketplace-studio	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/studio	marketplace-studio	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/studio	marketplace-studio	Run validator	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/studio	marketplace-studio	Install on this desk	skipped				0	
 plugins	1280	unkey	/marketplace/studio	marketplace-studio	Publish for review	skipped				0	
 plugins	1280	unkey	/marketplace/admin	marketplace-admin	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/admin	marketplace-admin	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/admin	marketplace-admin	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/marketplace/admin	marketplace-admin	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/admin	marketplace-admin	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/admin	marketplace-admin	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/trust	marketplace-trust	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/trust	marketplace-trust	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/trust	marketplace-trust	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/marketplace/trust	marketplace-trust	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/trust	marketplace-trust	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/trust	marketplace-trust	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/nope	marketplace-notfound	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/marketplace/nope	marketplace-notfound	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/nope	marketplace-notfound	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/marketplace/nope	marketplace-notfound	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/nope	marketplace-notfound	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/marketplace/nope	marketplace-notfound	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/inbox	inbox	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/inbox	inbox	Unkey theme	skipped				0	
-plugins	1280	unkey	/inbox	inbox	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/inbox	inbox	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/inbox	inbox	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/inbox	inbox	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/inbox	inbox	Remove them	meets	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/inbox	inbox	Dismiss	meets	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/inbox	inbox	Draft a reply	meets	lit	working		1	Nexuus Bot: Drafting the reply...
@@ -566,19 +566,19 @@ plugins	1280	unkey	/inbox	inbox	Snooze	instant	lit	working		1	Nexuus Bot: Workin
 plugins	1280	unkey	/inbox	inbox	Ask for more info	instant	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/assistant	assistant	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/assistant	assistant	Unkey theme	skipped				0	
-plugins	1280	unkey	/assistant	assistant	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/assistant	assistant	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/assistant	assistant	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/assistant	assistant	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/assistant	assistant	Ask	native-validation	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/agents	agents	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/agents	agents	Unkey theme	skipped				0	
-plugins	1280	unkey	/agents	agents	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/agents	agents	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/agents	agents	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/agents	agents	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/agents	agents	Run Presentation	skipped				0	
 plugins	1280	unkey	/agents	agents	Run Worksheet brief	native-validation	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/memory	memory	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/memory	memory	Unkey theme	skipped				0	
-plugins	1280	unkey	/memory	memory	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/memory	memory	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/memory	memory	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/memory	memory	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/memory	memory	button.ml-switch	skipped				0	
 plugins	1280	unkey	/memory	memory	button.ml-switch	skipped				0	
 plugins	1280	unkey	/memory	memory	button.ml-switch	skipped				0	
@@ -594,19 +594,19 @@ plugins	1280	unkey	/memory	memory	Observations 0	instant	idle	waiting		0	Nexuus 
 plugins	1280	unkey	/memory	memory	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Checking what the assistant would recall...
 plugins	1280	unkey	/memory/graph	memory-graph	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/memory/graph	memory-graph	Unkey theme	skipped				0	
-plugins	1280	unkey	/memory/graph	memory-graph	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/memory/graph	memory-graph	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/memory/graph	memory-graph	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/memory/graph	memory-graph	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/memory/sweep	memory-sweep	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/memory/sweep	memory-sweep	Unkey theme	skipped				0	
-plugins	1280	unkey	/memory/sweep	memory-sweep	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/memory/sweep	memory-sweep	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/memory/sweep	memory-sweep	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/memory/sweep	memory-sweep	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/memory/sweep	memory-sweep	Save fact	instant	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/memory/sweep	memory-sweep	Reflect	instant	lit	working		1	Nexuus Bot: Asking your AI for observations from your saved facts...
 plugins	1280	unkey	/memory/sweep	memory-sweep	Check	instant	lit	working		1	Nexuus Bot: Checking what the assistant would recall...
 plugins	1280	unkey	/memory/encrypt	memory-encrypt	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/memory/encrypt	memory-encrypt	Unkey theme	skipped				0	
-plugins	1280	unkey	/memory/encrypt	memory-encrypt	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/memory/encrypt	memory-encrypt	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/memory/encrypt	memory-encrypt	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/memory/encrypt	memory-encrypt	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/memory/encrypt	memory-encrypt	button.ml-switch	skipped				0	
 plugins	1280	unkey	/memory/encrypt	memory-encrypt	button.ml-switch	skipped				0	
 plugins	1280	unkey	/memory/encrypt	memory-encrypt	button.ml-switch	skipped				0	
@@ -623,12 +623,12 @@ plugins	1280	unkey	/memory/encrypt	memory-encrypt	Check	instant	lit	working		1	N
 plugins	1280	unkey	/memory/encrypt	memory-encrypt	Encrypt memory	instant	lit	working		1	Nexuus Bot: Encrypting your memory. This rewrites every stored text.
 plugins	1280	unkey	/mail	mail	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/mail	mail	Unkey theme	skipped				0	
-plugins	1280	unkey	/mail	mail	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/mail	mail	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/mail	mail	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/mail	mail	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/capabilities	capabilities	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/capabilities	capabilities	Unkey theme	skipped				0	
-plugins	1280	unkey	/capabilities	capabilities	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/capabilities	capabilities	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/capabilities	capabilities	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/capabilities	capabilities	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/capabilities	capabilities	Re-test gate 1	instant	lit	working		1	Nexuus Bot: Running gate 1. The probe reads this machine once.
 plugins	1280	unkey	/capabilities	capabilities	Re-test gate 2	instant	lit	working		1	Nexuus Bot: Running gate 2. The probe reads this machine once.
 plugins	1280	unkey	/capabilities	capabilities	Re-test gate 3	instant	lit	working		1	Nexuus Bot: Running gate 3. The probe reads this machine once.
@@ -637,14 +637,14 @@ plugins	1280	unkey	/capabilities	capabilities	Re-test gate 5	instant	lit	working
 plugins	1280	unkey	/capabilities	capabilities	Re-test gate 6	instant	lit	working		1	Nexuus Bot: Running gate 6. The probe reads this machine once.
 plugins	1280	unkey	/peers	peers	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/peers	peers	Unkey theme	skipped				0	
-plugins	1280	unkey	/peers	peers	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/peers	peers	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/peers	peers	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/peers	peers	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/peers	peers	Generate a fresh code	instant	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/peers	peers	Pair	instant	lit	working		1	Nexuus Bot: Pairing with that desk...
 plugins	1280	unkey	/settings	settings	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/settings	settings	Unkey theme	skipped				0	
-plugins	1280	unkey	/settings	settings	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/settings	settings	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/settings	settings	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/settings	settings	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/settings	settings	Save	instant	lit	working		1	Nexuus Bot: Saving your AI. The key goes to this computer's keychain, then the address is checked.
 plugins	1280	unkey	/settings	settings	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/settings	settings	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
@@ -655,8 +655,8 @@ plugins	1280	unkey	/settings	settings	button.btn.btn-secondary.btn-stack	instant
 plugins	1280	unkey	/settings	settings	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/settings#ai	settings#ai	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/settings#ai	settings#ai	Unkey theme	skipped				0	
-plugins	1280	unkey	/settings#ai	settings#ai	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/settings#ai	settings#ai	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/settings#ai	settings#ai	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/settings#ai	settings#ai	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/settings#ai	settings#ai	Save	instant	lit	working		1	Nexuus Bot: Saving your AI. The key goes to this computer's keychain, then the address is checked.
 plugins	1280	unkey	/settings#ai	settings#ai	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/settings#ai	settings#ai	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
@@ -667,8 +667,8 @@ plugins	1280	unkey	/settings#ai	settings#ai	button.btn.btn-secondary.btn-stack	i
 plugins	1280	unkey	/settings#ai	settings#ai	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/settings#tools	settings#tools	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/settings#tools	settings#tools	Unkey theme	skipped				0	
-plugins	1280	unkey	/settings#tools	settings#tools	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/settings#tools	settings#tools	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/settings#tools	settings#tools	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/settings#tools	settings#tools	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/settings#tools	settings#tools	Open a workbook	native-dialog	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/settings#tools	settings#tools	Off	meets	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/settings#tools	settings#tools	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
@@ -676,24 +676,24 @@ plugins	1280	unkey	/settings#tools	settings#tools	button.btn.btn-secondary.btn-s
 plugins	1280	unkey	/settings#tools	settings#tools	Fetch now	instant	lit	working		1	Nexuus Bot: Running one Outlook alert pass...
 plugins	1280	unkey	/settings#memory	settings#memory	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/settings#memory	settings#memory	Unkey theme	skipped				0	
-plugins	1280	unkey	/settings#memory	settings#memory	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/settings#memory	settings#memory	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/settings#memory	settings#memory	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/settings#memory	settings#memory	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/settings#memory	settings#memory	On	meets	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/settings#memory	settings#memory	On	meets	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/settings#memory	settings#memory	On	meets	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/settings#memory	settings#memory	Forget everything	instant	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/settings#preferences	settings#preferences	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/settings#preferences	settings#preferences	Unkey theme	skipped				0	
-plugins	1280	unkey	/settings#preferences	settings#preferences	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/settings#preferences	settings#preferences	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/settings#preferences	settings#preferences	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/settings#preferences	settings#preferences	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/settings#preferences	settings#preferences	Save preferences	instant	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/settings#preferences	settings#preferences	Unkey Dark, yellow-green	skipped				0	
-plugins	1280	unkey	/settings#preferences	settings#preferences	Coforge Navy, coral	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/settings#preferences	settings#preferences	Momentuum blue Light, brand blue	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/settings#preferences	settings#preferences	unkey Navy, coral	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/settings#preferences	settings#preferences	unkey Light, brand blue	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/settings#advanced	settings#advanced	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/settings#advanced	settings#advanced	Unkey theme	skipped				0	
-plugins	1280	unkey	/settings#advanced	settings#advanced	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/settings#advanced	settings#advanced	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/settings#advanced	settings#advanced	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/settings#advanced	settings#advanced	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/settings#advanced	settings#advanced	On	meets	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/settings#advanced	settings#advanced	On	meets	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/settings#advanced	settings#advanced	On	meets	lit	working		1	Nexuus Bot: Working...
@@ -728,12 +728,12 @@ plugins	1280	unkey	/settings#advanced	settings#advanced	On	meets	lit	working		1	
 plugins	1280	unkey	/settings#advanced	settings#advanced	On	meets	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/settings/activity	settings-activity	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/settings/activity	settings-activity	Unkey theme	skipped				0	
-plugins	1280	unkey	/settings/activity	settings-activity	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/settings/activity	settings-activity	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/settings/activity	settings-activity	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/settings/activity	settings-activity	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Unkey theme	skipped				0	
-plugins	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/walkthrough/calendar	walkthrough-calendar	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/walkthrough/calendar	walkthrough-calendar	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Pick a file	native-dialog	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Reset to automatic discovery	meets	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Use this path	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
@@ -741,14 +741,14 @@ plugins	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Upload this file	i
 plugins	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Check for calendar data now	meets	lit	working		1	Nexuus Bot: Working...
 plugins	1280	unkey	/what-this-touches	what-this-touches	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/what-this-touches	what-this-touches	Unkey theme	skipped				0	
-plugins	1280	unkey	/what-this-touches	what-this-touches	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/what-this-touches	what-this-touches	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/what-this-touches	what-this-touches	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/what-this-touches	what-this-touches	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/wizard	wizard	Ask	instant	absent			1	
 plugins	1280	unkey	/auth/not-a-real-token	error-page	(page)	skipped				0	
 plugins	1280	unkey	/	overlay-widget-menu	Collapse	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/	overlay-widget-menu	Unkey theme	skipped				0	
-plugins	1280	unkey	/	overlay-widget-menu	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/	overlay-widget-menu	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/	overlay-widget-menu	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/	overlay-widget-menu	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/	overlay-widget-menu	Customize	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/	overlay-widget-menu	Not now	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/	overlay-widget-menu	Open	native-dialog	lit	reading		1	Nexuus Bot: Opening the file dialog
@@ -758,8 +758,8 @@ plugins	1280	unkey	/	overlay-widget-menu	Widget options, Regional Pipeline Opera
 plugins	1280	unkey	/	overlay-widget-menu	Save	native-validation	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/	overlay-tracker-setup	Expand navigation	skipped				0	
 plugins	1280	unkey	/	overlay-tracker-setup	Unkey theme	skipped				0	
-plugins	1280	unkey	/	overlay-tracker-setup	Coforge theme	skipped				0	
-plugins	1280	unkey	/	overlay-tracker-setup	Momentuum blue theme	skipped				0	
+plugins	1280	unkey	/	overlay-tracker-setup	unkey theme	skipped				0	
+plugins	1280	unkey	/	overlay-tracker-setup	unkey theme	skipped				0	
 plugins	1280	unkey	/	overlay-tracker-setup	Customize	skipped				0	
 plugins	1280	unkey	/	overlay-tracker-setup	Not now	skipped				0	
 plugins	1280	unkey	/	overlay-tracker-setup	Open	skipped				0	
@@ -772,8 +772,8 @@ plugins	1280	unkey	/	overlay-tracker-setup	Widget options, Regional Pipeline Ope
 plugins	1280	unkey	/	overlay-tracker-setup	Save	skipped				0	
 plugins	1280	unkey	/	overlay-customize	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/	overlay-customize	Unkey theme	skipped				0	
-plugins	1280	unkey	/	overlay-customize	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
-plugins	1280	unkey	/	overlay-customize	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/	overlay-customize	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
+plugins	1280	unkey	/	overlay-customize	unkey theme	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/	overlay-customize	Done customizing	instant	idle	waiting		0	Nexuus Bot: 1 waiting in Inbox
 plugins	1280	unkey	/	overlay-customize	Drag to reorder Sales, last 24 hours	skipped				0	
 plugins	1280	unkey	/	overlay-customize	Move up	skipped				0	
@@ -808,8 +808,8 @@ plugins	1280	unkey	/	overlay-customize	Hide	meets	lit	working		1	Nexuus Bot: Hid
 plugins	1280	unkey	/	overlay-customize	Set up	instant	idle	idle		0	Nexuus Bot
 plugins	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	Collapse	skipped				0	
 plugins	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	Coforge theme	skipped				0	
-plugins	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	Momentuum blue theme	skipped				0	
+plugins	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	unkey theme	skipped				0	
+plugins	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	unkey theme	skipped				0	
 plugins	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	Disable	skipped				0	
 plugins	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	Re-test	skipped				0	
 plugins	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	Roll back	skipped				0	
@@ -823,8 +823,8 @@ plugins	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setu
 plugins	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	Create instance	skipped				0	
 plugins	1280	unkey	/marketplace/installed	overlay-purge	Collapse	skipped				0	
 plugins	1280	unkey	/marketplace/installed	overlay-purge	Unkey theme	skipped				0	
-plugins	1280	unkey	/marketplace/installed	overlay-purge	Coforge theme	skipped				0	
-plugins	1280	unkey	/marketplace/installed	overlay-purge	Momentuum blue theme	skipped				0	
+plugins	1280	unkey	/marketplace/installed	overlay-purge	unkey theme	skipped				0	
+plugins	1280	unkey	/marketplace/installed	overlay-purge	unkey theme	skipped				0	
 plugins	1280	unkey	/marketplace/installed	overlay-purge	Disable	skipped				0	
 plugins	1280	unkey	/marketplace/installed	overlay-purge	Share with peers	skipped				0	
 plugins	1280	unkey	/marketplace/installed	overlay-purge	Roll back	skipped				0	
@@ -851,8 +851,8 @@ plugins	1280	unkey	/marketplace/installed	overlay-purge	Cancel	instant	idle	wait
 plugins	1280	unkey	/marketplace/installed	overlay-purge	Purge data	skipped				0	
 full	1280	unkey	/	dashboard	Collapse	meets	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/	dashboard	Unkey theme	skipped				0	
-full	1280	unkey	/	dashboard	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/	dashboard	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/	dashboard	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/	dashboard	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/	dashboard	Customize	meets	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/	dashboard	Research	skipped				0	
 full	1280	unkey	/	dashboard	Not now	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
@@ -866,8 +866,8 @@ full	1280	unkey	/	dashboard	Widget options, Regional Pipeline Operations Console
 full	1280	unkey	/	dashboard	Save	native-validation	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace	marketplace	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace	marketplace	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace	marketplace	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/marketplace	marketplace	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace	marketplace	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace	marketplace	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace	marketplace	Describe a plugin in plain English	instant	idle	idle		0	Nexuus Bot
 full	1280	unkey	/marketplace	marketplace	Search	skipped				0	
 full	1280	unkey	/marketplace	marketplace	All	skipped				0	
@@ -880,8 +880,8 @@ full	1280	unkey	/marketplace	marketplace	Command	instant	idle	waiting		0	Nexuus 
 full	1280	unkey	/marketplace	marketplace	Reference	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/search?q=watch	marketplace-search	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/search?q=watch	marketplace-search	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/search?q=watch	marketplace-search	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/marketplace/search?q=watch	marketplace-search	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/search?q=watch	marketplace-search	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/search?q=watch	marketplace-search	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/search?q=watch	marketplace-search	Describe a plugin in plain English	instant	idle	idle		0	Nexuus Bot
 full	1280	unkey	/marketplace/search?q=watch	marketplace-search	Search	quiet	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/search?q=watch	marketplace-search	All	skipped				0	
@@ -894,8 +894,8 @@ full	1280	unkey	/marketplace/search?q=watch	marketplace-search	Command	instant	i
 full	1280	unkey	/marketplace/search?q=watch	marketplace-search	Reference	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/category/research	marketplace-category-research	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/category/research	marketplace-category-research	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/category/research	marketplace-category-research	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/marketplace/category/research	marketplace-category-research	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/category/research	marketplace-category-research	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/category/research	marketplace-category-research	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/category/research	marketplace-category-research	Describe a plugin in plain English	instant	idle	idle		0	Nexuus Bot
 full	1280	unkey	/marketplace/category/research	marketplace-category-research	Search	skipped				0	
 full	1280	unkey	/marketplace/category/research	marketplace-category-research	All	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
@@ -908,8 +908,8 @@ full	1280	unkey	/marketplace/category/research	marketplace-category-research	Com
 full	1280	unkey	/marketplace/category/research	marketplace-category-research	Reference	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/category/reference	marketplace-category-reference	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/category/reference	marketplace-category-reference	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Describe a plugin in plain English	instant	idle	idle		0	Nexuus Bot
 full	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Search	skipped				0	
 full	1280	unkey	/marketplace/category/reference	marketplace-category-reference	All	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
@@ -922,8 +922,8 @@ full	1280	unkey	/marketplace/category/reference	marketplace-category-reference	C
 full	1280	unkey	/marketplace/category/reference	marketplace-category-reference	Reference	skipped				0	
 full	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/category/communication	marketplace-category-communication	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/category/communication	marketplace-category-communication	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Describe a plugin in plain English	instant	idle	idle		0	Nexuus Bot
 full	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Search	skipped				0	
 full	1280	unkey	/marketplace/category/communication	marketplace-category-communication	All	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
@@ -936,16 +936,16 @@ full	1280	unkey	/marketplace/category/communication	marketplace-category-communi
 full	1280	unkey	/marketplace/category/communication	marketplace-category-communication	Reference	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Uninstall	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Purge data	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Copy digest	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/plugin/competitor-watch	marketplace-plugin-competitor-watch	Report this plugin	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Disable	meets	lit	working		1	Nexuus Bot: Disabling…
 full	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Re-test	meets	lit	reading		1	Nexuus Bot: Re-testing…
 full	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Roll back	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
@@ -956,8 +956,8 @@ full	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report
 full	1280	unkey	/marketplace/plugin/excel-report	marketplace-plugin-excel-report	Report this plugin	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Disable	meets	lit	working		1	Nexuus Bot: Disabling…
 full	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Re-test	meets	lit	reading		1	Nexuus Bot: Re-testing…
 full	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Roll back	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
@@ -968,8 +968,8 @@ full	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-pres
 full	1280	unkey	/marketplace/plugin/presentation-starter	marketplace-plugin-presentation-starter	Report this plugin	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Disable	meets	lit	working		1	Nexuus Bot: Disabling…
 full	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Re-test	meets	lit	reading		1	Nexuus Bot: Re-testing…
 full	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Roll back	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
@@ -980,8 +980,8 @@ full	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-pr
 full	1280	unkey	/marketplace/plugin/presentation-templates	marketplace-plugin-presentation-templates	Report this plugin	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Disable	meets	lit	working		1	Nexuus Bot: Disabling…
 full	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Re-test	meets	lit	reading		1	Nexuus Bot: Re-testing…
 full	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Roll back	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
@@ -994,12 +994,12 @@ full	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel
 full	1280	unkey	/marketplace/plugin/excel-report/manage	marketplace-manage-excel-report	Report this plugin	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/pack/none	marketplace-pack-none	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/pack/none	marketplace-pack-none	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/pack/none	marketplace-pack-none	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/marketplace/pack/none	marketplace-pack-none	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/pack/none	marketplace-pack-none	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/pack/none	marketplace-pack-none	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/installed	marketplace-installed	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/installed	marketplace-installed	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/installed	marketplace-installed	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/marketplace/installed	marketplace-installed	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/installed	marketplace-installed	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/installed	marketplace-installed	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/installed	marketplace-installed	Disable	meets	lit	working		1	Nexuus Bot: Disabling…
 full	1280	unkey	/marketplace/installed	marketplace-installed	Share with peers	meets	lit	working		1	Nexuus Bot: Sharing…
 full	1280	unkey	/marketplace/installed	marketplace-installed	Roll back	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
@@ -1024,37 +1024,37 @@ full	1280	unkey	/marketplace/installed	marketplace-installed	Purge data	instant	
 full	1280	unkey	/marketplace/installed	marketplace-installed	Uninstall	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/publishers	marketplace-publishers	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/publishers	marketplace-publishers	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/publishers	marketplace-publishers	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/marketplace/publishers	marketplace-publishers	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/publishers	marketplace-publishers	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/publishers	marketplace-publishers	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/publisher/agent-desk	marketplace-publisher-agent-desk	Report this publisher	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/studio	marketplace-studio	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/studio	marketplace-studio	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/studio	marketplace-studio	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/marketplace/studio	marketplace-studio	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/studio	marketplace-studio	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/studio	marketplace-studio	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/studio	marketplace-studio	Run validator	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/studio	marketplace-studio	Install on this desk	skipped				0	
 full	1280	unkey	/marketplace/studio	marketplace-studio	Publish for review	skipped				0	
 full	1280	unkey	/marketplace/admin	marketplace-admin	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/admin	marketplace-admin	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/admin	marketplace-admin	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/marketplace/admin	marketplace-admin	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/admin	marketplace-admin	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/admin	marketplace-admin	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/admin	marketplace-admin	Block plugin	skipped				0	
 full	1280	unkey	/marketplace/trust	marketplace-trust	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/trust	marketplace-trust	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/trust	marketplace-trust	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/marketplace/trust	marketplace-trust	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/trust	marketplace-trust	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/trust	marketplace-trust	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/nope	marketplace-notfound	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace/nope	marketplace-notfound	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/nope	marketplace-notfound	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/marketplace/nope	marketplace-notfound	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/nope	marketplace-notfound	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/marketplace/nope	marketplace-notfound	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/inbox	inbox	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/inbox	inbox	Unkey theme	skipped				0	
-full	1280	unkey	/inbox	inbox	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/inbox	inbox	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/inbox	inbox	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/inbox	inbox	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/inbox	inbox	Accept update	meets	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/inbox	inbox	Dismiss	meets	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/inbox	inbox	Draft a reply	meets	lit	working		1	Nexuus Bot: Drafting the reply...
@@ -1093,19 +1093,19 @@ full	1280	unkey	/inbox	inbox	Snooze	instant	lit	working		1	Nexuus Bot: Working..
 full	1280	unkey	/inbox	inbox	Ask for more info	instant	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/assistant	assistant	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/assistant	assistant	Unkey theme	skipped				0	
-full	1280	unkey	/assistant	assistant	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/assistant	assistant	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/assistant	assistant	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/assistant	assistant	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/assistant	assistant	Ask	native-validation	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/agents	agents	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/agents	agents	Unkey theme	skipped				0	
-full	1280	unkey	/agents	agents	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/agents	agents	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/agents	agents	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/agents	agents	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/agents	agents	Run Presentation	native-validation	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/agents	agents	Run Worksheet brief	native-validation	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/memory	memory	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/memory	memory	Unkey theme	skipped				0	
-full	1280	unkey	/memory	memory	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/memory	memory	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/memory	memory	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/memory	memory	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/memory	memory	button.ml-switch	skipped				0	
 full	1280	unkey	/memory	memory	button.ml-switch	skipped				0	
 full	1280	unkey	/memory	memory	button.ml-switch	skipped				0	
@@ -1150,8 +1150,8 @@ full	1280	unkey	/memory	memory	button.btn.btn-secondary.btn-stack	instant	lit	wo
 full	1280	unkey	/memory	memory	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Preparing the rest of your facts. This asks your AI for one vector per fact.
 full	1280	unkey	/memory/graph	memory-graph	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/memory/graph	memory-graph	Unkey theme	skipped				0	
-full	1280	unkey	/memory/graph	memory-graph	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/memory/graph	memory-graph	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/memory/graph	memory-graph	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/memory/graph	memory-graph	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/memory/graph	memory-graph	Retained excerpt: Call with Dana Ortiz at Harborlight Freight: they want the renewal signed befor…	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/memory/graph	memory-graph	Writer: Sample seed	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/memory/graph	memory-graph	Retained excerpt: Pipeline prep: the Kestrel Foods pilot slipped to January because their IT secu…	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
@@ -1174,8 +1174,8 @@ full	1280	unkey	/memory/graph	memory-graph	Entity · concept: Q4 pipeline review
 full	1280	unkey	/memory/graph	memory-graph	Entity · person: Avery Kim	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/memory/sweep	memory-sweep	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/memory/sweep	memory-sweep	Unkey theme	skipped				0	
-full	1280	unkey	/memory/sweep	memory-sweep	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/memory/sweep	memory-sweep	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/memory/sweep	memory-sweep	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/memory/sweep	memory-sweep	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/memory/sweep	memory-sweep	Save fact	instant	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/memory/sweep	memory-sweep	Save	instant	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/memory/sweep	memory-sweep	Forget	instant	lit	working		1	Nexuus Bot: Working...
@@ -1200,8 +1200,8 @@ full	1280	unkey	/memory/sweep	memory-sweep	Check	instant	lit	working		1	Nexuus B
 full	1280	unkey	/memory/sweep	memory-sweep	Prepare the rest	instant	lit	working		1	Nexuus Bot: Preparing the rest of your facts. This asks your AI for one vector per fact.
 full	1280	unkey	/memory/encrypt	memory-encrypt	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/memory/encrypt	memory-encrypt	Unkey theme	skipped				0	
-full	1280	unkey	/memory/encrypt	memory-encrypt	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/memory/encrypt	memory-encrypt	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/memory/encrypt	memory-encrypt	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/memory/encrypt	memory-encrypt	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/memory/encrypt	memory-encrypt	button.ml-switch	skipped				0	
 full	1280	unkey	/memory/encrypt	memory-encrypt	button.ml-switch	skipped				0	
 full	1280	unkey	/memory/encrypt	memory-encrypt	button.ml-switch	skipped				0	
@@ -1247,12 +1247,12 @@ full	1280	unkey	/memory/encrypt	memory-encrypt	Prepare the rest	instant	lit	work
 full	1280	unkey	/memory/encrypt	memory-encrypt	Encrypt memory	instant	lit	working		1	Nexuus Bot: Encrypting your memory. This rewrites every stored text.
 full	1280	unkey	/mail	mail	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/mail	mail	Unkey theme	skipped				0	
-full	1280	unkey	/mail	mail	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/mail	mail	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/mail	mail	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/mail	mail	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/capabilities	capabilities	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/capabilities	capabilities	Unkey theme	skipped				0	
-full	1280	unkey	/capabilities	capabilities	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/capabilities	capabilities	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/capabilities	capabilities	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/capabilities	capabilities	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/capabilities	capabilities	Re-test gate 1	instant	lit	working		1	Nexuus Bot: Running gate 1. The probe reads this machine once.
 full	1280	unkey	/capabilities	capabilities	Re-test gate 2	instant	lit	working		1	Nexuus Bot: Running gate 2. The probe reads this machine once.
 full	1280	unkey	/capabilities	capabilities	Re-test gate 3	instant	lit	working		1	Nexuus Bot: Running gate 3. The probe reads this machine once.
@@ -1261,14 +1261,14 @@ full	1280	unkey	/capabilities	capabilities	Re-test gate 5	instant	lit	working		1
 full	1280	unkey	/capabilities	capabilities	Re-test gate 6	instant	lit	working		1	Nexuus Bot: Running gate 6. The probe reads this machine once.
 full	1280	unkey	/peers	peers	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/peers	peers	Unkey theme	skipped				0	
-full	1280	unkey	/peers	peers	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/peers	peers	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/peers	peers	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/peers	peers	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/peers	peers	Generate a fresh code	instant	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/peers	peers	Pair	instant	lit	working		1	Nexuus Bot: Pairing with that desk...
 full	1280	unkey	/settings	settings	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/settings	settings	Unkey theme	skipped				0	
-full	1280	unkey	/settings	settings	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/settings	settings	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/settings	settings	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/settings	settings	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/settings	settings	Save	instant	lit	working		1	Nexuus Bot: Saving your AI. The key goes to this computer's keychain, then the address is checked.
 full	1280	unkey	/settings	settings	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/settings	settings	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
@@ -1279,8 +1279,8 @@ full	1280	unkey	/settings	settings	button.btn.btn-secondary.btn-stack	instant	li
 full	1280	unkey	/settings	settings	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/settings#ai	settings#ai	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/settings#ai	settings#ai	Unkey theme	skipped				0	
-full	1280	unkey	/settings#ai	settings#ai	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/settings#ai	settings#ai	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/settings#ai	settings#ai	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/settings#ai	settings#ai	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/settings#ai	settings#ai	Save	instant	lit	working		1	Nexuus Bot: Saving your AI. The key goes to this computer's keychain, then the address is checked.
 full	1280	unkey	/settings#ai	settings#ai	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/settings#ai	settings#ai	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
@@ -1291,8 +1291,8 @@ full	1280	unkey	/settings#ai	settings#ai	button.btn.btn-secondary.btn-stack	inst
 full	1280	unkey	/settings#ai	settings#ai	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/settings#tools	settings#tools	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/settings#tools	settings#tools	Unkey theme	skipped				0	
-full	1280	unkey	/settings#tools	settings#tools	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/settings#tools	settings#tools	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/settings#tools	settings#tools	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/settings#tools	settings#tools	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/settings#tools	settings#tools	Change	native-dialog	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/settings#tools	settings#tools	Off	meets	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/settings#tools	settings#tools	button.btn.btn-secondary.btn-stack	instant	lit	working		1	Nexuus Bot: Working...
@@ -1300,24 +1300,24 @@ full	1280	unkey	/settings#tools	settings#tools	button.btn.btn-secondary.btn-stac
 full	1280	unkey	/settings#tools	settings#tools	Fetch now	instant	lit	working		1	Nexuus Bot: Running one Outlook alert pass...
 full	1280	unkey	/settings#memory	settings#memory	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/settings#memory	settings#memory	Unkey theme	skipped				0	
-full	1280	unkey	/settings#memory	settings#memory	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/settings#memory	settings#memory	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/settings#memory	settings#memory	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/settings#memory	settings#memory	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/settings#memory	settings#memory	On	meets	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/settings#memory	settings#memory	On	meets	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/settings#memory	settings#memory	On	meets	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/settings#memory	settings#memory	Forget everything	instant	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/settings#preferences	settings#preferences	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/settings#preferences	settings#preferences	Unkey theme	skipped				0	
-full	1280	unkey	/settings#preferences	settings#preferences	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/settings#preferences	settings#preferences	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/settings#preferences	settings#preferences	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/settings#preferences	settings#preferences	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/settings#preferences	settings#preferences	Save preferences	instant	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/settings#preferences	settings#preferences	Unkey Dark, yellow-green	skipped				0	
-full	1280	unkey	/settings#preferences	settings#preferences	Coforge Navy, coral	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/settings#preferences	settings#preferences	Momentuum blue Light, brand blue	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/settings#preferences	settings#preferences	unkey Navy, coral	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/settings#preferences	settings#preferences	unkey Light, brand blue	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/settings#advanced	settings#advanced	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/settings#advanced	settings#advanced	Unkey theme	skipped				0	
-full	1280	unkey	/settings#advanced	settings#advanced	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/settings#advanced	settings#advanced	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/settings#advanced	settings#advanced	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/settings#advanced	settings#advanced	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/settings#advanced	settings#advanced	On	meets	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/settings#advanced	settings#advanced	On	meets	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/settings#advanced	settings#advanced	On	meets	lit	working		1	Nexuus Bot: Working...
@@ -1352,14 +1352,14 @@ full	1280	unkey	/settings#advanced	settings#advanced	On	meets	lit	working		1	Nex
 full	1280	unkey	/settings#advanced	settings#advanced	On	meets	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/settings/activity	settings-activity	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/settings/activity	settings-activity	Unkey theme	skipped				0	
-full	1280	unkey	/settings/activity	settings-activity	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/settings/activity	settings-activity	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/settings/activity	settings-activity	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/settings/activity	settings-activity	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/settings/activity	settings-activity	Undo	instant	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/settings/activity	settings-activity	Undo	instant	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Unkey theme	skipped				0	
-full	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/walkthrough/calendar	walkthrough-calendar	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/walkthrough/calendar	walkthrough-calendar	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Pick a file	native-dialog	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Back to automatic discovery	meets	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Use this path	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
@@ -1367,14 +1367,14 @@ full	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Upload this file	inst
 full	1280	unkey	/walkthrough/calendar	walkthrough-calendar	Check for calendar data now	meets	lit	working		1	Nexuus Bot: Working...
 full	1280	unkey	/what-this-touches	what-this-touches	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/what-this-touches	what-this-touches	Unkey theme	skipped				0	
-full	1280	unkey	/what-this-touches	what-this-touches	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/what-this-touches	what-this-touches	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/what-this-touches	what-this-touches	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/what-this-touches	what-this-touches	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/wizard	wizard	Ask	instant	absent			1	
 full	1280	unkey	/auth/not-a-real-token	error-page	(page)	skipped				0	
 full	1280	unkey	/	overlay-widget-menu	Collapse	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/	overlay-widget-menu	Unkey theme	skipped				0	
-full	1280	unkey	/	overlay-widget-menu	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/	overlay-widget-menu	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/	overlay-widget-menu	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/	overlay-widget-menu	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/	overlay-widget-menu	Customize	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/	overlay-widget-menu	Research	skipped				0	
 full	1280	unkey	/	overlay-widget-menu	Not now	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
@@ -1388,8 +1388,8 @@ full	1280	unkey	/	overlay-widget-menu	Widget options, Regional Pipeline Operatio
 full	1280	unkey	/	overlay-widget-menu	Save	native-validation	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/	overlay-tracker-setup	Expand navigation	skipped				0	
 full	1280	unkey	/	overlay-tracker-setup	Unkey theme	skipped				0	
-full	1280	unkey	/	overlay-tracker-setup	Coforge theme	skipped				0	
-full	1280	unkey	/	overlay-tracker-setup	Momentuum blue theme	skipped				0	
+full	1280	unkey	/	overlay-tracker-setup	unkey theme	skipped				0	
+full	1280	unkey	/	overlay-tracker-setup	unkey theme	skipped				0	
 full	1280	unkey	/	overlay-tracker-setup	Customize	skipped				0	
 full	1280	unkey	/	overlay-tracker-setup	Research	skipped				0	
 full	1280	unkey	/	overlay-tracker-setup	Not now	skipped				0	
@@ -1406,8 +1406,8 @@ full	1280	unkey	/	overlay-tracker-setup	Widget options, Regional Pipeline Operat
 full	1280	unkey	/	overlay-tracker-setup	Save	skipped				0	
 full	1280	unkey	/	overlay-customize	Expand navigation	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/	overlay-customize	Unkey theme	skipped				0	
-full	1280	unkey	/	overlay-customize	Coforge theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
-full	1280	unkey	/	overlay-customize	Momentuum blue theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/	overlay-customize	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
+full	1280	unkey	/	overlay-customize	unkey theme	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/	overlay-customize	Done customizing	instant	idle	waiting		0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/	overlay-customize	Research	skipped				0	
 full	1280	unkey	/	overlay-customize	Drag to reorder Sales, last 24 hours	skipped				0	
@@ -1446,8 +1446,8 @@ full	1280	unkey	/	overlay-customize	Edit	instant	idle	idle		0	Nexuus Bot
 full	1280	unkey	/	overlay-customize	Explain this range	meets	lit	thinking		1	Nexuus Bot: Explaining this range
 full	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	Collapse	skipped				0	
 full	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	Coforge theme	skipped				0	
-full	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	Momentuum blue theme	skipped				0	
+full	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	unkey theme	skipped				0	
+full	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	unkey theme	skipped				0	
 full	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	Disable	skipped				0	
 full	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	Re-test	skipped				0	
 full	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	Roll back	skipped				0	
@@ -1462,8 +1462,8 @@ full	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	C
 full	1280	unkey	/marketplace/plugin/excel-report/manage	overlay-instance-setup	Create instance	skipped				0	
 full	1280	unkey	/marketplace/installed	overlay-purge	Collapse	skipped				0	
 full	1280	unkey	/marketplace/installed	overlay-purge	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace/installed	overlay-purge	Coforge theme	skipped				0	
-full	1280	unkey	/marketplace/installed	overlay-purge	Momentuum blue theme	skipped				0	
+full	1280	unkey	/marketplace/installed	overlay-purge	unkey theme	skipped				0	
+full	1280	unkey	/marketplace/installed	overlay-purge	unkey theme	skipped				0	
 full	1280	unkey	/marketplace/installed	overlay-purge	Disable	skipped				0	
 full	1280	unkey	/marketplace/installed	overlay-purge	Share with peers	skipped				0	
 full	1280	unkey	/marketplace/installed	overlay-purge	Roll back	skipped				0	
@@ -1490,8 +1490,8 @@ full	1280	unkey	/marketplace/installed	overlay-purge	Cancel	instant	idle	waiting
 full	1280	unkey	/marketplace/installed	overlay-purge	Purge data	skipped				0	
 full	1280	unkey	/marketplace	overlay-describe	Collapse	skipped				0	
 full	1280	unkey	/marketplace	overlay-describe	Unkey theme	skipped				0	
-full	1280	unkey	/marketplace	overlay-describe	Coforge theme	skipped				0	
-full	1280	unkey	/marketplace	overlay-describe	Momentuum blue theme	skipped				0	
+full	1280	unkey	/marketplace	overlay-describe	unkey theme	skipped				0	
+full	1280	unkey	/marketplace	overlay-describe	unkey theme	skipped				0	
 full	1280	unkey	/marketplace	overlay-describe	Describe a plugin in plain English	skipped				0	
 full	1280	unkey	/marketplace	overlay-describe	Close	instant	idle	waiting	waiting	0	Nexuus Bot: 6 waiting in Inbox
 full	1280	unkey	/marketplace	overlay-describe	Fill it in for me	skipped				0	

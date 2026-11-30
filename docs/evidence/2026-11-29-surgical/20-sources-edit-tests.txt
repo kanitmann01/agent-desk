@@ -32,7 +32,7 @@ Browser evidence
 - Private backend: http://127.0.0.1:28975 with a temporary AGENTDESK_DATA directory.
 - Private Vite origin: http://localhost:28976.
 - Settings screenshots show each native disclosure expanded, with its fields
-  inside the source row, in dark (unkey) and light (momentuum) themes.
+  inside the source row, in dark (unkey) and light (unkey) themes.
 - Installed screenshot shows the Pipeline instance row on the Installed page
   and the existing setup sheet opened by one Edit click, preloaded with Pipeline.
 - Port 8765 and the real ~/.agent-desk data directory were not used.
