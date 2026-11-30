@@ -17,7 +17,8 @@ from nexuusbot.llm import LlmUnavailable
 DEFAULT_TIMEOUT_S = 30.0
 _DIGITS = re.compile(r"\d(?:[\d,]*\d)?(?:\.\d+)?")
 # Calendar and period labels are not data: Q4, H1, FY2026, and years 1900-2100.
-_PERIOD = re.compile(r"(?<![A-Za-z0-9.,])(?:Q[1-4]|H[12]|FY\d{2,4}|19\d\d|20\d\d|2100)(?![A-Za-z0-9]|[.,]\d)")
+_PERIOD = re.compile(
+    r"(?<![A-Za-z0-9.,])(?:Q[1-4]|H[12]|FY\d{2,4}|19\d\d|20\d\d|2100)(?![A-Za-z0-9]|[.,]\d)")
 
 # Column headers that name a period, matched case- and spacing-insensitively.
 _PERIOD_HEADERS = ("period", "date", "month", "quarter", "week", "year")
@@ -184,6 +185,19 @@ def _last_read(ts) -> str:
         return ""
 
 
+def _cap_title(title: str, limit: int = 60) -> str:
+    """The title at most `limit` characters, cut at a word with an ellipsis."""
+    text = str(title).strip()
+    if len(text) <= limit:
+        return text
+    head = text[:limit - 1]
+    if text[limit - 1] == " ":
+        return head.rstrip()
+    if " " in head:
+        head = head.rsplit(" ", 1)[0]
+    return head.rstrip() + "…"
+
+
 def guard_numbers(text: str, sources: list[dict], cited: list[int]) -> str:
     """Replace a digit sequence that no cited source contains.
 
@@ -239,6 +253,7 @@ def plan_prompt(brief: str, recipe: dict) -> str:
         '"title": "the section title", "slides": [{"role": "the role", '
         '"title": "a conclusion title"}]}]}. '
         "Write the deck title in title case, not as a copy of the topic. "
+        "Keep every slide title to 60 characters or fewer. "
         "Use these sections, in this order, and do not add any. "
         f"Choose {low} to {high} slides per section from the allowed roles.\n"
         f"{_ROLE_CATALOGUE}\n{_WRITING_RULES}\n"
@@ -517,7 +532,7 @@ def outline_from_fill(brief: str, recipe: dict, planned: list[dict],
                 cited = fill.get("citations") or []
                 guarded = _guard_slide(fill, sources, cited)
                 guarded["role"] = fill.get("role") or planned_slide["role"]
-                guarded["title"] = guarded.get("title") or planned_slide["title"]
+                guarded["title"] = _cap_title(guarded.get("title") or planned_slide["title"])
                 guarded["notes"] = _notes(cited, sources)
                 guarded["citations"] = list(cited)
                 slides.append(guarded)
@@ -531,7 +546,8 @@ def outline_from_fill(brief: str, recipe: dict, planned: list[dict],
             ]
             slides.append({
                 "role": "content",
-                "title": guard_numbers(fill.get("title") or section["title"], sources, cited)[:60],
+                "title": _cap_title(
+                    guard_numbers(fill.get("title") or section["title"], sources, cited)),
                 "bullets": bullets[:5] or ["Prepared from the desk."],
                 "notes": _notes(cited, sources),
                 "citations": list(cited),

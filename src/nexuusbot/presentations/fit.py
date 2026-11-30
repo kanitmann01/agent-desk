@@ -14,7 +14,7 @@ its last item. Every fit note names the slide and what moved.
 
 from __future__ import annotations
 
-from nexuusbot.presentations.pipeline import guard_numbers
+from nexuusbot.presentations.pipeline import _cap_title, guard_numbers
 
 # The caps fit holds the roles to. The spec gives each role its cap;
 # the outline tool refuses over-cap bodies at its own seam.
@@ -82,17 +82,6 @@ def fit_outline(outline: dict, recipe: dict, shorten, timeout: float,
     return {**outline, "slides": slides}, notes
 
 
-def _cap_title(title: str, limit: int = 60) -> str:
-    """The title at most `limit` characters, cut at a word with an ellipsis."""
-    text = str(title).strip()
-    if len(text) <= limit:
-        return text
-    head = text[:limit - 1]
-    if text[limit - 1] == " ":
-        return head.rstrip()
-    if " " in head:
-        head = head.rsplit(" ", 1)[0]
-    return head.rstrip() + "…"
 
 
 def _fit_text(slide: dict, recipe: dict, shorten, timeout: float,
