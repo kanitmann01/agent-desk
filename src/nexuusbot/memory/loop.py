@@ -953,12 +953,15 @@ def workbook_candidates(header: list, added: list, removed: list) -> list[Candid
     head_key = [cell.lower() for cell in columns]
 
     def is_header(row) -> bool:
+        """True when the row repeats the workbook's header cells."""
         return [_cell(cell).lower() for cell in row] == head_key
 
     def read(row) -> _WorkbookRow | None:
+        """Validate one row, skipping a repeated header."""
         return None if is_header(row) else _read_workbook_row(row, columns)
 
     def column(index: int) -> str:
+        """The header label for a column, or a numbered fallback."""
         return columns[index] if index < len(columns) and columns[index] else f"Column {index + 1}"
 
     old_rows = {

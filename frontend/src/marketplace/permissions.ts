@@ -150,6 +150,7 @@ export function pilotHelp(pilot: { views: number; remaining: number } | null | u
 export function permissionScopes(manifest: Record<string, unknown>): string[] {
   const scopes = new Set<string>();
   const allowed = new Set(['filesystem.read', 'filesystem.write', 'network.allow', 'llm.allow']);
+  /** Walk nested manifest objects and collect declared permission leaves. */
   const walk = (prefix: string, node: unknown) => {
     if (node && typeof node === 'object' && !Array.isArray(node)) {
       for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
