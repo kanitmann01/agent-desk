@@ -11,7 +11,7 @@ import json
 import sqlite3
 import sys
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode
 
 import pytest
 
@@ -125,8 +125,11 @@ def test_dashboard_api_serves_the_sample_recommendation(desk):
     assert rec["whySource"] == "rule"
     assert rec["score"] is None
     assert rec["due"] == "2026-12-15"
-    assert rec["href"] == "/agents"
-    assert rec["actionLabel"] == "Open Agents"
+    # Spec proactive-first-run (#523): the card opens a prepared Assistant question.
+    assert rec["href"].startswith("/assistant?question=")
+    question = parse_qs(rec["href"].partition("?")[2])["question"][0]
+    assert question.startswith("Help me prepare for: Harborlight Freight, due December 15.")
+    assert rec["actionLabel"] == "Prep in Assistant"
     assert isinstance(rec["cites"], list) and all(isinstance(i, int) for i in rec["cites"])
     assert len(recs) <= 5
     assert rec["cardId"]
@@ -141,7 +144,7 @@ def test_server_rendered_dashboard_shows_the_decisions_widget(desk):
     assert "Harborlight Freight: December 15 (in 25 days)" in page
     assert "Not now" in page
     assert f'action="/inbox/cards/{rec["cardId"]}/dismiss"' in page
-    assert ">Open Agents</a>" in page
+    assert ">Prep in Assistant</a>" in page
     assert "sample-tag" in page or "SAMPLE" in page
 
 

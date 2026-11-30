@@ -325,6 +325,11 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
             ) : (
               <p className="brief-answer-copy" role="status">{answer?.summary}</p>
             )}
+            {answer && answer.sources.length > 0 && !answerPending.shown && !answerError ? (
+              <ul className="page-status" aria-label="Sources">
+                {answer.sources.map((source, index) => <li key={index}>From: {source}</li>)}
+              </ul>
+            ) : null}
           </section>
         ) : null}
         <Brief
