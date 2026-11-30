@@ -292,6 +292,19 @@ def build_conversation_block(turns: list) -> str:
     return "Earlier in this chat:\n" + "\n".join(lines) if lines else ""
 
 
+def _preference_lines(preferences: dict | None) -> list[str]:
+    """The stored reply preferences as prompt lines, the digest's own reader.
+
+    `None` reads the data folder's preferences.json, as the insight
+    context does; defaults add no line, so the prompt stays as it was."""
+    from nexuusbot.calendar.watcher import default_data_dir
+    from nexuusbot.insight.preferences import PreferenceStore, prompt_lines
+
+    if preferences is None:
+        preferences = PreferenceStore(default_data_dir()).read()
+    return prompt_lines(preferences)
+
+
 def build_context(
     excel_status: dict | None,
     calendar_status: dict | None,
@@ -299,6 +312,7 @@ def build_context(
     conversation_block: str = "",
     question: str = "",
     workbook_rows: list | None = None,
+    preferences: dict | None = None,
 ) -> str:
     """The context block prepended to assistant and research prompts.
 
@@ -315,6 +329,10 @@ def build_context(
         lines.append(facts_block)
     if conversation_block:
         lines.append(conversation_block)
+    prefs = _preference_lines(preferences)
+    if prefs:
+        lines.append("User preferences:")
+        lines += prefs
     lines.append("Connected widget context (derived, read-only):")
     lines += _excel_lines(excel_status, question=question, workbook_rows=workbook_rows)
     lines += _calendar_lines(calendar_status)
