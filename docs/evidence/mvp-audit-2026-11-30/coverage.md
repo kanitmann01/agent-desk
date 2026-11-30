@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 44 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Inherited: 11. Open and assigned: 30. Dropped by owner decision: 1. Unassigned: 0.**
+**Counter: closed by spec 037: 44 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Closed by spec 038: 3 / 91. Dropped by owner decision: 1. Inherited: 11. Open and assigned: 27. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -145,9 +145,9 @@ Verified on the live React Settings surface, `frontend/src/settings/SettingsApp.
 
 | # | Pointer | Status | Proof |
 |---|---|---|---|
-| 31 | No streaming, no Stop | Open | First delta before the full reply |
-| 32 | No tool steps | Open | Step line before the answer |
-| 33 | No citations | Open | Sources under the reply |
+| 31 | No streaming, no Stop | Closed by 038-1 | `72e2b080`; `test_the_stream_asks_for_streamed_deltas_and_yields_them_as_they_arrive`, `test_stopping_the_stream_drops_late_text_and_keeps_the_question` |
+| 32 | No tool steps | Closed by 038-1 | `72e2b080`; `shows the read steps before the answer and the sources under it, live` |
+| 33 | No citations | Closed by 038-1 | `72e2b080`; `shows the read steps before the answer and the sources under it, live` |
 | 34 | No approval gate on a send | Open | Send arrives as a card |
 | 40 | 100 s behind "Building..." with no steps | Open | Phase line advances |
 | 41 | Topic and recipe reset after the run | Open | Values persist |
