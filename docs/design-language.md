@@ -69,10 +69,12 @@ derived steps).
 ## Layout
 
 A 200px word rail beside a content column capped at 1200px, on a
-28/36/60px spacing rhythm. The rail is words: the current page carries the
-accent edge and stays pinned and wrapping at every width. Cards are 8px
-concentric radii (controls 6px, inner wells 4px, pill 6px) on `#26272A`
-rules, with no shadow at rest and none on hover.
+28/36/60px spacing rhythm. Labels are words; the collapsed 68px rail may
+carry small stroke icons instead, each with the link's full accessible
+name. The current page carries the accent edge and stays pinned and
+wrapping at every width. Cards are 8px concentric radii (controls 6px,
+inner wells 4px, pill 6px) on `#26272A` rules, with no shadow at rest and
+none on hover.
 
 ## Layout and text fit
 
@@ -231,8 +233,8 @@ show and background work never takes a dialog over.
 - Buttons, wells and cards read only the semantic tokens; state copy is
   honest and specific, amber for attention with a named cause and a
   recovery action, never a false green.
-- Motion is 120ms on color and background only, and
-  `prefers-reduced-motion` freezes it to instant.
+- Motion is 120ms on color, background and the rail toggle's direction
+  change, and `prefers-reduced-motion` freezes it to instant.
 - Focus is always visible (`:focus-visible` 2px accent ring); every
   icon-only control carries an accessible name.
 

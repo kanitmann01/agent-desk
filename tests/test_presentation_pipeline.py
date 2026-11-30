@@ -412,7 +412,7 @@ def test_disabled_sources_are_not_read_and_the_receipt_names_what_was():
         assert "revenue is the topic" not in fill
         assert "the page changed" in fill
         rows = [row for row in audit_store.entries(booted.server.audit_conn) if row["action"] == "agents.run"]
-        assert "template starter@0.1.0" in rows[-1]["detail"]
+        assert f"template starter@{payload['artifact']['templateVersion']}" in rows[-1]["detail"]
         assert "recipe briefing" in rows[-1]["detail"]
         assert "competitor-watch" in rows[-1]["detail"]
     finally:

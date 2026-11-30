@@ -125,6 +125,47 @@ def test_fallback_and_shell_static_entries_match_the_golden_matrix():
         assert normalize(fallback) == normalize(row["html"]), row["active"]
 
 
+def test_navigation_and_fallback_use_one_unique_stroke_icon_per_entry():
+    expected = [
+        "M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3Z",
+        "M4 4h16l2 10v6H2v-6Zm2 10h12",
+        "M21 11.5a8.5 8.5 0 0 1-12.7 7.4L3 21l2.1-5.3A8.5 8.5 0 1 1 21 11.5Z",
+        "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
+        "M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Zm0 0v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+        "M4 4h16v16H4ZM2 6l10 7L22 6",
+        "M12 22v-5M9 8V2M15 8V2M18 8H6v3a6 6 0 0 0 12 0V8Z",
+        "M9 3h6l.5 3 2 1.2 2.9-1 3 5.2-2.3 2v2.3l2.3 2-3 5.2-2.9-1-2 1.2-.5 3H9l-.5-3-2-1.2-2.9 1-3-5.2 2.3-2v-2.3l-2.3-2 3-5.2 2.9 1 2-1.2L9 3ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z",
+    ]
+    assert [item["icon"] for item in pages._NAVIGATION] == expected
+    assert len(set(expected)) == 8
+    assert all("mark" not in item for item in pages._NAVIGATION)
+
+    fallback = pages._rail_entries("/inbox", 3)
+    assert fallback.count('class="sh-rail-icon"') == 8
+    assert "sh-rail-mark" not in fallback
+    assert re.findall(r'<path d="([^"]+)"', fallback) == expected
+    icon = re.search(r'<svg class="sh-rail-icon"[^>]*>', fallback)
+    assert icon is not None
+    for attribute in (
+        'width="16"', 'height="16"', 'viewBox="0 0 24 24"',
+        'fill="none"', 'stroke="currentColor"', 'stroke-width="1.7"',
+        'stroke-linecap="round"', 'aria-hidden="true"',
+    ):
+        assert attribute in icon.group(), attribute
+
+
+def test_fallback_toggle_flips_its_arrow_toward_the_next_action():
+    rail = pages._rail()
+    assert '<path d="M14.5 6.5 8 12l6.5 5.5"/>' in rail
+    assert 'aria-label="Collapse navigation"' in rail
+    assert 'title="Collapse navigation"' in rail
+    assert '.rail-toggle svg{transition:transform var(--dur) ease}' in pages.STYLES
+    assert '.rail-collapsed .rail-toggle svg{transform:rotate(180deg)}' in pages.STYLES
+    assert 'transition-duration:0.01ms!important' in pages.STYLES
+    assert "app.classList.toggle('rail-collapsed', collapsed)" in pages.APP_JS
+    assert "collapsed ? 'Expand navigation' : 'Collapse navigation'" in pages.APP_JS
+
+
 def test_fixed_name_assets_exist_and_are_served(booted, monkeypatch):
     from nexuusbot.server import app as server_app
 

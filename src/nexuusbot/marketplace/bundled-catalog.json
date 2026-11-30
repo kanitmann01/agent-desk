@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T05:10:55.250469+00:00",
+  "generatedAt": "2026-11-29T23:50:43.244450+00:00",
   "plugins": [
     {
       "category": "research",
@@ -40,9 +40,9 @@
     {
       "category": "communication",
       "changelog": "",
-      "digest": "40593f14865ebb9d8f088e379bb83c4b3614f2c0541cb808d0d7a9d4147b89d6",
+      "digest": "b35d89686e13615be5a95b16e670be6522d24fd24c8b83a4087e623b69264e2d",
       "id": "presentation-starter",
-      "latest": "0.1.0",
+      "latest": "0.1.1",
       "minHost": "",
       "name": "Presentation starter",
       "publisher": "agent-desk",
