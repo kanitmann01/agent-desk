@@ -1090,3 +1090,156 @@ table.rows td.neg{color:var(--text-2)}
 .wc-undo{flex:none}
 .wc-done{flex:none;font-size:12px;color:var(--muted);min-width:52px;text-align:right}
 .wc-note{margin:8px 0 0;color:var(--text-2);font-size:12.5px}
+
+/* ---- The assistant chat surface (035-19) -------------------------------
+   One bounded grid: the chat rail and scrolling conversation share the
+   frame, while the composer owns the last row. Every paint is a semantic
+   token; the phone layout turns the same rail into a drawer. */
+.assistant-main{
+  padding:0;margin:0;max-width:none;width:auto;min-width:0;min-height:0;
+  height:calc(100vh - 34px);overflow:hidden;
+}
+.assistant-surface{
+  display:grid;grid-template-columns:272px minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr) auto;height:100%;min-width:0;min-height:0;
+  background:var(--canvas);
+}
+.assistant-sidebar{
+  grid-row:1/3;display:flex;flex-direction:column;min-width:0;min-height:0;
+  padding:18px 12px 12px;background:var(--surface);border-right:1px solid var(--rule);
+}
+.assistant-sidebar-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 6px 14px}
+.assistant-sidebar-head h2{font-family:var(--font-heading);font-size:18px;font-weight:var(--heading-weight);color:var(--heading)}
+.assistant-new-chat{width:100%;justify-content:center;flex:none}
+.assistant-chat-scroll{flex:1;min-height:0;overflow-y:auto;padding-top:18px}
+.assistant-chat-group + .assistant-chat-group{margin-top:18px}
+.assistant-chat-group h3{padding:0 8px 6px;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--muted)}
+.assistant-chat-group ul{list-style:none;display:flex;flex-direction:column;gap:2px;min-width:0}
+.assistant-chat-group li{position:relative;min-width:0;border-radius:var(--r-control)}
+.assistant-chat-group li.is-active{background:var(--accent-tint)}
+.assistant-chat-open{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;
+  width:100%;min-height:48px;padding:9px 68px 9px 10px;border-radius:inherit;
+  color:var(--text);text-align:left;transition:background var(--dur) ease;
+}
+.assistant-chat-open:hover:not(:disabled){background:var(--surface-3)}
+.assistant-chat-open span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px;font-weight:500}
+.assistant-chat-open small{grid-column:2;grid-row:1;font-family:var(--font-mono);font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+.assistant-chat-open[aria-current="page"] span{color:var(--heading);font-weight:700}
+.assistant-chat-actions{position:absolute;right:5px;top:9px;display:flex;gap:1px}
+.assistant-icon-btn{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;
+  padding:0;border-radius:var(--r-inner);color:var(--muted);transition:background var(--dur) ease,color var(--dur) ease;
+}
+.assistant-icon-btn:hover:not(:disabled){background:var(--surface-3);color:var(--heading)}
+.assistant-rename{display:flex;flex-direction:column;gap:8px;padding:8px}
+.assistant-rename input{
+  width:100%;min-width:0;min-height:36px;padding:6px 8px;border:1px solid var(--rule-strong);
+  border-radius:var(--r-inner);background:var(--surface-2);color:var(--heading);font:inherit;font-size:13px;
+}
+.assistant-rename > div,.assistant-delete-confirm > div{display:flex;flex-wrap:wrap;gap:6px}
+.assistant-delete-confirm{padding:8px;border-top:1px solid var(--rule)}
+.assistant-delete-confirm p{margin:0 0 8px;color:var(--text-2);font-size:12.5px}
+.assistant-row-error{margin:10px 4px 0;color:var(--accent-text);font-size:12.5px}
+.assistant-drawer-close,.assistant-drawer-scrim{display:none}
+.assistant-conversation{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.assistant-conversation-head{
+  display:flex;align-items:center;gap:12px;flex:none;min-width:0;height:62px;padding:0 24px;
+  border-bottom:1px solid var(--rule);background:var(--surface);
+}
+.assistant-conversation-head h1{
+  min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-family:var(--font-heading);font-size:17px;font-weight:var(--heading-weight);color:var(--heading);
+}
+.assistant-chats-toggle{display:none}
+.assistant-thread{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-padding-bottom:24px}
+.assistant-connection{width:min(800px,100%);margin:14px auto 0;padding:10px 14px;border:1px solid var(--rule);border-radius:var(--r-control);background:var(--surface-2);color:var(--text-2);font-size:13px}
+.assistant-messages{width:min(800px,100%);min-height:100%;margin:0 auto;padding:26px 24px 32px;display:flex;flex-direction:column;gap:20px}
+.assistant-message{display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:100%}
+.assistant-message.is-user{align-items:flex-end;margin-left:auto}
+.assistant-bubble{
+  max-width:80%;min-width:0;padding:12px 15px;border:1px solid var(--rule);border-radius:var(--r-card);
+  background:var(--surface);color:var(--text);font-size:14px;line-height:1.6;
+}
+.assistant-message.is-user .assistant-bubble{background:var(--accent-tint);border-color:transparent;color:var(--heading)}
+.assistant-message-text{min-width:0;overflow-wrap:anywhere}
+.assistant-message-text p + p{margin-top:12px}
+.assistant-message-text p{white-space:pre-wrap}
+.assistant-message-text pre{
+  margin-top:10px;padding:10px 12px;border-radius:var(--r-inner);overflow-x:auto;
+  background:var(--surface-2);border:1px solid var(--rule);white-space:pre;color:var(--text-2);
+}
+.assistant-message-text pre code{padding:0;background:none;font-size:12.5px}
+.assistant-copy{min-height:28px;margin-top:4px;padding:2px 4px;color:var(--muted);font-size:12px;font-weight:600}
+.assistant-copy:hover{color:var(--heading)}
+.assistant-copy-error{margin:0;color:var(--muted);font-size:12px}
+.assistant-message.is-working .assistant-bubble{display:flex;align-items:center;gap:10px;color:var(--text-2)}
+.assistant-typing{display:inline-flex;align-items:center;gap:4px}
+.assistant-typing i{width:5px;height:5px;border-radius:50%;background:var(--accent);animation:setup-pick .9s ease-in-out infinite}
+.assistant-typing i:nth-child(2){animation-delay:.15s}
+.assistant-typing i:nth-child(3){animation-delay:.3s}
+.assistant-error{
+  align-self:flex-start;max-width:80%;display:flex;flex-direction:column;align-items:flex-start;gap:10px;
+  padding:12px 14px;border:1px solid var(--rule-strong);border-left:3px solid var(--accent);
+  border-radius:var(--r-control);background:var(--surface-2);color:var(--text-2);font-size:13px;
+}
+.assistant-error p{margin:0}
+.assistant-empty{
+  width:min(720px,100%);min-height:100%;margin:0 auto;padding:48px 24px;display:flex;
+  flex-direction:column;align-items:center;justify-content:center;text-align:center;
+}
+.assistant-empty-mark{
+  display:inline-grid;place-items:center;width:44px;height:44px;margin-bottom:18px;
+  border:1px solid var(--rule-strong);border-radius:var(--r-card);background:var(--accent-tint);
+  color:var(--accent-text);font-family:var(--font-mono);font-size:14px;font-weight:600;
+}
+.assistant-empty h2{font-family:var(--font-heading);font-size:25px;font-weight:var(--heading-weight);letter-spacing:-.02em;color:var(--heading)}
+.assistant-empty > p{max-width:52ch;margin:10px 0 24px;color:var(--text-2);font-size:14px}
+.assistant-starters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;text-align:left}
+.assistant-starters button{
+  min-height:96px;padding:14px;border:1px solid var(--rule);border-radius:var(--r-control);
+  background:var(--surface);color:var(--text-2);font:inherit;font-size:13px;line-height:1.5;
+  transition:border-color var(--dur) ease,background var(--dur) ease;
+}
+.assistant-starters button:hover{border-color:var(--accent);background:var(--accent-tint);color:var(--heading)}
+.assistant-composer{grid-column:2;min-width:0;padding:12px 24px 14px;border-top:1px solid var(--rule);background:var(--surface)}
+.assistant-composer-well{width:min(800px,100%);margin:0 auto;display:flex;align-items:flex-end;gap:10px}
+.assistant-composer textarea{
+  flex:1;min-width:0;min-height:44px;max-height:148px;padding:10px 12px;resize:none;overflow-y:auto;
+  border:1px solid var(--rule-strong);border-radius:var(--r-control);background:var(--surface-2);
+  color:var(--text);font:400 14px/21px var(--font-ui);
+}
+.assistant-composer textarea::placeholder{color:var(--muted)}
+.assistant-composer textarea:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.assistant-send{flex:none;min-height:44px;justify-content:center}
+.assistant-composer > p{width:min(800px,100%);margin:7px auto 0;color:var(--muted);font-size:11.5px;text-align:center}
+@media (max-width:980px){
+  .assistant-main{height:100vh;height:100dvh}
+  .assistant-surface{grid-template-columns:minmax(0,1fr)}
+  .assistant-sidebar{
+    position:fixed;inset:0 auto 0 0;z-index:130;width:min(320px,calc(100vw - 40px));
+    border-right:1px solid var(--rule-strong);visibility:hidden;transform:translateX(-100%);
+    transition:visibility var(--dur) ease;
+  }
+  .assistant-sidebar.is-open{visibility:visible;transform:translateX(0)}
+  .assistant-drawer-close{display:inline-flex}
+  .assistant-drawer-scrim{position:fixed;inset:0;z-index:120;display:block;background:var(--scrim)}
+  .assistant-chats-toggle{display:inline-flex;flex:none}
+  .assistant-conversation-head{height:58px;padding:0 16px}
+  .assistant-composer{grid-column:1;padding:10px 16px 12px}
+}
+@media (max-width:560px){
+  .assistant-conversation-head{gap:10px;padding:0 12px}
+  .assistant-conversation-head h1{font-size:15px}
+  .assistant-messages{padding:18px 12px 24px;gap:16px}
+  .assistant-bubble,.assistant-error{max-width:92%}
+  .assistant-empty{padding:28px 16px}
+  .assistant-empty h2{font-size:21px}
+  .assistant-starters{grid-template-columns:minmax(0,1fr);gap:8px}
+  .assistant-starters button{min-height:58px}
+  .assistant-composer{padding:9px 10px 10px}
+  .assistant-composer-well{gap:7px}
+  .assistant-send{width:44px;padding:0}
+  .assistant-send span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .assistant-composer > p{font-size:10.5px}
+}

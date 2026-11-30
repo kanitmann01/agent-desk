@@ -1,0 +1,37 @@
+Ticket 035-19 evidence
+Date: 2026-11-29
+
+Automated checks
+- npm ci: passed, 168 packages installed. npm reported 3 existing audit findings (1 moderate, 2 critical); no dependency changes were made.
+- npm run check: passed, tsc --noEmit clean.
+- npm test: passed, 60 files, 809 tests.
+- python -m pytest tests/test_assistant_sessions.py tests/test_server_spa.py -q: passed, 40 tests.
+- python tools/ci_local.py: passed, 7/7 gates.
+  - py-grammar: 508 files parse under Python 3.10.
+  - pytest: 4371 passed, 4 skipped.
+  - frontend-check: passed.
+  - frontend-tests: 809 passed.
+  - licenses: passed.
+  - registry-ci: passed.
+  - brand-leak: passed.
+
+Streaming decision
+Token streaming was not implemented. src/nexuusbot/llm.py uses a single buffered urllib response and has no stream=True or SSE consumer. Adding token streaming would require new transport and server plumbing, so the ticket's working-indicator plus full-answer replacement contract is implemented.
+
+Browser evidence
+- Private Python server: 127.0.0.1:18765, throwaway AGENTDESK_DATA inside this worktree.
+- Private Vite origin: localhost:5298, proxied only to the private server.
+- Sample chats were created, renamed, and asked through the product's own JSON endpoints.
+- Busy screenshots used tests/browser/mock_endpoint.py with --delay-ms 6000. The ticket's tools/mock_endpoint.py path does not exist in this checkout; the repository's actual mock is tests/browser/mock_endpoint.py.
+- Mobile drawer at 390x844: document clientWidth 380, scrollWidth 380; thread clientWidth 370, scrollWidth 370. No horizontal overflow.
+- No-JS check: Assistant heading, Berlin office chat, and /assistant/ask form all present with JavaScript disabled.
+
+Screenshots
+- 19-assistant-chat-desktop-dark.png
+- 19-assistant-chat-desktop-light.png
+- 19-assistant-chat-empty-dark.png
+- 19-assistant-chat-empty-light.png
+- 19-assistant-chat-busy-dark.png
+- 19-assistant-chat-busy-light.png
+- 19-assistant-chat-mobile-drawer.png
+- 19-assistant-chat-no-js.png

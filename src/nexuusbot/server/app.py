@@ -3049,7 +3049,20 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                     "again when the endpoint is back.",
                     "alert")
             return
-        self._send_json(200, answer.to_json())
+        payload = answer.to_json()
+        # The SPA reconciles its optimistic user turn with the turns the
+        # server actually kept. Additive fields leave every existing JSON
+        # reader and the form redirect contract unchanged.
+        payload["chat"] = chat_id
+        chats = self.server.chats  # type: ignore[attr-defined]
+        chat_row = chats.get(chat_id) if chat_id is not None and chats is not None else None
+        payload["title"] = str(chat_row.get("title") or "") if chat_row else ""
+        payload["turns"] = (
+            threadlog.turns(self.server.audit_conn, chat=chat_id)  # type: ignore[attr-defined]
+            if chat_id is not None and self.server.audit_conn is not None  # type: ignore[attr-defined]
+            else []
+        )
+        self._send_json(200, payload)
 
     def _resolve_chat(self, requested: int | None) -> int | None:
         """The chat an ask or a page view lands on.
@@ -3557,6 +3570,16 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if active is not None and self.server.audit_conn is not None:  # type: ignore[attr-defined]
             turns = threadlog.turns(self.server.audit_conn,
                                     chat=active)  # type: ignore[attr-defined]
+        accept = self.headers.get("Accept", "")
+        if "application/json" in accept.lower():
+            self._send_json(200, {
+                "chats": rows,
+                "activeChat": active,
+                "active": active,
+                "turns": turns,
+                "aiConnected": _server_resolution(self.server, "assistant") is not None,
+            })
+            return
         # The desk's own activity (ticket 035-16): the waiting suggestion
         # cards (at most three; accept and dismiss stay in the inbox), the
         # latest digest line, and the honest engine-absence sentence.
@@ -3577,6 +3600,19 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             notice=notice, notice_kind=notice_kind, question=question,
             chats=rows, active_chat=active, suggestions=suggestions,
             digest=latest_digest, engine_installed=bool(engine_available()))
+        index = spa_index_path()
+        if index.is_file():
+            # Script-off readers still need the current chat, thread and
+            # form. The complete server page rides beside #root inside
+            # noscript; scripted readers mount only the SPA. Keeping this
+            # composition here mirrors the server page's form contract.
+            shell = index.read_text(encoding="utf-8")
+            marker = '<div id="root"></div>'
+            if marker in shell:
+                shell = shell.replace(
+                    marker, marker + "<noscript>" + page + "</noscript>", 1)
+            self._send_bytes(200, shell.encode("utf-8"), "text/html; charset=utf-8")
+            return
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def _send_agents_page(self, notice: str = "", notice_kind: str = "status",
