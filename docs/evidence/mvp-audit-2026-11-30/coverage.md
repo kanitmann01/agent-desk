@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 9 / 91. Inherited: 11. Open and assigned: 71. Unassigned: 0.**
+**Counter: closed by spec 037: 12 / 91. Inherited: 11. Open and assigned: 68. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -119,13 +119,13 @@ A row closes only when its test or recorded proof is on the integration branch. 
 | 43 | No regenerate one slide | Open | Basic redo; in-place redo in Wave 2 |
 | 44 | Feedback form under a failed run | Open | Only a delivered run asks |
 
-## 037-10 Memory write gate
+## 037-10 Memory write gate (landed, `21002b87`)
 
 | # | Pointer | Status | Proof |
 |---|---|---|---|
-| 45 | Junk facts auto-saved | Open | Refusals and definitions never stored |
-| 46 | Junk facts cited in deck and worksheet runs | Open | No junk among a run's sources |
-| 47 | Preference saved in the third person | Open | First person |
+| 45 | Junk facts auto-saved | Closed by 037-10 | `21002b87`; `test_a_refused_email_request_saves_no_fact`, `test_a_generic_definition_saves_no_fact` |
+| 46 | Junk facts cited in deck and worksheet runs | Closed by 037-10 | `21002b87`; `test_a_worksheet_brief_after_junk_attempts_names_no_junk_source` |
+| 47 | Preference saved in the third person | Closed by 037-10 | `21002b87`; `test_a_stated_preference_is_saved_in_the_first_person` |
 
 ## Wave 2: the agent feels alive
 
