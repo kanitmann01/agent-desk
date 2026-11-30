@@ -342,6 +342,19 @@ def _run_html(run: dict) -> str:
     agent = find_agent(run.get("agentId", ""))
     agent_name = agent.name if agent is not None else run.get("agentId", "")
     ran_at = datetime.fromtimestamp(run["createdTs"]).strftime("%Y-%m-%d %H:%M")
+    if run["status"] == "running":
+        # The worker is still building the deck: a skeleton, not a result.
+        return (
+            '<article class="card" data-run-state="running">'
+            f"<h3>{_esc(agent_name)}</h3>"
+            f'<p class="empty mono">{ran_at}, building</p>'
+            f"<p>Brief: {_esc(run['brief'])}</p>"
+            '<div class="wait-ph card" aria-busy="true">'
+            '<p class="wait-line">Building your deck. This can take a minute or two.</p>'
+            '<div class="wait-wire" aria-hidden="true">'
+            '<span class="wait-row"></span><span class="wait-row"></span></div></div>'
+            "</article>"
+        )
     if run["status"] == STATUS_DEGRADED:
         state = f"did not finish: {_esc(run['cause'])}"
     else:

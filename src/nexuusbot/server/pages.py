@@ -1867,6 +1867,28 @@ document.querySelectorAll('[data-check]').forEach(function (el) {
     });
   });
 })();
+
+// The Agents history while a deck is building: re-read the history every
+// 2 seconds and stop once no row is running. Only the history is swapped,
+// so a typed brief stays put; with script off a manual refresh shows it.
+(function () {
+  var box = document.getElementById('agents-history');
+  if (!box || !box.querySelector('[data-run-state="running"]')) return;
+  var timer = window.setInterval(function () {
+    if (document.visibilityState !== 'visible') return;
+    fetch('/agents', {credentials: 'same-origin'})
+      .then(function (res) { return res.ok ? res.text() : ''; })
+      .then(function (text) {
+        if (!text) return;
+        var fresh = new DOMParser().parseFromString(text, 'text/html')
+          .getElementById('agents-history');
+        if (!fresh) return;
+        box.innerHTML = fresh.innerHTML;
+        if (!fresh.querySelector('[data-run-state="running"]')) window.clearInterval(timer);
+      })
+      .catch(function () {});
+  }, 2000);
+})();
 """
 
 _DOT_CLASS = {FRESH: "dot", ATTENTION: "dot amber", SAMPLE: "dot sample"}
