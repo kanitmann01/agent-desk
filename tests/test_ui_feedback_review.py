@@ -623,6 +623,23 @@ def test_the_agents_redirect_names_the_outcome(booted):
     assert "Its receipt is at the top of the run history." in notice
 
 
+def test_a_run_that_delivered_nothing_shows_no_feedback_form(booted):
+    """A degraded run has no artifact and nothing to rate, so its row
+    carries the cause and no "How did it land?" form. A delivered run
+    keeps the form."""
+    booted.server.agents.record(
+        "worksheet-brief", "the Q3 review", "degraded",
+        cause="The AI connection is switched off.")
+    page = _get(booted, "/agents")
+    assert "The AI connection is switched off." in page
+    assert "How did it land?" not in page
+    booted.server.agents.record(
+        "worksheet-brief", "the Q3 review", "ok",
+        artifact={"kind": "text", "text": "A short briefing."})
+    page = _get(booted, "/agents")
+    assert "How did it land?" in page
+
+
 def test_the_memory_add_redirect_names_the_outcome(booted):
     status, headers, _body = _post_form(
         booted, "/memory/add", {"text": "revenue is 220"})

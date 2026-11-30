@@ -4160,12 +4160,30 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                         detail=f"did not finish; {cause}")
             self._finish_agent_run(run_id, "presentation", "degraded", cause, "", None, [])
             return
+        if not delivered.get("folder"):
+            cause = "No planned slide could be filled, so no deck was written."
+            artifact = deck_artifact(
+                pack, variant, recipe, phase="fill-failed",
+                sources=receipt_lines(sources), fit=[],
+                failures=delivered["failures"], fills=delivered["fills"],
+                plan=planned, timeout=timeout, title=deck_title,
+            )
+            run_id = server.agents.record(
+                "presentation", brief, "degraded", cause=cause, artifact=artifact,
+            )
+            self._audit("agents.run", target="presentation", status="error",
+                        detail=f"status degraded; {cause}")
+            self._finish_agent_run(
+                run_id, "presentation", "degraded", cause, "", artifact, [])
+            return
         fit_notes = delivered["fit"]
         rendered = delivered["rendered"]
         prefix = delivered["folder"]
         artifact = deck_artifact(
             pack, variant, recipe, phase="written", folder=prefix, rendered=rendered,
             sources=receipt_lines(sources), fit=fit_notes,
+            failures=delivered["failures"], fills=delivered["fills"],
+            plan=planned, timeout=timeout,
         )
         facts = [
             {"id": row["id"], "text": row["text"]}
@@ -4330,17 +4348,31 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             server.agents.update_outcome(run_id, "degraded", None, cause)
             self._finish_agent_run(run_id, "presentation", "degraded", cause, "", None, [])
             return
+        # The paused card's research fields ride along; its unkept web
+        # sources do not.
+        carried = {key: artifact[key] for key in
+                   ("title", "deskSources", "timeout", "plan")
+                   if key in artifact}
+        if not delivered.get("folder"):
+            cause = "No planned slide could be filled, so no deck was written."
+            failed = deck_artifact(
+                pack, artifact.get("variant"), recipe_name, phase="fill-failed",
+                sources=receipt_lines(sources),
+                failures=delivered["failures"], fills=delivered["fills"],
+                **carried,
+            )
+            server.agents.update_outcome(run_id, "degraded", failed, cause)
+            self._finish_agent_run(
+                run_id, "presentation", "degraded", cause, "", failed, [])
+            return
         rendered = delivered["rendered"]
         prefix = delivered["folder"]
-        # The paused card's research fields ride along; its plan and the
-        # unkept web sources do not.
-        carried = {key: artifact[key] for key in ("title", "deskSources", "timeout")
-                   if key in artifact}
         updated = deck_artifact(
             pack, artifact.get("variant"), recipe_name,
             phase="written", folder=prefix, rendered=rendered,
             **carried, sources=receipt_lines(sources), research=True,
             kept=[source.get("id") for source in chosen], fit=delivered["fit"],
+            failures=delivered["failures"], fills=delivered["fills"],
         )
         server.agents.update_outcome(run_id, "ok", updated, "")
         kept = ", ".join(str(source.get("id")) for source in chosen) or "none"
@@ -4350,6 +4382,104 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                     f"research on; kept {kept}"),
         )
         self._finish_agent_run(run_id, "presentation", "ok", "", "", updated, updated["sources"])
+
+    def _agents_redo(self, run_id_text: str) -> None:
+        """Retry the planned slides a deck run recorded as failed.
+
+        The recorded plan, fills, sources and timeout ride the artifact,
+        so the redo reuses the slides that already answered and asks the
+        model only for the failed planned indexes. The deck is written
+        again through the same fill entry and the run keeps its row; a
+        redo that fails leaves the delivered deck and its failures as
+        they were.
+        """
+        server = self.server  # type: ignore[attr-defined]
+        try:
+            run_id = int(str(run_id_text).strip())
+        except ValueError:
+            run_id = -1
+        run = server.agents.get(run_id) if server.agents is not None and run_id > 0 else None
+        artifact = run.get("artifact") if run else None
+        failures = artifact.get("failures") if isinstance(artifact, dict) else None
+        if not isinstance(failures, list) or not failures:
+            self._redo_refusal("That run has no failed slides to redo.", 404)
+            return
+        pack = next((item for item in self._presentation_packs()
+                     if item.id == artifact.get("templateId")), None)
+        recipe_doc = pack.recipe(artifact.get("recipe")) if pack is not None else None
+        if recipe_doc is None or pack.shell_path(artifact.get("variant")) is None:
+            self._redo_refusal(
+                "The template for that run is no longer installed.", 400)
+            return
+        inflight = getattr(server, "presentation_filling", None)
+        if inflight is None:
+            inflight = set()
+            server.presentation_filling = inflight
+        if run_id in inflight:
+            self._redo_refusal("That deck is already being built.", 409)
+            return
+        timeout = timeout_seconds(artifact.get("timeout") or 30)
+        llm = self._effective_llm("presentations")[0]
+        inflight.add(run_id)
+        try:
+            delivered, cause = run_fill(
+                pack, artifact.get("variant"), recipe_doc, artifact.get("plan") or [],
+                artifact.get("sources") or [], run.get("brief") or "",
+                str(artifact.get("title") or ""), llm, timeout,
+                self._presentation_dir(),
+                runner=getattr(server, "presentation_runner", None),
+                previous=artifact.get("fills"),
+                redo={row.get("index") for row in failures if isinstance(row, dict)},
+            )
+        except (OSError, ValueError, LlmUnavailable) as exc:
+            delivered, cause = None, fill_cause(exc)
+        finally:
+            inflight.discard(run_id)
+        if delivered is None or not delivered.get("folder"):
+            cause = cause or "No planned slide could be filled, so no deck was written."
+            self._audit("agents.redo", target="presentation", status="error",
+                        detail=f"run {run_id}; {cause}")
+            self._redo_refusal(f"The redo failed: {cause}", 200)
+            return
+        rendered = delivered["rendered"]
+        carried = {key: artifact[key] for key in
+                   ("title", "deskSources", "research", "kept", "plan")
+                   if key in artifact}
+        updated = deck_artifact(
+            pack, artifact.get("variant"), artifact.get("recipe"),
+            phase="written", folder=delivered["folder"], rendered=rendered,
+            sources=artifact.get("sources") or [], fit=delivered["fit"],
+            failures=delivered["failures"], fills=delivered["fills"],
+            timeout=timeout, **carried,
+        )
+        server.agents.update_outcome(run_id, "ok", updated, "")
+        left = len(delivered["failures"])
+        self._audit(
+            "agents.redo", target="presentation", status="ok",
+            detail=(f"run {run_id}; redid {len(failures)} slides; "
+                    f"{left} still failed"),
+        )
+        if self._is_form_submit():
+            if left:
+                noun = "slide" if left == 1 else "slides"
+                notice = f"The deck is rebuilt; {left} {noun} still need a redo."
+                self._send_notice_redirect("/agents", notice, "alert")
+            else:
+                self._send_notice_redirect(
+                    "/agents", "The deck is rebuilt with no failed slides.", "status")
+            return
+        self._send_json(200, {
+            "id": run_id, "agent": "presentation", "status": "ok",
+            "cause": "", "reply": "", "artifact": updated, "facts": [],
+        })
+
+    def _redo_refusal(self, notice: str, status: int) -> None:
+        """A refused redo: a form post lands on the page with the sentence,
+        a fetch gets the same sentence as JSON."""
+        if self._is_form_submit():
+            self._send_notice_redirect("/agents", notice, "alert")
+            return
+        self._send_json(status, {"error": notice})
 
     def _finish_agent_run(self, run_id, agent_id, status, cause, reply, artifact, facts) -> None:
         """JSON for a fetch, or a redirect back to the page for a form.
