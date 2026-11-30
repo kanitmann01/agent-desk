@@ -61,11 +61,16 @@ def fit_outline(outline: dict, recipe: dict, shorten, timeout: float,
     `shorten(text, limit, timeout)` is called at most once per text
     slide. Continuation slides repeat until every slide fits the line
     budget. `min_pt` is the size the writer will draw, so the budget
-    matches the slide.
+    matches the slide. Every title is clamped to the recipe's declared
+    `slots.title.maxChars`, and a title that had to be cut is a fit note
+    that names the slide.
     """
     notes = []
     slides = []
     for slide in outline.get("slides") or []:
+        slide, clamped = _clamp_title(slide, recipe)
+        if clamped:
+            notes.append(clamped)
         role = slide.get("role")
         if role in TEXT_ROLES:
             slides.extend(_fit_text(slide, recipe, shorten, timeout, sources, min_pt, notes))
@@ -77,7 +82,38 @@ def fit_outline(outline: dict, recipe: dict, shorten, timeout: float,
             slides.append(_fit_exhibit(slide, notes))
         else:
             slides.append(slide)
-    return {**outline, "slides": slides}, notes
+    # A continuation's "(cont.)" can push a title back over the limit, so
+    # the final titles are the ones held to the recipe.
+    fitted = []
+    for slide in slides:
+        slide, clamped = _clamp_title(slide, recipe)
+        if clamped:
+            notes.append(clamped)
+        fitted.append(slide)
+    return {**outline, "slides": fitted}, notes
+
+
+def _title_limit(recipe: dict, role) -> int | None:
+    """The title length the recipe declares for this role, or None."""
+    rule = next((row for row in recipe.get("slides") or []
+                 if isinstance(row, dict) and row.get("role") == role), {})
+    limit = ((rule.get("slots") or {}).get("title") or {}).get("maxChars")
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+        return None
+    return limit
+
+
+def _clamp_title(slide: dict, recipe: dict) -> tuple[dict, str]:
+    """A slide whose title is inside the recipe's limit, and the fit note
+    when it had to be cut."""
+    title = str(slide.get("title") or "")
+    limit = _title_limit(recipe, slide.get("role"))
+    if limit is None or len(title) <= limit:
+        return slide, ""
+    cut = title[:limit].rstrip()
+    note = (f"{cut} ({slide.get('role')}): the title was {len(title)} characters; "
+            f"cut to this slide's {limit}-character limit.")
+    return {**slide, "title": cut}, note
 
 
 def _fit_text(slide: dict, recipe: dict, shorten, timeout: float,

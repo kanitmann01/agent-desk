@@ -166,6 +166,7 @@ EXPECTED_POST_ROUTES = (
     ("POST", "/agents/run", "_agents_run", False, "none", ""),
     ("POST", "/api/presentation/tools", "_presentation_tool_run", False, "none", ""),
     ("POST", "/agents/runs/", "_agents_feedback", True, "rest", "/feedback"),
+    ("POST", "/agents/runs/", "_agents_redo", True, "rest", "/redo"),
     ("POST", "/agents/runs/", "_agents_sources", True, "rest", "/sources"),
 )
 
