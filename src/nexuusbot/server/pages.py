@@ -1975,7 +1975,8 @@ def page_footer(version: str, note: str = "", touches: bool = True) -> str:
 NOTICE_MAX_CHARS = 300
 
 
-def status_line(text: str, kind: str = "status") -> str:
+def status_line(text: str, kind: str = "status",
+                href: str = "", label: str = "") -> str:
     """The one line that names an outcome where the reader is looking.
 
     `kind` is "status" for a success and "alert" for a failure. The role
@@ -1984,6 +1985,9 @@ def status_line(text: str, kind: str = "status") -> str:
     crafted link must not close the attribute and inject markup. The line
     is escaped here and omitted when `text` is empty; a notice longer
     than NOTICE_MAX_CHARS is cut, so a URL cannot paste a wall of text.
+    `href` and `label` add the one next step as a link inside the line,
+    and only a same-desk path qualifies: an outcome line never becomes an
+    open redirect.
     """
     if not text:
         return ""
@@ -1992,9 +1996,14 @@ def status_line(text: str, kind: str = "status") -> str:
         text = text[:NOTICE_MAX_CHARS].rstrip()
     role = "alert" if kind == "alert" else "status"
     outcome = "failure" if role == "alert" else "success"
+    link = ""
+    if (label and href.startswith("/")
+            and not href.startswith(("//", "/\\"))):
+        link = (f' <a href="{html.escape(href, quote=True)}">'
+                f"{html.escape(label)}</a>")
     return (
         f'<p class="page-status" role="{role}" data-outcome="{outcome}">'
-        f'{html.escape(text)}</p>'
+        f'{html.escape(text)}{link}</p>'
     )
 
 

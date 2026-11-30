@@ -16,6 +16,7 @@ import json
 import re
 import sqlite3
 import sys
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -591,6 +592,116 @@ def test_an_update_consent_accept_keeps_its_form_and_records_the_allow(booted):
     assert booted.server.inbox.get(card.id).status != STATUS_WAITING
     assert booted.server.consents.allowed(
         "ar-aging", "filesystem.read: ${workspace}/sales/**")
+
+
+def test_a_snooze_says_when_the_card_returns_without_script(booted):
+    card = _seed_card(booted)
+    status, headers, _body = _post_form(
+        booted, f"/inbox/cards/{card.id}/snooze", {"choice": "tomorrow"})
+    assert status == 303, status
+    page = _get(booted, headers["Location"])
+    assert ('<p class="page-status" role="status" data-outcome="success">'
+            "Snoozed until tomorrow morning, 08:00.</p>") in page
+    assert booted.server.inbox.get(card.id).snoozed_until is not None
+
+
+def test_a_one_hour_snooze_names_its_return_time_without_script(booted):
+    card = _seed_card(booted)
+    status, headers, _body = _post_form(
+        booted, f"/inbox/cards/{card.id}/snooze", {"choice": "1h"})
+    assert status == 303, status
+    until = booted.server.inbox.get(card.id).snoozed_until
+    when = datetime.fromtimestamp(until).strftime("%H:%M")
+    page = _get(booted, headers["Location"])
+    assert f"Snoozed until {when}." in page
+
+
+def test_an_unknown_snooze_choice_is_refused_inline_without_script(booted):
+    card = _seed_card(booted)
+    status, headers, _body = _post_form(
+        booted, f"/inbox/cards/{card.id}/snooze", {"choice": "next week"})
+    assert status == 303, status
+    page = _get(booted, headers["Location"])
+    assert ('<p class="page-status" role="alert" data-outcome="failure">'
+            "Choose one hour or tomorrow morning; nothing was snoozed.</p>") in page
+    assert booted.server.inbox.get(card.id).snoozed_until is None
+
+
+def test_an_empty_more_info_is_refused_inline_without_script(booted):
+    card = _seed_card(booted)
+    status, headers, _body = _post_form(
+        booted, f"/inbox/cards/{card.id}/more-info", {"instruction": "  "})
+    assert status == 303, status
+    page = _get(booted, headers["Location"])
+    assert ('<p class="page-status" role="alert" data-outcome="failure">'
+            "Type the clarification first: the box was empty, so nothing "
+            "was sent.</p>") in page
+    assert "instruction" not in booted.server.inbox.get(card.id).meta
+
+
+def test_more_info_with_text_confirms_and_shows_it_on_the_card_without_script(booted):
+    card = _seed_card(booted)
+    instruction = "Which numbers should the reply cite?"
+    status, headers, _body = _post_form(
+        booted, f"/inbox/cards/{card.id}/more-info", {"instruction": instruction})
+    assert status == 303, status
+    page = _get(booted, headers["Location"])
+    assert ('<p class="page-status" role="status" data-outcome="success">'
+            "The card now asks for more info; your instruction is on the "
+            "card.</p>") in page
+    assert "Asked for more info:" in page
+    assert instruction in page
+
+
+def test_drafting_a_reply_without_an_ai_key_names_the_key_and_links_it(booted):
+    card = booted.server.inbox.add(
+        "mail_follow_up", "A reply is waiting.", "Q4 numbers",
+        body="Please send the revised numbers before Thursday.")
+    status, headers, _body = _post_form(
+        booted, f"/inbox/cards/{card.id}/draft-reply", {})
+    assert status == 303, status
+    page = _get(booted, headers["Location"])
+    assert ('<p class="page-status" role="alert" data-outcome="failure">'
+            "Drafting a reply needs your AI key. Add one in Settings, then "
+            'try again. <a href="/settings#ai">Add your AI key</a></p>') in page
+
+
+def test_the_calendar_fetch_now_button_confirms_without_script(booted):
+    booted.close()
+    from datetime import timedelta
+
+    now = datetime.now().astimezone().replace(
+        hour=12, minute=0, second=0, microsecond=0)
+    document = json.dumps({
+        "generatedAt": now.isoformat(),
+        "events": [{
+            "id": "evt-1",
+            "subject": "Q4 pipeline review",
+            "start": (now + timedelta(hours=2)).isoformat(),
+            "end": (now + timedelta(hours=3)).isoformat(),
+            "location": "Room Beaufort",
+            "attendees": 6,
+        }],
+    }).encode("utf-8")
+    bridge = CalendarBridge(
+        sqlite3.connect(":memory:", check_same_thread=False),
+        CalendarAdapters(
+            read_calendar=lambda: ("calendar_sync.json", document),
+            clock=lambda: now.timestamp(),
+        ),
+        feeder=lambda: {"lastResult": "ok", "written": 0, "skipped": 0},
+    )
+    wired = server_harness.Booted(calendar=bridge)
+    try:
+        status, headers, _body = _post_form(
+            wired, "/settings/calendar/fetch-now",
+            {"return_to": "/settings#tools"})
+        assert status == 303, status
+        page = _get(wired, headers["Location"])
+        assert ('<p class="page-status" role="status" data-outcome="success">'
+                "Fetched the calendar reminders just now.</p>") in page
+    finally:
+        wired.close()
 
 
 def _stale_excel():
