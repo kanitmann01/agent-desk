@@ -4232,7 +4232,14 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             server, run_id, brief, pack, variant, recipe, recipe_doc, sources,
             llm, timeout, use_research,
         ))
-        self._finish_agent_run(run_id, "presentation", "running", "", "", planning, [])
+        # Answer with the row as it stands now: running on a real thread, or
+        # the settled state when the worker already finished.
+        current = server.agents.get(run_id) or {}
+        self._finish_agent_run(
+            run_id, "presentation", current.get("status") or "running",
+            current.get("cause") or "", "", current.get("artifact") or planning,
+            current.get("facts") or [],
+        )
 
 
     def _presentation_job(self, server, run_id, brief, pack, variant, recipe, recipe_doc,

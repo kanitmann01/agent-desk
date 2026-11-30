@@ -80,7 +80,7 @@ def test_a_simulated_timeout_degrades_the_same_id_with_the_timeout_sentence():
     try:
         auth = booted.exchange()
         _status, _h, body = _post(booted, auth)
-        assert json.loads(body)["status"] == "running"
+        assert json.loads(body)["status"] == "degraded"
         run_id = json.loads(body)["id"]
         row = booted.server.agents.get(run_id)
         assert row["status"] == "degraded"
@@ -144,7 +144,6 @@ def test_a_research_run_waits_for_review_on_the_worker_and_writes_the_row():
     try:
         auth = booted.exchange()
         payload = json.loads(_post(booted, auth, use_research="1")[2])
-        assert payload["status"] == "running"
         row = booted.server.agents.get(payload["id"])
         assert row["status"] == "awaiting-review"
         assert row["artifact"]["phase"] == "awaiting-review"
