@@ -441,7 +441,12 @@ class ExcelWatch:
                 except Exception:  # noqa: BLE001 - a tab-list read must never break a poll
                     LOG.exception("sheet name read failed")
                     self._last_sheets = []
-            reference = store.load_reference(self.conn, self._source, ts)
+            # Every poll's baseline is the read before it, not a snapshot
+            # from 24 hours ago. A Refresh from the workbook therefore
+            # always reports what moved since the previous read, instead of
+            # showing zero until a day of history exists.
+            reference = store.load_reference(
+                self.conn, self._source, ts, window_s=0.0)
             if reference is None:
                 self._last_reference_ts = None
                 result = PollResult(

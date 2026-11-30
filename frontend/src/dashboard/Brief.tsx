@@ -805,7 +805,7 @@ export default function Brief({
                       {delta ? formatSigned(net) : '-'}
                     </div>
                   </div>
-                  <p className="brief-label">{firstBaseline ? 'Net pipeline, new workbook baseline' : delta ? 'Net pipeline, last 24 hours' : 'Net pipeline'}</p>
+                  <p className="brief-label">{firstBaseline ? 'Net pipeline, new workbook baseline' : delta ? 'Net pipeline, since the last read' : 'Net pipeline'}</p>
                   {delta ? (
                     <p className="pipeline-sentence">
                       {pipelineChangeSentence(net, changedCount, addedCount, removedCount)}
