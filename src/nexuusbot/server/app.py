@@ -171,6 +171,7 @@ from nexuusbot.llm import (
     base_url_problem,
     chat,
     chat_client,
+    chat_stream,
     chat_stream_client,
     effective_llm_config,
     env_chat,
