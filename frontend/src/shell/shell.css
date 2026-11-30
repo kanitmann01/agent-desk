@@ -28,16 +28,16 @@
 .sh-brand{display:flex;align-items:center;gap:8px;padding:2px 8px 18px}
 .sh-brand .sh-brand-name{font-family:var(--font-display);font-size:20px;font-weight:var(--heading-weight,560);letter-spacing:-.02em;white-space:normal;min-width:0}
 :root[data-theme="momentuum"] .sh-brand .sh-brand-name,[data-theme-preview="momentuum"] .sh-brand .sh-brand-name{font-size:16px}
-.sh-rail-mark{display:none;font-family:var(--font-mono);font-weight:600;font-size:14px}
+.sh-rail-icon{display:none;width:16px;height:16px;flex:none}
 .sh-phone-bar{display:none}
 .sh-rail a{
   display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-control);
   color:var(--sh-text-2);font-weight:600;font-size:14px;text-decoration:none;min-width:0;
   transition:background var(--dur) ease,color var(--dur) ease;
 }
-/* The label gives way, not the mark: a long entry ellipsizes inside the
-   rail instead of pushing the column past its border. The link's own
-   aria-label is the reachable full name. */
+/* The label gives way: a long entry ellipsizes inside the rail instead of
+   pushing the column past its border. The link's own aria-label is the
+   reachable full name. */
 .sh-rail-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sh-rail a:hover{background:var(--sh-surface-3);color:var(--sh-text)}
 .sh-rail a[aria-current="page"]{background:var(--sh-surface-2);color:var(--sh-heading);box-shadow:inset 2px 0 0 var(--sh-accent);border-radius:0 var(--r-control) var(--r-control) 0}
@@ -59,6 +59,7 @@
   color:var(--sh-muted);font-weight:600;font-size:14px;margin-top:8px;max-width:100%;min-width:0;
   transition:background var(--dur) ease,color var(--dur) ease;
 }
+.sh-rail-toggle svg{transition:transform var(--dur) ease}
 .sh-rail-toggle-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sh-rail-toggle:hover{background:var(--sh-surface-3);color:var(--sh-text)}
 .sh-rail-theme{margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 8px;border-top:1px solid var(--sh-rule)}
@@ -76,8 +77,8 @@
 .sh-rail .face-eye{position:relative;display:block;width:6px;height:8px;border-radius:4px;background:var(--sh-canvas);overflow:hidden;flex:none;transform-origin:center center}
 .sh-rail .face-eye::after{content:"";position:absolute;left:16%;right:16%;bottom:-13%;height:70%;border-radius:99px 99px 0 0;background:var(--sh-heading);opacity:0}
 .sh-rail .face-eye[data-shape="arc"]::after{opacity:1}
-/* Collapsed: the rail keeps its marks (the face, the count badge, the
-   avatar) and drops its text; the column narrows to the mark width
+/* Collapsed: the rail keeps its icons (the face, the count badge, the
+   avatar) and drops its text; the column narrows to the icon width
    (.app.rail-collapsed carries the width in the app's own sheet).
    Scoped to the wide rail: below 981px the strip shows every entry and
    hides the toggle, so a collapsed state must not leak into it. */
@@ -85,9 +86,10 @@
   .rail-collapsed .sh-rail{padding:20px 10px 14px}
   .rail-collapsed .sh-rail a{position:relative;justify-content:center;padding:8px 0;gap:0}
   .rail-collapsed .sh-rail .sh-rail-label{display:none}
-  .rail-collapsed .sh-rail .sh-rail-mark{display:inline}
+  .rail-collapsed .sh-rail .sh-rail-icon{display:block}
   .rail-collapsed .sh-rail .sh-count{position:absolute;top:4px;right:4px;margin-left:0;padding:0 5px;font-size:10px}
   .rail-collapsed .sh-rail .sh-rail-toggle{justify-content:center;gap:0}
+  .rail-collapsed .sh-rail-toggle svg{transform:rotate(180deg)}
   .rail-collapsed .sh-rail-toggle .sh-rail-toggle-label{display:none}
   .rail-collapsed .sh-brand{justify-content:center;padding:2px 0 18px;gap:0}
   .rail-collapsed .sh-brand b,.rail-collapsed .sh-brand .sh-brand-name{display:none}

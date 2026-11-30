@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "id": "presentation-starter",
   "name": "Presentation starter",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "agent-desk",
   "class": "declarative",
   "engines": {

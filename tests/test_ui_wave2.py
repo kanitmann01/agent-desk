@@ -230,16 +230,20 @@ def test_the_collapse_state_persists_through_the_app_script(booted):
     assert "collapsed ? 'false' : 'true'" in js, js[-600:]
 
 
-def test_the_stylesheet_collapses_the_rail_to_its_marks(booted):
+def test_the_stylesheet_collapses_the_rail_to_its_icons(booted):
     css = _stylesheet(booted)
     rule = re.search(r"\.app\.rail-collapsed\{[^}]*\}", css)
     assert rule, "no collapsed-rail rule"
     assert "grid-template-columns:68px 1fr" in rule.group(0), rule.group(0)
-    # Collapsed, the entries show their marks only: the text hides, the
-    # count badge stays.
+    # Collapsed, the entries show their stroke icons only: the text hides,
+    # the count badge stays, and the icon stays inside the narrow column.
     hide = re.search(r"\.rail-collapsed \.rail a [^{]*\{[^}]*\}", css) \
         or re.search(r"\.rail-collapsed \.rail a\{[^}]*\}", css)
     assert hide, "no collapsed-entry rule"
+    assert ".sh-rail-icon{display:none;width:16px;height:16px;flex:none}" in css
+    assert ".rail-collapsed .rail .sh-rail-icon{display:block}" in css
+    assert ".rail-toggle svg{transition:transform var(--dur) ease}" in css
+    assert ".rail-collapsed .rail-toggle svg{transform:rotate(180deg)}" in css
 
 
 def _media_block(css: str, query: str) -> str:

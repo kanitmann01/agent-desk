@@ -57,7 +57,10 @@ export function RailEntries({ active, inboxWaiting }: RailEntriesProps) {
         aria-label={name}
         title={entry.label}
       >
-        <span className="sh-rail-mark" aria-hidden="true">{entry.mark}</span>
+        <svg className="sh-rail-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+          <path d={entry.icon} />
+        </svg>
         <span className="sh-rail-label">{entry.label}</span>
         {entry.href === '/inbox' ? badge : null}
       </a>

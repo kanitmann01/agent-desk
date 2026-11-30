@@ -1,0 +1,60 @@
+035-18 rail icons and toggle arrow verification
+Date: 2026-11-29
+Worktree: D:\20-projects\Personal Agents\agent-desk\.worktrees\035-18-rail
+
+RED-FIRST
+- npm test -- src/test/shell-navigation.test.tsx src/test/shell.test.tsx
+  5 failed, 45 passed. Failures were the missing icon field/markup and missing toggle rotation rules.
+- python -m pytest tests/test_server_shell_island.py -k 'unique_stroke_icon or flips_its_arrow' -q
+  2 failed, 37 deselected. Failures were the missing icon field and missing server rotation rule.
+- python -m pytest tests/test_ui_wave2.py -k 'stylesheet_collapses_the_rail' -q
+  1 failed, 30 deselected. The served stylesheet had no collapsed icon rule.
+- npm test -- src/test/server-shell-contract.test.tsx
+  1 failed before regenerating the golden: the old fixture still contained letter marks.
+
+GREEN
+- npm run check
+  tsc --noEmit clean.
+- npm test -- src/test/shell-navigation.test.tsx src/test/shell.test.tsx src/test/server-shell-contract.test.tsx
+  3 files passed, 51 tests passed.
+- npm test
+  59 files passed, 798 tests passed.
+- python -m pytest tests/test_server_shell_island.py tests/test_server_shell.py tests/test_ui_wave2.py tests/test_ui_feedback_review.py tests/test_layout_audit.py tests/test_server_settings_sections.py tests/test_server_settings_api.py -q
+  Initial run: 268 passed, 2 failed. The fallback golden needed React's explicit closing path tag, and the notice-cap test needed to scope its uppercase-Z count to the notice element. Both were corrected and rechecked.
+- python -m pytest tests/test_ui_feedback_review.py::test_a_notice_longer_than_the_cap_is_cut tests/test_server_shell_island.py::test_fallback_and_shell_static_entries_match_the_golden_matrix -q
+  2 passed.
+- python tools/ci_local.py
+  PASS py-grammar: 508 files parse under 3.10.
+  PASS pytest: parallel -n 8, 4368 passed, 5 skipped, 12 warnings.
+  PASS frontend-check: tsc --noEmit clean.
+  PASS frontend-tests: 798 passed.
+  PASS licenses: sbom, license gate and notices all clean.
+  PASS registry-ci: REGISTRY-CI PASS.
+  PASS brand-leak: BRAND-LEAK PASS (2 packs, 0 hashes).
+  Result: 7/7 gates passed, CI PASS.
+
+BROWSER
+- SPA: Vite origin http://127.0.0.1:15199, authenticated through the isolated backend start-link path.
+- Server: backend origin http://127.0.0.1:18765/inbox. The no-script fallback was revealed after page scripts loaded, leaving its real toggle handler bound.
+- Viewport: 1280x900.
+- Dark theme: unkey. Light theme: momentum.
+- Expanded SPA and server rails: 200px wide, icons display:none, toggle computed transform:none, aria-expanded=true, label/title "Collapse navigation".
+- Collapsed SPA and server rails: 68px wide, eight icons display:block at 16x16, toggle computed transform:matrix(-1, 0, 0, -1, 0, 0), aria-expanded=false, label/title "Expand navigation".
+- Collapsed overflow proof: server light rail width 68px, no descendant extended beyond the rail bounds, document horizontal overflow false.
+- Keyboard Enter activated each collapse/expand control in both renderers. CSS transition endpoints were settled with the Web Animations API before deterministic screenshots.
+- The runtime exposed screenshots as files but omitted their pixels from model input. Visual artifacts are supplied; arrow direction and fit were verified with browser computed styles and geometry rather than human visual review.
+- Built-bundle proof: after the single npm run build, http://127.0.0.1:18765/ loaded the new index-ac2HWjrz.js and Shell-BWcQcYFl.js directly from Python, with no Vite server involved. The collapsed rail held eight icons, zero letter marks, width 68px and transform:matrix(-1, 0, 0, -1, 0, 0).
+- Post-build npm test -- src/test/tokens.test.ts src/test/server-shell-contract.test.tsx: 65 passed.
+- Post-build python -m pytest tests/test_server_shell_island.py -q: 39 passed.
+
+SCREENSHOTS
+- 18-rail-icons-spa-dark-expanded.png
+- 18-rail-icons-spa-dark-collapsed.png
+- 18-rail-icons-spa-light-expanded.png
+- 18-rail-icons-spa-light-collapsed.png
+- 18-rail-icons-server-dark-expanded.png
+- 18-rail-icons-server-dark-collapsed.png
+- 18-rail-icons-server-light-expanded.png
+- 18-rail-icons-server-light-collapsed.png
+- 18-rail-icons-server-light-collapsed-68px-no-overflow.png
+- 18-rail-icons-built-spa-light-collapsed.png

@@ -1,6 +1,6 @@
 // Ticket 035-5: while the Get started strip is out of the way, the
 // unconfigured Pipeline and Moves tiles offer Connect a workbook through
-// the one shared walk (the server's picker, then the typed path), and a
+// the one shared walk (the server's picker, never a typed path), and a
 // configured Pipeline head offers Change workbook on the same walk; the
 // change needs no new endpoint because registering a new path re-points
 // the watch. With the strip visible the tiles render as today: the strip
@@ -106,40 +106,51 @@ describe('the sales tiles connect and change their workbook', () => {
     expect(within(moves).getByRole('button', { name: 'Connect a workbook' })).toBeInTheDocument();
   });
 
-  it('opens the picker from the Pipeline tile and falls back to the typed path in that tile', async () => {
+  it('opens the picker from the Pipeline tile and never asks for a typed path', async () => {
     const user = userEvent.setup();
     const fetchMock = stubWorkbook(null);
+    render(
+      <Brief data={{ ...BASE, setup: OPEN_SETUP }} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} setupDismissed onDismissSetup={() => {}} />,
+    );
+    const hero = document.querySelector('.cell-hero') as HTMLElement;
+    expect(within(hero).getByRole('button', { name: 'Connect a workbook' })).toBeInTheDocument();
+    await user.click(within(hero).getByRole('button', { name: 'Connect a workbook' }));
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['/sources/excel-watch/pick']);
+    expect(await within(hero).findByText(/The file dialog did not open/)).toBeInTheDocument();
+    expect(within(hero).queryByText(/Type the workbook path/)).toBeNull();
+    expect(within(hero).queryByLabelText('Workbook path')).toBeNull();
+    expect(within(hero).queryByRole('button', { name: 'Connect' })).toBeNull();
+    expect(within(hero).getByRole('button', { name: 'Connect a workbook' })).toBeInTheDocument();
+  });
+
+  it('connects the workbook the Pipeline picker returns', async () => {
+    const user = userEvent.setup();
+    const path = 'C:\\books\\sales.xlsx';
+    const fetchMock = stubWorkbook(path);
     const onRefetch = vi.fn(async () => {});
     render(
       <Brief data={{ ...BASE, setup: OPEN_SETUP }} onRefetch={onRefetch} onExpired={NOOP_EXPIRED} setupDismissed onDismissSetup={() => {}} />,
     );
     const hero = document.querySelector('.cell-hero') as HTMLElement;
     await user.click(within(hero).getByRole('button', { name: 'Connect a workbook' }));
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['/sources/excel-watch/pick']);
-    // The dialog never opened, so the typed path appears in the tile that
-    // was clicked, not in its neighbour.
-    expect(await within(hero).findByText('The file dialog did not open. Type the workbook path below and press Connect.'))
-      .toBeInTheDocument();
-    const moves = document.querySelector('.cell-moves') as HTMLElement;
-    expect(within(moves).queryByLabelText('Workbook path')).toBeNull();
-    await user.type(within(hero).getByLabelText('Workbook path'), 'C:\\books\\sales.xlsx');
-    await user.click(within(hero).getByRole('button', { name: 'Connect' }));
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
       '/sources/excel-watch/pick', '/sources/excel-watch',
     ]);
-    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ path: 'C:\\books\\sales.xlsx' });
-    // Connecting reloads the dashboard, which carries the watch's fresh read.
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ path });
+    expect(within(hero).queryByLabelText('Workbook path')).toBeNull();
     await vi.waitFor(() => expect(onRefetch).toHaveBeenCalled());
   });
 
-  it('shows the fallback in the tile that started the walk: one walk, one home', async () => {
+  it('shows the note in the tile that started the walk: one walk, one home', async () => {
     const user = userEvent.setup();
     stubWorkbook(null);
     render(<Brief data={{ ...BASE, setup: OPEN_SETUP }} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} setupDismissed onDismissSetup={() => {}} />);
     const moves = document.querySelector('.cell-moves') as HTMLElement;
     const hero = document.querySelector('.cell-hero') as HTMLElement;
     await user.click(within(moves).getByRole('button', { name: 'Connect a workbook' }));
-    expect(await within(moves).findByLabelText('Workbook path')).toBeInTheDocument();
+    expect(await within(moves).findByText(/The file dialog did not open/)).toBeInTheDocument();
+    expect(within(moves).queryByLabelText('Workbook path')).toBeNull();
+    expect(within(hero).queryByText(/The file dialog did not open/)).toBeNull();
     expect(within(hero).queryByLabelText('Workbook path')).toBeNull();
   });
 

@@ -49,13 +49,19 @@
     {
       "id": "presentation-starter",
       "publisher": "agent-desk",
-      "latest": "0.1.0",
+      "latest": "0.1.1",
       "risk": "low",
       "class": "declarative",
       "releases": [
         {
           "version": "0.1.0",
           "sha256": "40593f14865ebb9d8f088e379bb83c4b3614f2c0541cb808d0d7a9d4147b89d6",
+          "source": "local",
+          "yanked": false
+        },
+        {
+          "version": "0.1.1",
+          "sha256": "b35d89686e13615be5a95b16e670be6522d24fd24c8b83a4087e623b69264e2d",
           "source": "local",
           "yanked": false
         }

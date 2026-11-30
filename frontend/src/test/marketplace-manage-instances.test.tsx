@@ -67,7 +67,7 @@ const PREVIEW = {
 // sentence below is the server's, rendered verbatim.
 const UNAVAILABLE = {
   error: 'config:picker-unavailable',
-  message: "The file dialog could not open on this computer. Type the file's path, or upload the file instead.",
+  message: "The file dialog could not open on this computer. Upload the file instead.",
 };
 const DIALOG_NOTE = "The file dialog opens on this computer; only the file's name comes back.";
 
@@ -94,7 +94,7 @@ function listing(overrides: ListOverrides = {}) {
 
 interface StubOptions {
   pick?: { status: number; body: unknown };
-  // A typed path or an uploaded file opens the same preview.
+  // An uploaded file opens the same preview as the picker.
   stage?: { status: number; body: unknown };
   // A static refusal, or a per-call answer (first confirm refused, the
   // retry accepted, and so on).
@@ -521,16 +521,16 @@ describe('the manage view configures a config-backed plugin', () => {
     // A fresh Open step shows the dialog note, collapsed.
     const open = await within(dialog).findByRole('button', { name: 'Open a workbook' });
     expect(within(dialog).getByText(DIALOG_NOTE)).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Type a path or upload instead' }))
+    expect(within(dialog).getByRole('button', { name: 'Upload a file instead' }))
       .toHaveAttribute('aria-expanded', 'false');
     await user.click(open);
 
     expect(await within(dialog).findByText(UNAVAILABLE.message)).toBeInTheDocument();
     // The dialog did not open, so the note about it stops being true.
     expect(within(dialog).queryByText(DIALOG_NOTE)).not.toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Type a path or upload instead' }))
+    expect(within(dialog).getByRole('button', { name: 'Upload a file instead' }))
       .toHaveAttribute('aria-expanded', 'true');
-    expect(within(dialog).getByLabelText('Workbook path')).toBeVisible();
+    expect(within(dialog).queryByLabelText('Workbook path')).not.toBeInTheDocument();
     expect(within(dialog).getByLabelText('Workbook file')).toBeVisible();
     // The dialog keeps its place and its wording.
     expect(within(dialog).getByRole('button', { name: 'Open a workbook' })).toBeInTheDocument();
@@ -549,16 +549,14 @@ describe('the manage view configures a config-backed plugin', () => {
 
     expect(await within(dialog).findByText(UNAVAILABLE.message)).toBeInTheDocument();
     expect(within(dialog).queryByText(DIALOG_NOTE)).not.toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Type a path or upload instead' }))
+    expect(within(dialog).getByRole('button', { name: 'Upload a file instead' }))
       .toHaveAttribute('aria-expanded', 'true');
-    expect(within(dialog).getByLabelText('Workbook path')).toBeVisible();
+    expect(within(dialog).queryByLabelText('Workbook path')).not.toBeInTheDocument();
     expect(within(dialog).getByLabelText('Workbook file')).toBeVisible();
   });
 
-  it('a typed path posts to stage and lands on the columns step', async () => {
-    const { fetchMock } = stubFetch(listing({ instances: [] }), undefined, {
-      pick: { status: 503, body: UNAVAILABLE },
-    });
+  it('has no free-text path, and a picked workbook lands on the columns step', async () => {
+    const { fetchMock } = stubFetch(listing({ instances: [] }));
     const user = userEvent.setup();
     render(<MarketplaceApp />);
     const section = await loadedInstances();
@@ -567,22 +565,17 @@ describe('the manage view configures a config-backed plugin', () => {
     const dialog = screen.getByRole('dialog', { name: 'Set up an instance' });
     await user.type(within(dialog).getByLabelText('Instance name'), 'Watch two');
     await user.click(within(dialog).getByRole('button', { name: 'Create instance' }));
-    await user.click(await within(dialog).findByRole('button', { name: 'Open a workbook' }));
+    expect(await within(dialog).findByRole('button', { name: 'Open a workbook' })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Upload a file instead' }));
+    expect(within(dialog).queryByLabelText('Workbook path')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Use this path' })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Open a workbook' }));
 
-    expect(await within(dialog).findByRole('button', { name: 'Use this path' })).toBeDisabled();
-    const path = within(dialog).getByLabelText('Workbook path');
-    await user.type(path, '   ');
-    expect(within(dialog).getByRole('button', { name: 'Use this path' })).toBeDisabled();
-    await user.clear(path);
-    await user.type(path, '/workspace/reports/q4.xlsx');
-    await user.click(within(dialog).getByRole('button', { name: 'Use this path' }));
-
-    // The same tail as a successful pick: every row starts selected.
     expect(await within(dialog).findByRole('columnheader', { name: 'Region' })).toBeInTheDocument();
     expect(within(dialog).getByText('2/2 rows')).toBeInTheDocument();
-    const stage = postsOf(fetchMock).find((post) =>
-      post.url === '/api/plugins/qbr-pack/instances/watch-two/stage');
-    expect(stage?.body).toEqual({ path: '/workspace/reports/q4.xlsx' });
+    const pick = postsOf(fetchMock).find((post) =>
+      post.url === '/api/plugins/qbr-pack/instances/watch-two/pick');
+    expect(pick?.body).toEqual({ name: 'Watch two' });
   });
 
   it('a chosen file uploads as octet-stream and lands on the columns step', async () => {
@@ -594,7 +587,7 @@ describe('the manage view configures a config-backed plugin', () => {
     await user.click(within(section).getByRole('button', { name: 'Edit Board pack' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit Board pack' });
     // The block is always one disclosure away, even without a refusal.
-    await user.click(within(dialog).getByRole('button', { name: 'Type a path or upload instead' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Upload a file instead' }));
     const file = new File(['bytes'], 'q4.xlsx');
     await user.upload(within(dialog).getByLabelText('Workbook file'), file);
     expect(within(dialog).getByRole('button', { name: 'Upload this file' })).toBeEnabled();
@@ -627,14 +620,15 @@ describe('the manage view configures a config-backed plugin', () => {
 
     expect(await within(dialog).findByText('No file was opened.')).toBeInTheDocument();
     expect(within(dialog).getByText(DIALOG_NOTE)).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Type a path or upload instead' }))
+    expect(within(dialog).getByRole('button', { name: 'Upload a file instead' }))
       .toHaveAttribute('aria-expanded', 'false');
     expect(within(dialog).queryByLabelText('Workbook path')).not.toBeInTheDocument();
 
-    // A genuine Cancel is one click away from the same two ways in.
-    await user.click(within(dialog).getByRole('button', { name: 'Type a path or upload instead' }));
-    expect(within(dialog).getByLabelText('Workbook path')).toBeVisible();
-    expect(within(dialog).getByRole('button', { name: 'Type a path or upload instead' }))
+    // A genuine Cancel is one click away from an upload, never a typed path.
+    await user.click(within(dialog).getByRole('button', { name: 'Upload a file instead' }));
+    expect(within(dialog).queryByLabelText('Workbook path')).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Workbook file')).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: 'Upload a file instead' }))
       .toHaveAttribute('aria-expanded', 'true');
   });
 });

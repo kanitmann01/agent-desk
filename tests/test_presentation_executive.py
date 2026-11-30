@@ -45,7 +45,7 @@ EXECUTIVE_LAYOUT_NAMES = [
 
 # The committed starter shells, byte for byte what main ships.
 STARTER_SHA256 = {
-    "starter-dark.pptx": "361a81351521eb3dc29a0b104245300a9e0c018dba3c01b70fdf54bab56970a2",
+    "starter-dark.pptx": "56f2de484ba994b4ac8758c5d3f7654ca442f24dfd3c230244c3fa335ac11ac5",
     "starter-light.pptx": "f3edb6767bed90b288a0de1e091457d80de23f7ef9e78fa6bf2063ed926aef7e",
 }
 
@@ -154,7 +154,7 @@ EXECUTIVE_FLOORS = {
 
 
 def test_the_committed_starter_shells_are_byte_for_byte_main():
-    """The starter's two shells are unchanged: sha256 against main's files."""
+    """The committed starter shells, pinned byte for byte."""
     for name, digest in STARTER_SHA256.items():
         blob = (PACK / "shells" / name).read_bytes()
         assert hashlib.sha256(blob).hexdigest() == digest, name
