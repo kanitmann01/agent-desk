@@ -113,11 +113,11 @@ def test_evidence_comes_back_as_the_tuple_the_gates_produce():
 def test_to_json_is_the_wire_shape_the_api_answers():
     cache = _cache()
     cached = cache.save_result(
-        make_gate("power-automate-flows", 3, FAIL, evidence=("GET failed",), note="unreachable")
+        make_gate("microsoft-graph", 3, FAIL, evidence=("GET failed",), note="unreachable")
     )
 
     payload = cached.to_json()
-    assert payload["key"] == "power-automate-flows"
+    assert payload["key"] == "microsoft-graph"
     assert payload["result"]["status"] == "FAIL"
     assert payload["result"]["note"] == "unreachable"
     assert payload["result"]["evidence"] == ["GET failed"]
@@ -180,9 +180,9 @@ def test_building_the_runner_set_probes_nothing_and_calling_one_gate_runs_one(tm
     # Construction binds closures only: no subprocess, no network.
     assert counter["calls"] == 0
 
-    runners["power-automate-flows"]()
-    # One gate ran; the shared runner counter shows nothing else did.
-    assert counter["calls"] == 1
-
-    runners["power-automate-flows"]()
+    runners["microsoft-graph"]()
+    # One gate ran (it reaches the sign-in and Graph); nothing else did.
     assert counter["calls"] == 2
+
+    runners["microsoft-graph"]()
+    assert counter["calls"] == 4

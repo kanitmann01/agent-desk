@@ -10,6 +10,7 @@ never carries prompt text or raw file contents.
 import csv
 import io
 import sqlite3
+import threading
 import time
 from collections.abc import Callable
 
@@ -52,7 +53,7 @@ FOLD_TITLE = "Previous conversation"
 VOCABULARY: list[tuple[str, str, str]] = [
     ("excel.register", "file", "You choose a workbook through a file picker; its name is remembered so the app can watch it."),
     ("excel.poll", "file", "The watched workbook is copied to a temp file and read there, read-only, never opened in place."),
-    ("calendar.ingest", "file", "The calendar JSON your own Power Automate flow writes to OneDrive is read, read-only."),
+    ("calendar.ingest", "file", "Your calendar is read, read-only: from your connected Outlook account (Microsoft Graph, meeting times, subjects, places and attendee names) or from a calendar file you chose."),
     ("calendar.poll", "file", "The calendar file is checked for updates, read-only."),
     ("llm.research", "endpoint", "Research questions are sent to the company LLM endpoint, as derived text only."),
     ("llm.assistant", "endpoint", "Assistant questions are sent to the company LLM endpoint, with widget context attached."),
@@ -252,6 +253,9 @@ def _fold_pre_chat_rows(conn: sqlite3.Connection,
     conn.execute("UPDATE assistant_log SET chat = ? WHERE chat = 0", (chat_id,))
 
 
+_WRITE_LOCK = threading.Lock()
+
+
 def record(
     conn: sqlite3.Connection,
     action: str,
@@ -268,7 +272,8 @@ def record(
     ACTOR: the store describes calls made by this app, never by anyone else.
     detail is stored verbatim, so the caller decides how much to keep.
     """
-    with conn:
+    # One connection is shared by the server threads; their transactions must not interleave.
+    with _WRITE_LOCK, conn:
         conn.execute(
             "INSERT INTO audit (ts, actor, action, target, status, model, request_bytes, detail)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

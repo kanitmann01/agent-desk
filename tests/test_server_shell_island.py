@@ -91,17 +91,15 @@ def test_page_shell_pins_the_exact_script_and_stylesheet_lists(scripted):
     assert 'data-inbox-waiting="3"' in page
 
 
-def test_wizard_and_error_documents_keep_their_no_rail_shell(booted):
+def test_the_wizard_page_keeps_its_no_rail_shell():
+    """The wizard's focused page stays chrome-free. The 404 used to be one
+    of these documents; it now carries the app shell and a Home link
+    (audit finding 90, covered in test_server_shell)."""
     from nexuusbot.server import wizard_view
 
     wizard = wizard_view.render_wizard_page({}, "test")
-    headers = booted.exchange()
-    status, _headers, body = booted.request("GET", "/nothing-here", headers)
-    error = body.decode("utf-8")
-    assert status == 404
-    for page in (wizard, error):
-        assert "server-shell" not in page
-        assert 'class="rail' not in page
+    assert "server-shell" not in wizard
+    assert 'class="rail' not in wizard
 
 
 def test_theme_boot_marks_scripting_before_paint_and_keeps_the_server_copy_equal():

@@ -70,8 +70,10 @@ def deadline_candidates(
                     why=_why(days),
                     body=f'"{fact.text}"\nSaved {_saved_on(fact.created_ts)}',
                     cites=(fact.id,),
-                    href="/agents",
-                    action_label="Open Agents",
+                    href="/assistant?" + urlencode(
+                        {"question": f"Help me prepare for: {subject}, due {calendar.month_name[day.month]} {day.day}.\n\n{fact.text[:300]}"}
+                    ),
+                    action_label="Prep in Assistant",
                     due_ts=datetime.combine(day, dt_time.min).timestamp(),
                     sample=fact.source == SAMPLE_MEMORY_SOURCE,
                 )

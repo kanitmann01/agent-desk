@@ -15,12 +15,12 @@ from nexuusbot.probe.core import (
     FAIL,
     GATE_EMBEDDINGS,
     GATE_EXEC,
-    GATE_FLOW,
+    GATE_GRAPH,
     GATE_EDR,
     GATE_ONEDRIVE,
     GATE_UV,
     PASS,
-    POWER_AUTOMATE_URL,
+    MICROSOFT_URLS,
     UNKNOWN,
     GateResult,
     RunResult,
@@ -226,52 +226,45 @@ def gate_uv_tls_bootstrap(runner, workdir: Path, find_uv) -> GateResult:
     )
 
 
-MANUAL_FLOW_STEPS = (
-    "manual check required: open https://make.powerautomate.com in a browser, "
-    "sign in with the corporate account, choose Create > Instant cloud flow, "
-    "and confirm a personal (non-solution) flow with an Office 365 Outlook "
-    "connector can be saved"
+GRAPH_TITLE = "Microsoft sign-in and Graph"
+GRAPH_BLOCKED = (
+    "Microsoft sign-in or Graph is unreachable at network level; ask IT to allow"
+    " login.microsoftonline.com and graph.microsoft.com"
+)
+GRAPH_REACHABLE = (
+    "Connect Outlook can reach Microsoft; the organisation may still need to"
+    " approve the app once, which only the sign-in itself can tell"
 )
 
 
-def gate_power_automate(reach) -> GateResult:
-    """Gate 3: can the user create a personal Power Automate cloud flow.
+def gate_microsoft_graph(reach) -> GateResult:
+    """Gate 3: can this machine reach Microsoft sign-in and Graph.
 
-    Creating a flow needs an interactive browser session, so this gate can
-    never fully pass from the laptop. The probe checks network reachability
-    of make.powerautomate.com with the injectable reacher and reports the
-    manual steps. Reachable (any HTTP status) -> UNKNOWN with instructions.
-    Connection-level unreachable -> FAIL, evidence toward RESHAPE.
+    Connect Outlook signs in at login.microsoftonline.com and reads
+    graph.microsoft.com. Any HTTP status from both means reachable (PASS);
+    a connection-level failure on either is a FAIL, evidence toward
+    RESHAPE. Consent cannot be probed from the laptop.
     """
-    try:
-        res = reach(POWER_AUTOMATE_URL)
-    except OSError as exc:
-        return GateResult(
-            key=GATE_FLOW,
-            number=3,
-            title="Power Automate personal cloud flows",
-            status=FAIL,
-            evidence=(f"GET {POWER_AUTOMATE_URL} failed before any response: {exc}",),
-            note="the Power Automate endpoint is unreachable at network level; ask IT to allow make.powerautomate.com",
-        )
-
-    if res.status is not None:
-        return GateResult(
-            key=GATE_FLOW,
-            number=3,
-            title="Power Automate personal cloud flows",
-            status=UNKNOWN,
-            evidence=(f"GET {POWER_AUTOMATE_URL} -> HTTP {res.status} (endpoint reachable)",),
-            note=MANUAL_FLOW_STEPS,
-        )
-
+    evidence, failed = [], False
+    for url in MICROSOFT_URLS:
+        try:
+            res = reach(url)
+        except OSError as exc:
+            evidence.append(f"GET {url} failed before any response: {exc}")
+            failed = True
+            continue
+        if res.status is not None:
+            evidence.append(f"GET {url} -> HTTP {res.status} (endpoint reachable)")
+        else:
+            evidence.append(f"GET {url} failed: {res.error}")
+            failed = True
     return GateResult(
-        key=GATE_FLOW,
+        key=GATE_GRAPH,
         number=3,
-        title="Power Automate personal cloud flows",
-        status=FAIL,
-        evidence=(f"GET {POWER_AUTOMATE_URL} failed: {res.error}",),
-        note="the Power Automate endpoint is unreachable at network level; ask IT to allow make.powerautomate.com",
+        title=GRAPH_TITLE,
+        status=FAIL if failed else PASS,
+        evidence=tuple(evidence),
+        note=GRAPH_BLOCKED if failed else GRAPH_REACHABLE,
     )
 
 

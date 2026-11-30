@@ -125,7 +125,7 @@ class CalendarFeeder:
         since = datetime.fromtimestamp(now - self.window_days * DAY_S, tz=timezone.utc)
         try:
             batch = collector.collect(since, self.limit)
-            if batch.events:
+            if batch.events or batch.complete:
                 write_calendar(batch.events, self.path, generated_at=now_dt(now))
         except Exception as exc:  # noqa: BLE001 - reported, never raised
             detail = str(exc).strip() or exc.__class__.__name__

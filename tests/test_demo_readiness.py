@@ -83,7 +83,7 @@ def _install_fake_host(monkeypatch, factory):
     capabilities.GATES = (
         ("exec-user-space", 1, "User-space execution"),
         ("uv-tls-bootstrap", 2, "uv bootstrap under corporate TLS"),
-        ("power-automate-flows", 3, "Power Automate personal cloud flows"),
+        ("microsoft-graph", 3, "Microsoft sign-in and Graph"),
         ("onedrive-sync", 4, "OneDrive sync root"),
         ("edr-identity", 5, "EDR / AV identity"),
         ("embeddings", 6, "Endpoint embeddings"),

@@ -10,6 +10,7 @@ import json
 import sqlite3
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 
@@ -118,6 +119,25 @@ def test_picker_cancellation_is_not_an_error(env, auth):
     assert json.loads(body)["path"] is None
 
 
+def test_a_broken_picker_answers_503_with_its_code_and_sentence(env, auth):
+    def broken():
+        raise ConfigError("config:picker-unavailable", server_app._PICKER_UNAVAILABLE)
+
+    old = env.server.pick_workbook
+    env.server.pick_workbook = broken
+    try:
+        status, _h, body = env.post_json("/sources/excel-watch/pick", {}, auth)
+    finally:
+        env.server.pick_workbook = old
+    assert status == 503
+    payload = json.loads(body)
+    assert payload["error"] == "config:picker-unavailable"
+    assert payload["message"] == (
+        "The file dialog could not open on this computer. "
+        "Upload the file instead.")
+    assert "path" not in payload
+
+
 def test_registration_takes_the_first_snapshot(env, auth):
     status, _h, body = env.post_json("/sources/excel-watch", {"path": str(env.workbook)}, auth)
     assert status == 200
@@ -128,6 +148,131 @@ def test_registration_takes_the_first_snapshot(env, auth):
         "added": BASE_ROWS[1:], "removed": [], "unchanged": 0,
     }
     assert payload["rowsSeen"] == len(BASE_ROWS) - 1
+
+
+def test_upload_stores_a_safe_workbook_and_connects_it(env, auth, tmp_path, monkeypatch):
+    data_dir = tmp_path / "data"
+    monkeypatch.setattr(server_app, "default_data_dir", lambda: data_dir)
+    raw = env.workbook.read_bytes()
+    headers = {
+        **auth,
+        "Content-Type": "application/octet-stream",
+        "Content-Length": str(len(raw)),
+        "X-Workbook-Name": quote(r"..\Q4-sales.xlsx", safe=""),
+    }
+
+    status, _h, body = env.request("POST", "/sources/excel-watch/upload", headers, raw)
+
+    assert status == 200, body
+    payload = json.loads(body)
+    stored = data_dir / "workbooks" / "Q4-sales.xlsx"
+    assert payload["path"] == str(stored)
+    assert payload["configured"] is True
+    assert payload["state"] == "first"
+    assert stored.read_bytes() == raw
+    assert env.watch.registered_path == str(stored)
+    assert env.watch._timer is not None and env.watch._timer.is_alive()
+    assert list((data_dir / "workbooks").iterdir()) == [stored]
+
+
+def test_an_unreadable_upload_keeps_the_connected_workbook(env, auth, tmp_path, monkeypatch):
+    data_dir = tmp_path / "data"
+    monkeypatch.setattr(server_app, "default_data_dir", lambda: data_dir)
+    good = env.workbook.read_bytes()
+    stored = data_dir / "workbooks" / "Q4-sales.xlsx"
+
+    def upload(raw: bytes):
+        headers = {
+            **auth,
+            "Content-Type": "application/octet-stream",
+            "Content-Length": str(len(raw)),
+            "X-Workbook-Name": quote("Q4-sales.xlsx", safe=""),
+        }
+        return env.request("POST", "/sources/excel-watch/upload", headers, raw)
+
+    status, _h, _b = upload(good)
+    assert status == 200
+
+    status, _h, body = upload(b"this is not a workbook at all")
+
+    assert status == 400
+    assert "workbook" in json.loads(body)["error"].lower()
+    assert stored.read_bytes() == good
+    assert env.watch.registered_path == str(stored)
+    assert list((data_dir / "workbooks").iterdir()) == [stored]
+
+
+def test_upload_over_the_cap_is_413_and_leaves_the_watch_unchanged(env, auth, tmp_path, monkeypatch):
+    monkeypatch.setattr(server_app, "default_data_dir", lambda: tmp_path / "data")
+    raw = b"x" * (server_app.MAX_UPLOAD_BYTES + 1)
+    headers = {
+        **auth,
+        "Content-Type": "application/octet-stream",
+        "Content-Length": str(len(raw)),
+        "X-Workbook-Name": "too-big.xlsx",
+    }
+
+    status, _h, body = env.request("POST", "/sources/excel-watch/upload", headers, raw)
+
+    assert status == 413
+    assert json.loads(body)["error"] == "config:too-large"
+    assert env.watch.registered_path is None
+
+
+def test_upload_drops_a_windows_drive_and_keeps_one_base_name(env, auth, tmp_path, monkeypatch):
+    data_dir = tmp_path / "data"
+    monkeypatch.setattr(server_app, "default_data_dir", lambda: data_dir)
+    raw = env.workbook.read_bytes()
+    headers = {
+        **auth,
+        "Content-Type": "application/octet-stream",
+        "Content-Length": str(len(raw)),
+        "X-Workbook-Name": quote("C:Q4-sales.xlsx", safe=""),
+    }
+
+    status, _h, body = env.request("POST", "/sources/excel-watch/upload", headers, raw)
+
+    assert status == 200, body
+    stored = data_dir / "workbooks" / "Q4-sales.xlsx"
+    assert json.loads(body)["path"] == str(stored)
+    assert stored.read_bytes() == raw
+
+
+def test_upload_replaces_characters_a_windows_name_cannot_hold(env, auth, tmp_path, monkeypatch):
+    data_dir = tmp_path / "data"
+    monkeypatch.setattr(server_app, "default_data_dir", lambda: data_dir)
+    raw = env.workbook.read_bytes()
+    headers = {
+        **auth,
+        "Content-Type": "application/octet-stream",
+        "Content-Length": str(len(raw)),
+        "X-Workbook-Name": quote("Q4:sales.xlsx", safe=""),
+    }
+
+    status, _h, body = env.request("POST", "/sources/excel-watch/upload", headers, raw)
+
+    assert status == 200, body
+    stored = data_dir / "workbooks" / "Q4-sales.xlsx"
+    assert json.loads(body)["path"] == str(stored)
+    assert stored.read_bytes() == raw
+
+
+def test_empty_workbook_upload_is_refused(env, auth, tmp_path, monkeypatch):
+    data_dir = tmp_path / "data"
+    monkeypatch.setattr(server_app, "default_data_dir", lambda: data_dir)
+    headers = {
+        **auth,
+        "Content-Type": "application/octet-stream",
+        "Content-Length": "0",
+        "X-Workbook-Name": "empty.xlsx",
+    }
+
+    status, _h, body = env.request("POST", "/sources/excel-watch/upload", headers, b"")
+
+    assert status == 400
+    assert "no bytes" in json.loads(body)["error"]
+    assert env.watch.registered_path is None
+    assert not (data_dir / "workbooks").exists()
 
 
 def test_registration_rejects_a_blank_path(env, auth):
@@ -336,24 +481,28 @@ class TestTkPickerParentParsing:
         assert seen["cmd"][0] == sys.executable
         assert "-c" in seen["cmd"]
 
-    def test_empty_output_is_still_none_for_the_workbook_picker(self, monkeypatch):
-        # The dashboard and calendar pages publish 200 {"path": null} for
-        # "no dialog here, type it", so the workbook picker keeps folding
-        # an unreadable child into None; only the plugin picker reports it.
+    def test_empty_output_is_a_broken_dialog_for_the_workbook_picker(self, monkeypatch):
+        # A child that printed nothing did not open a dialog, so it is a
+        # failure with the server's sentence, never a cancel the SPA would
+        # silently accept (the pick route answers 503 for this).
         def fake_run(cmd, **kwargs):
             return FakePickerProcess(stdout="\n")
 
         monkeypatch.setattr(server_app.subprocess, "run", fake_run)
 
-        assert server_app.tk_pick_workbook() is None
+        with pytest.raises(ConfigError) as caught:
+            server_app.tk_pick_workbook()
+        assert caught.value.code == "config:picker-unavailable"
 
-    def test_a_child_that_cannot_start_is_not_an_error(self, monkeypatch):
+    def test_a_child_that_cannot_start_is_a_broken_dialog(self, monkeypatch):
         def fake_run(cmd, **kwargs):
             raise OSError("child could not start")
 
         monkeypatch.setattr(server_app.subprocess, "run", fake_run)
 
-        assert server_app.tk_pick_workbook() is None
+        with pytest.raises(ConfigError) as caught:
+            server_app.tk_pick_workbook()
+        assert caught.value.code == "config:picker-unavailable"
 
     def test_the_plugin_picker_reports_a_dialog_that_did_not_open(self, monkeypatch):
         def fake_run(cmd, **kwargs):
@@ -366,7 +515,6 @@ class TestTkPickerParentParsing:
         with pytest.raises(ConfigError) as caught:
             server_app.tk_pick_plugin_file()
         assert caught.value.code == "config:picker-unavailable"
-        assert server_app.tk_pick_workbook() is None
 
 
 class TestPickerOutcome:

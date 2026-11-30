@@ -29,6 +29,7 @@ EXPECTED_GET_ROUTES = (
      "none", ""),
     ("GET", "/widgets/commitments", "_send_commitments_status", False, "none", ""),
     ("GET", "/walkthrough/calendar", "_send_walkthrough_calendar", False, "none", ""),
+    ("GET", "/sources/calendar-bridge/microsoft/connect", "_microsoft_connect", False, "none", ""),
     ("GET", "/assistant", "_send_assistant_page", False, "none", ""),
     ("GET", "/agents", "_send_agents_page", False, "none", ""),
     ("GET", "/agents/templates/", "_agents_template_thumb", True, "rest", ""),
@@ -84,6 +85,7 @@ EXPECTED_POST_ROUTES = (
     ("POST", "/api/insight/draft", "_insight_draft", False, "none", ""),
     ("POST", "/insight/press", "_insight_press_page", False, "none", ""),
     ("POST", "/sources/excel-watch/pick", "_excel_watch_pick", False, "none", ""),
+    ("POST", "/sources/excel-watch/upload", "_excel_watch_upload", False, "none", ""),
     ("POST", "/sources/excel-watch", "_excel_watch_register", False, "none", ""),
     ("POST", "/sources/excel-watch/retest", "_excel_watch_retest", False, "none", ""),
     # 035-6: the mapping save (a JSON mapping or null, validated against
@@ -91,6 +93,7 @@ EXPECTED_POST_ROUTES = (
     ("POST", "/sources/excel-watch/mapping", "_excel_mapping_save", False,
      "none", ""),
     ("POST", "/widgets/commitments/check", "_commitment_check", False, "none", ""),
+    ("POST", "/oauth/microsoft/disconnect", "_microsoft_disconnect", False, "none", ""),
     ("POST", "/sources/calendar-bridge/retest", "_calendar_bridge_retest", False, "none", ""),
     ("POST", "/sources/calendar-bridge/pick", "_calendar_bridge_pick", False, "none", ""),
     ("POST", "/sources/calendar-bridge/path", "_calendar_bridge_path", False, "none", ""),
@@ -164,6 +167,7 @@ EXPECTED_POST_ROUTES = (
     ("POST", "/agents/run", "_agents_run", False, "none", ""),
     ("POST", "/api/presentation/tools", "_presentation_tool_run", False, "none", ""),
     ("POST", "/agents/runs/", "_agents_feedback", True, "rest", "/feedback"),
+    ("POST", "/agents/runs/", "_agents_redo", True, "rest", "/redo"),
     ("POST", "/agents/runs/", "_agents_sources", True, "rest", "/sources"),
 )
 
@@ -222,6 +226,7 @@ EXPECTED_GET_STATUS = {
     "/static/app.js": 200,
     "/static/theme-boot.js": 200,
     "/walkthrough/calendar": 200,
+    "/sources/calendar-bridge/microsoft/connect": 302,
     "/what-this-touches": 200,
     "/widgets/commitments": 200,
     "/widgets/inbox": 200,
@@ -277,10 +282,12 @@ EXPECTED_POST_STATUS = {
     "/settings/registry/path": 200,
     "/settings/toggle": 400,
     "/sources/calendar-bridge/path": 400,
+    "/oauth/microsoft/disconnect": 200,
     "/sources/calendar-bridge/reset": 200,
     "/sources/calendar-bridge/retest": 200,
     "/sources/calendar-bridge/upload": 400,
     "/sources/excel-watch": 400,
+    "/sources/excel-watch/upload": 400,
     "/widgets/commitments/check": 400,
 }
 

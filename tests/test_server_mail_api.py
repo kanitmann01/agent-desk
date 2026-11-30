@@ -408,7 +408,9 @@ def test_form_replay_redirects_instead_of_erroring(env, auth):
     status, headers, _b = env.post_json(
         f"/inbox/cards/{card['id']}/accept", {}, form_headers)
     assert status == 303  # a double-clicked form lands back on the inbox
-    assert headers["Location"] == "/inbox"
+    # The replay answers with the refusal as a sentence, not a bare page.
+    assert headers["Location"].startswith("/inbox?notice_kind=alert&notice=")
+    assert "already%20decided" in headers["Location"]
     assert len(list(env.outbox.glob("*.eml"))) == 1
 
 

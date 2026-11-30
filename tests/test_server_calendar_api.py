@@ -93,8 +93,8 @@ def test_absent_file_renders_the_designed_empty_state(env, auth):
     assert status == 200
     assert payload["state"] == "empty"
     page = env.request("GET", "/", auth)[2].decode("utf-8")
-    assert "calendar_sync.json" in page  # names the object
-    assert 'href="/walkthrough/calendar"' in page  # names the first action
+    assert "Connect Outlook" in page  # names the one action
+    assert 'href="/sources/calendar-bridge/microsoft/connect"' in page
 
 
 def test_dropping_the_fixture_populates_within_one_poll(env, auth):
@@ -217,11 +217,12 @@ def test_walkthrough_offers_the_source_controls_and_the_settings_link(env, auth)
     assert "data-calendar-reset" in page
     assert 'id="calendar-note" hidden' in page
     assert 'accept=".json' in page  # the file input filters JSON
-    # Settings edits in the row and keeps the walkthrough as documentation.
+    # Settings edits in the row, offers Connect Outlook, and keeps the
+    # walkthrough as documentation (the Setup guide in the calendar editor).
     settings_page = env.request("GET", "/settings", auth)[2].decode("utf-8")
     assert "href='/walkthrough/calendar'>Setup guide</a>" in settings_page
     assert "href='/walkthrough/calendar'>Set up</a>" not in settings_page
-
+    assert "Connect Outlook" in settings_page
 
 
 def test_path_set_round_trip_and_reset(env, auth, tmp_path):
@@ -328,7 +329,23 @@ def test_path_set_rejects_bad_choices_with_honest_causes(env, auth, tmp_path):
         "/sources/calendar-bridge/path", {"path": str(junk)}, auth
     )
     assert status == 400
-    assert "isn't a calendar export" in json.loads(body)["error"]
+    assert "not a calendar document" in json.loads(body)["error"]
+
+    # A file that is not JSON at all answers one plain sentence naming the
+    # file and the next step; the parser's own message never reaches the
+    # person (audit finding 61).
+    not_json = tmp_path / "shopping-list.json"
+    not_json.write_text("eggs and milk", encoding="utf-8")
+    status, _h, body = env.post_json(
+        "/sources/calendar-bridge/path", {"path": str(not_json)}, auth
+    )
+    assert status == 400
+    sentence = json.loads(body)["error"]
+    assert str(not_json) in sentence, "the sentence names the file"
+    assert "not a calendar document" in sentence
+    assert "calendar_sync.json" in sentence, "the sentence says what to do"
+    assert "Expecting value" not in sentence
+    assert "line 1 column" not in sentence
 
     # Nothing was stored: the bridge is still on discovery.
     assert env.server.calendar.explicit_path() is None
@@ -357,13 +374,13 @@ def test_upload_rejects_anything_that_is_not_a_calendar_document(env, auth):
 
     status, _h, body = post_raw(env, auth, "/sources/calendar-bridge/upload", "not json at all")
     assert status == 400
-    assert "isn't a calendar export" in json.loads(body)["error"]
+    assert "not a calendar document" in json.loads(body)["error"]
 
     status, _h, body = post_raw(
         env, auth, "/sources/calendar-bridge/upload", '{"events": "nope"}'
     )
     assert status == 400
-    assert "isn't a calendar export" in json.loads(body)["error"]
+    assert "not a calendar document" in json.loads(body)["error"]
     assert env.server.calendar.explicit_path() is None
 
 

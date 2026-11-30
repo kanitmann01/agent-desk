@@ -8,8 +8,10 @@ memory and settings and commitments sentences, and the module docstrings
 all render from it. The avatar initials read NB.
 
 Pure render-function tests: each surface is called directly and its
-output is read the way a person reads it. Nothing here starts a desk, a
-walk or the application; the CLI check stops at the parser.
+output is read the way a person reads it. The Server header is read over
+one real HTTP response, because that is where a client sees it; nothing
+else here starts a desk, a walk or the application, and the CLI check
+stops at the parser.
 """
 
 import json
@@ -104,7 +106,7 @@ def test_the_commitments_copy_names_the_product():
     empty = commitments.render_commitments_widget(
         {"state": commitments.STATE_EMPTY}, datetime(2026, 11, 27))
     assert empty is not None
-    assert f"No calendar data yet. {APPROVED_NAME} watches" in empty.body_html
+    assert f"Connect Outlook once and {APPROVED_NAME} reads" in empty.body_html
     _assert_old_name_absent(empty.body_html, "commitments empty")
 
 
@@ -174,3 +176,20 @@ def test_the_module_docstrings_name_the_product():
     assert nexuusbot.__doc__.startswith(f"{APPROVED_NAME}:")
     assert nexuusbot.validator.__doc__.startswith(
         f"{APPROVED_NAME} plugin validator")
+
+
+def test_the_http_server_header_names_the_product():
+    """A client reading the response's Server header sees Nexuus Bot, not
+    the old code name (audit finding 91)."""
+    import server_harness
+
+    booted = server_harness.Booted()
+    try:
+        status, headers, _body = booted.request(
+            "GET", f"/auth/{booted.token()}", booted.host_header())
+        assert status == 303
+        server = headers["Server"]
+        assert server.startswith(f"{APPROVED_NAME}/"), server
+        assert OLD_WORDMARK not in server.lower(), server
+    finally:
+        booted.close()

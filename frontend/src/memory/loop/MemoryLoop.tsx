@@ -1,14 +1,16 @@
 // The Memory page: the loop a knowledge point goes through, laid out as
-// the user works it. Capture proposes facts from the Assistant and
+// the user works it. Learning proposes facts from Nexuus Bot and
 // Research; the review queue decides what is saved; the stored
 // knowledge shows each fact with where it came from and what it
 // changed; removal says what else changes before anything is written,
 // and can be undone for a short window.
 //
-// The page title, the explanation that leads the page, the Forget
-// everything control and the Maintenance disclosure are the server's,
-// rendered around this island (ticket #283). The graph is one of those
-// maintenance tools, on its own page at /memory/graph.
+// The page title, the explanation that leads the page and the
+// Maintenance disclosure are the server's, rendered around this island
+// (ticket #283); the Forget everything control lives here so its count is
+// the facts the island holds, and it carries the same wait the server's
+// no-JavaScript fallback does. The graph is one of those maintenance
+// tools, on its own page at /memory/graph.
 //
 // Reads GET /api/memory/loop and writes only through the server's own
 // routes: /settings/toggle, /memory/add, /memory/<id>/edit, the inbox
@@ -250,6 +252,7 @@ export default function MemoryLoop({ endpoint = '/api/memory/loop', pollMs = 800
           }}
         />
       </div>
+      <ForgetEverything facts={data.counts.standing} />
       {previewing && <RemovePreviewSkeleton failed={previewError ?? false} />}
       {plan && <RemoveDialog plan={plan} onCancel={closePlan} onConfirm={confirmRemoval} />}
       {undo && <UndoBar undo={undo} onUndo={runUndo} onExpire={dropUndo} />}
@@ -353,7 +356,7 @@ function Header({ data }: { data: LoopState }) {
   return (
     <header className="ml-head">
       <p className="ml-sub">
-        {count(data.counts.standing, 'fact')} the assistant can recall, across {count(data.counts.entities, 'entity', 'entities')}. {capture}
+        {count(data.counts.standing, 'fact')} {AGENT_NAME} can recall, across {count(data.counts.entities, 'entity', 'entities')}. {capture}
       </p>
     </header>
   );
@@ -505,7 +508,7 @@ function Review({ data, actOutcome, onChanged }: { data: LoopState; actOutcome: 
           <p className="ml-empty-title">Nothing to review</p>
           <p>
             {data.capture.enabled && !data.capture.autoApprove
-              ? 'When you tell the Assistant or Research something worth keeping, the facts it finds wait here before they are saved.'
+              ? `When you tell ${AGENT_NAME} or Research something worth keeping, the facts it finds wait here before they are saved.`
               : data.capture.autoApprove
                 ? 'Facts are saved as soon as they are found. Turn on review in Learning settings to check them first.'
                 : 'Learning is off. Turn it on in Learning settings, or type a fact yourself.'}
@@ -993,6 +996,57 @@ function Knowledge({ data, tab, onTab, filter, onFilter, onRemove, onKeep, onRef
 /** The single line a filtered or empty list shows in place of rows. */
 function Empty({ filter, noun }: { filter: string; noun: string }) {
   return <p className="ml-quiet ml-pad">{filter ? `No ${noun} match “${filter}”.` : `No ${noun} yet.`}</p>;
+}
+
+/**
+ * The "Forget everything" control, inside the island so its count is the
+ * facts the island holds.
+ *
+ * The server page renders the same section in the no-JavaScript fallback;
+ * React replaces that with this one, so the control and its count never
+ * lag behind a fact added on this page. With no facts there is nothing to
+ * forget, and no empty line is printed: the stored knowledge list already
+ * says the bank is empty.
+ */
+function ForgetEverything({ facts }: { facts: number }) {
+  const [confirming, setConfirming] = useState(false);
+  if (facts === 0) return null;
+  return (
+    <section id="forget-everything" className="ml-maint" aria-labelledby="forget-everything-h">
+      <form
+        method="post"
+        action="/memory/forget-all"
+        className="ml-maint-row"
+        data-wait={confirming ? '#forget-wait' : undefined}
+        data-wait-shape={confirming ? 'panel' : undefined}
+        data-wait-label={confirming ? 'Forgetting every fact. This cannot be undone.' : undefined}
+        data-busy={confirming ? 'Forgetting...' : undefined}
+      >
+        {confirming ? <input type="hidden" name="confirm" value="yes" /> : null}
+        <div className="ml-maint-copy">
+          <b id="forget-everything-h">{confirming ? 'Forget every fact?' : 'Forget everything'}</b>
+          <p>
+            {confirming
+              ? `This removes ${count(facts, 'fact')} and everything the desk made from them. It cannot be undone.`
+              : 'Removes every fact memory has learned. You will be asked first, and your settings are kept.'}
+          </p>
+        </div>
+        <div className="ml-maint-act">
+          {confirming ? (
+            <button type="button" className="ml-btn" onClick={() => setConfirming(false)}>Keep my facts</button>
+          ) : null}
+          <button
+            type={confirming ? 'submit' : 'button'}
+            className="ml-btn ml-btn-danger"
+            onClick={confirming ? undefined : () => setConfirming(true)}
+          >
+            Forget everything
+          </button>
+        </div>
+      </form>
+      <div id="forget-wait" />
+    </section>
+  );
 }
 
 /** A row's actions: its removal, and for a fact the edit beside it. */

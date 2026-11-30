@@ -12,6 +12,7 @@ import html
 import http.client
 import json
 import logging
+import ntpath
 import os
 import re
 import secrets
@@ -46,7 +47,7 @@ from nexuusbot.agents.runner import (
     run_agent,
 )
 from nexuusbot.agents.store import AgentRunStore
-from nexuusbot.assistant import audit as audit_store
+from nexuusbot.assistant import UNANSWERED_MARKER, audit as audit_store
 from nexuusbot.briefs import generate_briefs
 from nexuusbot.assistant import threadlog
 from nexuusbot.assistant.context import build_context, build_conversation_block
@@ -86,7 +87,12 @@ from nexuusbot.insight.reading import press_label
 from nexuusbot.insight.service import attach_cards
 from nexuusbot.insight.snapshots import SnapshotStore
 from nexuusbot.insight.types import InsightError
-from nexuusbot.inbox.snooze import SNOOZE_CHOICES, snooze_until
+from nexuusbot.inbox.snooze import (
+    SNOOZE_CHOICES,
+    SNOOZE_TOMORROW,
+    TOMORROW_HOUR,
+    snooze_until,
+)
 from nexuusbot.inbox.store import InboxStore
 from nexuusbot.keys import health
 from nexuusbot.keys.migrate import MIGRATED_CONNECTION_IDS, migrate_legacy_settings
@@ -100,6 +106,8 @@ from nexuusbot.keys.resolve import (
     resolve_job,
 )
 from nexuusbot.keys.secrets import KeychainSecrets
+from nexuusbot.microsoft.graph import GraphCalendarCollector, GraphMailCollector
+from nexuusbot.microsoft.oauth import CALLBACK_PATH, MicrosoftAccount, SignInError
 from nexuusbot.keys.store import (
     Connection,
     JobBinding,
@@ -215,6 +223,7 @@ from nexuusbot.server.auth import (
     session_id_from_cookie,
 )
 from nexuusbot.server.capabilities_view import render_capabilities_page
+from nexuusbot.server.outlook_view import outlook_connect_html, outlook_status
 from nexuusbot.server.commitments import (
     render_commitments_unavailable,
     render_commitments_widget,
@@ -268,6 +277,7 @@ from nexuusbot.server.core import (
     Freshness,
     SourceStatus,
     _active_version_dir,
+    count_noun,
     plain_preview,
 )
 from nexuusbot.agentloop import AgentLoop, LoopContext, Step, register_step
@@ -348,6 +358,7 @@ SKILL_FEEDBACK_MAX_CHARS = 1000
 # The setup upload carries the file's bytes, so it drains under its own
 # cap; every other POST keeps the bound above.
 _PLUGIN_UPLOAD_PATH = re.compile(r"^/api/plugins/[^/]+/instances/[^/]+/upload/")
+_WORKBOOK_UPLOAD_PATH = re.compile(r"^/sources/excel-watch/upload$")
 
 # A setup refusal that is not a plain 400: a dialog that cannot open is
 # the server's problem, and an oversized body is its own status.
@@ -644,13 +655,8 @@ def _tk_pick_file(snippet: str) -> str | None:
     return _picker_outcome(completed.stdout or "")
 
 def tk_pick_workbook() -> str | None:
-    """The native workbook dialog, one child process per call."""
-    from ..plugins.config import ConfigError
-
-    try:
-        return _tk_pick_file(WORKBOOK_PICK_SNIPPET)
-    except ConfigError:
-        return None
+    """The native workbook dialog; a broken dialog raises, a cancel is None."""
+    return _tk_pick_file(WORKBOOK_PICK_SNIPPET)
 
 def tk_pick_calendar() -> str | None:
     """The native calendar-file dialog, same mechanism as the workbook."""
@@ -669,6 +675,11 @@ def tk_pick_plugin_file() -> str | None:
 # .csv look like workbooks to a manager but cannot be read; naming the
 # supported types up front beats an amber card after registration.
 WORKBOOK_SUFFIXES = (".xlsx", ".xlsm")
+
+# The one tracker whose own workbook is also the desk's sales workbook
+# (ticket 037-4). Its confirmed file feeds Pipeline, Moves and the strip,
+# so the desk never tells two stories about which workbook is connected.
+TRACKER_PLUGIN_ID = "excel-report"
 
 def probe_readable(candidate: Path) -> bool:
     """One open of the file: the honest check that it can be read here
@@ -699,14 +710,23 @@ def workbook_path_problem(path_text: str) -> str:
         )
     return ""
 
-def calendar_document_problem(data: bytes) -> str:
-    """'' when the bytes parse as a calendar document; otherwise the cause."""
+def calendar_document_problem(data: bytes, path_text: str = "") -> str:
+    """'' when the bytes parse as a calendar document; otherwise the cause.
+
+    A file that is not JSON at all answers one plain sentence naming the
+    file and the next step: json's own "Expecting value: line 1 column 1"
+    is a parser offset, not something a person can act on.
+    """
     try:
         parse_calendar_document(json.loads(data))
-    except (CalendarUnreadable, ValueError):
-        LOG.info("calendar upload rejected", exc_info=True)
-        return ("That file isn't a calendar export. Upload the .json file your "
-                "calendar sync produced.")
+    except CalendarUnreadable as exc:
+        return f"That file is not a calendar document: {exc}"
+    except ValueError:
+        named = path_text or "The uploaded file"
+        return (
+            f"{named} is not a calendar document; choose the "
+            "calendar_sync.json file your flow writes."
+        )
     return ""
 
 def calendar_path_problem(path_text: str) -> str:
@@ -723,7 +743,7 @@ def calendar_path_problem(path_text: str) -> str:
         data = candidate.read_bytes()
     except OSError:
         return f"The file could not be read (it may be locked by another program): {path_text}"
-    return calendar_document_problem(data)
+    return calendar_document_problem(data, path_text)
 
 def form_body_fields(raw: bytes) -> dict | None:
     """Form-urlencoded bytes as the dict the JSON handlers read: each
@@ -961,10 +981,12 @@ class NexuusBotServer(ThreadingHTTPServer):
         keys_store: KeysStore | None = None,
         keychain=None,
         connection_check=None,
+        model_check=None,
         extractor=None,
         reflector=None,
         skills_snapshots_dir: Path | str | None = None,
         engine_runner=None,
+        microsoft: MicrosoftAccount | None = None,
     ) -> None:
         """Bind the ports the handler set shares, then start listening on address.
 
@@ -1071,13 +1093,21 @@ class NexuusBotServer(ThreadingHTTPServer):
         # keyring-backed one, tests pass the in-memory fake.
         self.keys = keys_store
         self.keychain = keychain if keychain is not None else KeychainSecrets()
-        # The save-time key prober (spec 018 story 3): the free
-        # model-list GET a save with a key performs. Injectable so a
-        # hermetic boot answers instantly; the explicit Test, refresh
-        # and deeper-check routes use the real health module, so they
-        # are exercised against loopback stubs instead.
+        # The connected Microsoft account (calendar and mail headers over
+        # Graph); its refresh token lives in the same keychain.
+        self.microsoft = microsoft if microsoft is not None else MicrosoftAccount(self.keychain)
+        # The two key probers. The model check is the one a save with a
+        # key runs before anything is stored (finding 5): one token on
+        # the model the save names. The listing follows a save to fill
+        # the models cache (spec 018 story 3). Both are injectable so a
+        # hermetic boot answers instantly; the explicit Test, refresh and
+        # deeper-check routes use the real health module, so they are
+        # exercised against loopback stubs instead.
         self.connection_check = (
             connection_check if connection_check is not None else health.check_models
+        )
+        self.model_check = (
+            model_check if model_check is not None else health.deep_check
         )
         # Where the curator's snapshots land; None resolves to
         # <data>/skills-snapshots at step time (tests inject their own).
@@ -1642,22 +1672,61 @@ def _tick_plugin_refresh(server: "NexuusBotServer") -> list:
     return refreshed
 
 def _workbook_changed(server: "NexuusBotServer", workbook: str, header: list, delta) -> None:
-    """The memory loop's workbook channel: rows that changed since the
-    watch's 24-hour reference become facts written from the cells, staged
-    for review (or saved, in automatic mode) like any captured fact.
-    Already stored, waiting or rejected facts are not proposed again."""
-    if server.memory is None or server.settings is None:
+    """One workbook change reaches the person and the memory loop.
+
+    The rows that changed since the watch's 24-hour reference become one
+    Inbox card naming the workbook (ticket 037-4), and the same rows become
+    facts written from the cells, staged for review (or saved, in automatic
+    mode) like any captured fact. The card is not a memory draft: it is the
+    desk's one notice that its workbook moved, so it arrives whether or not
+    memory capture is on, and the builder's dedup means a repeated read of
+    the same change never stacks a second card. Already stored, waiting or
+    rejected facts are not proposed again."""
+    if server.settings is None:
         return
     if not bool(server.settings.get("excel_enabled")):
         return
     # A workbook tile set to "when it changes" follows its own watch's signal.
     _refresh_plugins_on(server, "workbook")
     candidates = memory_loop.workbook_candidates(header, delta.added, delta.removed)
-    if not candidates:
+    _add_workbook_changed_card(server, workbook, delta, candidates)
+    if server.memory is None or not candidates:
         return
     _detached_handler(server)._capture_memory(
         "workbook", memory_loop.workbook_excerpt(workbook, candidates), "",
         candidates=candidates,
+    )
+
+def _add_workbook_changed_card(server: "NexuusBotServer", workbook: str,
+                               delta, candidates: list) -> None:
+    """Add one suggestion card naming the workbook whose rows changed.
+
+    The card goes through the recommendation builder, so it carries the
+    same pending cap, dedup latch and Undo every suggestion has; a desk
+    with no builder, or with recommendations turned off, simply has no
+    card to add. The body names what changed in the desk's own workbook
+    vocabulary, and falls back to the row counts when a change has no
+    readable sentence (a malformed cell is still a change)."""
+    recommender = getattr(server, "recommender", None)
+    if recommender is None:
+        return
+    if candidates:
+        lines = [candidate.text for candidate in candidates[:3]]
+        if len(candidates) > 3:
+            lines.append(f"And {len(candidates) - 3} more changes.")
+        body = " ".join(lines)
+    else:
+        body = (
+            f"{count_noun(len(delta.added), 'row')} added and "
+            f"{count_noun(len(delta.removed), 'row')} removed since the last "
+            "read."
+        )
+    recommender.add_engine_card(
+        title=f"Your workbook changed: {workbook}",
+        body=body,
+        why=f"The desk watches {workbook}; this is what changed since the last read.",
+        href="/",
+        action_label="See the moves",
     )
 
 @dataclass(frozen=True)
@@ -1687,7 +1756,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
     """GET for the shell, health and statics; POST for state changes."""
 
     protocol_version = "HTTP/1.1"
-    server_version = f"AgentDesk/{nexuusbot.__version__}"
+    server_version = f"{nexuusbot.PRODUCT_NAME}/{nexuusbot.__version__}"
     sys_version = ""  # never advertise the interpreter behind the app
 
     def log_message(self, format: str, *args: object) -> None:  # noqa: A002
@@ -1840,6 +1909,16 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 return
             self._handle_auth(path[len("/auth/"):], _query)
             return
+        if path == CALLBACK_PATH:
+            # Microsoft sends the browser back to localhost, where the
+            # 127.0.0.1 session cookie does not travel; the single-use
+            # state minted behind the gate is what proves this sign-in.
+            verdict = self._guard_verdict()
+            if not verdict.allowed:
+                self._send_error_page(403, *self._guard_refusal_copy(verdict))
+                return
+            self._microsoft_callback()
+            return
         if not self._gate():
             return
         self._dispatch("GET", path, "No page lives at this address.")
@@ -1872,7 +1951,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         # Drain the request body up front: an unread body on a keep-alive
         # connection would be parsed as the next request. A setup upload
         # stashes up to its own cap instead of the 1 MiB JSON bound.
-        limit = MAX_UPLOAD_BYTES if _PLUGIN_UPLOAD_PATH.match(path) else MAX_BODY_BYTES
+        limit = MAX_UPLOAD_BYTES if (
+            _PLUGIN_UPLOAD_PATH.match(path) or _WORKBOOK_UPLOAD_PATH.match(path)
+        ) else MAX_BODY_BYTES
         self._raw_body = self._drain_body(limit)
         if path.startswith("/sources/excel-watch") and not self._source_allowed("excel_enabled"):
             self._send_json(409, {"error": "Sales watching is off in settings.", "reconnect": "/settings"})
@@ -1892,10 +1973,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         """
         found = routes.match(method, path)
         if found is None:
-            self._send_error_page(
-                404, "Nothing here", missing_message,
-                recovery_href="/", recovery_label="Back to the dashboard",
-            )
+            self._send_error_page(404, "Nothing here", missing_message)
             return
         handler = getattr(self, found.route.handler)
         if found.route.arg == "rest":
@@ -1923,7 +2001,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             pages.render_walkthrough(str(hint), explicit_path=explicit or "",
                                     version=nexuusbot.__version__,
                                     inbox_count=self._inbox_waiting_count(),
-                                    calendar_off=calendar_off).encode("utf-8"),
+                                    calendar_off=calendar_off,
+                                    outlook_html=outlook_connect_html(
+                                        outlook_status(self.server), time.time())).encode("utf-8"),
             "text/html; charset=utf-8",
         )
 
@@ -2664,11 +2744,77 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         self._send_json(200, answer)
 
     def _excel_watch_pick(self) -> None:
-        """Open the workbook picker and return the chosen path."""
+        """Open the workbook picker and return the chosen path.
+
+        A closed dialog answers 200 with a null path: the person decided
+        not to pick, and the SPA shows nothing. A dialog that could not
+        open answers its own status with the code and the server's
+        sentence, so the SPA can offer the upload and the typed path
+        instead of reading a broken dialog as that same cancel.
+        """
+        from ..plugins.config import ConfigError
+
         excel = self._require_store(self.server.excel, "excel watch")
         if excel is None:
             return
-        self._send_json(200, {"path": self.server.pick_workbook()})  # type: ignore[attr-defined]
+        try:
+            chosen = self.server.pick_workbook()  # type: ignore[attr-defined]
+        except ConfigError as exc:
+            self._send_json(_SETUP_ERROR_STATUS.get(exc.code, 400),
+                            {"error": exc.code, "message": exc.message})
+            return
+        self._send_json(200, {"path": chosen})
+
+    def _excel_watch_upload(self) -> None:
+        """Store raw workbook bytes in the data folder and connect them."""
+        excel = self._require_store(self.server.excel, "excel watch")
+        if excel is None:
+            return
+        if getattr(self, "_content_length", 0) > MAX_UPLOAD_BYTES:
+            self._send_json(413, {
+                "error": "config:too-large",
+                "message": "The workbook is larger than 4 MB. Save a smaller copy and upload that.",
+            })
+            return
+        raw = getattr(self, "_raw_body", b"")
+        if not raw:
+            self._send_json(400, {"error": "The upload carried no bytes. Choose the workbook again."})
+            return
+        name = unquote(self.headers.get("X-Workbook-Name") or "")
+        filename = re.sub(r"[^A-Za-z0-9._ -]+", "-", ntpath.basename(name)).strip(" .")
+        if not filename or "\x00" in filename or Path(filename).suffix.lower() not in WORKBOOK_SUFFIXES:
+            self._send_json(400, {"error": "Choose an .xlsx or .xlsm workbook."})
+            return
+        folder = default_data_dir() / "workbooks"
+        folder.mkdir(parents=True, exist_ok=True)
+        staged = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=folder, suffix=Path(filename).suffix, delete=False) as handle:
+                handle.write(raw)
+                staged = Path(handle.name)
+            problem = workbook_path_problem(str(staged))
+            if problem:
+                self._send_json(400, {"error": problem})
+                return
+            # The bytes are read with the watch's own reader before they
+            # replace anything: junk under the connected file's name must
+            # leave that file and its snapshot exactly as they were.
+            try:
+                excel.adapters.parse_workbook(str(staged))
+            except WorkbookUnreadable as exc:
+                self._send_json(400, {
+                    "error": f"Can't read the workbook: {exc}. Check it is a valid .xlsx.",
+                })
+                return
+            target = folder / filename
+            os.replace(staged, target)
+            staged = None
+            excel.register(str(target))
+            excel.start_polling()
+            self._send_json(200, excel.status())
+        finally:
+            if staged is not None:
+                staged.unlink(missing_ok=True)
 
     def _excel_watch_register(self) -> None:
         """Validate and register the workbook path the card submitted."""
@@ -2883,6 +3029,65 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         self._send_json(200, calendar.status())
 
+    def _microsoft_connect(self) -> None:
+        """Connect Outlook: off to Microsoft's sign-in, or back to the
+        connect page, which names the missing setup, when no client ID is set."""
+        server = self.server  # type: ignore[attr-defined]
+        try:
+            url = server.microsoft.begin(f"http://localhost:{server.port}{CALLBACK_PATH}")
+        except SignInError:
+            self._send_redirect_302("/walkthrough/calendar")
+            return
+        self._send_redirect_302(url)
+
+    def _microsoft_callback(self) -> None:
+        """Finish the sign-in and land on the connect page at 127.0.0.1,
+        where the session lives; a failure is shown there, never here."""
+        server = self.server  # type: ignore[attr-defined]
+        query = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
+        try:
+            server.microsoft.finish(query)
+        except SignInError:
+            pass  # the account keeps the safe sentence; the page renders it
+        else:
+            self._wire_microsoft(connected=True)
+        self._send_redirect_302(f"http://127.0.0.1:{server.port}/walkthrough/calendar")
+
+    def _microsoft_disconnect(self) -> None:
+        """Forget the account (keychain included) and fall back to the local sources."""
+        server = self.server  # type: ignore[attr-defined]
+        body = self._read_json_body() or {}
+        server.microsoft.disconnect()
+        self._wire_microsoft(connected=False)
+        self._respond_form_or_json(self._form_return_to(body, "/walkthrough/calendar"),
+                                   {"connected": False})
+
+    def _wire_microsoft(self, connected: bool) -> None:
+        """Point the calendar and mail at the account (or away from it)
+        without a restart.
+
+        Connecting turns the calendar and mail on, the way their feeder
+        switches do, and runs one pass of each in the background so the
+        cards fill in.
+        """
+        server = self.server  # type: ignore[attr-defined]
+        settings = server.settings
+        for key in ("calendar_enabled", "mail_enabled"):
+            if connected and settings is not None and not settings.get(key):
+                settings.set(key, True)
+                self._apply_source_toggles(key, True)
+        if server.mail is not None:
+            alerts = bool(settings.get("mail_feeder")) if settings is not None else False
+            server.mail.feeder = _mail_feeder_for(settings, server.microsoft, alerts)
+            if settings is not None:
+                server.mail.folder_provider = lambda: _mail_folder(settings, server.microsoft)
+            threading.Thread(target=_poll_mail_once, args=(server.mail,), daemon=True).start()
+        if server.calendar is not None:
+            server.calendar.connected = server.microsoft.connected
+            reminders = bool(settings.get("calendar_feeder")) if settings is not None else False
+            server.calendar.set_feeder(_calendar_feeder_for(settings, server.microsoft, reminders))
+            threading.Thread(target=_poll_calendar_once, args=(server.calendar,), daemon=True).start()
+
     def _calendar_bridge_reset(self) -> None:
         """Clear the explicit calendar path, re-poll and return status or notice."""
         calendar = self._require_store(self.server.calendar, "calendar bridge")
@@ -3050,7 +3255,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if self.server.audit_conn is not None and chat_id is not None:  # type: ignore[attr-defined]
             threadlog.append(self.server.audit_conn, "user", question,
                              chat=chat_id)  # type: ignore[attr-defined]
-            text = answer.reply if answer.status == "ok" else f"[degraded] {answer.cause}"
+            text = answer.reply if answer.status == "ok" else f"{UNANSWERED_MARKER} {answer.cause}"
             threadlog.append(self.server.audit_conn, "assistant", text,
                              chat=chat_id)  # type: ignore[attr-defined]
             chats = self.server.chats  # type: ignore[attr-defined]
@@ -3199,16 +3404,29 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         return "application/x-www-form-urlencoded" in (self.headers.get("Content-Type") or "")
 
     def _respond_form_or_json(self, page: str, payload: dict,
-                              status: int = 200) -> None:
+                              status: int = 200, notice: str = "") -> None:
         """The one form-versus-JSON answer.
 
         A plain HTML form post (no JavaScript) gets the 303 back to the
-        page it came from, a refusal riding the query as a ?notice=
-        sentence; a fetch client gets the JSON payload at `status`. The
-        no-JS half is an accessibility commitment, never cut.
+        page it came from, carrying a sentence where the reader lands:
+        the caller's `notice`, or the payload's own error. A fetch client
+        gets the JSON payload at `status`. The no-JS half is an
+        accessibility commitment, never cut.
         """
         if self._is_form_submit():
-            self._send_redirect(page)
+            sentence = notice
+            kind = "alert" if status >= 400 else "status"
+            if not sentence:
+                error = payload.get("error")
+                message = payload.get("message")
+                sentence = (message if isinstance(message, str) and message
+                            else error if isinstance(error, str) else "")
+                if sentence:
+                    kind = "alert"
+            if not sentence:
+                self._send_redirect(page)
+                return
+            self._send_notice_redirect(page, sentence, kind)
             return
         self._send_json(status, payload)
 
@@ -3822,7 +4040,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                           "the run history.")
                 kind_word = "status"
             else:
-                notice = (f"Ran {kind.name}, but it came back degraded: "
+                notice = (f"Ran {kind.name}, but it did not finish: "
                           f"{result.cause} Its row is at the top of the run "
                           "history.")
                 kind_word = "alert"
@@ -3936,7 +4154,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 "presentation", brief, "degraded", cause=sentence,
             )
             self._audit("agents.run", target="presentation", status="error",
-                        detail=f"status degraded; {sentence}")
+                        detail=f"did not finish; {sentence}")
             self._finish_agent_run(run_id, "presentation", "degraded", sentence, "", None, [])
             return
         template = body.get("template")
@@ -4025,8 +4243,24 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if delivered is None:
             run_id = server.agents.record("presentation", brief, "degraded", cause=cause)
             self._audit("agents.run", target="presentation", status="error",
-                        detail=f"status degraded; {cause}")
+                        detail=f"did not finish; {cause}")
             self._finish_agent_run(run_id, "presentation", "degraded", cause, "", None, [])
+            return
+        if not delivered.get("folder"):
+            cause = "No planned slide could be filled, so no deck was written."
+            artifact = deck_artifact(
+                pack, variant, recipe, phase="fill-failed",
+                sources=receipt_lines(sources), fit=[],
+                failures=delivered["failures"], fills=delivered["fills"],
+                plan=planned, timeout=timeout, title=deck_title,
+            )
+            run_id = server.agents.record(
+                "presentation", brief, "degraded", cause=cause, artifact=artifact,
+            )
+            self._audit("agents.run", target="presentation", status="error",
+                        detail=f"status degraded; {cause}")
+            self._finish_agent_run(
+                run_id, "presentation", "degraded", cause, "", artifact, [])
             return
         fit_notes = delivered["fit"]
         rendered = delivered["rendered"]
@@ -4034,6 +4268,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         artifact = deck_artifact(
             pack, variant, recipe, phase="written", folder=prefix, rendered=rendered,
             sources=receipt_lines(sources), fit=fit_notes,
+            failures=delivered["failures"], fills=delivered["fills"],
+            plan=planned, timeout=timeout, title=deck_title,
         )
         facts = [
             {"id": row["id"], "text": row["text"]}
@@ -4050,6 +4286,19 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                     f"renderer {rendered['renderer']}"),
         )
         self._finish_agent_run(run_id, "presentation", "ok", "", "", artifact, facts)
+
+    def _presentation_fill_slot(self, server, run_id: int) -> set | None:
+        """Return the run's in-flight latch, or None when it is already filling.
+
+        The research resume and the redo share one set on the server, so
+        two presses can never fill the same run twice. The caller adds its
+        id and discards it in a finally.
+        """
+        inflight = getattr(server, "presentation_filling", None)
+        if inflight is None:
+            inflight = set()
+            server.presentation_filling = inflight
+        return None if run_id in inflight else inflight
 
     def _pause_for_research(self, server, brief, pack, variant, recipe, planned, sources, timeout,
                             deck_title: str = "") -> None:
@@ -4079,7 +4328,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             cause = "Web research needs a provider URL in settings."
             run_id = server.agents.record("presentation", brief, "degraded", cause=cause)
             self._audit("agents.run", target="presentation", status="error",
-                        detail=f"status degraded; research unconfigured")
+                        detail=f"did not finish; research unconfigured")
             self._finish_agent_run(run_id, "presentation", "degraded", cause, "", None, [])
             return
         base = deck_artifact(
@@ -4098,7 +4347,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 "presentation", brief, "degraded", cause=cause, artifact=artifact,
             )
             self._audit("agents.run", target="presentation", status="error",
-                        detail="status degraded; research failed")
+                        detail="did not finish; research failed")
             self._finish_agent_run(run_id, "presentation", "degraded", cause, "", artifact, [])
             return
         web = as_sources(rows, len(sources) + 1)
@@ -4129,11 +4378,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if phase not in ("awaiting-review", "research-failed"):
             self._send_json(404, {"error": "that run is not waiting on sources"})
             return
-        inflight = getattr(server, "presentation_filling", None)
+        inflight = self._presentation_fill_slot(server, run_id)
         if inflight is None:
-            inflight = set()
-            server.presentation_filling = inflight
-        if run_id in inflight:
             self._send_json(409, {"error": "that run is already being built"})
             return
         raw = getattr(self, "_raw_body", b"") or b""
@@ -4153,7 +4399,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             cause = "Cancelled before the deck was built."
             server.agents.update_outcome(run_id, "degraded", artifact, cause)
             self._audit("agents.run", target="presentation", status="error",
-                        detail="status degraded; research cancelled")
+                        detail="did not finish; research cancelled")
             self._finish_agent_run(run_id, "presentation", "degraded", cause, "", artifact, [])
             return
         if carry_on == "desk" or phase == "research-failed":
@@ -4198,17 +4444,31 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             server.agents.update_outcome(run_id, "degraded", None, cause)
             self._finish_agent_run(run_id, "presentation", "degraded", cause, "", None, [])
             return
+        # The paused card's research fields ride along; its unkept web
+        # sources do not.
+        carried = {key: artifact[key] for key in
+                   ("title", "deskSources", "timeout", "plan")
+                   if key in artifact}
+        if not delivered.get("folder"):
+            cause = "No planned slide could be filled, so no deck was written."
+            failed = deck_artifact(
+                pack, artifact.get("variant"), recipe_name, phase="fill-failed",
+                sources=receipt_lines(sources),
+                failures=delivered["failures"], fills=delivered["fills"],
+                **carried,
+            )
+            server.agents.update_outcome(run_id, "degraded", failed, cause)
+            self._finish_agent_run(
+                run_id, "presentation", "degraded", cause, "", failed, [])
+            return
         rendered = delivered["rendered"]
         prefix = delivered["folder"]
-        # The paused card's research fields ride along; its plan and the
-        # unkept web sources do not.
-        carried = {key: artifact[key] for key in ("title", "deskSources", "timeout")
-                   if key in artifact}
         updated = deck_artifact(
             pack, artifact.get("variant"), recipe_name,
             phase="written", folder=prefix, rendered=rendered,
             **carried, sources=receipt_lines(sources), research=True,
             kept=[source.get("id") for source in chosen], fit=delivered["fit"],
+            failures=delivered["failures"], fills=delivered["fills"],
         )
         server.agents.update_outcome(run_id, "ok", updated, "")
         kept = ", ".join(str(source.get("id")) for source in chosen) or "none"
@@ -4218,6 +4478,101 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                     f"research on; kept {kept}"),
         )
         self._finish_agent_run(run_id, "presentation", "ok", "", "", updated, updated["sources"])
+
+    def _agents_redo(self, run_id_text: str) -> None:
+        """Retry the planned slides a deck run recorded as failed.
+
+        The recorded plan, fills, sources and timeout ride the artifact,
+        so the redo reuses the slides that already answered and asks the
+        model only for the failed planned indexes. The deck is written
+        again through the same fill entry and the run keeps its row; a
+        redo that fails leaves the delivered deck and its failures as
+        they were.
+        """
+        server = self.server  # type: ignore[attr-defined]
+        try:
+            run_id = int(str(run_id_text).strip())
+        except ValueError:
+            run_id = -1
+        run = server.agents.get(run_id) if server.agents is not None and run_id > 0 else None
+        artifact = run.get("artifact") if run else None
+        failures = artifact.get("failures") if isinstance(artifact, dict) else None
+        if not isinstance(failures, list) or not failures:
+            self._redo_refusal("That run has no failed slides to redo.", 404)
+            return
+        pack = next((item for item in self._presentation_packs()
+                     if item.id == artifact.get("templateId")), None)
+        recipe_doc = pack.recipe(artifact.get("recipe")) if pack is not None else None
+        if recipe_doc is None or pack.shell_path(artifact.get("variant")) is None:
+            self._redo_refusal(
+                "The template for that run is no longer installed.", 400)
+            return
+        inflight = self._presentation_fill_slot(server, run_id)
+        if inflight is None:
+            self._redo_refusal("That deck is already being built.", 409)
+            return
+        timeout = timeout_seconds(artifact.get("timeout") or 30)
+        llm = self._effective_llm("presentations")[0]
+        inflight.add(run_id)
+        try:
+            delivered, cause = run_fill(
+                pack, artifact.get("variant"), recipe_doc, artifact.get("plan") or [],
+                artifact.get("sources") or [], run.get("brief") or "",
+                str(artifact.get("title") or ""), llm, timeout,
+                self._presentation_dir(),
+                runner=getattr(server, "presentation_runner", None),
+                previous=artifact.get("fills"),
+                redo={row.get("index") for row in failures if isinstance(row, dict)},
+            )
+        except (OSError, ValueError, LlmUnavailable) as exc:
+            delivered, cause = None, fill_cause(exc)
+        finally:
+            inflight.discard(run_id)
+        if delivered is None or not delivered.get("folder"):
+            cause = cause or "No planned slide could be filled, so no deck was written."
+            self._audit("agents.redo", target="presentation", status="error",
+                        detail=f"run {run_id}; {cause}")
+            self._redo_refusal(f"The redo failed: {cause}", 502)
+            return
+        rendered = delivered["rendered"]
+        carried = {key: artifact[key] for key in
+                   ("title", "deskSources", "research", "kept", "plan")
+                   if key in artifact}
+        updated = deck_artifact(
+            pack, artifact.get("variant"), artifact.get("recipe"),
+            phase="written", folder=delivered["folder"], rendered=rendered,
+            sources=artifact.get("sources") or [], fit=delivered["fit"],
+            failures=delivered["failures"], fills=delivered["fills"],
+            timeout=timeout, **carried,
+        )
+        server.agents.update_outcome(run_id, "ok", updated, "")
+        left = len(delivered["failures"])
+        self._audit(
+            "agents.redo", target="presentation", status="ok",
+            detail=(f"run {run_id}; redid {len(failures)} slides; "
+                    f"{left} still failed"),
+        )
+        if self._is_form_submit():
+            if left:
+                noun = "slide" if left == 1 else "slides"
+                notice = f"The deck is rebuilt; {left} {noun} still need a redo."
+                self._send_notice_redirect("/agents", notice, "alert")
+            else:
+                self._send_notice_redirect(
+                    "/agents", "The deck is rebuilt with no failed slides.", "status")
+            return
+        self._send_json(200, {
+            "id": run_id, "agent": "presentation", "status": "ok",
+            "cause": "", "reply": "", "artifact": updated, "facts": [],
+        })
+
+    def _redo_refusal(self, notice: str, status: int) -> None:
+        """A refused redo: a form post lands on the page with the sentence,
+        a fetch gets the same sentence as JSON."""
+        if self._is_form_submit():
+            self._send_notice_redirect("/agents", notice, "alert")
+            return
+        self._send_json(status, {"error": notice})
 
     def _finish_agent_run(self, run_id, agent_id, status, cause, reply, artifact, facts) -> None:
         """JSON for a fetch, or a redirect back to the page for a form.
@@ -4230,7 +4585,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 notice = "Your deck is at the top of the run history."
                 kind_word = "status"
             else:
-                notice = (f"The run came back degraded: {cause} Its row is at "
+                notice = (f"The run did not finish: {cause} Its row is at "
                           "the top of the run history.")
                 kind_word = "alert"
             self._send_notice_redirect("/agents", notice, kind_word)
@@ -4517,19 +4872,15 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         body = self._read_json_body()
         feedback = body.get("feedback") if body is not None else None
         if not isinstance(feedback, str) or not feedback.strip():
-            self._send_json(
-                400,
-                {"error": "the feedback is blank; say a few words about how"
-                          " the run landed"},
-            )
+            self._respond_form_or_json("/agents", {
+                "error": "the feedback is blank; say a few words about how"
+                         " the run landed"}, status=400)
             return
         feedback = feedback.strip()
         if len(feedback) > FEEDBACK_MAX_CHARS:
-            self._send_json(
-                400,
-                {"error": f"the feedback is longer than {FEEDBACK_MAX_CHARS}"
-                          " characters; shorten it"},
-            )
+            self._respond_form_or_json("/agents", {
+                "error": f"the feedback is longer than {FEEDBACK_MAX_CHARS}"
+                         " characters; shorten it"}, status=400)
             return
         if self._require_store(server.agents, "agents store") is None:
             return
@@ -4539,11 +4890,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             run_id = -1
         run = server.agents.get(run_id) if run_id > 0 else None
         if run is None:
-            self._send_json(
-                404,
-                {"error": "no run with that id; the /agents page lists the"
-                          " runs this desk has recorded"},
-            )
+            self._respond_form_or_json("/agents", {
+                "error": "no run with that id; the /agents page lists the"
+                         " runs this desk has recorded"}, status=404)
             return
         server.agents.set_feedback(run_id, feedback)
         agent = find_agent(run.get("agentId", ""))
@@ -4769,6 +5118,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         page = render_settings_page(
             entries, skills, histories, nexuusbot.__version__,
+            outlook=outlook_status(server),
             settings_values=settings_values,
             endpoint_status=endpoint_status,
             learned=learned,
@@ -5021,6 +5371,18 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if values["apiKey"] and not server.keychain.available():
             self._connections_refusal(NO_KEYCHAIN_NOTICE)
             return
+        # Finding 5: prove the key against the model it will send before
+        # the row or the keychain is written. A rejected key stops here,
+        # so a typo never lands and never replaces the stored one.
+        checked_model = values["model"] or preset.default_model
+        key_check = None
+        if values["apiKey"] and not preset.local:
+            key_check = _pre_save_key_check(
+                server, base, values["apiKey"], checked_model, values["headers"])
+            refusal = _key_check_refusal(key_check)
+            if refusal:
+                self._connections_refusal(refusal)
+                return
         previous_default = next(
             (c for c in server.keys.all() if c.is_default), None)
         try:
@@ -5049,8 +5411,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         self._audit("keys.create", target=connection.id,
                     detail=f"{connection.label} ({preset.name})")
         if self._is_form_submit():
-            self._send_notice_redirect(
-                "/settings#connections", "Saved. The connection is live.")
+            notice = (_key_check_notice(key_check, checked_model)
+                      if key_check is not None
+                      else "Saved. The connection is live.")
+            self._send_notice_redirect("/settings#connections", notice)
             return
         self._send_json(201, _connection_payload(connection))
 
@@ -5093,15 +5457,27 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if api_key and not server.keychain.available():
             self._connections_refusal(NO_KEYCHAIN_NOTICE)
             return
-        previous_secret = server.keychain.fetch(existing.id) if api_key else None
-        if api_key and not server.keychain.store(existing.id, api_key):
-            self._connections_refusal("the keychain refused the key; nothing changed")
-            return
         model = values["model"]
         if model is None and self._is_form_submit():
             # The form always posts its model field, so one missing from a
             # form post was blank: the user clearing it is saved as cleared.
             model = ""
+        # A typed key is proven against the model this connection will
+        # send before the stored secret is replaced (finding 5); a
+        # rejected key changes nothing.
+        effective_model = existing.model if model is None else model
+        key_check = None
+        if api_key and not preset.local:
+            key_check = _pre_save_key_check(
+                server, base, api_key, effective_model, values["headers"])
+            refusal = _key_check_refusal(key_check)
+            if refusal:
+                self._connections_refusal(refusal)
+                return
+        previous_secret = server.keychain.fetch(existing.id) if api_key else None
+        if api_key and not server.keychain.store(existing.id, api_key):
+            self._connections_refusal("the keychain refused the key; nothing changed")
+            return
         try:
             connection = server.keys.update(
                 existing.id, label=values["label"], provider=preset.id,
@@ -5142,8 +5518,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                     "/settings?connections_error=" + quote(clear_notice)
                     + "#connections")
             else:
-                self._send_notice_redirect(
-                    "/settings#connections", "Saved. The connection is live.")
+                notice = (_key_check_notice(key_check, effective_model)
+                          if key_check is not None
+                          else "Saved. The connection is live.")
+                self._send_notice_redirect("/settings#connections", notice)
             return
         payload = _connection_payload(connection)
         if clear_notice:
@@ -5601,7 +5979,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                     settings = server.settings
                     if settings is not None:
                         server.mail = _default_mail_watch(
-                            settings, server.inbox, server.mail_store)
+                            settings, server.inbox, server.mail_store, server.microsoft)
                         _wire_mail_audit(server)
             if server.mail is not None:
                 if value:
@@ -5647,8 +6025,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 settings.set("mail_feeder", False)
                 return False
         if server.mail is not None and settings is not None:
-            feeder = _default_outlook_feeder(settings) if value else None
-            server.mail.feeder = feeder.run_once if feeder is not None else None
+            server.mail.feeder = _mail_feeder_for(settings, server.microsoft, bool(value))
         return value
 
     def _apply_calendar_feeder(self, value) -> bool:
@@ -5678,8 +6055,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 settings.set("calendar_feeder", False)
                 return False
         if server.calendar is not None and settings is not None:
-            feeder = _default_calendar_feeder(settings) if value else None
-            server.calendar.set_feeder(feeder.run_once if feeder is not None else None)
+            server.calendar.set_feeder(_calendar_feeder_for(settings, server.microsoft, bool(value)))
             if value:
                 # One pass now, inside the request, so the card the
                 # user just toggled answers with a real status; the
@@ -5835,27 +6211,34 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         if self._require_store(server.ledger, "ledger") is None:
             return
+        body = self._read_json_body() or {}
+        target = self._form_return_to(body, "/settings#skills")
         skill = skills.get(skill_id)  # type: ignore[attr-defined]
         if skill is None:
-            self._send_json(404, {"error": f"no skill {skill_id}"})
+            self._respond_form_or_json(
+                target, {"error": f"no skill {skill_id}"}, status=404)
             return
         if skill.get("created_by") != "agent":
-            self._send_json(409, {"error": "only skills the desk made take feedback"})
+            self._respond_form_or_json(
+                target, {"error": "only skills the desk made take feedback"},
+                status=409)
             return
         if skill.get("pinned"):
-            self._send_json(409, {"error": "a pinned skill is not refined"})
+            self._respond_form_or_json(
+                target, {"error": "a pinned skill is not refined"}, status=409)
             return
-        body = self._read_json_body() or {}
         text = body.get("text") if isinstance(body.get("text"), str) else None
         if text is None or not text.strip():
-            self._send_json(400, {"error": "expected feedback text"})
+            self._respond_form_or_json(
+                target, {"error": "expected feedback text"}, status=400)
             return
         if len(text) > SKILL_FEEDBACK_MAX_CHARS:
-            self._send_json(400, {"error": "feedback is capped at 1000 characters"})
+            self._respond_form_or_json(
+                target, {"error": "feedback is capped at 1000 characters"},
+                status=400)
             return
         enqueue_skill_feedback(server.ledger, skill_id, text)
-        self._respond_form_or_json(self._form_return_to(body, "/settings#skills"),
-                                   {"queued": True}, status=200)
+        self._respond_form_or_json(target, {"queued": True}, status=200)
 
     def _send_skill_markdown(self, skill_id: int) -> None:
         """One skill's prompt as plain markdown, for copying out of the app.
@@ -5925,12 +6308,14 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                                  nexuusbot.__version__, now_ts,
                                  sample_data_on=sample_on,
                                  notice=query.get("notice", [""])[0],
-                                 notice_kind=query.get("notice_kind", ["status"])[0])
+                                 notice_kind=query.get("notice_kind", ["status"])[0],
+                                 notice_href=query.get("notice_href", [""])[0],
+                                 notice_label=query.get("notice_label", [""])[0])
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def _inbox_waiting_count(self) -> int:
-        """The rail's inbox pill count, the same number every surface
-        shows: waiting cards, evaluated, on the store's own clock."""
+        """Return the rail's inbox pill count: waiting cards, evaluated, on
+        the store's own clock, the same number every surface shows."""
         inbox = self.server.inbox  # type: ignore[attr-defined]
         if inbox is None:
             return 0
@@ -6136,7 +6521,15 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._audit("insight.press", target=card.id,
                         detail=exc.code, status="error")
             if self._is_form_submit():
-                self._send_notice_redirect("/inbox", exc.message, "alert")
+                if exc.code == "insight:model-off":
+                    self._send_notice_redirect(
+                        "/inbox",
+                        "Drafting a reply needs your AI key. Add one in "
+                        "Settings, then try again.",
+                        "alert", href="/settings#ai",
+                        label="Add your AI key")
+                else:
+                    self._send_notice_redirect("/inbox", exc.message, "alert")
             else:
                 self._send_json(exc.status, {"error": exc.message, "code": exc.code})
             return
@@ -6186,7 +6579,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         body = self._read_json_body() or {}
         draft = body.get("draft")
         if not isinstance(draft, str):
-            self._send_json(400, {"error": 'expected {"draft": "..."}'})
+            sentence = "Type the draft first: the box was empty, so nothing was saved."
+            self._respond_form_or_json("/inbox", {"error": sentence}, 400,
+                                       notice=sentence)
             return
         try:
             card = inbox.get(card_id)
@@ -6195,9 +6590,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 self._audit("inbox.edited", target=card.id,
                             detail=plain_preview(draft) or "Edited the draft")
         except UnknownCard as exc:
-            self._send_json(404, {"error": str(exc)})
+            self._inbox_card_missing(exc)
             return
-        self._respond_form_or_json("/inbox", card.to_json(inbox.now_ts()))
+        self._respond_form_or_json("/inbox", card.to_json(inbox.now_ts()),
+                                   notice="The draft is saved.")
 
     def _inbox_snooze(self, card_id: str) -> None:
         """Hide the card for one hour or until the next morning. The
@@ -6208,7 +6604,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         body = self._read_json_body() or {}
         choice = body.get("choice")
         if choice not in SNOOZE_CHOICES:
-            self._send_json(400, {"error": "expected a snooze choice: 1h or tomorrow"})
+            sentence = "Choose one hour or tomorrow morning; nothing was snoozed."
+            self._respond_form_or_json("/inbox", {"error": sentence}, 400,
+                                       notice=sentence)
             return
         until = snooze_until(datetime.fromtimestamp(inbox.now_ts()).astimezone(),
                              str(choice))
@@ -6217,7 +6615,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             if card is None:
                 current = inbox.get(card_id)
         except UnknownCard as exc:
-            self._send_json(404, {"error": str(exc)})
+            self._inbox_card_missing(exc)
             return
         if card is None:
             self._respond_form_or_json("/inbox", {
@@ -6228,7 +6626,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         self._audit("inbox.snoozed", target=card.id,
                     detail="until " + datetime.fromtimestamp(until).strftime("%Y-%m-%d %H:%M"))
         self._log_activity("inbox.snoozed", card.title)
-        self._respond_form_or_json("/inbox", card.to_json(inbox.now_ts()))
+        when = (f"tomorrow morning, {TOMORROW_HOUR:02d}:00"
+                if choice == SNOOZE_TOMORROW
+                else datetime.fromtimestamp(until).strftime("%H:%M"))
+        self._respond_form_or_json("/inbox", card.to_json(inbox.now_ts()),
+                                   notice="Snoozed until " + when + ".")
 
     def _inbox_more_info(self, card_id: str) -> None:
         """Attach the user's instruction; the card stays waiting for the
@@ -6239,16 +6641,22 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         body = self._read_json_body() or {}
         instruction = body.get("instruction")
         if not isinstance(instruction, str) or not instruction.strip():
-            self._send_json(400, {"error": 'expected {"instruction": "..."}'})
+            sentence = ("Type the clarification first: the box was empty, "
+                        "so nothing was sent.")
+            self._respond_form_or_json("/inbox", {"error": sentence}, 400,
+                                       notice=sentence)
             return
         instruction = instruction.strip()
         try:
             card = inbox.more_info(card_id, instruction)
         except UnknownCard as exc:
-            self._send_json(404, {"error": str(exc)})
+            self._inbox_card_missing(exc)
             return
         self._audit("inbox.more-info", target=card.id, detail=instruction[:200])
-        self._respond_form_or_json("/inbox", card.to_json(inbox.now_ts()))
+        self._respond_form_or_json(
+            "/inbox", card.to_json(inbox.now_ts()),
+            notice="The card now asks for more info; your instruction is "
+                   "on the card.")
 
     def _send_audit_page(self) -> None:
         """The one activity trail inside Settings: every audit row,
@@ -6842,7 +7250,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         # The wire shape mirrors the mail route: `fetch` is the pass's
         # own status, not the whole bridge payload that carries it.
         fetch = result.get("fetch") if isinstance(result, dict) else None
-        self._respond_form_or_json(target, {"ran": True, "fetch": fetch})
+        self._respond_form_or_json(
+            target, {"ran": True, "fetch": fetch},
+            notice="Fetched the calendar reminders just now.")
 
     def _mail_address_save(self) -> None:
         """The settings page's mail address field, next to the folder.
@@ -7218,13 +7628,15 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 return
             if action == "confirm":
                 tracking = body.get("tracking") if isinstance(body.get("tracking"), dict) else body
-                self._send_json(200, confirm(
+                saved = confirm(
                     plugins, cap, instance_id, tracking,
                     suggested=bool(body.get("suggested")),
                     header_row=body.get("headerRow"),
                     range_text=body.get("range"),
                     name=body.get("name"),
-                    plugin_id=plugin_id))
+                    plugin_id=plugin_id)
+                self._adopt_tracker_workbook(plugin_id, saved)
+                self._send_json(200, saved)
                 return
             if action == "outside":
                 self._send_json(200, accept_outside(plugins, cap, instance_id, plugin_id=plugin_id))
@@ -7237,6 +7649,36 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._setup_error(exc)
             return
         self._send_json(404, {"error": "not-found", "message": path})
+
+    def _adopt_tracker_workbook(self, plugin_id: str, saved: dict) -> None:
+        """Point the desk's one workbook at the tracker's confirmed file.
+
+        The tracker reads the file it was confirmed on; Pipeline, Moves and
+        the Get started strip must read the same file, not a second
+        registration beside it (ticket 037-4). Only an Excel workbook is
+        adopted, because that is the only kind the desk's workbook source
+        can read; a CSV or JSON tracker keeps its own card and never
+        pretends the sales tiles can read it. A registration that fails
+        never fails the tracker's own confirm: its card still reads the
+        file it was given.
+        """
+        if plugin_id != TRACKER_PLUGIN_ID:
+            return
+        instance = saved.get("instance") if isinstance(saved, dict) else None
+        source = (instance or {}).get("source") or {}
+        path = source.get("path")
+        if not path or not instance.get("confirmedAt"):
+            return
+        if Path(path).suffix.lower() not in WORKBOOK_SUFFIXES:
+            return
+        excel = getattr(self.server, "excel", None)  # type: ignore[attr-defined]
+        if excel is None:
+            return
+        try:
+            excel.register(str(path))
+            excel.start_polling()
+        except Exception:  # noqa: BLE001 - the tracker keeps its own read
+            LOG.exception("the tracker workbook could not join the sales watch")
 
     def _instance_cap(self) -> int:
         """The plugin-instance cap the setup flow enforces.
@@ -8193,8 +8635,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             # shows the state the session is really in (the approved
             # screen after an approval, the preview and its button
             # otherwise). Nothing installs twice.
-            self._respond_form_or_json(f"/wizard/{session_id}",
-                                       {"error": "wizard:not-in-preview"}, 409)
+            self._respond_form_or_json(
+                f"/wizard/{session_id}",
+                {"error": "wizard:not-in-preview"}, 409,
+                notice="This walk is not at its preview step, so nothing "
+                       "was installed.")
             return
         # An AI-authored session's install rides the same reversibility
         # rule as the desk's own authoring (spec 035-12): maker recorded,
@@ -8449,18 +8894,25 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         self.end_headers()
 
     def _send_notice_redirect(self, target: str, notice: str,
-                              kind: str = "status") -> None:
+                              kind: str = "status", href: str = "",
+                              label: str = "") -> None:
         """Redirect to `target` with an outcome notice in its query.
 
         The query goes before any fragment: `/settings#updates?notice=x`
         never sends the query at all, so the sentence is lost. The target's
         own query, if any, is kept, and its fragment is put back last.
+        `href` and `label` carry the notice's one next step; pages that
+        show it draw the link, and status_line refuses anything but a
+        same-desk path.
         """
         base, hash_sep, fragment = target.partition("#")
         joiner = "&" if "?" in base else "?"
         query = "notice=" + quote(notice)
         if kind == "alert":
             query = "notice_kind=alert&" + query
+        if href and label:
+            query += ("&notice_href=" + quote(href)
+                      + "&notice_label=" + quote(label))
         location = base + joiner + query
         if hash_sep:
             location += "#" + fragment
@@ -8549,21 +9001,22 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
 
     def _send_error_page(
         self, status: int, title: str, message: str, recovery_href: str = "",
-        recovery_label: str = "Reconnect",
     ) -> None:
         """Send one HTML error page, optionally with a same-origin recovery action.
 
-        The action is supplied only after the Host/Origin guard and session check
-        pass, so an untrusted request never receives the bootstrap token.
+        A 404 renders as a full app page: the shared shell and a Home link,
+        so a wrong address is not a dead end. Every other status keeps the
+        minimal page. The action is supplied only after the Host/Origin guard
+        and session check pass, so an untrusted request never receives the
+        bootstrap token.
         """
-        self._send_bytes(
-            status,
-            pages.render_error_page(
+        if status == 404:
+            body = pages.render_not_found_page(message, nexuusbot.__version__)
+        else:
+            body = pages.render_error_page(
                 title, message, recovery_href=recovery_href,
-                recovery_label=recovery_label,
-            ).encode("utf-8"),
-            "text/html; charset=utf-8",
-        )
+            )
+        self._send_bytes(status, body.encode("utf-8"), "text/html; charset=utf-8")
 
     def _send_bytes(self, status: int, body: bytes, content_type: str,
                     headers: dict | None = None) -> None:
@@ -8700,11 +9153,13 @@ def create_server(
     keys_store: KeysStore | None = None,
     keychain=None,
     connection_check=None,
+    model_check=None,
     extractor=None,
     reflector=None,
     skills_snapshots_dir: Path | str | None = None,
     engine_runner=None,
     learner_wake_delay: float = LOCAL_WAKE_SECONDS,
+    microsoft: MicrosoftAccount | None = None,
 ) -> NexuusBotServer:
     """Bind the app to the loopback and nothing else.
 
@@ -8744,8 +9199,14 @@ def create_server(
         # caller, who decides what its keys hold.
         if settings_store is not None:
             _store_memory_auto_approve_default(settings_store, folder_was_used)
+    # The account is built before the calendar so the default bridge can
+    # read its connected state and feed from it.
+    if keychain is None:
+        keychain = KeychainSecrets()
+    if microsoft is None:
+        microsoft = MicrosoftAccount(keychain)
     if calendar is None:
-        calendar = _default_calendar_bridge(settings_store)
+        calendar = _default_calendar_bridge(settings_store, microsoft)
     if audit_conn is None:
         audit_conn = _default_audit_conn()
     if ledger is None:
@@ -8786,7 +9247,7 @@ def create_server(
         mail_store = _default_mail_store()
     if mail is None and inbox_store is not None and mail_store is not None \
             and bool(settings_store.get("mail_enabled")):
-        mail = _default_mail_watch(settings_store, inbox_store, mail_store)
+        mail = _default_mail_watch(settings_store, inbox_store, mail_store, microsoft)
     if research_store is None:
         research_store = _default_research_store()
     if agents_store is None:
@@ -8853,10 +9314,12 @@ def create_server(
             keys_store=keys_store,
             keychain=keychain,
             connection_check=connection_check,
+            model_check=model_check,
             extractor=extractor,
             reflector=reflector,
             skills_snapshots_dir=skills_snapshots_dir,
             engine_runner=engine_runner,
+            microsoft=microsoft,
         )
 
     if port is None:
@@ -9466,18 +9929,40 @@ def _default_mail_store() -> MailStore | None:
         LOG.exception("mail store unavailable")
         return None
 
-def _default_outlook_feeder(settings_store) -> OutlookFeeder:
-    """The real Outlook alert feeder: the host's collectors, the same
-    mail folder the watcher reads, and its own status and lock files
-    beside the other data."""
+GRAPH_MAIL_FOLDER = "outlook-mail"
+
+
+def _mail_folder(settings_store, account: MicrosoftAccount | None) -> str:
+    """The folder the mail watch reads: the connected account's own
+    header folder in the data dir, else the .eml folder from Settings."""
+    if account is not None and account.connected():
+        return str(default_data_dir() / GRAPH_MAIL_FOLDER)
+    return settings_store.get("mail_folder")
+
+
+def _default_outlook_feeder(settings_store, account: MicrosoftAccount | None = None,
+                            alerts: bool = True) -> OutlookFeeder:
+    """The real Outlook mail feeder: the connected account first (Graph
+    headers), then the host's alert collectors when their switch is on,
+    writing into the folder the watcher reads, with its own status and
+    lock files beside the other data."""
+    graph = (GraphMailCollector(account.connected, account.get_json),) if account is not None else ()
     return OutlookFeeder(
-        collectors=default_collectors(),
-        folder_provider=lambda: settings_store.get("mail_folder"),
+        collectors=graph + (default_collectors() if alerts else ()),
+        folder_provider=lambda: _mail_folder(settings_store, account),
         status_path=default_data_dir() / "outlook-feeder.json",
         lock_path=default_data_dir() / "outlook-feeder.lock",
         clock=time.time,
         platform=current_platform(),
     )
+
+def _mail_feeder_for(settings_store, account: MicrosoftAccount | None, alerts: bool):
+    """The mail pass to wire, or None when neither a connected account
+    nor the alerts switch has anything to feed."""
+    if not alerts and not (account is not None and account.connected()):
+        return None
+    return _default_outlook_feeder(settings_store, account, alerts).run_once
+
 
 def _read_feeder_status() -> dict | None:
     """The last persisted Outlook alert status, or None when there is none.
@@ -9494,21 +9979,34 @@ def _read_feeder_status() -> dict | None:
         return None
     return data if isinstance(data, dict) else None
 
-def _default_calendar_feeder(settings_store) -> CalendarFeeder:
-    """The real calendar reminder feeder: the host's reminder collectors
-    writing the document the bridge reads as its last candidate, with
-    its own status and lock files beside the other data. No network
-    call, no model call, no new thread: the pass rides the calendar
-    watch's own polls.
+def _default_calendar_feeder(settings_store, account: MicrosoftAccount | None = None,
+                             reminders: bool = True) -> CalendarFeeder:
+    """The real calendar feeder: the connected Microsoft account first
+    (Graph, available only while signed in), then the host's reminder
+    collectors when their switch is on, writing the document the bridge
+    reads, with its own status and lock files beside the other data. No
+    new thread: the pass rides the calendar watch's own polls.
     """
+    graph = (
+        (GraphCalendarCollector(account.connected, account.get_json),)
+        if account is not None else ()
+    )
     return CalendarFeeder(
-        collectors=default_reminder_collectors(),
+        collectors=graph + (default_reminder_collectors() if reminders else ()),
         path=default_feeder_file(),
         clock=time.time,
         status_path=default_data_dir() / "calendar-feeder-status.json",
         lock_path=default_data_dir() / "calendar-feeder.lock",
         platform=current_platform(),
     )
+
+def _calendar_feeder_for(settings_store, account: MicrosoftAccount | None, reminders: bool):
+    """The calendar pass to wire, or None when neither a connected
+    account nor the reminders switch has anything to feed."""
+    if not reminders and not (account is not None and account.connected()):
+        return None
+    return _default_calendar_feeder(settings_store, account, reminders).run_once
+
 
 def _read_calendar_feeder_status() -> dict | None:
     """The last persisted reminder pass, or None when there is none.
@@ -9525,23 +10023,24 @@ def _read_calendar_feeder_status() -> dict | None:
         return None
     return data if isinstance(data, dict) else None
 
-def _default_mail_watch(settings_store, inbox_store, mail_store) -> MailWatch | None:
+def _default_mail_watch(settings_store, inbox_store, mail_store,
+                        account: MicrosoftAccount | None = None) -> MailWatch | None:
     """The real mail watcher: settings decide the folder and the user's
     own address on every poll, so either saved in the app applies
     without a restart. The Outlook alert feeder rides the same watcher
     and exists only when its own toggle is on; its last persisted status
     seeds the card so a restart does not read as Not run yet."""
     try:
-        feeder = (
-            _default_outlook_feeder(settings_store)
-            if bool(settings_store.get("mail_feeder")) else None
-        )
+        feeder = _mail_feeder_for(settings_store, account, bool(settings_store.get("mail_feeder")))
         return MailWatch(
             inbox=inbox_store,
             store=mail_store,
-            folder_provider=lambda: settings_store.get("mail_folder"),
-            self_address_provider=lambda: settings_store.get("mail_self_address"),
-            feeder=feeder.run_once if feeder is not None else None,
+            folder_provider=lambda: _mail_folder(settings_store, account),
+            # The signed-in address stands in until one is saved, so
+            # follow-up cards work without a setup step.
+            self_address_provider=lambda: settings_store.get("mail_self_address") or (
+                account.status()["account"] if account is not None else ""),
+            feeder=feeder,
             fetch_status=_read_feeder_status(),
         )
     except (OSError, sqlite3.Error):
@@ -10093,18 +10592,69 @@ def _apply_health(keys: KeysStore, connection: Connection,
     return connection
 
 
-def _check_after_save(server, connection: Connection, api_key: str) -> Connection:
-    """The free check that rides a save (spec 018 story 3): one
-    model-list GET with the just-saved key, its outcome stamped into the
-    row and carried by the save response, so a typo'd key is caught on
-    the Settings page instead of at the first broken answer.
+def _pre_save_key_check(server, base_url: str, api_key: str,
+                        model: str, headers: dict | None) -> health.ProbeResult:
+    """Run the one-token key check before a save stores anything.
 
-    Never a chat, and never a refusal: a rejected, unreachable or
-    slow check leaves the save standing (the research pattern, a
-    discovery failure must not block saving) and the badge tells the
-    truth. Callers invoke this only when a key was typed and the preset
-    is not a local one, so local presets and empty-key edits check
-    nothing at all.
+    Finding 5: the key is proven against the model the save names, one
+    token, with the key still in memory and nothing written anywhere.
+    Without a model the free listing stands in, because the endpoint
+    cannot complete a call without one. Never raises: a check that
+    cannot run is a transient result, and an unreachable endpoint is not
+    a rejected key, so the save stores the key and the notice says it
+    could not be checked.
+    """
+    try:
+        if model:
+            return server.model_check(base_url, api_key, model,
+                                      extra_headers=headers)
+        return server.connection_check(base_url, api_key, extra_headers=headers)
+    except Exception:  # noqa: BLE001 - a check never breaks a save
+        LOG.warning("the pre-save key check could not run", exc_info=True)
+        return health.ProbeResult(
+            health.OUTCOME_TRANSIENT, "the key check could not run")
+
+
+def _key_check_refusal(result: health.ProbeResult) -> str | None:
+    """Return the refusal a rejected key answers with, or None to store it.
+
+    Only a rejected key stops the save, and only HTTP 401/403 is that
+    rejection. A missing model (404), a refused request (400), a quota
+    answer, a portal answer or an unreachable endpoint says nothing about
+    the key, so it is stored and the notice says the check could not be
+    made.
+    """
+    if result.outcome != health.OUTCOME_ERROR or result.code not in (401, 403):
+        return None
+    cause = (result.cause or "the provider rejected the key").rstrip()
+    if not cause.endswith("."):
+        cause += "."
+    return f"The key did not work, so nothing was saved: {cause}"
+
+
+def _key_check_notice(result: health.ProbeResult, model: str) -> str:
+    """Return the result sentence a saved connection shows (finding 5): the
+    pass, the quota note, or the honest could-not-check sentence."""
+    if result.outcome == health.OUTCOME_OK:
+        return (f"Saved. The key answered for {model}." if model
+                else "Saved. The key works.")
+    if result.outcome == health.OUTCOME_LIMITED:
+        return "Saved. The provider is rate limiting this key right now."
+    return ("Saved. The key could not be checked: "
+            f"{result.cause or result.outcome}.")
+
+
+def _check_after_save(server, connection: Connection, api_key: str) -> Connection:
+    """The free listing that follows a save (spec 018 story 3): one
+    model-list GET with the just-saved key, its outcome stamped into the
+    row and its models cached, so the edit form can suggest them.
+
+    The key itself was already proven against the model before the save
+    stored it (finding 5), so this pass is the cache and the badge, not
+    the gate. It is never a refusal: a rejected, unreachable or slow
+    listing leaves the save standing and the badge tells the truth.
+    Callers invoke this only when a key was typed and the preset is not a
+    local one, so local presets and empty-key edits check nothing at all.
     """
     try:
         result = server.connection_check(
@@ -10228,7 +10778,7 @@ def default_calendar_hint(explicit: str | None = None) -> Path | None:
         return candidates[0]
     return None
 
-def _default_calendar_bridge(settings_store=None) -> CalendarBridge | None:
+def _default_calendar_bridge(settings_store=None, microsoft: MicrosoftAccount | None = None) -> CalendarBridge | None:
     """A real bridge over the persistent store, or None when it cannot open.
 
     The breakdown client resolves settings over env on every call, so an
@@ -10243,14 +10793,14 @@ def _default_calendar_bridge(settings_store=None) -> CalendarBridge | None:
         data_dir.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(data_dir / "calendar-bridge.sqlite3", check_same_thread=False)
         feeder = (
-            _default_calendar_feeder(settings_store)
-            if settings_store is not None and bool(settings_store.get("calendar_feeder"))
-            else None
+            _calendar_feeder_for(settings_store, microsoft, bool(settings_store.get("calendar_feeder")))
+            if settings_store is not None else None
         )
         bridge = CalendarBridge(
             conn,
-            feeder=feeder.run_once if feeder is not None else None,
+            feeder=feeder,
             fetch_status=_read_calendar_feeder_status() if feeder is not None else None,
+            connected=microsoft.connected if microsoft is not None else None,
         )
         if settings_store is not None:
             bridge.llm = settings_chat(settings_store)

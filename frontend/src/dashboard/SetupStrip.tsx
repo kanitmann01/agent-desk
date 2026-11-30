@@ -12,7 +12,10 @@ import Button from '../components/Button';
 import { postJson } from '../api';
 import { PhaseLine } from '../components/feedback';
 import { useBusy } from '../components/useBusy';
+import WorkbookFallback from '../components/WorkbookFallback';
 import type { WorkbookConnect } from './useWorkbookConnect';
+import OutlookConnect from './OutlookConnect';
+import { workbookPhase } from './useWorkbookConnect';
 
 /** What the one click of each open step is called. */
 const STEP_VERBS: Record<SetupStep['id'], string> = { ai: 'Add', workbook: 'Open', calendar: 'Connect' };
@@ -57,9 +60,7 @@ export default function SetupStrip({ setup, onDismiss, onRefetch, onExpired, wor
   // each wait holds one activity (spec 030).
   const sampleShown = useBusy(sampleBusy, 100, { quiet: true });
   const pickShown = useBusy(workbook.busy && workbook.busyKind === 'pick', 100, { quiet: true });
-  const workbookPhase = workbook.busyKind === 'pick'
-    ? 'Opening the file dialog'
-    : 'Connecting the workbook';
+  const workbookPhaseText = workbookPhase(workbook.busyKind);
 
   /** Turn sample data on or off, then reload the dashboard once. */
   async function toggleSample() {
@@ -100,6 +101,7 @@ export default function SetupStrip({ setup, onDismiss, onRefetch, onExpired, wor
         </Button>
       );
     }
+    if (step.id === 'calendar' && setup.outlook) return <OutlookConnect status={setup.outlook} />;
     return <Button tone="secondary" className="btn-sm" href={step.href}>{STEP_VERBS[step.id]}</Button>;
   }
 
@@ -167,10 +169,19 @@ export default function SetupStrip({ setup, onDismiss, onRefetch, onExpired, wor
         />
       ) : null}
       {workbook.busy ? (
-        <PhaseLine active text={workbookPhase} phaseKey={workbook.busyKind ?? ''} mood="reading" failed={workbook.note} />
+        <PhaseLine active text={workbookPhaseText} phaseKey={workbook.busyKind ?? ''} mood="reading" failed={workbook.note} />
       ) : null}
       {sampleNote ? <p className="alert" role="status">{sampleNote}</p> : null}
       {workbook.note ? <p className="alert" role="status">{workbook.note}</p> : null}
+      {workbook.fallback ? (
+        <WorkbookFallback
+          busy={workbook.busy}
+          uploading={workbook.busyKind === 'upload'}
+          connecting={workbook.busyKind === 'connect'}
+          onUpload={(file) => void workbook.upload(file)}
+          onPath={(path) => void workbook.connectPath(path)}
+        />
+      ) : null}
     </section>
   );
 }

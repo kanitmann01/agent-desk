@@ -12,6 +12,7 @@ store on every render, never inferred.
 """
 
 import html
+import time
 from datetime import datetime
 
 from nexuusbot import PRODUCT_NAME
@@ -21,6 +22,7 @@ from nexuusbot.keys.resolve import JOB_LABELS
 from nexuusbot.keys.store import mask_key
 from nexuusbot.repetition.skills import render_skill_md
 from nexuusbot.server import audit_view
+from nexuusbot.server.outlook_view import outlook_connect_html
 from nexuusbot.server.pages import page_shell, status_line
 from nexuusbot.server.settings_kit import (
     SETTINGS_SECTIONS,
@@ -817,6 +819,7 @@ def _connections_section(
     editing: dict | None,
     keychain_available: bool,
     notice: str = "",
+    ai: dict | None = None,
 ) -> str:
     """The keys card: the connections list, then the add/edit form.
 
@@ -826,6 +829,10 @@ def _connections_section(
     all. The edit
     semantic is the one rule everywhere: an empty key field keeps the
     stored key, and only the separate clear action removes it.
+
+    The stamp counts saved AIs, and names an AI set in the environment
+    as in use: `ai` is the same summary the status line above reads, so
+    a working key can never be NONE SAVED beside it (finding 7).
     """
     if connections is None:
         body = (
@@ -836,11 +843,6 @@ def _connections_section(
     else:
         notice_block = (
             f"<div class='alert'><p>{html.escape(notice)}</p></div>" if notice else ""
-        )
-        keychain_block = "" if keychain_available else (
-            "<div class='alert'><p>This machine has no keychain, so secrets"
-            " cannot be stored here. Local presets still work without a"
-            " key, and environment variables still resolve.</p></div>"
         )
         if connections:
             listing = _connection_rows(connections)
@@ -924,11 +926,23 @@ def _connections_section(
             "" if editing is None else
             "<p class='empty'>Saving with the key field empty keeps the stored"
             " key; Remove the stored key is the only action that deletes it.</p>")
+        # One keychain sentence, chosen by this machine's real backend
+        # (finding 6): a machine without one must not be told the key is
+        # kept in it.
+        keychain_rule = (
+            "<p class='empty'>The key is kept in this computer's keychain;"
+            " the desk keeps a masked hint (first three and last four"
+            " characters) and never writes the key to a file.</p>"
+            if keychain_available else
+            "<div class='alert'><p>This machine has no keychain, so the key"
+            " cannot be stored here; local AI servers still work without a"
+            " key, and an AI set in the environment still answers.</p></div>"
+        )
         form = f"""<h3>{heading}</h3>
 <div id='connections-wait'></div>
 <form method='post' action='{action}' class='cardform' id='connection-form'
  data-wait='#connections-wait' data-wait-shape='panel'
- data-wait-label='Saving your AI. The key goes to this computer&apos;s keychain, then the address is checked.'
+ data-wait-label='Saving your AI, then checking it.'
  data-busy='Saving...'>
 {_provider_select(selected)}
 <label class='empty' for='conn-key'>API key</label>
@@ -942,13 +956,13 @@ that instead.</p>
 <button class='btn btn-primary' type='submit'>Save</button>{cancel}
 </form>
 {keep_rule}
-<p class='empty'>The key is kept in this computer's keychain. The desk keeps
-a masked hint (first three and last four characters) and never writes the
-key to a file. Local servers (Ollama, LM Studio, vLLM) need no key.</p>
+{keychain_rule}
 {_health_forms(editing)}
 {_console_links()}"""
-        stamp = f"{len(connections)} SAVED" if connections else "NONE SAVED"
-        body = notice_block + keychain_block + listing + form
+        stamp = (f"{len(connections)} SAVED" if connections
+                 else "IN USE" if (ai or {}).get("connected")
+                 else "NONE SAVED")
+        body = notice_block + listing + form
     intro = """<p>Pick who you have a key from, paste the key and save. One saved AI
 answers everything; add a second only if you want a different one for
 something.</p>"""
@@ -1025,7 +1039,7 @@ that folder, checks every file against the manifest, and never installs a
 version that fails its own check. It never restarts by itself.</p>
 <form method='post' action='/settings/update/channel' class='cardform'>
 <label class='empty' for='update-channel'>Update share</label>
-<input id='update-channel' type='text' name='path' value="{html.escape(channel, quote=True)}" placeholder="//fileserver/AgentDesk/stable" autocomplete='off'>
+<input id='update-channel' type='text' name='path' value="{html.escape(channel, quote=True)}" placeholder="//fileserver/agent-desk/stable" autocomplete='off'>
 <button class='btn btn-secondary' type='submit'>Save folder</button>
 </form>
 <div class='settings-block'>
@@ -1187,14 +1201,17 @@ def _tools_section(excel_status: dict | None, calendar_status: dict | None,
                    settings_values: dict, mail_folder: str,
                    mail_self_address: str,
                    mail_fetch: dict | None = None,
-                   calendar_fetch: dict | None = None) -> str:
+                   calendar_fetch: dict | None = None,
+                   outlook: dict | None = None) -> str:
     """Your tools: each source keeps its state and edits in its own row.
 
     The workbook picker still needs script, while its mapping form, the
     calendar forms and the mail forms all post through their existing
     endpoints. The calendar walkthrough remains the cloud-flow guide, not
     the edit path. The feeder blocks keep their own live status below the
-    three source rows.
+    three source rows. `outlook` is the connected-account status: when
+    given, its one Connect Outlook control sits on the calendar row as
+    the primary action, and the file forms stay in the row's editor.
     """
     excel_status = excel_status or {}
     calendar_status = calendar_status or {}
@@ -1218,6 +1235,9 @@ def _tools_section(excel_status: dict | None, calendar_status: dict | None,
     mail_state = ("On. Only the headers of the .eml files in the folder are read."
                   if mail_on else "Off. Nothing is read.")
     mail_switch = toggle_row("mail_enabled", mail_on, section="tools")
+    calendar_controls = (
+        outlook_connect_html(outlook, time.time(), return_to="/settings#tools")
+        if outlook is not None else "")
 
     workbook_editor = f"""<div class='cardrow'>
 <button class='btn btn-secondary needs-script' data-pick type='button'>{workbook_verb}</button>
@@ -1272,7 +1292,7 @@ off: the digest works, follow-up cards are not filed.</p>"""
         "{address}", html.escape(mail_self_address, quote=True))
     body = f"""<div class='settings-block'>
 {_source_editor_row('Workbook', workbook_state, 'workbook', '', workbook_editor)}
-{_source_editor_row('Calendar', calendar_state, 'calendar', '', calendar_editor)}
+{_source_editor_row('Calendar', calendar_state, 'calendar', calendar_controls, calendar_editor)}
 {_source_editor_row('Mail', mail_state, 'mail', mail_switch, mail_editor)}
 </div>
 <p class='alert' id='pick-note' hidden></p>
@@ -1510,6 +1530,7 @@ def render_settings_page(
     calendar_status: dict | None = None,
     notice: str = "",
     notice_kind: str = "status",
+    outlook: dict | None = None,
 ) -> str:
     """The settings document: six sections, one card per concern, each
     stamped with the live state it actually reads (never a decoration).
@@ -1643,11 +1664,11 @@ def render_settings_page(
     ai_html = (
         f"<p class='settings-status' id='ai-status'>{ai_status}</p>"
         + _connections_section(connections, editing_connection, keychain_available,
-                               connections_notice)
+                               connections_notice, ai=ai)
         + _jobs_section(bindings, connections, ai))
     tools_html = _tools_section(excel_status, calendar_status, settings_values,
                                 mail_folder, mail_self_address, mail_fetch,
-                                calendar_fetch)
+                                calendar_fetch, outlook)
     memory_html = _memory_card(settings_values) + _learned_section(learned, settings_values)
     preferences_html = (
         _preferences_section(preferences, preference_notice)

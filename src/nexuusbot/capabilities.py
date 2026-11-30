@@ -25,7 +25,7 @@ from nexuusbot.probe.core import (
     GATE_EDR,
     GATE_EMBEDDINGS,
     GATE_EXEC,
-    GATE_FLOW,
+    GATE_GRAPH,
     GATE_ONEDRIVE,
     GATE_UV,
     GateResult,
@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS gate_cache (
 GATES: tuple[tuple[str, int, str], ...] = (
     (GATE_EXEC, 1, "User-space execution"),
     (GATE_UV, 2, "uv bootstrap under corporate TLS"),
-    (GATE_FLOW, 3, "Power Automate personal cloud flows"),
+    (GATE_GRAPH, 3, "Microsoft sign-in and Graph"),
     (GATE_ONEDRIVE, 4, "OneDrive sync root"),
     (GATE_EDR, 5, "EDR / AV identity"),
     (GATE_EMBEDDINGS, 6, "Endpoint embeddings"),
@@ -157,7 +157,7 @@ def default_gate_runners(
         GATE_UV: lambda: gates.gate_uv_tls_bootstrap(
             bundle.runner, workdir, bundle.find_uv
         ),
-        GATE_FLOW: lambda: gates.gate_power_automate(bundle.reach),
+        GATE_GRAPH: lambda: gates.gate_microsoft_graph(bundle.reach),
         GATE_ONEDRIVE: lambda: gates.gate_onedrive(
             bundle.discover_onedrive, workdir, bundle.write_text, bundle.copy_file
         ),
