@@ -14,6 +14,7 @@ export interface SettingsRoute {
   hash: string;
 }
 
+/** The route as the address bar holds it right now. */
 function readRoute(): SettingsRoute {
   return {
     path: window.location.pathname,

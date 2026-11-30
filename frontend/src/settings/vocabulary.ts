@@ -87,6 +87,7 @@ export const CHOICES: Record<string, number[]> = {
   agent_loop_minutes: [60, 30, 240, 0],
 };
 
+/** True for the keys whose rows cycle named values. */
 export const isChoiceKey = (key: string): boolean => key in CHOICES;
 
 /** The interval words of the Check every row. */
@@ -165,11 +166,13 @@ const DECISIONS: Record<string, string> = {
   'demo.cleared': 'sample off',
 };
 
+/** A decision's plain word, or the action code for everything else. */
 export const wordFor = (action: string): string => DECISIONS[action] ?? action;
 
 /** A stored timestamp as local wall-clock time, to the second. */
 export function whenText(ts: number): string {
   const at = new Date(ts * 1000);
+/** One zero-padded clock component. */
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`
     + ` ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`;
@@ -178,6 +181,7 @@ export function whenText(ts: number): string {
 /** An epoch stamp as the page's local wall-clock time, to the minute. */
 export function clockText(ts: number): string {
   const at = new Date(ts * 1000);
+/** One zero-padded clock component. */
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`
     + ` ${pad(at.getHours())}:${pad(at.getMinutes())}`;

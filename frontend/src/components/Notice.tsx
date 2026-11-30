@@ -10,6 +10,7 @@ interface NoticeProps {
   className?: string;
 }
 
+/** The persistent in-place notice: polite status by default, an alert on failures. */
 export default function Notice({ text, kind = 'status', id, className }: NoticeProps) {
   if (!text) return null;
   const failure = kind === 'alert';

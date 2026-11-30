@@ -10,6 +10,7 @@ import type { LearnedDocument } from '../types';
 import { AGENT_NAME } from '../../face/name';
 import type { SectionProps } from './YourAI';
 
+/** The learned topics and lines as one row list with provenance. */
 function learnedRows(learned: LearnedDocument | null) {
   const rows: Array<
     | { kind: 'topic'; topic: string; provenance: string }
@@ -32,12 +33,14 @@ function learnedRows(learned: LearnedDocument | null) {
   return rows;
 }
 
+/** The memory card: what the desk holds and the in-place forget-everything ask. */
 function MemoryCard() {
   const [pending, setPending] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
+/** Ask the memory store to forget everything; the first answer may ask for confirmation. */
   async function forget(confirmed: boolean) {
     setPending(true);
     setError('');
@@ -104,11 +107,13 @@ function MemoryCard() {
   );
 }
 
+/** What the desk learned about you, one removable row per topic and line. */
 function LearnedCard({ doc, patch }: SectionProps) {
   const [pendingId, setPendingId] = useState('');
   const [error, setError] = useState('');
   const rows = learnedRows(doc.learned);
 
+/** Remove one learned topic or line through the existing route and drop the row. */
   async function remove(row: (typeof rows)[number]) {
     setPendingId(row.kind === 'topic' ? row.topic : row.id);
     setError('');
@@ -164,6 +169,7 @@ function LearnedCard({ doc, patch }: SectionProps) {
   );
 }
 
+/** The Memory section: the memory card and the learned card. */
 export default function MemorySection(props: SectionProps) {
   return (
     <div className="settings-section" data-settings-section="memory" id="memory">

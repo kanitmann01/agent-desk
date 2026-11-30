@@ -22,10 +22,12 @@ interface ActivityProps {
   navigate: (to: string, replace?: boolean) => void;
 }
 
+/** The address of the trail with one kind filter (or without one). */
 function kindAddress(label: string | null): string {
   return label ? `/settings/activity?kind=${encodeURIComponent(label)}` : '/settings/activity';
 }
 
+/** The desk's own changes, newest first, each undoable row with its Undo button. */
 function ChangesCard({ doc, reload }: ActivityProps) {
   const [pendingId, setPendingId] = useState('');
   const [notice, setNotice] = useState('');
@@ -34,6 +36,7 @@ function ChangesCard({ doc, reload }: ActivityProps) {
   const undoable = ledger.filter((entry) => entry.undoable).length;
   const stamp = undoable ? `${undoable} UNDOABLE` : `${ledger.length} CHANGES`;
 
+/** Undo one ledger entry through the existing route, then re-read the document. */
   async function undo(entry: LedgerRow) {
     setPendingId(entry.id);
     setNotice('');
@@ -85,6 +88,7 @@ function ChangesCard({ doc, reload }: ActivityProps) {
   );
 }
 
+/** The whole trail: kind chips with counts, the summary line and the filtered rows. */
 function TrailCard({ doc, navigate }: ActivityProps) {
   const kind = doc.kind;
   const shown = kind ? doc.entries.filter((entry) => kindFor(entry.action) === kind) : doc.entries;
@@ -152,6 +156,7 @@ function TrailCard({ doc, navigate }: ActivityProps) {
   );
 }
 
+/** The questions typed into research and the assistant, newest first. */
 function QuestionsCard({ doc }: ActivityProps) {
   const asks = [...doc.asks].reverse();
   return (
@@ -171,6 +176,7 @@ function QuestionsCard({ doc }: ActivityProps) {
   );
 }
 
+/** The Activity sub-tab: the bar with this page current, then its three cards. */
 export default function ActivityTab(props: ActivityProps) {
   const { doc } = props;
   const filtered = Boolean(doc.kind);

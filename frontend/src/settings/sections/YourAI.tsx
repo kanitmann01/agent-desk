@@ -27,10 +27,12 @@ export interface SectionProps {
   navigate: (to: string, replace?: boolean) => void;
 }
 
+/** The preset row for one provider id, if the presets list carries it. */
 function presetFor(presets: PresetRow[], id: string): PresetRow | undefined {
   return presets.find((preset) => preset.id === id);
 }
 
+/** The provider presets grouped as the server select groups them. */
 function providerGroups(presets: PresetRow[]): Array<[string, PresetRow[]]> {
   const groups: Record<string, PresetRow[]> = {
     'Hosted providers': [],
@@ -45,6 +47,7 @@ function providerGroups(presets: PresetRow[]): Array<[string, PresetRow[]]> {
   return Object.entries(groups);
 }
 
+/** The headers textarea's lines as a Name: Value record. */
 function parseHeaders(text: string): Record<string, string> {
   const headers: Record<string, string> = {};
   for (const line of text.split('\n')) {
@@ -140,6 +143,7 @@ function StatusCell({ row }: { row: ConnectionRow }) {
 
 const JOBS = ['default', 'assistant', 'agents', 'presentations', 'memory', 'insights', 'research-web'] as const;
 
+/** What uses your AI: the serving sentence and, behind a disclosure, one form per place. */
 function JobsCard({ doc, patch }: SectionProps) {
   const [pendingJob, setPendingJob] = useState('');
   const [jobError, setJobError] = useState('');
@@ -155,6 +159,7 @@ function JobsCard({ doc, patch }: SectionProps) {
     }
   }
 
+/** One job's draft choice: the binding's own values until this session edits them. */
   function draft(job: string) {
     return drafts[job] ?? {
       connectionId: byJob.get(job)?.connectionId ?? '',
@@ -162,6 +167,7 @@ function JobsCard({ doc, patch }: SectionProps) {
     };
   }
 
+/** Point one place at one connection and model through the bindings route. */
   async function saveJob(job: string) {
     setPendingJob(job);
     setJobError('');
@@ -339,6 +345,7 @@ function ConnectionsCard(props: SectionProps) {
   const needsAddress = !chosen?.baseUrl;
   const editModels = editing?.models ?? [];
 
+/** Create or edit one connection; the key goes to the keychain, never to the page. */
   async function saveConnection(event: FormEvent) {
     event.preventDefault();
     setPending(true);
@@ -383,6 +390,7 @@ function ConnectionsCard(props: SectionProps) {
     }
   }
 
+/** Test one connection with the free model-list request and refresh its badge. */
   async function testRow(id: string) {
     setTestingId(id);
     setRowError('');
@@ -403,6 +411,7 @@ function ConnectionsCard(props: SectionProps) {
     }
   }
 
+/** Complete exactly one token with the hand-typed model to verify the key. */
   async function deeperCheck(event: FormEvent) {
     event.preventDefault();
     if (!editing) return;
@@ -425,6 +434,7 @@ function ConnectionsCard(props: SectionProps) {
     }
   }
 
+/** Delete one connection; a first post about a serving one asks in place. */
   async function deleteRow(id: string, confirmed: boolean) {
     setTestingId(id);
     setRowError('');
@@ -740,6 +750,7 @@ function ConnectionsCard(props: SectionProps) {
   );
 }
 
+/** The Your AI section: the ai summary, the connections card and the bindings. */
 export default function YourAI(props: SectionProps) {
   const { doc } = props;
   const aiSentence = doc.ai.connected

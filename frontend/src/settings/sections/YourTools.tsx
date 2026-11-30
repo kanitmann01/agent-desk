@@ -25,12 +25,14 @@ const ROLE_FIELDS: Array<[string, string]> = [
   ['amount', 'Amount'], ['close', 'Close date'],
 ];
 
+/** The mail folder card: the exported .eml folder the desk reads. */
 function MailFolderCard({ doc, patch }: SectionProps) {
   const [folder, setFolder] = useState(doc.mailFolder);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
+  /** Save the folder; an empty value clears the choice. */
   async function save(event: FormEvent) {
     event.preventDefault();
     setPending(true);
@@ -76,6 +78,7 @@ function MailFolderCard({ doc, patch }: SectionProps) {
   );
 }
 
+/** One feeder's last-run line, with failures promoted to an alert. */
 function FeederRunState({ fetch, nextRead }: { fetch: FetchStatus | null; nextRead: string }) {
   if (!fetch) {
     return <p className="empty">Not run yet. The first pass runs with the {nextRead}, or press Fetch now.</p>;
@@ -101,6 +104,7 @@ function FeederRunState({ fetch, nextRead }: { fetch: FetchStatus | null; nextRe
   return <p className="empty">{summary}</p>;
 }
 
+/** The Outlook alerts block: the feeder switch, its run state and Fetch now. */
 function OutlookAlertsBlock({ doc, patch, toggle, pendingKey, toggleError }: ToggleProps) {
   const on = Boolean(doc.settings.mail_feeder);
   const fetch = doc.mailFetch;
@@ -114,6 +118,7 @@ function OutlookAlertsBlock({ doc, patch, toggle, pendingKey, toggleError }: Tog
   const attention = ['error', 'unavailable', 'busy', 'running'].includes(result) || collector === 'manual';
   const alerted = result === 'error' || result === 'unavailable' || collector === 'manual';
 
+/** Run one feeder pass now and replace the run-state line in place. */
   async function fetchNow() {
     setFetching(true);
     setRunLine('');
@@ -191,6 +196,7 @@ function OutlookAlertsBlock({ doc, patch, toggle, pendingKey, toggleError }: Tog
   );
 }
 
+/** The calendar reminders block: the feeder switch, its run state and Fetch now. */
 function CalendarRemindersBlock({ doc, patch, toggle, pendingKey, toggleError }: ToggleProps) {
   const on = Boolean(doc.settings.calendar_feeder);
   const fetch = doc.calendarFetch;
@@ -204,6 +210,7 @@ function CalendarRemindersBlock({ doc, patch, toggle, pendingKey, toggleError }:
   const attention = ['error', 'unavailable', 'busy', 'running'].includes(result) || collector === 'manual';
   const alerted = result === 'error' || result === 'unavailable' || collector === 'manual';
 
+/** Run one feeder pass now and replace the run-state line in place. */
   async function fetchNow() {
     setFetching(true);
     setRunLine('');
@@ -283,6 +290,7 @@ function CalendarRemindersBlock({ doc, patch, toggle, pendingKey, toggleError }:
   );
 }
 
+/** The sources card: workbook, calendar and mail rows with their editors. */
 function SourcesCard({ doc, patch, toggle, pendingKey, toggleError }: SectionProps) {
   const excel = doc.excelStatus ?? {};
   const calendar = doc.calendarStatus ?? {};
@@ -320,6 +328,7 @@ function SourcesCard({ doc, patch, toggle, pendingKey, toggleError }: SectionPro
   const savedSheet = String(excel.mapping?.sheet ?? '');
   if (savedSheet && !sheets.includes(savedSheet)) sheets.unshift(savedSheet);
 
+/** Open the workbook picker, register the choice and refresh the row. */
   async function openWorkbook() {
     setWorkbookPending(true);
     setPickError('');
@@ -343,6 +352,7 @@ function SourcesCard({ doc, patch, toggle, pendingKey, toggleError }: SectionPro
     }
   }
 
+/** Open the workbook editor and bring the mapping panel into view. */
   function openMapping() {
     if (workbookEditor.current) workbookEditor.current.open = true;
     window.setTimeout(() => {
@@ -350,6 +360,7 @@ function SourcesCard({ doc, patch, toggle, pendingKey, toggleError }: SectionPro
     }, 0);
   }
 
+/** Save the sheet and column mapping, then re-test the workbook. */
   async function saveMapping(event: FormEvent) {
     event.preventDefault();
     setMappingPending(true);
@@ -372,6 +383,7 @@ function SourcesCard({ doc, patch, toggle, pendingKey, toggleError }: SectionPro
     }
   }
 
+/** Store the explicit calendar file path and re-read the bridge. */
   async function calendarPathSave(path: string) {
     setCalendarPending('path');
     setCalendarError('');
@@ -391,6 +403,7 @@ function SourcesCard({ doc, patch, toggle, pendingKey, toggleError }: SectionPro
     }
   }
 
+/** Pick, re-test or reset the calendar bridge through its routes. */
   async function calendarAction(action: 'pick' | 'retest' | 'reset') {
     setCalendarPending(action);
     setCalendarError('');
@@ -423,6 +436,7 @@ function SourcesCard({ doc, patch, toggle, pendingKey, toggleError }: SectionPro
     }
   }
 
+/** Upload the chosen calendar JSON as the bridge's document. */
   async function uploadCalendar(event: FormEvent) {
     event.preventDefault();
     const file = fileInput.current?.files?.[0];
@@ -448,6 +462,7 @@ function SourcesCard({ doc, patch, toggle, pendingKey, toggleError }: SectionPro
     }
   }
 
+/** Save the mail self address; an empty value turns self-detection off. */
   async function saveAddress(event: FormEvent) {
     event.preventDefault();
     setAddressPending(true);
@@ -651,6 +666,7 @@ function SourcesCard({ doc, patch, toggle, pendingKey, toggleError }: SectionPro
   );
 }
 
+/** The Your tools section: the mail folder and the three source rows. */
 export default function YourTools(props: SectionProps) {
   return (
     <div className="settings-section" data-settings-section="tools" id="tools">

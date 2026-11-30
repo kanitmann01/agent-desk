@@ -55,6 +55,7 @@ function SettingsBar({ onHash, onActivity }: { onHash: (hash: string) => void; o
   );
 }
 
+/** The settings surface: one read document per page, every action answered in place. */
 export default function SettingsApp() {
   const { route, navigate } = useSettingsRouter();
   const isActivity = route.path === ACTIVITY_PATH;

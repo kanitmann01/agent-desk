@@ -23,6 +23,7 @@ interface ToggleRowProps {
   onToggle: () => void;
 }
 
+/** One binary settings row: the hinted label and the state switch that posts the key. */
 export default function ToggleRow({ settingKey, value, label, hint, pending = false, failed = false, onToggle }: ToggleRowProps) {
   const name = label ?? TOGGLE_LABELS[settingKey] ?? settingKey;
   const sentence = hint === undefined ? (HINTS[settingKey] ?? '') : hint;

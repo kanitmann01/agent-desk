@@ -49,6 +49,7 @@ function SettingRow(props: {
   );
 }
 
+/** The Desk card: the everyday switches, then Recommendations and Learning about you. */
 function DeskCard(props: SectionProps) {
   const { doc } = props;
   const deskStamp = doc.settings.sample_data ? 'SAMPLE DATA ON' : 'REAL DATA';
@@ -88,6 +89,7 @@ function DeskCard(props: SectionProps) {
   );
 }
 
+/** The Agent card: autonomy, the check cadence, Run now and the last pass's steps. */
 function AgentCard({ doc, reload, toggle }: SectionProps) {
   const [runPending, setRunPending] = useState(false);
   const [runNotice, setRunNotice] = useState('');
@@ -111,6 +113,7 @@ function AgentCard({ doc, reload, toggle }: SectionProps) {
   }
   const steps = loop.lastSteps ?? [];
 
+/** Start one agent pass now; the card refreshes itself once the pass has begun. */
   async function runNow() {
     setRunPending(true);
     setRunNotice('');
@@ -174,6 +177,7 @@ function AgentCard({ doc, reload, toggle }: SectionProps) {
   );
 }
 
+/** The desk check card: the last run line and each finding's one action. */
 function DeskCheckCard({ doc, reload }: SectionProps) {
   const [pendingId, setPendingId] = useState('');
   const [notice, setNotice] = useState('');
@@ -183,6 +187,7 @@ function DeskCheckCard({ doc, reload }: SectionProps) {
   const ranTs = deskCheck.ranTs;
   const stamp = ranTs ? (findings.length ? `${findings.length} TO CHECK` : 'ALL CLEAR') : 'NOT RUN';
 
+/** Run one finding's automatic fix and say what happened in place. */
   async function fix(finding: DeskCheckFinding) {
     if (!finding.id) return;
     setPendingId(finding.id);
@@ -242,6 +247,7 @@ function DeskCheckCard({ doc, reload }: SectionProps) {
   );
 }
 
+/** The Updates card: the share form, its switches, the status lines and Check now. */
 function UpdatesCard({ doc, patch, toggle, pendingKey, toggleError, reload }: SectionProps) {
   const [channel, setChannel] = useState(String(doc.settings.update_channel ?? ''));
   const [savePending, setSavePending] = useState(false);
@@ -271,6 +277,7 @@ function UpdatesCard({ doc, patch, toggle, pendingKey, toggleError, reload }: Se
     'channel-unreadable': "The update share couldn't be read.",
   } as Record<string, string>)[lastResult] ?? 'Nothing staged.';
 
+/** Save the update share folder through the settings route. */
   async function saveChannel(event: FormEvent) {
     event.preventDefault();
     setSavePending(true);
@@ -291,6 +298,7 @@ function UpdatesCard({ doc, patch, toggle, pendingKey, toggleError, reload }: Se
     }
   }
 
+/** Read the update share now and adopt the answer's payload. */
   async function checkNow() {
     setCheckPending(true);
     setError('');
@@ -323,7 +331,7 @@ function UpdatesCard({ doc, patch, toggle, pendingKey, toggleError, reload }: Se
           type="text"
           name="path"
           value={channel}
-          placeholder="//fileserver/AgentDesk/stable"
+          placeholder="//fileserver/NexuusBot/stable"
           autoComplete="off"
           onChange={(event) => setChannel(event.target.value)}
         />
@@ -364,6 +372,7 @@ function UpdatesCard({ doc, patch, toggle, pendingKey, toggleError, reload }: Se
   );
 }
 
+/** The presentation and assistant timeout card. */
 function TimeoutCard({ doc, patch }: SectionProps) {
   const [assistant, setAssistant] = useState(doc.endpointStatus.assistantTimeout);
   const [presentation, setPresentation] = useState(doc.endpointStatus.presentationTimeout);
@@ -371,6 +380,7 @@ function TimeoutCard({ doc, patch }: SectionProps) {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
+/** Save the card's fields through their existing route; a refusal keeps the typing. */
   async function save(event: FormEvent) {
     event.preventDefault();
     setPending(true);
@@ -435,6 +445,7 @@ function TimeoutCard({ doc, patch }: SectionProps) {
   );
 }
 
+/** The plugin registry card: the resolution state and the checkout-folder form. */
 function RegistryCard({ doc, patch }: SectionProps) {
   const [path, setPath] = useState(doc.registryStatus.saved_path ?? '');
   const [pending, setPending] = useState(false);
@@ -449,6 +460,7 @@ function RegistryCard({ doc, patch }: SectionProps) {
     none: 'not configured',
   } as Record<string, string>)[String(status.origin ?? 'none')] ?? '';
 
+/** Save the card's fields through their existing route; a refusal keeps the typing. */
   async function save(event: FormEvent) {
     event.preventDefault();
     setPending(true);
@@ -506,12 +518,14 @@ function RegistryCard({ doc, patch }: SectionProps) {
   );
 }
 
+/** The where-the-app-opens card: the guard's extra allowed addresses. */
 function MachineCard({ doc, patch }: SectionProps) {
   const [hosts, setHosts] = useState(doc.extraHosts);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
+/** Save the card's fields through their existing route; a refusal keeps the typing. */
   async function save(event: FormEvent) {
     event.preventDefault();
     setPending(true);
@@ -569,6 +583,7 @@ function MachineCard({ doc, patch }: SectionProps) {
   );
 }
 
+/** The record card: the action count, the review links and the last five rows. */
 function RecordCard({ doc, navigate }: SectionProps) {
   const total = doc.auditTotal ?? doc.auditEntries.length;
   const recent = doc.auditEntries.slice(0, 5).map((entry) => [
@@ -602,6 +617,7 @@ function RecordCard({ doc, navigate }: SectionProps) {
   );
 }
 
+/** The skills card: the four switches, the curator line and the skill articles. */
 function SkillsCard({ doc, patch, toggle, pendingKey, toggleError, reload }: SectionProps) {
   const [pendingId, setPendingId] = useState('');
   const [feedbackFor, setFeedbackFor] = useState<number | null>(null);
@@ -622,6 +638,7 @@ function SkillsCard({ doc, patch, toggle, pendingKey, toggleError, reload }: Sec
     curatorLine = <>Curator last ran <b className="mono">never</b>; the first pass comes a week after it first sees the desk.</>;
   }
 
+/** Pin or unpin one skill through the existing route and update the row in place. */
   async function pin(skill: SkillRow) {
     setPendingId(`pin-${skill.id}`);
     setError('');
@@ -643,6 +660,7 @@ function SkillsCard({ doc, patch, toggle, pendingKey, toggleError, reload }: Sec
     }
   }
 
+/** Deactivate one skill; its history keeps every version. */
   async function undo(skill: SkillRow) {
     setPendingId(`undo-${skill.id}`);
     setError('');
@@ -662,6 +680,7 @@ function SkillsCard({ doc, patch, toggle, pendingKey, toggleError, reload }: Sec
     }
   }
 
+/** Queue one improvement note for a desk-made skill. */
   async function queueFeedback(skill: SkillRow) {
     setPendingId(`feedback-${skill.id}`);
     setError('');
@@ -790,6 +809,7 @@ function SkillsCard({ doc, patch, toggle, pendingKey, toggleError, reload }: Sec
   );
 }
 
+/** The activity log card: what you typed into research and the assistant. */
 function QuestionsCard({ doc, navigate }: SectionProps) {
   const asks = doc.asks.slice(-30).reverse();
   return (
@@ -816,6 +836,7 @@ function QuestionsCard({ doc, navigate }: SectionProps) {
   );
 }
 
+/** The Advanced section: desk, agent, checks, updates, registry, record, skills, log. */
 export default function Advanced(props: SectionProps) {
   return (
     <div className="settings-section" data-settings-section="advanced" id="advanced">

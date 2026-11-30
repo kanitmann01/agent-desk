@@ -450,6 +450,7 @@ tests/test_server_startup_polls.py
 tests/test_server_wizard.py
 tests/test_settings_concurrency.py
 tests/test_settings_kit.py
+tests/test_settings_surface_document.py
 tests/test_setup_steps.py
 tests/test_skill_refine.py
 tests/test_skills_lifecycle.py

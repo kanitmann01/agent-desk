@@ -26,6 +26,7 @@ const CHOICES: Array<[string, string, string, Array<[string, string]>]> = [
     [['quiet', 'Quiet'], ['normal', 'Normal'], ['chatty', 'Chatty']]],
 ];
 
+/** The stated preferences card: the six fields read back from the store. */
 function PreferencesCard({ doc, patch }: SectionProps) {
   const stored = doc.preferences;
   const [draft, setDraft] = useState({
@@ -40,6 +41,7 @@ function PreferencesCard({ doc, patch }: SectionProps) {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
+/** Save the six preferences through the form route and adopt the store's document. */
   async function save(event: FormEvent) {
     event.preventDefault();
     setPending(true);
@@ -125,6 +127,7 @@ function PreferencesCard({ doc, patch }: SectionProps) {
   );
 }
 
+/** The quiet hours card with its one switch. */
 function QuietHoursCard({ doc, toggle, pendingKey, toggleError }: SectionProps) {
   const on = Boolean(doc.settings.quiet_hours);
   return (
@@ -144,6 +147,7 @@ function QuietHoursCard({ doc, toggle, pendingKey, toggleError }: SectionProps) 
   );
 }
 
+/** The appearance card: the shared theme picker, kept in this browser. */
 function AppearanceCard() {
   return (
     <SectionCard id="appearance" title="Appearance" stamp="THIS BROWSER">
@@ -153,6 +157,7 @@ function AppearanceCard() {
   );
 }
 
+/** The Preferences section: stated preferences, quiet hours and appearance. */
 export default function Preferences(props: SectionProps) {
   return (
     <div className="settings-section" data-settings-section="preferences">

@@ -10,6 +10,7 @@ const DEFAULTS: Record<string, string | number | string[]> = {
   prepMinutes: 15,
 };
 
+/** How many stored preferences differ from the defaults, the stamp's count. */
 export function changedCount(document_: {
   chart?: string;
   replyTone?: string;

@@ -12,6 +12,7 @@ interface DataTableProps {
   empty?: string;
 }
 
+/** The one data table: a scroller with a .rows table and the caller's rendered cells. */
 export default function DataTable({ columns, rows, empty }: DataTableProps) {
   if (!rows.length && empty) {
     return <p className="empty">{empty}</p>;

@@ -18,6 +18,7 @@ interface ChoiceRowProps {
   onToggle: () => void;
 }
 
+/** One named-value settings row: the label, its hint mark and the cycling state button. */
 export default function ChoiceRow({ settingKey, value, label, hint, pending = false, failed = false, onToggle }: ChoiceRowProps) {
   const name = label ?? TOGGLE_LABELS[settingKey] ?? settingKey;
   const sentence = hint === undefined ? (HINTS[settingKey] ?? '') : hint;

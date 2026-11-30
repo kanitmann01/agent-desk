@@ -3,6 +3,7 @@
 // decorative: hidden from readers, out of the tab order, and painted
 // in the text's own colour. The settings kit's one info mark (036-1);
 // no surface may draw a letter standing in for it.
+/** The settings kit's decorative info mark: stroked circle-i, hidden from readers. */
 export default function HintMark() {
   return (
     <svg

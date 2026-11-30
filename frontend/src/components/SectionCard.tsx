@@ -13,6 +13,7 @@ interface SectionCardProps {
   children: ReactNode;
 }
 
+/** The wide stamped settings card: card chrome, a heading and its live-state stamp. */
 export default function SectionCard({ id, title, stamp, children }: SectionCardProps) {
   return (
     <section className="card settings-card" id={id}>
