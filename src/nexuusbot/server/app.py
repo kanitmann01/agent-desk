@@ -6653,6 +6653,42 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._inbox_card_missing(exc)
             return
         self._audit("inbox.more-info", target=card.id, detail=instruction[:200])
+        notice = ""
+        # The same composer and draft rules as the draft-reply press: a typed
+        # draft and a sample card are left alone.
+        if (card.status == STATUS_WAITING and not card.draft.strip()
+                and not demo_data.is_sample_card(card)):
+            meta = card.meta if isinstance(card.meta, dict) else {}
+            press = {
+                "kind": "reply-draft",
+                "thread": {
+                    "subject": card.title,
+                    "sender": str(meta.get("latestFrom") or ""),
+                    "last": "\n\n".join(filter(None, ["Ask them: " + instruction, card.body])),
+                },
+            }
+            try:
+                answer = draft_reply(
+                    self.server,
+                    press,
+                    preferences=PreferenceStore(default_data_dir()).read(),
+                    complete=self._insight_complete(),
+                )
+            except InsightError:
+                # No model, or a failed call: the instruction is saved, so the
+                # plain confirmation below still answers (spec 037, #506).
+                pass
+            else:
+                text = str(answer.get("text") or "").strip()
+                if text:
+                    card = inbox.edit_draft(card.id, text)
+                    self._audit("insight.press", target=card.id,
+                                detail="follow-up:" + str(answer.get("source") or "none")
+                                + ": staged " + card.id)
+                    notice = "The follow-up is in the card's draft, ready to edit."
+        if self._is_form_submit() and notice:
+            self._send_notice_redirect("/inbox", notice, "status")
+            return
         self._respond_form_or_json(
             "/inbox", card.to_json(inbox.now_ts()),
             notice="The card now asks for more info; your instruction is "
