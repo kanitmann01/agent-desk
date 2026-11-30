@@ -159,11 +159,11 @@ Verified on the live React Settings surface, `frontend/src/settings/SettingsApp.
 |---|---|---|---|
 | 30 | Outcomes do not tune suggestions | Closed by 038-4 | `50fce912`; `test_two_dismissals_of_one_reason_rank_its_next_card_below_an_untouched_one`, `test_an_accept_raises_its_reason_above_an_untouched_one` |
 | 48 | Saved preference not applied | Open | Bullets preference changes the reply |
-| 50 | "Learned from 0 interactions" | Open | Real count |
-| 52 | Nothing refers to what you just did | Open | "What I noticed" card |
+| 50 | "Learned from 0 interactions" | Closed by 038-6 | `aeb6f53d`; `test_the_learned_line_counts_every_interaction_kind`, `test_a_source_retest_leaves_a_notice_naming_what_the_person_did` |
+| 52 | Nothing refers to what you just did | Closed by 038-6 | `aeb6f53d`; `test_the_notice_names_the_last_action_with_its_reason_and_source`, `test_a_source_retest_leaves_a_notice_naming_what_the_person_did` |
 | 53 | No visible self-heal with diff and rollback | Closed by 038-8 | `23c55b07`; `test_a_fix_shows_its_change_and_undo_in_activity`, `test_a_staged_update_shows_its_diff_and_roll_back`, `test_roll_back_is_hidden_when_no_earlier_version_exists` |
 | 54 | No offer to save a repeated workflow | Closed by 038-7 | `ea28a6fc`; `test_three_similar_asks_propose_exactly_once`, `test_three_similar_asks_propose_from_normal_use_without_the_endpoint` |
-| 55 | Day 2 does not reference day 1 | Open | Day 2 card names day 1 |
+| 55 | Day 2 does not reference day 1 | Closed by 038-6 | `aeb6f53d`; `test_the_second_day_names_yesterdays_action_and_shows_yesterdays_digest` |
 
 ## Wave 4: it connects and proves it
 
