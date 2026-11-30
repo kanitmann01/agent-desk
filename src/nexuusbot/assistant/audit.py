@@ -215,6 +215,10 @@ def ensure_schema(conn: sqlite3.Connection,
         conn.execute("ALTER TABLE assistant_log ADD COLUMN chat INTEGER NOT NULL DEFAULT 0")
     except sqlite3.OperationalError:
         pass  # column already there
+    try:
+        conn.execute("ALTER TABLE assistant_log ADD COLUMN used TEXT NOT NULL DEFAULT ''")
+    except sqlite3.OperationalError:
+        pass  # column already there
     _fold_pre_chat_rows(conn, clock)
     conn.commit()
 

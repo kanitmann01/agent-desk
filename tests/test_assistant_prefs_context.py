@@ -96,3 +96,21 @@ def test_an_answer_without_facts_uses_no_sources():
 
     context = build_context(None, None, preferences={})
     assert assistant_reply("hi", context, llm=_CaptureLlm()).sources == []
+
+
+def test_a_stored_answer_keeps_the_facts_it_used_across_a_reload():
+    import sqlite3
+
+    from nexuusbot.assistant import threadlog
+    from nexuusbot.assistant.sessions import ChatStore
+
+    conn = sqlite3.connect(":memory:", check_same_thread=False)
+    chat = ChatStore(conn, clock=lambda: 1_000.0).create("Berlin")
+    threadlog.append(conn, "user", "how many in Berlin?", chat=chat)
+    threadlog.append(conn, "assistant", "Forty.", chat=chat,
+                     used=["The Berlin office has 40 people."])
+    threadlog.append(conn, "assistant", "Hello.", chat=chat)
+    turns = threadlog.turns(conn, chat=chat)
+    assert turns[1]["used"] == ["The Berlin office has 40 people."]
+    assert "used" not in turns[0]
+    assert "used" not in turns[2]

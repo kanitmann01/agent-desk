@@ -3257,7 +3257,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                              chat=chat_id)  # type: ignore[attr-defined]
             text = answer.reply if answer.status == "ok" else f"{UNANSWERED_MARKER} {answer.cause}"
             threadlog.append(self.server.audit_conn, "assistant", text,
-                             chat=chat_id)  # type: ignore[attr-defined]
+                             chat=chat_id, used=answer.sources or None)  # type: ignore[attr-defined]
             chats = self.server.chats  # type: ignore[attr-defined]
             if chats is not None:
                 chats.touch(chat_id)
