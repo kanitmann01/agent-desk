@@ -94,6 +94,7 @@ button:disabled{opacity:.55;cursor:default}
 a{color:var(--primary);text-decoration:none}
 a:hover{text-decoration:underline}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
+h1[data-quiet-focus]:focus-visible{outline:none}
 svg{display:block;flex:none}
 .mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
 .app{display:grid;grid-template-columns:200px 1fr;min-height:calc(100vh - 32px);margin:16px;background:var(--bg);border:1px solid var(--hairline);border-radius:var(--r-card);box-shadow:none}
@@ -991,14 +992,19 @@ Array.prototype.forEach.call(
   document.querySelectorAll('form button[type="submit"]'), stackButton);
 
 // A navigation lands on the page's main heading, so the next Tab starts
-// in the content rather than the browser chrome. A hash keeps its own
-// destination.
+// in the content rather than the browser chrome. That focus is quiet:
+// the ring belongs to a keyboard press, not to arriving. A hash keeps
+// its own destination.
 (function () {
   if (window.location.hash) return;
   var main = document.getElementById('main') || document.querySelector('main');
   var heading = main && main.querySelector('h1');
   if (!heading) return;
   heading.setAttribute('tabindex', '-1');
+  heading.setAttribute('data-quiet-focus', '');
+  heading.addEventListener('blur', function () {
+    heading.removeAttribute('data-quiet-focus');
+  }, { once: true });
   heading.focus();
 })();
 

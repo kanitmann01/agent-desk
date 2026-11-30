@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useFaceWait } from '../face/useFaceWait';
+import { AGENT_INITIALS, AGENT_NAME } from '../face/name';
 import type { AssistantTurn } from './types';
 
 export const STARTER_PROMPTS = [
@@ -14,6 +15,7 @@ interface ConversationProps {
   turns: AssistantTurn[];
   sending: boolean;
   aiConnected: boolean;
+  disabled: boolean;
   error: { message: string; retryText: string } | null;
   drawerOpen: boolean;
   onToggleDrawer: () => void;
@@ -46,14 +48,14 @@ function MessageText({ text }: { text: string }) {
 
 /** The titled conversation, message bubbles, copy controls, empty state and wait. */
 export default function Conversation({
-  title, chatId, turns, sending, aiConnected, error, drawerOpen, onToggleDrawer, onRetry, onStarter,
+  title, chatId, turns, sending, aiConnected, disabled, error, drawerOpen, onToggleDrawer, onRetry, onStarter,
 }: ConversationProps) {
   const bottom = useRef<HTMLDivElement>(null);
   const waitId = useId();
   useFaceWait(waitId, {
     active: sending,
     delayMs: 0,
-    label: 'Assistant is working',
+    label: `${AGENT_NAME} is working`,
     mood: 'thinking',
     failed: Boolean(error),
   });
@@ -90,7 +92,7 @@ export default function Conversation({
         {!aiConnected && (
           <div className="assistant-connection assistant-recovery" role="status">
             <strong>No AI connection.</strong>
-            <p>Choose a connection to let the assistant answer from your Dashboard and Memory.</p>
+            <p>Choose a connection to let {AGENT_NAME} answer from your Dashboard and Memory.</p>
             <div className="assistant-recovery-actions">
               <a className="btn btn-primary btn-sm" href="/settings#ai">Choose a connection</a>
               <a className="btn btn-secondary btn-sm" href="/settings">Open Settings</a>
@@ -99,12 +101,12 @@ export default function Conversation({
         )}
         {turns.length === 0 && !sending ? (
           <div className="assistant-empty">
-            <span className="assistant-empty-mark" aria-hidden="true">As</span>
+            <span className="assistant-empty-mark" aria-hidden="true">{AGENT_INITIALS}</span>
             <h2>What would you like to understand?</h2>
             <p>Ask about your numbers, your day, or anything you pasted. Your connected widgets provide the context.</p>
             <div className="assistant-starters">
               {STARTER_PROMPTS.map((prompt) => (
-                <button type="button" key={prompt} onClick={() => onStarter(prompt)} aria-label={`Use prompt: ${prompt}`}>
+                <button type="button" key={prompt} onClick={() => onStarter(prompt)} disabled={disabled} aria-label={`Use prompt: ${prompt}`}>
                   {prompt}
                 </button>
               ))}
@@ -119,7 +121,7 @@ export default function Conversation({
                 <article key={`${turn.ts}-${index}`} className={`assistant-message ${user ? 'is-user' : 'is-assistant'}`} data-optimistic={turn.optimistic || undefined}>
                   <div className="assistant-bubble"><MessageText text={turn.text} /></div>
                   {!user && (
-                    <button type="button" className="assistant-copy" onClick={() => void copy(turn.text, copyIndex)} aria-label={`Copy assistant message ${copyIndex + 1}`}>
+                    <button type="button" className="assistant-copy" onClick={() => void copy(turn.text, copyIndex)} aria-label={`Copy ${AGENT_NAME} message ${copyIndex + 1}`}>
                       {copied === copyIndex ? 'Copied' : 'Copy'}
                     </button>
                   )}
@@ -127,8 +129,8 @@ export default function Conversation({
               );
             })}
             {sending && (
-              <div className="assistant-message is-assistant is-working" role="status" aria-label="Assistant is working">
-                <div className="assistant-bubble"><span className="assistant-typing" aria-hidden="true"><i /><i /><i /></span><span>Assistant is working</span></div>
+              <div className="assistant-message is-assistant is-working" role="status" aria-label={`${AGENT_NAME} is working`}>
+                <div className="assistant-bubble"><span className="assistant-typing" aria-hidden="true"><i /><i /><i /></span><span>{AGENT_NAME} is working</span></div>
               </div>
             )}
             {error && (

@@ -108,7 +108,7 @@ def test_the_model_off_page_says_so_and_offers_nothing_to_press(tmp_path, monkey
         booted.close()
     page = body.decode("utf-8")
     assert status == 200
-    assert "Nothing was explained: model calls are off on this desk" in page
+    assert "Nothing was explained: your AI is turned off on this desk" in page
     assert "Stage as a reply card" not in page
     assert "<pre" not in page
 
@@ -305,7 +305,7 @@ def test_a_refused_page_press_records_an_error_row(tmp_path, monkeypatch):
     # (spec 017 workstream 8d; the SPA door pins the same pairing in
     # frontend press tests, the alert role with the desk's sentence).
     page = body.decode("utf-8")
-    assert "Nothing was explained: model calls are off on this desk" in page
+    assert "Nothing was explained: your AI is turned off on this desk" in page
     assert '<div class="alert"><p>' in page
     assert len(rows) == 1
     assert rows[0]["status"] == "error"
@@ -364,7 +364,7 @@ def test_a_counter_check_refusal_keeps_the_page_and_names_the_model_off(tmp_path
         booted.close()
     page = body.decode("utf-8")
     assert status == 200
-    assert "Nothing was checked: model calls are off on this desk" in page
+    assert "Nothing was checked: your AI is turned off on this desk" in page
     assert '<div class="alert"><p>' in page
     assert "Stage as a reply card" not in page
     assert "check-counter" not in page

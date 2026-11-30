@@ -47,7 +47,7 @@ from nexuusbot.agents.runner import (
     run_agent,
 )
 from nexuusbot.agents.store import AgentRunStore
-from nexuusbot.assistant import audit as audit_store
+from nexuusbot.assistant import UNANSWERED_MARKER, audit as audit_store
 from nexuusbot.briefs import generate_briefs
 from nexuusbot.assistant import threadlog
 from nexuusbot.assistant.context import build_context, build_conversation_block
@@ -3165,7 +3165,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if self.server.audit_conn is not None and chat_id is not None:  # type: ignore[attr-defined]
             threadlog.append(self.server.audit_conn, "user", question,
                              chat=chat_id)  # type: ignore[attr-defined]
-            text = answer.reply if answer.status == "ok" else f"[degraded] {answer.cause}"
+            text = answer.reply if answer.status == "ok" else f"{UNANSWERED_MARKER} {answer.cause}"
             threadlog.append(self.server.audit_conn, "assistant", text,
                              chat=chat_id)  # type: ignore[attr-defined]
             chats = self.server.chats  # type: ignore[attr-defined]
@@ -3954,7 +3954,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                           "the run history.")
                 kind_word = "status"
             else:
-                notice = (f"Ran {kind.name}, but it came back degraded: "
+                notice = (f"Ran {kind.name}, but it did not finish: "
                           f"{result.cause} Its row is at the top of the run "
                           "history.")
                 kind_word = "alert"
@@ -4068,7 +4068,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 "presentation", brief, "degraded", cause=sentence,
             )
             self._audit("agents.run", target="presentation", status="error",
-                        detail=f"status degraded; {sentence}")
+                        detail=f"did not finish; {sentence}")
             self._finish_agent_run(run_id, "presentation", "degraded", sentence, "", None, [])
             return
         template = body.get("template")
@@ -4157,7 +4157,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if delivered is None:
             run_id = server.agents.record("presentation", brief, "degraded", cause=cause)
             self._audit("agents.run", target="presentation", status="error",
-                        detail=f"status degraded; {cause}")
+                        detail=f"did not finish; {cause}")
             self._finish_agent_run(run_id, "presentation", "degraded", cause, "", None, [])
             return
         fit_notes = delivered["fit"]
@@ -4211,7 +4211,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             cause = "Web research needs a provider URL in settings."
             run_id = server.agents.record("presentation", brief, "degraded", cause=cause)
             self._audit("agents.run", target="presentation", status="error",
-                        detail=f"status degraded; research unconfigured")
+                        detail=f"did not finish; research unconfigured")
             self._finish_agent_run(run_id, "presentation", "degraded", cause, "", None, [])
             return
         base = deck_artifact(
@@ -4230,7 +4230,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 "presentation", brief, "degraded", cause=cause, artifact=artifact,
             )
             self._audit("agents.run", target="presentation", status="error",
-                        detail="status degraded; research failed")
+                        detail="did not finish; research failed")
             self._finish_agent_run(run_id, "presentation", "degraded", cause, "", artifact, [])
             return
         web = as_sources(rows, len(sources) + 1)
@@ -4285,7 +4285,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             cause = "Cancelled before the deck was built."
             server.agents.update_outcome(run_id, "degraded", artifact, cause)
             self._audit("agents.run", target="presentation", status="error",
-                        detail="status degraded; research cancelled")
+                        detail="did not finish; research cancelled")
             self._finish_agent_run(run_id, "presentation", "degraded", cause, "", artifact, [])
             return
         if carry_on == "desk" or phase == "research-failed":
@@ -4362,7 +4362,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 notice = "Your deck is at the top of the run history."
                 kind_word = "status"
             else:
-                notice = (f"The run came back degraded: {cause} Its row is at "
+                notice = (f"The run did not finish: {cause} Its row is at "
                           "the top of the run history.")
                 kind_word = "alert"
             self._send_notice_redirect("/agents", notice, kind_word)

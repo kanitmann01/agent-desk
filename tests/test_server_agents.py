@@ -12,7 +12,7 @@ import sqlite3
 import sys
 import time
 from pathlib import Path
-from urllib.parse import quote, urlencode
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 import pytest
 
@@ -391,6 +391,31 @@ def test_a_form_post_redirects_back_to_the_agents_page(env, auth):
     assert status == 303
     assert headers_out["Location"].split("?", 1)[0] == "/agents"
     assert len(_runs(env)) == 1
+
+
+def test_the_rendered_run_row_says_did_not_finish_never_degraded(env, auth):
+    env.server.settings.set("endpoint_enabled", False)
+    _run(env, auth)
+    status, _h, body = env.request("GET", "/agents", auth)
+    assert status == 200
+    page = body.decode("utf-8")
+    assert "did not finish" in page
+    assert "degraded" not in page.lower()
+
+
+def test_a_failed_form_run_notice_never_says_degraded(env, auth):
+    env.server.settings.set("endpoint_enabled", False)
+    body = "agent=worksheet-brief&brief=the+Q3+review".encode("utf-8")
+    headers = {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Content-Length": str(len(body)),
+        **auth,
+    }
+    status, headers_out, _b = env.request("POST", "/agents/run", headers, body)
+    assert status == 303
+    notice = parse_qs(urlsplit(headers_out["Location"]).query).get("notice", [""])[0]
+    assert "did not finish" in notice
+    assert "degraded" not in notice.lower()
 
 
 def test_an_unknown_agent_id_is_refused_with_a_named_error(env, auth):
