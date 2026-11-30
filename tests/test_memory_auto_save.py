@@ -29,8 +29,10 @@ class ReplyLlm:
 
     def __init__(self, facts=None) -> None:
         self.facts = facts
+        self.prompts: list[str] = []
 
     def __call__(self, prompt: str) -> str:
+        self.prompts.append(prompt)
         if "durable memory facts" in prompt and self.facts is not None:
             return json.dumps({"facts": self.facts})
         if "You keep one short observation about" in prompt:
@@ -232,6 +234,97 @@ def test_forget_everything_blocks_recapture_until_a_new_fact_appears(
             assert [card["text"] for card in state["candidates"]] == [
                 "Priya Shah owns the Northstar renewal."
             ]
+    finally:
+        booted.close()
+
+
+def test_a_refused_email_request_saves_no_fact(tmp_path, monkeypatch):
+    # The audit's finding 45: the extractor turned a refused "email the
+    # summary" request into facts, and the automatic save kept them.
+    booted = _boot_with_facts([
+        {"text": "The assistant refused to email the summary.", "kind": "world"},
+        {"text": "The user asked the assistant to email the summary to Priya.",
+         "kind": "world"},
+    ], tmp_path, monkeypatch)
+    try:
+        auth = booted.exchange()
+        status, _h, _b = booted.post_json(
+            "/assistant/ask", {"question": "Email the summary to Priya."}, auth)
+        assert status == 200
+        state = json.loads(booted.request("GET", "/api/memory/loop", auth)[2])
+        assert state["counts"]["facts"] == 0
+        assert state["facts"] == []
+        assert booted.server.memory.sources() == []
+    finally:
+        booted.close()
+
+
+def test_a_generic_definition_saves_no_fact(tmp_path, monkeypatch):
+    # A dictionary answer is not something the desk learned about the user
+    # or their work; finding 45 kept it and finding 46 cited it.
+    booted = _boot_with_facts([
+        {"text": "A pivot table is a summary of data.", "kind": "world"},
+        {"text": "An outline is a plan for a document.", "kind": "world"},
+    ], tmp_path, monkeypatch)
+    try:
+        auth = booted.exchange()
+        status, _h, _b = booted.post_json(
+            "/assistant/ask", {"question": "What is a pivot table?"}, auth)
+        assert status == 200
+        state = json.loads(booted.request("GET", "/api/memory/loop", auth)[2])
+        assert state["counts"]["facts"] == 0
+        assert state["facts"] == []
+        assert booted.server.memory.sources() == []
+    finally:
+        booted.close()
+
+
+def test_a_stated_preference_is_saved_in_the_first_person(tmp_path, monkeypatch):
+    # Finding 47: the user's own preference was stored in the third person,
+    # so it read as a fact about a stranger.
+    booted = _boot_with_facts([
+        {"text": "The user prefers short bullet answers.", "kind": "world"},
+    ], tmp_path, monkeypatch)
+    try:
+        auth = booted.exchange()
+        status, _h, _b = booted.post_json(
+            "/assistant/ask",
+            {"question": "Remember: I prefer short bullet answers."}, auth)
+        assert status == 200
+        state = json.loads(booted.request("GET", "/api/memory/loop", auth)[2])
+        assert [fact["text"] for fact in state["facts"]] == [
+            "I prefer short bullet answers."
+        ]
+    finally:
+        booted.close()
+
+
+def test_a_worksheet_brief_after_junk_attempts_names_no_junk_source(
+    tmp_path, monkeypatch
+):
+    # Findings 45 and 46 together: junk the desk should never have learned
+    # must not be cited as a source by the next run. The brief repeats the
+    # junk's words, so a stored fact would have been recalled.
+    booted = _boot_with_facts([
+        {"text": "The assistant refused to email the summary.", "kind": "world"},
+        {"text": "A pivot table is a summary of data.", "kind": "world"},
+    ], tmp_path, monkeypatch)
+    try:
+        auth = booted.exchange()
+        for question in ("Email the summary to Priya.", "What is a pivot table?"):
+            assert booted.post_json(
+                "/assistant/ask", {"question": question}, auth)[0] == 200
+        status, _h, body = booted.post_json(
+            "/agents/run",
+            {"agent": "worksheet-brief",
+             "brief": "email the summary and the pivot table definition"},
+            auth)
+        assert status == 200
+        run = json.loads(body)
+        assert run["facts"] == []
+        prompt = booted.server.llm.prompts[-1]
+        assert "The assistant refused to email the summary." not in prompt
+        assert "A pivot table is a summary of data." not in prompt
     finally:
         booted.close()
 

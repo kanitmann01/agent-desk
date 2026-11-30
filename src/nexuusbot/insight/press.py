@@ -39,8 +39,8 @@ KINDS = ("reply-draft", "explain-range", "check-counter")
 # path is off the route refuses, and the refusal repeats what would have
 # travelled so the promise and the refusal are the same sentence.
 MODEL_OFF = (
-    "Nothing was drafted: model calls are off on this desk, so there is no "
-    "model to write with. Turn the model on in Settings, then ask again."
+    "Nothing was drafted: your AI is turned off on this desk, so there is "
+    "nothing to write with. Turn on your AI in Settings, then ask again."
 )
 
 # The draft never quotes a body, because none was read. Saying so on the
@@ -64,8 +64,8 @@ EXPLAIN_DISCLOSURE = (
 )
 
 MODEL_OFF_EXPLAIN = (
-    "Nothing was explained: model calls are off on this desk, so there is no "
-    "model to explain with. Turn the model on in Settings, then ask again."
+    "Nothing was explained: your AI is turned off on this desk, so there is "
+    "nothing to explain with. Turn on your AI in Settings, then ask again."
 )
 
 # A counter-evidence check sends the stored answer and the falsification
@@ -77,8 +77,8 @@ COUNTER_DISCLOSURE = (
 )
 
 MODEL_OFF_COUNTER = (
-    "Nothing was checked: model calls are off on this desk, so there is no "
-    "model to check with. Turn the model on in Settings, then ask again."
+    "Nothing was checked: your AI is turned off on this desk, so there is "
+    "nothing to check with. Turn on your AI in Settings, then ask again."
 )
 
 COUNTER_PROMPT = (

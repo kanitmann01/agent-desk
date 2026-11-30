@@ -499,7 +499,8 @@ function ConnectionsCard(props: SectionProps) {
     <SectionCard
       id="connections"
       title="Your AI"
-      stamp={doc.connections === null ? 'UNAVAILABLE' : (doc.connections.length ? `${doc.connections.length} SAVED` : 'NONE SAVED')}
+      stamp={doc.connections === null ? 'UNAVAILABLE' : (doc.connections.length ? `${doc.connections.length} SAVED`
+        : (doc.ai.connected ? (doc.ai.label ? `USING ENVIRONMENT KEY (${doc.ai.label})` : 'USING ENVIRONMENT KEY') : 'NONE SAVED'))}
     >
       <p>Pick who you have a key from, paste the key and save. One saved AI
         answers everything; add a second only if you want a different one for
@@ -694,9 +695,11 @@ function ConnectionsCard(props: SectionProps) {
           )
           : null}
       </form>
-      <p className="empty">The key is kept in this computer&apos;s keychain. The desk keeps
-        a masked hint (first three and last four characters) and never writes the
-        key to a file. Local servers (Ollama, LM Studio, vLLM) need no key.</p>
+      {doc.keychainAvailable
+        ? <p className="empty">The key is kept in this computer&apos;s keychain. The desk keeps
+          a masked hint (first three and last four characters) and never writes the
+          key to a file. Local servers (Ollama, LM Studio, vLLM) need no key.</p>
+        : null}
       {editing
         ? (
           <>

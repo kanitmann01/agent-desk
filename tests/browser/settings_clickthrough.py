@@ -8,7 +8,7 @@ asserts the answer landed in place (same document, no navigation).
 Prints one line per checked action; a failed assertion stops the walk.
 
     uv run --no-project --with playwright --with cryptography \
-        python tests/browser/settings_clickthrough.py [unkey|momentuum]
+        python tests/browser/settings_clickthrough.py [theme]
 """
 
 import json

@@ -1,0 +1,28 @@
+{
+  "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('me')/calendarView(id,subject,start,end,location,attendees,isCancelled)",
+  "@odata.nextLink": "https://graph.microsoft.com/v1.0/me/calendarView?startDateTime=2026-11-30T05%3A00%3A00%2B00%3A00&endDateTime=2026-12-15T05%3A00%3A00%2B00%3A00&%24skip=2",
+  "value": [
+    {
+      "@odata.etag": "W/\"DwAAABYAAAA=\"",
+      "id": "AAMkAGI2TGuLAAA=",
+      "subject": "Pipeline review",
+      "isCancelled": false,
+      "start": {"dateTime": "2026-11-30T15:00:00.0000000", "timeZone": "UTC"},
+      "end": {"dateTime": "2026-11-30T15:30:00.0000000", "timeZone": "UTC"},
+      "location": {"displayName": "Room 4", "locationType": "default"},
+      "attendees": [
+        {"type": "required", "status": {"response": "accepted"}, "emailAddress": {"name": "Priya Sharma", "address": "priya@contoso.com"}},
+        {"type": "optional", "status": {"response": "none"}, "emailAddress": {"name": "", "address": "dana@contoso.com"}}
+      ]
+    },
+    {
+      "id": "AAMkAGI2TGuMAAA=",
+      "subject": "Cancelled sync",
+      "isCancelled": true,
+      "start": {"dateTime": "2026-11-30T17:00:00.0000000", "timeZone": "UTC"},
+      "end": {"dateTime": "2026-11-30T17:30:00.0000000", "timeZone": "UTC"},
+      "location": {"displayName": ""},
+      "attendees": []
+    }
+  ]
+}

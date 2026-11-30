@@ -338,7 +338,9 @@ def test_actions_accept_form_posts_and_redirect_back(env, auth):
          "Content-Length": str(len(form))},
         body=form)
     assert status == 303
-    assert headers["Location"] == "/inbox"
+    # The no-JS post lands back on the inbox with the outcome as its notice.
+    assert headers["Location"].startswith("/inbox?notice=")
+    assert "The%20draft%20is%20saved." in headers["Location"]
     entries = json.loads(env.request("GET", "/audit/tail", auth)[2])["entries"]
     assert any(e["action"] == "inbox.edited" for e in entries)
 

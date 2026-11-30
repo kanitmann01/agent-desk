@@ -146,9 +146,9 @@ def main() -> int:
                 page.screenshot(path=str(OUT / name), full_page=True)
                 print(f"shot {name}")
 
-            # Dark (the default Unkey theme), then light (Momentuum).
+            # Dark (the default), then light.
             settings_shot("01-settings-dark.png")
-            set_theme("momentuum")
+            set_theme("light")
             settings_shot("01-settings-light.png")
 
             # The Activity sub-tab, same surface.

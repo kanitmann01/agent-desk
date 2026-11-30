@@ -14,6 +14,8 @@ its last item. Every fit note names the slide and what moved.
 
 from __future__ import annotations
 
+import re
+
 from nexuusbot.presentations.pipeline import _cap_title, guard_numbers
 
 # The caps fit holds the roles to. The spec gives each role its cap;
@@ -61,11 +63,16 @@ def fit_outline(outline: dict, recipe: dict, shorten, timeout: float,
     `shorten(text, limit, timeout)` is called at most once per text
     slide. Continuation slides repeat until every slide fits the line
     budget. `min_pt` is the size the writer will draw, so the budget
-    matches the slide.
+    matches the slide. Every title is clamped to the recipe's declared
+    `slots.title.maxChars`, and a title that had to be cut is a fit note
+    that names the slide.
     """
     notes = []
     slides = []
     for slide in outline.get("slides") or []:
+        slide, clamped = _clamp_title(slide, recipe)
+        if clamped:
+            notes.append(clamped)
         role = slide.get("role")
         if role in TEXT_ROLES:
             if slide.get("title"):
@@ -79,7 +86,54 @@ def fit_outline(outline: dict, recipe: dict, shorten, timeout: float,
             slides.append(_fit_exhibit(slide, notes))
         else:
             slides.append(slide)
-    return {**outline, "slides": slides}, notes
+    # A continuation's "(cont.)" can push a title back over the limit, so
+    # the final titles are the ones held to the recipe.
+    fitted = []
+    for slide in slides:
+        slide, clamped = _clamp_title(slide, recipe)
+        if clamped:
+            notes.append(clamped)
+        fitted.append(slide)
+    return {**outline, "slides": fitted}, notes
+
+
+def _title_limit(recipe: dict, role) -> int | None:
+    """The title length the recipe declares for this role, or None."""
+    rule = next((row for row in recipe.get("slides") or []
+                 if isinstance(row, dict) and row.get("role") == role), {})
+    limit = ((rule.get("slots") or {}).get("title") or {}).get("maxChars")
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+        return None
+    return limit
+
+
+_PARTIAL_FIGURE = re.compile(r"[$€£]?\d[\d,.]*$")
+
+
+def _clamp_title(slide: dict, recipe: dict) -> tuple[dict, str]:
+    """Clamp one slide's title to the recipe's limit and return the fit note.
+
+    The cut lands between words and never ends on half a figure: a number
+    the limit runs through is dropped whole, so a clamped title cannot
+    print a shorter amount that means something else.
+    """
+    title = str(slide.get("title") or "")
+    limit = _title_limit(recipe, slide.get("role"))
+    if limit is None or len(title) <= limit:
+        return slide, ""
+    following = title[limit:limit + 1]
+    cut = title[:limit].rstrip()
+    if following and not following.isspace() and " " in cut:
+        # Mid-word: back off to the last whole word inside the limit.
+        cut = cut.rsplit(None, 1)[0].rstrip()
+    partial = _PARTIAL_FIGURE.search(cut)
+    if partial and (following.isdigit() or following in ".,%"):
+        cut = cut[:partial.start()].rstrip(" ,.;:-$€£")
+    if not cut:
+        cut = title[:limit].rstrip()
+    note = (f"{cut} ({slide.get('role')}): the title was {len(title)} characters; "
+            f"cut to this slide's {limit}-character limit.")
+    return {**slide, "title": cut}, note
 
 
 

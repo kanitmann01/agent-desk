@@ -208,17 +208,17 @@ describe('loop feedback', () => {
     await act(async () => held.release());
     await flush();
     expect(container.querySelector('.ml-skeleton')).toBeNull();
-    expect(screen.getByText(/facts the assistant can recall/)).toBeTruthy();
+    expect(screen.getByText(/facts Nexuus Bot can recall/)).toBeTruthy();
   });
 
   it('keeps the page when a poll fails and says it is the previous content', async () => {
     const server = serve();
     render(<MemoryLoop pollMs={8000} />);
     await flush();
-    expect(screen.getByText(/facts the assistant can recall/)).toBeTruthy();
+    expect(screen.getByText(/facts Nexuus Bot can recall/)).toBeTruthy();
     server.failGet();
     await flush(8000);
-    expect(screen.getByText(/facts the assistant can recall/)).toBeTruthy();
+    expect(screen.getByText(/facts Nexuus Bot can recall/)).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toMatch(/previous content/);
     expect(screen.queryByText('Memory could not be read.')).toBeNull();
   });

@@ -2,10 +2,11 @@
 
 Testing a connection is a GET of the model list at its base URL with its
 key: free, and independent of any model. The one-token completion
-(max_tokens=1) exists only as the explicit deeper check for endpoints
-without a listing; neither ever runs as part of saving. Every failure is
-classified with the adapter's own plain-language vocabulary into the
-outcomes the store and the badge consume:
+(max_tokens=1) runs as the explicit deeper check for endpoints without a
+listing, and once on a save with a key, before anything is stored
+(finding 5), so a saved key is proven against the model it will send.
+Every failure is classified with the adapter's own plain-language
+vocabulary into the outcomes the store and the badge consume:
 
 - ok: the listing answered, so the key works; the models refresh the cache.
 - limited: a 429 quota answer. The connection is fine; the note says so,
@@ -74,12 +75,19 @@ CHECK_TIMEOUT_S = REQUEST_TIMEOUT_S
 @dataclass
 class ProbeResult:
     """One check's outcome: the mapped result, its plain-language cause
-    (empty when all is well), and the discovered model ids when the
-    listing answered."""
+    (empty when all is well), the discovered model ids when the listing
+    answered, and the HTTP status when one answered.
+
+    `code` is the endpoint's own status, or None when nothing came back
+    (a bad base URL, a transport failure, an answer whose shape was not a
+    model list). The save gate reads it to tell a rejected key (401/403)
+    from every other refusal, which says nothing about the key.
+    """
 
     outcome: str
     cause: str
     models: list[str] = field(default_factory=list)
+    code: int | None = None
 
 
 def _headers(base_url: str, api_key: str, extra: dict | None,
@@ -122,31 +130,33 @@ def _models_status_error(code: int) -> ProbeResult:
 
     404 and 405 mean the endpoint has no listing to read, which is a
     state to name (manual entry, deeper check), not a broken key; every
-    other 4xx keeps the adapter's own words for it.
+    other 4xx keeps the adapter's own words for it. The status rides on
+    the result so a save can tell a rejected key from the rest.
     """
     if code in (401, 403):
-        return ProbeResult(OUTCOME_ERROR, llm._http_cause(code))
+        return ProbeResult(OUTCOME_ERROR, llm._http_cause(code), code=code)
     if code == 429:
-        return ProbeResult(OUTCOME_LIMITED, LIMITED_NOTE)
+        return ProbeResult(OUTCOME_LIMITED, LIMITED_NOTE, code=code)
     if code in (404, 405):
-        return ProbeResult(OUTCOME_NO_MODELS, NO_MODELS_NOTE)
+        return ProbeResult(OUTCOME_NO_MODELS, NO_MODELS_NOTE, code=code)
     if 300 <= code < 400:
-        return ProbeResult(OUTCOME_ERROR, REDIRECT_CAUSE)
+        return ProbeResult(OUTCOME_ERROR, REDIRECT_CAUSE, code=code)
     if 500 <= code < 600:
-        return ProbeResult(OUTCOME_TRANSIENT, llm._http_cause(code))
-    return ProbeResult(OUTCOME_ERROR, llm._http_cause(code))
+        return ProbeResult(OUTCOME_TRANSIENT, llm._http_cause(code), code=code)
+    return ProbeResult(OUTCOME_ERROR, llm._http_cause(code), code=code)
 
 
 def _chat_status_error(code: int) -> ProbeResult:
     """One HTTP failure of the one-token completion: the adapter's chat
     classification (a 404 here really is a wrong API base, a redirect
     really is a portal), with the 429 quota answer mapped to the limited
-    note like every other check."""
+    note like every other check. The status rides on the result so a save
+    can tell a rejected key from the rest."""
     if code == 429:
-        return ProbeResult(OUTCOME_LIMITED, LIMITED_NOTE)
+        return ProbeResult(OUTCOME_LIMITED, LIMITED_NOTE, code=code)
     if 500 <= code < 600:
-        return ProbeResult(OUTCOME_TRANSIENT, llm._http_cause(code))
-    return ProbeResult(OUTCOME_ERROR, llm._http_cause(code))
+        return ProbeResult(OUTCOME_TRANSIENT, llm._http_cause(code), code=code)
+    return ProbeResult(OUTCOME_ERROR, llm._http_cause(code), code=code)
 
 
 def _model_ids(body) -> list[str] | None:
@@ -232,10 +242,10 @@ def deep_check(
 ) -> ProbeResult:
     """One max_tokens=1 chat completion with the typed model.
 
-    The only chat the keys surface ever sends, and only because the user
-    pressed the deeper-check button: save and Test never complete one.
-    The reply's content is discarded; what matters is that the endpoint
-    accepted the key and the model, which answers ok.
+    The chat the keys surface sends: once on a save with a key, before
+    the key is stored, and when the deeper-check button is pressed. Test
+    never completes one. The reply's content is discarded; what matters
+    is that the endpoint accepted the key and the model, which answers ok.
     """
     timeout = CHECK_TIMEOUT_S if timeout is None else timeout
     refusal = _base_problem(base_url)

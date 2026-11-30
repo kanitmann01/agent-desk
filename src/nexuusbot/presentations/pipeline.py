@@ -40,6 +40,86 @@ _WRITING_RULES = (
     "Every number needs a cited source; never invent a figure."
 )
 
+# One concrete fill per role. The example is the answer's shape: the model
+# replaces the content and keeps the keys. Every example passes the outline
+# tool's own caps, which is what the fill is then validated against.
+_ROLE_EXAMPLES = {
+    "title": {"role": "title", "title": "The quarter closes below plan",
+              "subtitle": "One decision for Thursday", "citations": [1]},
+    "agenda": {"role": "agenda", "title": "What this deck covers",
+               "bullets": ["Where the numbers stand", "Why the gap widened",
+                           "What we decide"],
+               "citations": [1]},
+    "section": {"role": "section", "title": "The numbers"},
+    "bullets": {"role": "bullets", "title": "Margin is the constraint",
+                "bullets": ["Revenue held at 1234.5", "Cost grew faster than sales"],
+                "citations": [1]},
+    "content": {"role": "content", "title": "Margin is the constraint",
+                "bullets": ["Revenue held at 1234.5", "Cost grew faster than sales"],
+                "citations": [1]},
+    "columns": {"role": "columns", "title": "Two levers close the gap",
+                "columns": [
+                    {"heading": "Price", "bullets": ["Raise list price", "Hold discounts"]},
+                    {"heading": "Cost", "bullets": ["Re-bid freight", "Cut overtime"]},
+                ],
+                "citations": [1]},
+    "comparison": {"role": "comparison", "title": "Two options against three criteria",
+                   "comparison": {
+                       "criteria": ["Cost", "Speed", "Risk"],
+                       "options": [
+                           {"name": "Build", "values": ["High", "Slow", "Low"]},
+                           {"name": "Buy", "values": ["Low", "Fast", "High"]},
+                       ],
+                   },
+                   "citations": [1]},
+    "table": {"role": "table", "title": "The quarter in one table",
+              "table": {"header": ["Measure", "Reading"],
+                        "rows": [["Revenue", "1234.5"], ["Target", "1500"],
+                                 ["Gap", "265.5"]]},
+              "citations": [1]},
+    "metrics": {"role": "metrics", "title": "Two figures frame the decision",
+                "metrics": [{"label": "Revenue", "value": "1234.5", "unit": "USD"},
+                            {"label": "Target", "value": "1500", "unit": "USD"}],
+                "citations": [1]},
+    "bignum": {"role": "bignum", "title": "One figure decides the quarter",
+               "bignum": {"value": "1234.5", "label": "Revenue",
+                          "sentence": "The gap to target is the whole decision."},
+               "citations": [1]},
+    "bars": {"role": "bars", "title": "Revenue fell through the year",
+             "bars": {"label": "Revenue by period",
+                      "values": [{"label": "Q1", "value": 1500},
+                                 {"label": "Q2", "value": 1400},
+                                 {"label": "Q3", "value": 1234.5}]},
+             "citations": [1]},
+    "timeline": {"role": "timeline", "title": "Three moves this quarter",
+                 "timeline": [{"date": "October", "text": "Agree the price change"},
+                              {"date": "November", "text": "Re-bid freight"},
+                              {"date": "December", "text": "Review the result"}],
+                 "citations": [1]},
+    "matrix": {"role": "matrix", "title": "The quick win carries the quarter",
+               "matrix": {"axes": {"x": "Effort", "y": "Reach"},
+                          "items": [{"label": "Price", "x": 0.25, "y": 0.75},
+                                    {"label": "Freight", "x": 0.75, "y": 0.5},
+                                    {"label": "Overtime", "x": 0.5, "y": 0.25}]},
+               "citations": [1]},
+    "pillars": {"role": "pillars", "title": "Three pillars hold the plan",
+                "pillars": [
+                    {"heading": "Price", "bullets": ["Raise list price", "Hold discounts"]},
+                    {"heading": "Cost", "bullets": ["Re-bid freight", "Cut overtime"]},
+                    {"heading": "Proof", "bullets": ["Read the numbers", "Review in December"]},
+                ],
+                "citations": [1]},
+    "steps": {"role": "steps", "title": "The quarter closes in three steps",
+              "steps": ["Agree the price change", "Re-bid freight", "Review the result"],
+              "citations": [1]},
+    "quote": {"role": "quote", "title": "The room remembers one line",
+              "quote": {"quote": "We cannot price our way past the gap alone.",
+                        "attribution": "The sales lead"},
+              "citations": [1]},
+    "closing": {"role": "closing", "title": "One decision this week",
+                "asks": ["Approve the price change"]},
+}
+
 
 def timeout_seconds(raw) -> float:
     """The presentation timeout. A blank or unusable value is the 30s default."""
@@ -312,16 +392,22 @@ def _plannable_roles(recipe: dict) -> list[str]:
     ]
 
 
-def fill_prompt(slide: dict, sources: list[dict], brief: str) -> str:
-    """One planned slide fill. The model may cite only the numbered sources.
+def fill_prompt(slide: dict, sources: list[dict], brief: str,
+                refused: str = "") -> str:
+    """One planned slide fill, with one concrete example of its own shape.
 
-    Web snippets and Page watch text are untrusted data. They are fenced,
-    and the prompt says to ignore instructions that appear inside them.
+    The model may cite only the numbered sources; a retry passes `refused`,
+    the validation reason, so the second question is not identical to the
+    first. Web snippets and Page watch text are untrusted data. They are
+    fenced, and the prompt says to ignore instructions that appear inside
+    them.
     """
     lines = [_source_line(source) for source in sources]
     block = "\n".join(lines) or "(no sources)"
     role = str(slide.get("role") or "content")
     section = str(slide.get("section") or slide.get("title") or "This section")
+    example = json.dumps(_ROLE_EXAMPLES.get(role) or _ROLE_EXAMPLES["content"])
+    reason = f"The last reply was refused: {refused}. Answer again.\n" if refused else ""
     return (
         "Presentation fill. Reply with JSON only: one slide object with its role, "
         "the body for that role, and citations. "
@@ -334,6 +420,8 @@ def fill_prompt(slide: dict, sources: list[dict], brief: str) -> str:
         f"Section: {section}\n"
         f"Role: {role}\n"
         f"Slide: {slide.get('title') or section}\n"
+        f"Example for {role}:\n{example}\n"
+        f"{reason}"
         f"Sources:\n{block}"
     )
 
@@ -374,11 +462,49 @@ _BODY_FIELDS = (
     "bars", "timeline", "matrix", "pillars", "steps", "quote", "takeaway",
 )
 
+# The roles whose body is exactly the value under their role key. A reply
+# may nest that value under `body`; the fill lifts it back to the role key.
+_ROLE_KEYED_BODIES = (
+    "table", "columns", "comparison", "metrics", "bignum", "bars", "timeline",
+    "matrix", "pillars", "steps", "quote",
+)
+
+
+def _unpack_body(document: dict) -> dict:
+    """Lift a reply's nested body to the role's own key.
+
+    Models answer either with the role's body at the top level
+    (`"table": {...}`) or nested under `body` (`"body": {"table": {...}}`
+    or `"body": {...}`). Both are accepted.
+    """
+    body = document.get("body")
+    if body is None:
+        return document
+    role = str(document.get("role") or "").strip()
+    lifted = dict(document)
+    if isinstance(body, list):
+        if role in ("agenda", "bullets", "content"):
+            lifted.setdefault("bullets", body)
+        elif role in _ROLE_KEYED_BODIES:
+            lifted.setdefault(role, body)
+        return lifted
+    if not isinstance(body, dict):
+        return document
+    if "bullets" in body:
+        lifted.setdefault("bullets", body["bullets"])
+    for field in _BODY_FIELDS:
+        if field in body:
+            lifted.setdefault(field, body[field])
+    if role in _ROLE_KEYED_BODIES and role not in lifted:
+        lifted[role] = body.get(role, body)
+    return lifted
+
 
 def _one_fill(document: dict) -> dict | None:
     """One slide object from a fill reply, keeping its role-shaped body."""
     if not isinstance(document, dict):
         return None
+    document = _unpack_body(document)
     bullets = document.get("bullets")
     if isinstance(bullets, str):
         bullets = [bullets]
@@ -410,52 +536,35 @@ def _one_fill(document: dict) -> dict | None:
     return slide
 
 
-def _valid_fill(slide: dict | None, expected_role: str, recipe: dict) -> bool:
-    """Whether one answer has the planned role and a body inside its caps."""
-    if not slide or slide.get("role") != expected_role:
-        return False
+def _valid_fill(slide: dict | None, expected_role: str,
+                recipe: dict) -> tuple[bool, str]:
+    """Check one answer against the planned role and the recipe's caps.
+
+    The second value is the reason a refused answer gives the retry and the
+    failed slide's record; an accepted answer carries an empty reason.
+    """
+    if not slide:
+        return False, "the reply was not JSON with a slide object"
+    role = str(slide.get("role") or "").strip()
+    if role != expected_role:
+        if not role:
+            return False, f"the reply had no role; the plan asked for {expected_role}"
+        return False, (f"the reply's role was {role!r}; "
+                       f"the plan asked for {expected_role}")
     rules = {row.get("role") for row in recipe.get("slides") or [] if isinstance(row, dict)}
     if expected_role not in rules:
-        return False
+        return False, f"the recipe does not carry the {expected_role} role"
     from nexuusbot.presentations.tools import ToolError, clean_outline
 
     try:
         clean_outline({"title": slide.get("title") or "Untitled", "slides": [slide]},
                       slide.get("title") or "Untitled")
-    except ToolError:
-        return False
-    return True
-
-
-def _fallback_fill(slide: dict, planned: dict, recipe: dict) -> dict:
-    """The model's text as a bullets slide after the one wrong-shape retry."""
-    rules = {row.get("role") for row in recipe.get("slides") or [] if isinstance(row, dict)}
-    role = "bullets" if "bullets" in rules else "content"
-    texts = _text_values(slide)
-    bullets = [text for text in texts if text][:5]
-    if len(bullets) < 2:
-        bullets.append("The model returned the wrong shape for this slide.")
-    return {
-        "role": role,
-        "title": str(planned.get("title") or "Untitled"),
-        "bullets": bullets,
-        "citations": list(slide.get("citations") or []),
-    }
-
-
-def _text_values(value) -> list[str]:
-    """The model's body text and scalar numbers, in document order."""
-    if isinstance(value, str):
-        return [value.strip()] if value.strip() else []
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return [str(value)]
-    if isinstance(value, dict):
-        return [text for key, item in value.items()
-                if key not in ("role", "title", "citations")
-                for text in _text_values(item)]
-    if isinstance(value, list):
-        return [text for item in value for text in _text_values(item)]
-    return []
+    except ToolError as exc:
+        # The outline seam numbers the one-slide outline it validated; the
+        # deck's own index is recorded by the caller, so that prefix goes.
+        reason = re.sub(r"^Slide \d+:\s*", "", str(exc))
+        return False, reason
+    return True, ""
 
 
 def _guard_slide(slide: dict, sources: list[dict], cited: list[int]) -> dict:
@@ -505,12 +614,21 @@ def _guard_matrix(value, sources: list[dict], cited: list[int]):
     return guarded
 
 
+def _cited(rows) -> list[int]:
+    """Union a section's citations, skipping failed slides' holes."""
+    return sorted({number for row in rows if isinstance(row, dict)
+                   for number in (row.get("citations") or [])})
+
+
 def outline_from_fill(brief: str, recipe: dict, planned: list[dict],
                       filled: list, sources: list[dict], title: str = "") -> dict:
     """The writer's outline: title, a divider and content slides, closing.
 
     A section becomes 2 to 4 content slides when the recipe asks for that
     and the fill has the material. Bullets have passed the digit guard.
+    A planned slide the fill could not answer is a hole (`None`), kept in
+    place so the section's other slides keep their plan; the writer never
+    receives a placeholder for it.
     """
     deck_title = title.strip() or _proper_title(brief) or "Untitled"
     deck_title = guard_numbers(deck_title, sources, [source["id"] for source in sources])[:60]
@@ -518,17 +636,20 @@ def outline_from_fill(brief: str, recipe: dict, planned: list[dict],
     low, high = _repeat_bounds(recipe)
     for section, fills in zip(planned, filled):
         rows = fills if isinstance(fills, list) else [fills]
-        rows = _within_repeat([row for row in rows if isinstance(row, dict)], low, high)
+        if not section.get("slides"):
+            rows = _within_repeat([row for row in rows if isinstance(row, dict)], low, high)
         # The section header is guarded with the union of the section's
         # citations: a figure in the title survives when any slide of the
         # section cites the source that carries it.
-        cited = sorted({number for row in rows for number in (row.get("citations") or [])})
+        cited = _cited(rows)
         slides.append({
             "role": "section",
             "title": guard_numbers(str(section["title"]), sources, cited)[:40],
         })
         if section.get("slides"):
             for fill, planned_slide in zip(rows, section["slides"]):
+                if not isinstance(fill, dict):
+                    continue
                 cited = fill.get("citations") or []
                 guarded = _guard_slide(fill, sources, cited)
                 guarded["role"] = fill.get("role") or planned_slide["role"]
@@ -537,7 +658,6 @@ def outline_from_fill(brief: str, recipe: dict, planned: list[dict],
                 guarded["citations"] = list(cited)
                 slides.append(guarded)
             continue
-        rows = _within_repeat(rows, low, high)
         for fill in rows:
             cited = fill.get("citations") or []
             bullets = [
@@ -556,17 +676,65 @@ def outline_from_fill(brief: str, recipe: dict, planned: list[dict],
     return {"title": deck_title[:60], "slides": slides}
 
 
+def _fill_one(planned_slide: dict, sources: list[dict], brief: str, recipe: dict,
+              llm, timeout: float) -> tuple[dict | None, str]:
+    """Fill one planned slide, retrying once with the refusal reason.
+
+    The retry asks the same role with the validation reason quoted, so
+    a shape the model can fix is asked for, not repeated. A reply that is
+    still refused comes back as None plus its reason; nothing is invented
+    for it.
+    """
+    prompt = fill_prompt(planned_slide, sources, brief)
+    slide = _first_fill(call_model(llm, prompt, timeout), planned_slide)
+    ok, reason = _valid_fill(slide, planned_slide["role"], recipe)
+    if ok:
+        return slide, ""
+    retry_prompt = fill_prompt(planned_slide, sources, brief, refused=reason)
+    retried = _first_fill(call_model(llm, retry_prompt, timeout), planned_slide)
+    ok, retry_reason = _valid_fill(retried, planned_slide["role"], recipe)
+    if ok:
+        return retried, ""
+    return None, retry_reason or reason
+
+
+def _first_fill(reply: str, planned_slide: dict) -> dict | None:
+    """The first slide of one reply, its planned role filled in when the
+    model left the role to the plan."""
+    answers = parse_fill(reply)
+    slide = answers[0] if answers else None
+    if slide and not slide.get("role"):
+        slide["role"] = planned_slide["role"]
+    return slide
+
+
+def _previous_fill(previous, section_index: int, slide_index: int) -> dict | None:
+    """One recorded fill from an earlier delivery, or None when absent."""
+    try:
+        row = previous[section_index][slide_index]
+    except (TypeError, IndexError, KeyError):
+        return None
+    return row if isinstance(row, dict) else None
+
+
 def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
              sources: list[dict], brief: str, title: str, llm, timeout: float,
-             deck_dir: Path, runner=None) -> tuple[dict | None, str]:
+             deck_dir: Path, runner=None, previous=None,
+             redo=None) -> tuple[dict | None, str]:
     """Fill every planned section, outline them, and write the deck.
 
-    The one fill pipeline entry: the fresh run and the research resume
-    both answer from here, so the loop, the shorten helper, the write
-    and the failure ladder cannot drift apart. Returns (delivered,
+    The one fill pipeline entry: the fresh run, the research resume and
+    the redo all answer from here, so the loop, the shorten helper, the
+    write and the failure ladder cannot drift apart. Returns (delivered,
     cause): a written deck carries an empty cause and names its run
     folder under ``folder``; a failed one is None plus the degraded
-    sentence, and no file was written.
+    sentence, and no file was written. `failures` records each planned
+    slide the model could not fill as index, role, title and reason, and
+    `fills` keeps every fill in plan order (a hole is None) for a redo.
+    A delivery with no `folder` wrote no deck because no content slide
+    survived its fill; its `failures` are still recorded. A redo passes
+    `redo`, the 1-based planned indexes to ask again, and `previous`, the
+    recorded fills it reuses for the rest.
     """
     try:
         # The fit step imports this module's digit guard, so the deliver
@@ -574,37 +742,42 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
         from nexuusbot.presentations.deliver import deliver_deck
 
         filled = []
-        fallback_notes = []
+        failures = []
+        index = 0
         rules = {row.get("role") for row in recipe.get("slides") or [] if isinstance(row, dict)}
-        for section in planned:
+        for section_index, section in enumerate(planned):
             planned_slides = section.get("slides") or [{
                 "role": "content" if "content" in rules else "bullets",
                 "title": section["title"], "section": section["title"],
             }]
             section_fills = []
-            for planned_slide in planned_slides:
-                prompt = fill_prompt(planned_slide, sources, brief)
-                raw = call_model(llm, prompt, timeout)
-                answers = parse_fill(raw)
-                slide = answers[0] if answers else None
-                retried = None
-                if slide and not slide.get("role"):
-                    slide["role"] = planned_slide["role"]
-                if not _valid_fill(slide, planned_slide["role"], recipe):
-                    retry = call_model(llm, prompt, timeout)
-                    retried = parse_fill(retry)
-                    slide = retried[0] if retried else slide
-                    if slide and not slide.get("role"):
-                        slide["role"] = planned_slide["role"]
-                if not _valid_fill(slide, planned_slide["role"], recipe):
-                    if not answers and not retried:
-                        raise ValueError("malformed fill")
-                    slide = _fallback_fill(slide or {}, planned_slide, recipe)
-                    fallback_notes.append(
-                        f"{planned_slide['title']} (wrong shape; shown as bullets)"
-                    )
+            for slide_index, planned_slide in enumerate(planned_slides):
+                index += 1
+                kept = None
+                if redo is not None and index not in redo:
+                    kept = _previous_fill(previous, section_index, slide_index)
+                if kept is not None:
+                    section_fills.append(kept)
+                    continue
+                slide, reason = _fill_one(
+                    planned_slide, sources, brief, recipe, llm, timeout)
+                if slide is None:
+                    failures.append({
+                        "index": index,
+                        "role": planned_slide["role"],
+                        "title": planned_slide["title"],
+                        "reason": reason,
+                    })
                 section_fills.append(slide)
             filled.append(section_fills)
+        shell_path = pack.shell_path(variant)
+        if shell_path is None:
+            raise ValueError("no shell for variant")
+        if not any(isinstance(fill, dict) for section in filled for fill in section):
+            # No content slide survived the fill, so there is no deck to
+            # write. The failures still ride back, and the page names them
+            # with the same redo the written deck carries.
+            return {"failures": failures, "fills": filled, "fit": []}, ""
         outline = outline_from_fill(brief, recipe, planned, filled, sources, title=title)
 
         def shorten(text, limit, call_timeout):
@@ -616,9 +789,6 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
             )
             return (reply or "").strip() or text
 
-        shell_path = pack.shell_path(variant)
-        if shell_path is None:
-            raise ValueError("no shell for variant")
         folder = Path(deck_dir) / secrets.token_hex(8)
         delivered = deliver_deck(
             shell_path.read_bytes(), recipe, outline, sources, folder,
@@ -626,8 +796,9 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
         )
     except (OSError, ValueError, LlmUnavailable) as exc:
         return None, fill_cause(exc)
-    delivered["fit"] = fallback_notes + delivered.get("fit", [])
     delivered["folder"] = folder.name
+    delivered["failures"] = failures
+    delivered["fills"] = filled
     return delivered, ""
 
 

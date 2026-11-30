@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from nexuusbot.probe.core import POWER_AUTOMATE_URL, OneDriveInfo, ReachResult, RunResult
+from nexuusbot.probe.core import MICROSOFT_URLS, OneDriveInfo, ReachResult, RunResult
 
 DEFAULT_TIMEOUT_S = 120
 REACH_TIMEOUT_S = 30
@@ -43,7 +43,7 @@ def subprocess_runner(cmd: list[str], timeout: int = DEFAULT_TIMEOUT_S) -> RunRe
     )
 
 
-def reach_url(url: str = POWER_AUTOMATE_URL, timeout: int = REACH_TIMEOUT_S) -> ReachResult:
+def reach_url(url: str = MICROSOFT_URLS[0], timeout: int = REACH_TIMEOUT_S) -> ReachResult:
     """Best-effort HTTPS reachability check with stdlib only.
 
     Any HTTP status (even 403 from a proxy) means the endpoint is reachable;

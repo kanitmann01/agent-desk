@@ -38,12 +38,19 @@ export async function postJson(url: string, body?: unknown): Promise<ApiResult> 
 
 /**
  * Post a file as raw bytes: the file is the whole body, not multipart,
- * and the answer is still JSON.
+ * and the answer is still JSON. Extra headers ride beside the fixed ones,
+ * so a route can name the file it is receiving.
  */
-export async function postFile(url: string, file: File): Promise<ApiResult> {
+export async function postFile(
+  url: string, file: File, headers: Record<string, string> = {},
+): Promise<ApiResult> {
   const response = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/octet-stream', Accept: 'application/json' },
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      Accept: 'application/json',
+      ...headers,
+    },
     body: file,
   });
   return { ok: response.ok, status: response.status, data: await safeJson(response) };

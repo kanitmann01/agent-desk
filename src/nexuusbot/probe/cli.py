@@ -27,7 +27,7 @@ from nexuusbot.probe.core import (
     FAIL,
     GATE_EDR,
     GATE_EXEC,
-    GATE_FLOW,
+    GATE_GRAPH,
     GATE_ONEDRIVE,
     GATE_UV,
     PASS,
@@ -50,7 +50,7 @@ def run_all_gates(workdir: Path, adapters: Adapters) -> list[GateResult]:
     return [
         gates.gate_exec_user_space(adapters.runner, workdir, adapters.write_text),
         gates.gate_uv_tls_bootstrap(adapters.runner, workdir, adapters.find_uv),
-        gates.gate_power_automate(adapters.reach),
+        gates.gate_microsoft_graph(adapters.reach),
         gates.gate_onedrive(adapters.discover_onedrive, workdir, adapters.write_text, adapters.copy_file),
         gates.gate_edr_identity(adapters.list_processes),
     ]
@@ -208,13 +208,13 @@ def _self_check() -> int:
                 FAIL,
             ),
             (
-                "gate 3 power-automate-flows (endpoint reachable)",
-                gates.gate_power_automate(lambda url: ReachResult(url=url, status=200)),
-                UNKNOWN,
+                "gate 3 microsoft-graph (endpoints reachable)",
+                gates.gate_microsoft_graph(lambda url: ReachResult(url=url, status=200)),
+                PASS,
             ),
             (
-                "gate 3 power-automate-flows (endpoint unreachable)",
-                gates.gate_power_automate(lambda url: ReachResult(url=url, error="connection refused")),
+                "gate 3 microsoft-graph (endpoint unreachable)",
+                gates.gate_microsoft_graph(lambda url: ReachResult(url=url, error="connection refused")),
                 FAIL,
             ),
             (
@@ -255,7 +255,7 @@ def _self_check() -> int:
                 [
                     _mk_gate(GATE_EXEC, 1, PASS),
                     _mk_gate(GATE_UV, 2, PASS),
-                    _mk_gate(GATE_FLOW, 3, UNKNOWN),
+                    _mk_gate(GATE_GRAPH, 3, UNKNOWN),
                     _mk_gate(GATE_ONEDRIVE, 4, PASS),
                     _mk_gate(GATE_EDR, 5, UNKNOWN),
                 ],
@@ -266,7 +266,7 @@ def _self_check() -> int:
                 [
                     _mk_gate(GATE_EXEC, 1, FAIL),
                     _mk_gate(GATE_UV, 2, PASS),
-                    _mk_gate(GATE_FLOW, 3, UNKNOWN),
+                    _mk_gate(GATE_GRAPH, 3, UNKNOWN),
                     _mk_gate(GATE_ONEDRIVE, 4, PASS),
                     _mk_gate(GATE_EDR, 5, UNKNOWN),
                 ],
@@ -277,7 +277,7 @@ def _self_check() -> int:
                 [
                     _mk_gate(GATE_EXEC, 1, PASS),
                     _mk_gate(GATE_UV, 2, FAIL),
-                    _mk_gate(GATE_FLOW, 3, UNKNOWN),
+                    _mk_gate(GATE_GRAPH, 3, UNKNOWN),
                     _mk_gate(GATE_ONEDRIVE, 4, PASS),
                     _mk_gate(GATE_EDR, 5, UNKNOWN),
                 ],

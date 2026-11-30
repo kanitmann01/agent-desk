@@ -1,0 +1,17 @@
+{
+  "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('me')/messages(internetMessageId,from,toRecipients,ccRecipients,subject,receivedDateTime,importance)",
+  "@odata.nextLink": "https://graph.microsoft.com/v1.0/me/messages?%24skip=1",
+  "value": [
+    {
+      "@odata.etag": "W/\"CQAAABYAAAA=\"",
+      "id": "AAMkAGVmMDEzMTM4LTZmYWUtNDdkNC1hMDZiLTU1OGY5OTZhYmY4OABGAAAAAAAiQ8W967B7TKBjgx9rVEURBwAiIsqMbYjsT5e-T7KzowPTAAAAAAEMAAA=",
+      "internetMessageId": "<BYAPR15MB2295@contoso.com>",
+      "receivedDateTime": "2026-11-29T14:05:00Z",
+      "subject": "Renewal terms for Northwind",
+      "importance": "high",
+      "from": {"emailAddress": {"name": "Ana Ruiz", "address": "ana@northwind.com"}},
+      "toRecipients": [{"emailAddress": {"name": "Kanit Mann", "address": "kanit@contoso.com"}}],
+      "ccRecipients": [{"emailAddress": {"name": "", "address": "deals@contoso.com"}}]
+    }
+  ]
+}

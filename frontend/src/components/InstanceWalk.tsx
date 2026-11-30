@@ -11,7 +11,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Button from './Button';
 import ModalSheet from './ModalSheet';
-import RowSelectGrid, { type GridPreview } from './RowSelectGrid';
+import RowSelectGrid, { isNumericColumn, type GridPreview } from './RowSelectGrid';
+import { WorkbookUpload } from './WorkbookFallback';
 import { announce } from './feedback';
 import { useBusy } from './useBusy';
 import { useFaceActivity } from '../face/useFaceActivity';
@@ -42,6 +43,7 @@ export interface WalkChoice {
 /** The requests the walk drives, one adapter per app. */
 export interface InstanceWalkRequests {
   open: (way: OpenWay) => Promise<WalkOpen>;
+  probeSheet?: (sheet: string) => Promise<WalkOpen>;
   confirm: (choice: WalkChoice) => Promise<WalkSave>;
   acceptOutside: () => Promise<WalkSave>;
 }
@@ -68,6 +70,8 @@ export interface ChooseCtx {
   preview: GridPreview;
   /** The chosen columns and rows as they stand. */
   choice: WalkChoice;
+  /** Read another declared sheet, replacing the preview only on success. */
+  probeSheet?: (sheet: string) => Promise<boolean>;
   /** Move to the confirm step. */
   toConfirm: () => void;
   /** Adopt a proposed choice (a suggestion, a recommendation) as it stands. */
@@ -132,6 +136,8 @@ interface InstanceWalkProps {
   chooseLead?: (ctx: ChooseCtx) => ReactNode;
   /** An empty row selection is a finished choice and means every row. */
   allowEmptyRows?: boolean;
+  /** Refuse a Value column that holds text rather than numbers. */
+  valueMustBeNumeric?: boolean;
   /** The dialog face to sit beside the heading; only the tracker passes one. */
   face?: ReactNode;
 }
@@ -151,7 +157,7 @@ export type WalkAction = 'pick' | 'upload' | 'confirm' | 'accept' | 'ask' | null
 export default function InstanceWalk({
   title, onClose, requests, onDone, unreachable, steps, stepNumber,
   openLead, openTrail, lead, chooseFooter, confirmBody, outsideNoun, onChoiceChanged,
-  chooseLead, allowEmptyRows = false, face,
+  chooseLead, allowEmptyRows = false, valueMustBeNumeric = false, face,
 }: InstanceWalkProps) {
   const [phase, setPhase] = useState<Phase>(lead ? 'lead' : 'open');
   const [preview, setPreview] = useState<GridPreview | null>(null);
@@ -194,7 +200,6 @@ export default function InstanceWalk({
   // the picker's own fallback when the dialog could not open.
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [pickerDown, setPickerDown] = useState(false);
-  const [fileToUpload, setFileToUpload] = useState<File | null>(null);
 
   /** The current choice, as the confirm payload and onDone receive it. */
   const choice: WalkChoice = { labelColumn, valueColumn, picked };
@@ -224,6 +229,32 @@ export default function InstanceWalk({
     return answer;
   }
 
+  /** Replace the preview and clear choices that belonged to the old sheet. */
+  function showPreview(grid: GridPreview) {
+    setPreview(grid);
+    setPicked(grid.rows.map((_row, index) => index));
+    setValueColumn('');
+    setLabelColumn('');
+  }
+
+  /** Probe another sheet without losing the standing grid on a refusal. */
+  async function runProbeSheet(sheet: string): Promise<boolean> {
+    if (!requests.probeSheet) return false;
+    const answer = await tryRun('ask', () => requests.probeSheet!(sheet));
+    if (!answer?.ok) {
+      setError(answer?.message || 'The sheet could not be read. Try again.');
+      return false;
+    }
+    const grid = answer.preview;
+    if (!grid || !Array.isArray(grid.headers) || !Array.isArray(grid.rows)) {
+      setError('The sheet opened, but its preview did not arrive intact. Try again.');
+      return false;
+    }
+    showPreview(grid);
+    onChoiceChanged?.();
+    return true;
+  }
+
   /**
    * One tail for every way in: the dialog's pick and an uploaded file
    * land on the same preview grid.
@@ -250,13 +281,7 @@ export default function InstanceWalk({
         setError('The file opened, but its preview did not arrive intact. Try opening it again.');
         return;
       }
-      setPreview(grid);
-      setPicked(grid.rows.map((_row, index) => index));
-      setValueColumn('');
-      setLabelColumn('');
-      // The chosen file was consumed by this open; a later open must
-      // not start with a stale selection.
-      setFileToUpload(null);
+      showPreview(grid);
       setPhase('choose');
       return;
     }
@@ -338,6 +363,11 @@ export default function InstanceWalk({
    * counts as the user's own.
    */
   function assign(header: string) {
+    if (role === 'value' && valueMustBeNumeric && preview && !isNumericColumn(preview, header)) {
+      setError(`"${header}" is not a number. Choose a column that holds numbers for Value.`);
+      return;
+    }
+    setError('');
     if (role === 'value') setValueColumn(header);
     else setLabelColumn(header);
     onChoiceChanged?.();
@@ -415,32 +445,12 @@ export default function InstanceWalk({
               Upload a file instead
             </Button>
             {recoveryOpen && (
-              <div className="setup-choose">
-                <div className="setup-actions">
-                  <label className="setup-field">
-                    Workbook file
-                    <input
-                      type="file"
-                      aria-label="Workbook file"
-                      accept=".xlsx,.xlsm,.csv,.json"
-                      onChange={(event) => setFileToUpload(event.target.files?.[0] ?? null)}
-                      disabled={busy}
-                    />
-                  </label>
-                  <Button
-                    onClick={() => {
-                      const file = fileToUpload;
-                      if (file) void runOpen({ kind: 'upload', file });
-                    }}
-                    disabled={busy || fileToUpload === null}
-                    pending={busyShown && action === 'upload'}
-                  failed={error}
-                    pendingLabel="Uploading..."
-                  >
-                    Upload this file
-                  </Button>
-                </div>
-              </div>
+              <WorkbookUpload
+                busy={busy}
+                pending={busyShown && action === 'upload'}
+                accept=".xlsx,.xlsm,.csv,.json"
+                onUpload={(file) => void runOpen({ kind: 'upload', file })}
+              />
             )}
           </div>
           {openTrail}
@@ -450,7 +460,9 @@ export default function InstanceWalk({
       {phase === 'choose' && preview ? (
         <section className="setup-choose">
           {chooseLead?.({
-            busy, busyShown, action, failed: error, ready, preview, choice, toConfirm: () => setPhase('confirm'), adopt, ask, try: tryRequest,
+            busy, busyShown, action, failed: error, ready, preview, choice,
+            probeSheet: requests.probeSheet ? runProbeSheet : undefined,
+            toConfirm: () => setPhase('confirm'), adopt, ask, try: tryRequest,
           })}
           <div className="setup-toolbar">
             <div className="seg" role="radiogroup" aria-label="A click on a column header assigns">

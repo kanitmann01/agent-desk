@@ -2622,7 +2622,7 @@ def _busy_gate_results() -> list:
     fixtures = {
         "exec-user-space": (PASS, "Synthetic fixture: a user-space command completed."),
         "uv-tls-bootstrap": (FAIL, "Synthetic fixture: the package bootstrap was refused."),
-        "power-automate-flows": (PASS, "Synthetic fixture: a cloud flow endpoint answered."),
+        "microsoft-graph": (PASS, "Synthetic fixture: a cloud flow endpoint answered."),
         "onedrive-sync": (FAIL, "Synthetic fixture: no sync root was selected."),
         "edr-identity": (PASS, "Synthetic fixture: an endpoint security identity answered."),
         "embeddings": (FAIL, "Synthetic fixture: the model endpoint did not answer."),

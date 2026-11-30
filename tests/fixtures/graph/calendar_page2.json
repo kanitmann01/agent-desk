@@ -1,0 +1,23 @@
+{
+  "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('me')/calendarView(id,subject,start,end,location,attendees,isCancelled)",
+  "value": [
+    {
+      "id": "AAMkAGI2TGuNAAA=",
+      "subject": "Quarterly plan with Northwind",
+      "isCancelled": false,
+      "start": {"dateTime": "2026-12-02T14:00:00.0000000", "timeZone": "UTC"},
+      "end": {"dateTime": "2026-12-02T15:00:00.0000000", "timeZone": "UTC"},
+      "location": {"displayName": "Microsoft Teams Meeting"},
+      "attendees": [
+        {"type": "required", "emailAddress": {"name": "Ana Ruiz", "address": "ana@northwind.com"}}
+      ]
+    },
+    {
+      "id": "AAMkAGI2TGuOAAA=",
+      "subject": "Broken row",
+      "isCancelled": false,
+      "start": {"timeZone": "UTC"},
+      "end": {"dateTime": "2026-12-03T15:00:00.0000000", "timeZone": "UTC"}
+    }
+  ]
+}

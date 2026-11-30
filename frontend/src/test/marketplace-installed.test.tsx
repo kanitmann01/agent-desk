@@ -308,6 +308,30 @@ describe('installed plugins', () => {
     expect(screen.getByText('starter · dark')).toBeInTheDocument();
   });
 
+  it('says so when the decks read fails, and Retry reads again', async () => {
+    let calls = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/marketplace/decks') {
+        calls += 1;
+        if (calls === 1) {
+          return jsonResponse({ error: 'decks:failed', message: 'the deck list was refused' }, 500);
+        }
+        return jsonResponse({ decks: [] });
+      }
+      return jsonResponse(installedResponse([installed()]));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    render(<MarketplaceApp />);
+
+    const note = await screen.findByRole('alert');
+    expect(note).toHaveTextContent('Your decks could not be read');
+    expect(note).toHaveTextContent('the deck list was refused');
+    await user.click(within(note).getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('No decks yet.')).toBeInTheDocument();
+  });
+
   it('says so plainly when no deck has been written', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);

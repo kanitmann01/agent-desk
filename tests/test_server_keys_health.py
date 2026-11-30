@@ -127,7 +127,9 @@ def stub():
 
 @pytest.fixture()
 def env(stub):
-    booted = server_harness.Booted(keychain=KeychainSecrets(MemoryKeychain()))
+    booted = server_harness.Booted(
+        keychain=KeychainSecrets(MemoryKeychain()),
+        model_check=health.deep_check)
     try:
         yield booted
     finally:
@@ -185,35 +187,41 @@ def test_the_test_route_sends_the_models_get_with_the_connections_key(
     assert payload["modelsFetchedAt"] > 0
 
 
-def test_saving_with_a_key_runs_the_free_check_once_and_never_a_chat(
+def test_saving_a_key_checks_it_against_the_model_before_storing_it(
         env, auth, stub):
-    """Story 3: the save itself checks the key (a free model-list GET,
-    never a chat) and the save response carries the outcome, so the form
-    shows the result inline right after saving. An empty-key edit keeps
-    the stored key and checks nothing; local presets skip the check."""
+    """Finding 5: a save with a key completes one token on that model
+    before anything is stored; then the free listing fills the cache, so
+    the form can suggest models. An empty-key edit keeps the stored key
+    and checks nothing; local presets skip the check."""
     status, _h, body = env.post_json("/api/connections", {
         "label": "Work gateway", "provider": "custom",
-        "baseUrl": stub.base_url + "/v1", "apiKey": SECRET}, auth)
+        "baseUrl": stub.base_url + "/v1", "apiKey": SECRET,
+        "model": "model-a"}, auth)
     assert status == 201
     payload = json.loads(body)
     assert payload["status"] == "ok"
     assert payload["lastError"] == ""
     assert payload["lastCheckedAt"] > 0
-    assert payload["models"] == ["model-a", "model-b"]  # cached on save
+    assert payload["models"] == ["model-a", "model-b"]  # cached after the save
+    # The model check ran first, with the key and the model the save names.
+    assert stub.requests[0]["path"] == "/v1/chat/completions"
+    chat = stub.chat_requests()[0]
+    assert chat["method"] == "POST"
+    assert chat["auth"] == f"Bearer {SECRET}"
+    assert json.loads(chat["body"])["model"] == "model-a"
+    assert json.loads(chat["body"])["max_tokens"] == 1
+    # Then the free listing filled the models cache.
     assert len(stub.models_requests()) == 1
-    assert stub.models_requests()[0]["method"] == "GET"
     assert stub.models_requests()[0]["path"] == "/v1/models"
     assert stub.models_requests()[0]["auth"] == f"Bearer {SECRET}"
-    assert stub.chat_requests() == []  # never a chat completion on save
-    # Typing a new key on edit checks again, with the new key.
+    # Typing a new key on edit checks that key the same way.
     stub.requests.clear()
     env.post_json(f"/api/connections/{payload['id']}/update", {
         "label": "Work gateway", "provider": "custom",
         "baseUrl": stub.base_url + "/v1",
         "apiKey": "sk-rotated-bbbbbbbbbbbbbbbb-7777"}, auth)
-    assert len(stub.models_requests()) == 1
-    assert stub.models_requests()[0]["auth"] == "Bearer sk-rotated-bbbbbbbbbbbbbbbb-7777"
-    assert stub.chat_requests() == []
+    assert stub.requests[0]["path"] == "/v1/chat/completions"
+    assert stub.chat_requests()[0]["auth"] == "Bearer sk-rotated-bbbbbbbbbbbbbbbb-7777"
     # The empty-key edit (keep stored) and local presets check nothing.
     stub.requests.clear()
     env.post_json(f"/api/connections/{payload['id']}/update", {
@@ -225,18 +233,104 @@ def test_saving_with_a_key_runs_the_free_check_once_and_never_a_chat(
     assert stub.requests == []
 
 
-def test_a_rejected_check_never_refuses_the_save(env, auth, stub):
-    """Non-blocking semantics: a 401 answer marks the row error with the
-    named cause, but the save lands and the page tells the truth."""
+def test_a_rejected_key_is_not_stored_and_the_cause_is_shown():
+    """A key the model refuses stops the save before the row and the
+    keychain are written, and the answer names the provider's cause."""
+    memory = MemoryKeychain()
+    booted = server_harness.Booted(
+        keychain=KeychainSecrets(memory), model_check=health.deep_check)
+    stub = RecordingEndpoint(chat_status=401)
+    try:
+        auth = booted.exchange()
+        status, _h, body = booted.post_json("/api/connections", {
+            "label": "Typo'd key", "provider": "custom",
+            "baseUrl": stub.base_url + "/v1", "apiKey": SECRET,
+            "model": "model-a"}, auth)
+        assert status == 400
+        refusal = json.loads(body)["error"]
+        assert "rejected the API key" in refusal
+        assert "nothing was saved" in refusal
+        assert json.loads(booted.request(
+            "GET", "/api/connections", auth)[2])["connections"] == []
+        assert memory.secrets == {}
+        assert stub.models_requests() == []  # nothing was stored, so no listing ran
+    finally:
+        stub.close()
+        booted.close()
+
+
+@pytest.mark.parametrize("chat_status", [400, 404])
+def test_a_non_auth_answer_stores_the_key_with_the_could_not_be_checked_notice(
+        chat_status):
+    """A 400 or a 404 from the model check says nothing about the key
+    itself (a missing model, an endpoint quirk), so the key is stored and
+    the page says the check could not be made rather than refusing it."""
+    memory = MemoryKeychain()
+    booted = server_harness.Booted(
+        keychain=KeychainSecrets(memory), model_check=health.deep_check)
+    stub = RecordingEndpoint(chat_status=chat_status)
+    try:
+        auth = booted.exchange()
+        form = {"label": "Odd gateway", "provider": "custom",
+                "baseUrl": stub.base_url + "/v1", "apiKey": SECRET,
+                "model": "model-a"}
+        headers = {**auth, "Content-Type": "application/x-www-form-urlencoded"}
+        status, out, _b = booted.request(
+            "POST", "/api/connections", headers, urlencode(form).encode("utf-8"))
+        assert status == 303
+        page = booted.request("GET", out["Location"], auth)[2].decode("utf-8")
+        assert "Saved. The key could not be checked:" in page
+        listing = json.loads(
+            booted.request("GET", "/api/connections", auth)[2])["connections"]
+        assert [c["label"] for c in listing] == ["Odd gateway"]
+        assert len(memory.secrets) == 1
+    finally:
+        stub.close()
+        booted.close()
+
+
+def test_the_save_form_shows_the_model_check_result(env, auth, stub):
+    """The Settings form is where the person sees the result (finding 5):
+    a refused key lands back on the page with the cause, and a key that
+    answers lands with the pass. Nothing is stored on the refusal."""
+    form = {"label": "Work gateway", "provider": "custom",
+            "baseUrl": stub.base_url + "/v1", "apiKey": SECRET,
+            "model": "model-a"}
+    headers = {**auth, "Content-Type": "application/x-www-form-urlencoded"}
+
+    stub.chat_status = 401
+    status, out, _b = env.request(
+        "POST", "/api/connections", headers, urlencode(form).encode("utf-8"))
+    assert status == 303
+    page = env.request("GET", out["Location"], auth)[2].decode("utf-8")
+    assert "rejected the API key" in page
+    assert "nothing was saved" in page
+    assert json.loads(env.request("GET", "/api/connections", auth)[2])["connections"] == []
+
+    stub.chat_status = 200
+    status, out, _b = env.request(
+        "POST", "/api/connections", headers, urlencode(form).encode("utf-8"))
+    assert status == 303
+    page = env.request("GET", out["Location"], auth)[2].decode("utf-8")
+    assert "Saved. The key answered for model-a." in page
+
+
+def test_a_rejected_listing_check_never_refuses_a_save_whose_key_answered(
+        env, auth, stub):
+    """The model check passed, so the key is stored; a listing 401 then
+    marks the row error with the named cause, and the page tells the
+    truth about both facts."""
     stub.models_status = 401
     status, _h, body = env.post_json("/api/connections", {
         "label": "Typo'd key", "provider": "custom",
-        "baseUrl": stub.base_url + "/v1", "apiKey": SECRET}, auth)
-    assert status == 201  # the save is never refused over a check
+        "baseUrl": stub.base_url + "/v1", "apiKey": SECRET,
+        "model": "model-a"}, auth)
+    assert status == 201
     payload = json.loads(body)
     assert payload["status"] == "error"
     assert payload["lastError"] == (
         "the AI provider rejected the API key (HTTP 401); check the key")
+    assert len(stub.chat_requests()) == 1  # the save's own check did run
     listing = json.loads(env.request("GET", "/api/connections", auth)[2])
     assert [c["label"] for c in listing["connections"]] == ["Typo'd key"]
     page = env.request("GET", "/settings", auth)[2].decode("utf-8")
@@ -245,11 +339,12 @@ def test_a_rejected_check_never_refuses_the_save(env, auth, stub):
 
 
 def test_an_unreachable_check_never_refuses_the_save(env, auth):
-    """A dead endpoint stamps its transport cause and keeps the save;
-    the status stays unknown, the spec's transient mapping."""
+    """A dead endpoint is not a rejected key: the save lands, the page
+    says the key could not be checked, and the status stays unknown."""
     status, _h, body = env.post_json("/api/connections", {
         "label": "Dead endpoint", "provider": "custom",
-        "baseUrl": "http://127.0.0.1:9/v1", "apiKey": SECRET}, auth)
+        "baseUrl": "http://127.0.0.1:9/v1", "apiKey": SECRET,
+        "model": "model-a"}, auth)
     assert status == 201
     payload = json.loads(body)
     assert payload["status"] == "unknown"
@@ -278,7 +373,10 @@ def test_extra_gateway_headers_ride_the_models_request(env, auth, stub):
 def test_a_rejected_key_turns_the_badge_to_error_with_the_named_cause(
         env, auth, stub):
     for code in (401, 403):
-        connection = _connection(env, auth, stub, label=f"Rejected {code}")
+        # A model makes the save's own check the one-token completion, so
+        # the save lands and this test exercises the Test route's mapping.
+        connection = _connection(env, auth, stub, label=f"Rejected {code}",
+                                 model="model-a")
         stub.models_status = code
         status, _h, body = _test(env, auth, connection)
         payload = json.loads(body)
