@@ -62,6 +62,8 @@ On macOS, make the launchers executable. Then double-click `tools/agent-desk.com
 chmod +x tools/*.command
 ```
 
+On Linux, run `./tools/agent-desk.sh` from a terminal: it starts the same server through `python3` (or uv), prints the one-time start link there, and Ctrl+C stops it.
+
 The Settings page is the normal configuration path.
 
 - **Mail folder and Outlook alerts**: mail is off by default. Turn the digest on in Settings and choose the folder your `.eml` exports land in; the desk reads the file headers only and never keeps a body. The optional "Fetch Outlook alerts" toggle, in the Workbook, calendar and mail card, reads the local OS notification store while the app is open, writes the sender and subject of each Outlook alert as header-only `.eml` files into that folder, and drops the preview. Turning the alerts on also turns on the mail digest, because the alert files land in the folder it reads. It is a live alert signal, not a mailbox mirror: saved `.eml` files are the history source, Windows keeps only a short alert history, and the macOS reader needs Full Disk Access. The Workbook, calendar and mail card shows the collector, the last run, the coverage window and any honest cause.
