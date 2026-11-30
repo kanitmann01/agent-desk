@@ -209,7 +209,7 @@ describe('the wizard walk sheet (spec 035)', () => {
     expect(screen.getByText(/Movement compares the current reading with the previous one/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Review and add widget' }));
     const consent = screen.getByRole('dialog', { name: 'Review permissions and add Regional Pipeline Movement' });
-    expect(within(consent).getByText('Contacts example.com.')).toBeInTheDocument();
+    expect(within(consent).getByText('Contacts the host example.com.')).toBeInTheDocument();
     expect(within(consent).queryByText(/userPrompt/)).not.toBeInTheDocument();
     expect(requests.approve).not.toHaveBeenCalled();
   });

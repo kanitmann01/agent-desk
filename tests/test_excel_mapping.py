@@ -32,6 +32,7 @@ from nexuusbot.excel import store
 from nexuusbot.excel.core import STATE_FIRST_SNAPSHOT, WorkbookUnreadable
 from nexuusbot.excel.watcher import Adapters, ExcelWatch
 from nexuusbot.excel.xlsx import parse_workbook_bytes, sheet_names
+from nexuusbot.plugins.preview import preview_table
 from excel_fixtures import make_xlsx, make_xlsx_reversed_tabs
 
 # A two-sheet workbook whose declared tab order is the reverse of its
@@ -127,6 +128,18 @@ def test_the_default_still_reads_the_first_declared_sheet():
 def test_an_unknown_sheet_name_is_the_unreadable_cause_not_a_crash():
     with pytest.raises(WorkbookUnreadable):
         parse_workbook_bytes(TWO_SHEETS, "No such tab")
+
+
+def test_tracker_preview_probe_reads_the_named_sheets_real_grid(tmp_path):
+    book = tmp_path / "tracker.xlsx"
+    book.write_bytes(TWO_SHEETS)
+    first = preview_table(book, sheet=None, header_row=1, range_text=None)
+    moves = preview_table(book, sheet=SHEET_OTHER, header_row=1, range_text=None)
+    assert first["sheets"] == [SHEET_MAIN, SHEET_OTHER]
+    assert moves["sheets"] == [SHEET_MAIN, SHEET_OTHER]
+    assert moves["sheet"] == SHEET_OTHER
+    assert moves["headers"] == ["Notes", "kept here"]
+    assert moves["rows"] == [["not pipeline data", "1"]]
 
 
 # ---- the watch seam ---------------------------------------------------

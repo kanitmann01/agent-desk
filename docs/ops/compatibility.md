@@ -48,6 +48,7 @@ tolerated only there, never globally.
 | environment-and-tooling | `AGENTDESK_MARKETPLACE_ADMIN` | `The marketplace admin-mode variable: name and precedence kept; the SPA admin page names it in its how-to-enable sentence.` | Spec 032 story 36, out-of-scope item 2 | A founder-approved migration spec. |
 | environment-and-tooling | `AGENTDESK_REGISTRY` | `The registry path override variable: name and precedence kept.` | Spec 032 story 36, out-of-scope item 2 | A founder-approved migration spec. |
 | environment-and-tooling | `AGENTDESK_TEMPLATES` | `The templates override variable: name and precedence kept.` | Spec 032 story 36, out-of-scope item 2 | A founder-approved migration spec. |
+| environment-and-tooling | `AGENTDESK_THEME_OVERLAY` | `The optional private theme overlay path: name and precedence kept in code, tests and operator documentation.` | Spec 037 wave 0 (ticket 037-3, issue 503) | A founder-approved migration spec. |
 | environment-and-tooling | `AGENTDESK_` | `The environment prefix in prefix-handling code and tooling checks (the prefix as display text stays rejected).` | Spec 032 out-of-scope item 2 | A founder-approved migration spec. |
 | environment-and-tooling | `__AGENTDESK_LAYOUT_STRESS__` | `The layout stress-test global and its reads.` | Spec 032 story 37, out-of-scope item 2 | A founder-approved migration spec. |
 | environment-and-tooling | `__AGENTDESK_LAYOUT_TRIPLED__` | `The layout tripled-test global and its reads.` | Spec 032 story 37, out-of-scope item 2 | A founder-approved migration spec. |

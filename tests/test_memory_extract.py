@@ -260,6 +260,18 @@ def test_knowledge_gap_texts_are_dropped_and_other_negatives_stay():
         assert facts_to_retain([kept]) == [kept]
 
 
+def test_a_third_person_want_is_a_request_never_a_preference():
+    """A stated want to do something is a request, not a preference: it is
+    not stored, and it is never rewritten into "I want to...". A genuine
+    third-person preference still becomes first person."""
+    request = CandidateFact(text="The user wants to export the report.")
+    assert facts_to_retain([request]) == []
+    preference = CandidateFact(text="The user prefers short answers.")
+    assert [c.text for c in facts_to_retain([preference])] == [
+        "I prefer short answers."
+    ]
+
+
 def test_retain_caps_candidates_at_five():
     candidates = [
         CandidateFact(text=f"fact number {n}", kind="world")

@@ -1,11 +1,16 @@
 """The tracker setup over the real HTTP server: open, suggest, confirm."""
 
 import json
+import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 
+from nexuusbot.excel.core import row_hash
+from nexuusbot.excel.store import save_snapshot
+from nexuusbot.excel.watcher import Adapters, ExcelWatch
+from nexuusbot.excel.xlsx import parse_workbook_bytes
 from server_harness import Booted
 from tests import excel_fixtures
 
@@ -16,14 +21,15 @@ _PICKER_UNAVAILABLE = (
 
 
 @contextmanager
-def _booted_excel_report(tmp_path, pick=None, extra_plugins=(), llm=None):
+def _booted_excel_report(tmp_path, pick=None, extra_plugins=(), llm=None, excel=None):
     """The excel-report desk on a real port, with a picker injected.
 
     pick is the picker's body: it receives the fixture workbook and
     answers what the dialog would answer - a path, None, or a ConfigError.
     The default opens the fixture workbook. llm is the endpoint's body: it
-    answers with two or three readings in the proposals shape. Yields
-    (server, book).
+    answers with two or three readings in the proposals shape. excel, when
+    given, is the desk's own workbook watch; without it the harness's inert
+    watch stands in. Yields (server, book).
     """
     from nexuusbot.plugins.runtime import PluginRuntime
 
@@ -58,10 +64,13 @@ def _booted_excel_report(tmp_path, pick=None, extra_plugins=(), llm=None):
         pick_workbook=(lambda: str(book)) if pick is None else (lambda: pick(book)),
         llm=llm,
         llm_endpoint="http://llm.test/v1",
+        **({} if excel is None else {"excel": excel}),
     )
     try:
         yield server, book
     finally:
+        if server.server.excel is not None:
+            server.server.excel.stop_polling()
         server.close()
 
 
@@ -127,6 +136,102 @@ def test_open_suggest_and_confirm_lands_on_the_tracker(booted):
     assert card["freshness"] == "fresh"
     metrics = {element["label"]: element["value"] for element in card["payload"]["elements"] if element["kind"] == "metric"}
     assert metrics["Value"] == "15"
+
+
+def _confirm_tracker(server, auth):
+    """Open the fixture workbook and confirm the tracker's columns."""
+    status, _headers, body = server.post_json(
+        "/api/plugins/excel-report/instances/main/pick",
+        {"name": "Workbook tracker"}, auth)
+    assert status == 200, body
+    status, _headers, body = server.post_json(
+        "/api/plugins/excel-report/instances/main/confirm",
+        {"tracking": {"labelColumn": "Region", "valueColumn": "Booked",
+                      "aggregate": "sum"}}, auth)
+    assert status == 200, body
+
+
+class _FixedClock:
+    """The workbook watch's clock, frozen so the 24-hour reference is exact."""
+
+    def __init__(self) -> None:
+        """Hold one timestamp."""
+        self.now = 1_000_000.0
+
+    def __call__(self) -> float:
+        """Return the frozen timestamp."""
+        return self.now
+
+
+def _parsing_watch(clock) -> ExcelWatch:
+    """A watch with the real parser over the fixture file."""
+    return ExcelWatch(
+        sqlite3.connect(":memory:", check_same_thread=False),
+        Adapters(
+            copy_shadow=lambda path: Path(path),
+            parse_workbook=lambda path: parse_workbook_bytes(Path(path).read_bytes()),
+            clock=clock,
+        ),
+    )
+
+
+def test_a_tracker_connect_ticks_the_workbook_step_and_names_one_path(booted):
+    """The tracker's own workbook is the desk's workbook (finding 11): the
+    strip counts it, and Pipeline, Moves and the tracker name one file."""
+    server, book = booted
+    auth = server.exchange()
+    _confirm_tracker(server, auth)
+
+    status, _headers, body = server.request("GET", "/api/dashboard", auth)
+    assert status == 200
+    payload = json.loads(body)
+    steps = {step["id"]: step for step in payload["setup"]["steps"]}
+    assert steps["workbook"]["done"] is True
+    # Pipeline and Moves read this one status; the tracker card reads the
+    # same confirmed file, so all three name the same path.
+    assert payload["sales"]["status"]["path"] == str(book.resolve())
+    card = next(item for item in payload["plugins"]["cards"]
+                if item["id"].startswith("excel-report"))
+    assert card["payload"]["tracker"]["file"] == book.name
+
+
+def test_a_workbook_change_after_a_tracker_connect_lands_one_card(tmp_path):
+    """A real change to the connected workbook arrives as one Inbox card
+    that names the file it came from (finding 51, walk steps 5 and 8)."""
+    clock = _FixedClock()
+    watch = _parsing_watch(clock)
+    with _booted_excel_report(tmp_path, excel=watch) as pair:
+        server, book = pair
+        # A fresh desk saves facts automatically, so the workbook card is
+        # the one card the change produces.
+        server.server.settings.set("memory_auto_approve", True)
+        auth = server.exchange()
+        _confirm_tracker(server, auth)
+        assert watch.registered_path == str(book.resolve())
+
+        reference = [list(row) for row in watch._last_data_rows]
+        assert reference, "the tracker connect did not read the workbook"
+        save_snapshot(watch.conn, "excel-watch",
+                      clock() - 86400 - 60, reference, row_hash)
+        book.write_bytes(excel_fixtures.make_xlsx([
+            ["Region", "Booked"],
+            ["East", 10],
+            ["West", 5],
+            ["Midwest", 7],
+        ]))
+        status, _headers, _body = server.post_json(
+            "/sources/excel-watch/retest", {}, auth)
+        assert status == 200
+
+        waiting = server.server.inbox.waiting()
+        assert len(waiting) == 1, [card.title for card in waiting]
+        [card] = waiting
+        assert book.name in card.title
+        assert book.name in card.origin
+        assert "1 row added" in card.body
+        page = server.request("GET", "/inbox", auth)[2].decode("utf-8")
+        assert card.title in page
+        assert f"data-dismiss='{card.id}'" in page
 
 
 def test_a_broken_endpoint_still_answers_with_offline_readings(tmp_path):

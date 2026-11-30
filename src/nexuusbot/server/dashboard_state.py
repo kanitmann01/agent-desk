@@ -39,7 +39,7 @@ WORKBOOK_PICK = "/sources/excel-watch/pick"
 CALENDAR_WALKTHROUGH = "/walkthrough/calendar"
 SETUP_STEPS = (
     ("ai", "Add your AI key",
-     "The assistant, your calendar breakdowns and memory all use it.",
+     "Nexuus Bot, your calendar breakdowns and memory all use it.",
      AI_SETTINGS, None),
     ("workbook", "Open your sales workbook",
      "Your pipeline figure and the moves come from it.",
@@ -253,9 +253,13 @@ def refresh_note(activity, subject: str, now_ts: float) -> str:
     """
     if activity is None:
         return ""
+    # The window ends at the caller's now: that is the instant this
+    # payload speaks for. The log's own clock stamps its rows; reading
+    # rows written after now would tell a card about the future.
+    until = float(now_ts)
     try:
         count = activity.count_since(
-            "plugin.refresh", subject, now_ts - REFRESH_WINDOW_SECONDS, now_ts)
+            "plugin.refresh", subject, until - REFRESH_WINDOW_SECONDS, until)
     except Exception:  # noqa: BLE001 - a note never breaks the dashboard
         return ""
     if count < REFRESH_NOTE_THRESHOLD:

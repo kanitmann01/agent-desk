@@ -8,6 +8,7 @@ and progress is stated in words while the endpoint is being asked.
 import html
 from datetime import datetime
 
+from nexuusbot.assistant import LEGACY_UNANSWERED_MARKER, UNANSWERED_MARKER
 from nexuusbot.server.core import ATTENTION, FRESH, Freshness
 from nexuusbot.server.pages import page_shell, status_line
 from nexuusbot.server.demo import Widget
@@ -19,14 +20,23 @@ RESEARCH_BUSY = "Asking your AI for a sourced summary"
 RETAIN_EXCERPT_MAX_CHARS = 4000
 
 
+def is_unanswered_turn(turn: dict) -> bool:
+    """Return whether one stored assistant turn is a failure, not an answer."""
+    return (turn.get("role") != "user"
+            and str(turn.get("text") or "").startswith(
+                (UNANSWERED_MARKER, LEGACY_UNANSWERED_MARKER)))
+
+
 def _retain_excerpt(turns: list) -> str:
     """The visible conversation as plain text, turn structure kept
-    ("You: ..." / "Assistant: ..." lines), newest turn last. Recent
+    ("You: ..." / "Assistant: ..." lines), newest turn last. A turn the
+    model did not answer is not part of the conversation to keep. Recent
     turns fill the cap from the end, so an older turn is dropped whole
     rather than cut."""
     lines = [
         ("You" if turn["role"] == "user" else "Assistant") + ": " + turn["text"]
         for turn in turns
+        if not is_unanswered_turn(turn)
     ]
     excerpt = ""
     for line in reversed(lines):
@@ -243,6 +253,8 @@ def render_assistant_page(
     if turns:
         blocks = []
         for turn in turns:
+            if is_unanswered_turn(turn):
+                continue
             role = "You" if turn["role"] == "user" else "Assistant"
             body_class = "ask" if turn["role"] == "user" else "answer reply"
             blocks.append(

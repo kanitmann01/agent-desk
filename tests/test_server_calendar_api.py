@@ -330,6 +330,22 @@ def test_path_set_rejects_bad_choices_with_honest_causes(env, auth, tmp_path):
     assert status == 400
     assert "not a calendar document" in json.loads(body)["error"]
 
+    # A file that is not JSON at all answers one plain sentence naming the
+    # file and the next step; the parser's own message never reaches the
+    # person (audit finding 61).
+    not_json = tmp_path / "shopping-list.json"
+    not_json.write_text("eggs and milk", encoding="utf-8")
+    status, _h, body = env.post_json(
+        "/sources/calendar-bridge/path", {"path": str(not_json)}, auth
+    )
+    assert status == 400
+    sentence = json.loads(body)["error"]
+    assert str(not_json) in sentence, "the sentence names the file"
+    assert "not a calendar document" in sentence
+    assert "calendar_sync.json" in sentence, "the sentence says what to do"
+    assert "Expecting value" not in sentence
+    assert "line 1 column" not in sentence
+
     # Nothing was stored: the bridge is still on discovery.
     assert env.server.calendar.explicit_path() is None
 

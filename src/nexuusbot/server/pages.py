@@ -996,18 +996,6 @@ if (!window.__nexuusAppEventsBound) {
 Array.prototype.forEach.call(
   document.querySelectorAll('form button[type="submit"]'), stackButton);
 
-// A navigation lands on the page's main heading, so the next Tab starts
-// in the content rather than the browser chrome. A hash keeps its own
-// destination.
-(function () {
-  if (window.location.hash) return;
-  var main = document.getElementById('main') || document.querySelector('main');
-  var heading = main && main.querySelector('h1');
-  if (!heading) return;
-  heading.setAttribute('tabindex', '-1');
-  heading.focus();
-})();
-
 // Workbook connect: the app opens the native file dialog, the chosen
 // path registers the watch, and the dashboard reloads with real data.
 // The picker is the only connect path (never a typed one); a cancelled
@@ -2014,7 +2002,8 @@ def page_footer(version: str, note: str = "", touches: bool = True) -> str:
 NOTICE_MAX_CHARS = 300
 
 
-def status_line(text: str, kind: str = "status") -> str:
+def status_line(text: str, kind: str = "status",
+                href: str = "", label: str = "") -> str:
     """The one line that names an outcome where the reader is looking.
 
     `kind` is "status" for a success and "alert" for a failure. The role
@@ -2023,6 +2012,9 @@ def status_line(text: str, kind: str = "status") -> str:
     crafted link must not close the attribute and inject markup. The line
     is escaped here and omitted when `text` is empty; a notice longer
     than NOTICE_MAX_CHARS is cut, so a URL cannot paste a wall of text.
+    `href` and `label` add the one next step as a link inside the line,
+    and only a same-desk path qualifies: an outcome line never becomes an
+    open redirect.
     """
     if not text:
         return ""
@@ -2031,9 +2023,14 @@ def status_line(text: str, kind: str = "status") -> str:
         text = text[:NOTICE_MAX_CHARS].rstrip()
     role = "alert" if kind == "alert" else "status"
     outcome = "failure" if role == "alert" else "success"
+    link = ""
+    if (label and href.startswith("/")
+            and not href.startswith(("//", "/\\"))):
+        link = (f' <a href="{html.escape(href, quote=True)}">'
+                f"{html.escape(label)}</a>")
     return (
         f'<p class="page-status" role="{role}" data-outcome="{outcome}">'
-        f'{html.escape(text)}</p>'
+        f'{html.escape(text)}{link}</p>'
     )
 
 
@@ -2212,7 +2209,7 @@ def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, dat
 def render_error_page(
     title: str, message: str, recovery_href: str = "",
 ) -> str:
-    """The minimal same-language page for 401/403/404 answers.
+    """The minimal same-language page for 401/403 answers.
 
     A 401 may carry one same-origin recovery link. The skip link still reaches a
     main region, so the error page obeys the same keyboard contract as every page.
@@ -2232,6 +2229,20 @@ def render_error_page(
 </body>
 </html>
 """
+
+
+def render_not_found_page(message: str, version: str) -> str:
+    """The 404 as a full app page: the shared shell keeps the navigation,
+    and one Home link gives a wrong address a way back.
+
+    `message` names what was not found; it is escaped here.
+    """
+    content = (
+        "<h1>Nothing here</h1>"
+        f"<p>{html.escape(message)}</p>"
+        '<p><a class="btn btn-primary" href="/">Home</a></p>'
+    )
+    return page_shell("Nothing here", "", content, version)
 
 
 def render_press_page(

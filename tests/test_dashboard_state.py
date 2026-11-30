@@ -34,6 +34,29 @@ from plugins_fixtures import valid_zip
 
 NOW = datetime(2026, 11, 11, 9, 0, 0).astimezone()
 
+
+def test_refresh_note_counts_to_the_callers_now_not_the_logs_clock():
+    """The note's window ends at the timestamp the dashboard was built
+    for; the activity log's own clock stamps rows and does not move the
+    window out from under the caller."""
+    class Log:
+        clock = staticmethod(lambda: 10_000_000.0)
+
+        def __init__(self) -> None:
+            self.window = None
+
+        def count_since(self, kind, subject, since, until):
+            self.window = (kind, subject, since, until)
+            return dashboard_state.REFRESH_NOTE_THRESHOLD
+
+    log = Log()
+    note = dashboard_state.refresh_note(log, "excel-watch", 1_000_000.0)
+    assert note == "You refreshed this 3 times this week."
+    assert log.window == (
+        "plugin.refresh", "excel-watch",
+        1_000_000.0 - dashboard_state.REFRESH_WINDOW_SECONDS, 1_000_000.0,
+    )
+
 CALENDAR_DOC = {
     "generatedAt": NOW.isoformat(),
     "events": [

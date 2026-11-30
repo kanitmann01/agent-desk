@@ -85,6 +85,29 @@ describe('pipeline baseline truth', () => {
     render(<Brief data={dataWith({ ...STATUS, delta: { added: [], removed: [], unchanged: 2 } })} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
     expect(screen.getByText('No change in the last 24 hours.')).toBeInTheDocument();
   });
+
+  it('never prints the workbook row count as the pipeline headline', () => {
+    // A stale sample read has no current delta: the headline is the
+    // reading's state, not the sample workbook's fixed row count.
+    const status: SalesStatus = {
+      ...STATUS,
+      state: 'stale',
+      path: 'C:/desk-data/sample/sample-sales.xlsx',
+      rowsSeen: 101,
+      delta: null,
+    };
+    render(<Brief data={{ ...dataWith(status), sample: true }} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
+    const headline = document.querySelector('.hero-figure .value') as HTMLElement;
+    expect(headline).toHaveTextContent('-');
+    expect(headline).not.toHaveTextContent('101');
+    expect(screen.getByText('The workbook has no current reading, so there is no pipeline figure yet.')).toBeInTheDocument();
+    // The empty figure makes no window claim: "-" is not "last 24 hours".
+    expect(screen.queryByText('Net pipeline, last 24 hours')).toBeNull();
+    expect(screen.getByText('Net pipeline')).toBeInTheDocument();
+    // The row count is still reported where it belongs: the health row.
+    const health = document.querySelector('.cell-health') as HTMLElement;
+    expect(within(health).getByText('101')).toBeInTheDocument();
+  });
 });
 
 describe('pipeline reading and move filters', () => {

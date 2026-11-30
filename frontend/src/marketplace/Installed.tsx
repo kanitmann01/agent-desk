@@ -3,6 +3,7 @@
 // no row changes state before the server answers.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Button from '../components/Button';
+import ErrorNote from '../components/ErrorNote';
 import { announce } from '../components/feedback';
 import { useBusy } from '../components/useBusy';
 import EmptyState, { ICON_SHEET } from '../components/EmptyState';
@@ -125,8 +126,10 @@ export function InstalledPage() {
   } | null>(null);
   // The decks the installed packs wrote (035-4), from the small decks
   // read beside the installed list. null means the read has not answered
-  // (or could not): an absent read claims nothing, so the section waits.
+  // yet; a failed read keeps its cause here and the section says so
+  // instead of vanishing (spec 037's one error note).
   const [decks, setDecks] = useState<DecksResponse['decks'] | null>(null);
+  const [decksError, setDecksError] = useState('');
   const [runBlocks, setRunBlocks] = useState<Record<string, RunBlock>>({});
   // What each plugin's detail said about its web use, keyed by plugin id and
   // pinned version, because capabilities belong to one release. A rollback or
@@ -206,16 +209,22 @@ export function InstalledPage() {
   }, [load, instanceAttempt]);
 
   // The decks read rides the same attempt counter as the list, so Try
-  // again refreshes both. A failed decks read leaves the section out
-  // quietly: it is an addition beside the list, never a page failure.
+  // again refreshes both. A failed read keeps its sentence and the decks
+  // section shows the one error note instead of vanishing.
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
         const data = await getMarket<DecksResponse>('/api/marketplace/decks');
-        if (!cancelled) setDecks(Array.isArray(data.decks) ? data.decks : []);
-      } catch {
-        if (!cancelled) setDecks(null);
+        if (!cancelled) {
+          setDecks(Array.isArray(data.decks) ? data.decks : []);
+          setDecksError('');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setDecks(null);
+          setDecksError(marketErrorText(err));
+        }
       }
     })();
     return () => { cancelled = true; };
@@ -693,10 +702,18 @@ export function InstalledPage() {
         </ul>
       )}
 
-      {decks !== null && load.kind !== 'loading' && (
+      {load.kind !== 'loading' && (decks !== null || decksError) && (
         <section className="mkt-decks" aria-labelledby="mkt-decks-title">
           <h2 id="mkt-decks-title">Decks</h2>
-          {decks.length > 0 ? <DeckRows decks={decks} /> : (
+          {decksError ? (
+            <ErrorNote
+              what="Your decks could not be read"
+              why={decksError}
+              next="Try again. The decks you already built stay on disk."
+              details={decksError}
+              onRetry={() => { setDecksError(''); setAttempt((n) => n + 1); }}
+            />
+          ) : decks && decks.length > 0 ? <DeckRows decks={decks} /> : (
             <EmptyState icon={ICON_SHEET}>
               <span>No decks yet.</span>
               <span className="w-note mkt-empty-line">Decks you build on the Agents page show here, newest first.</span>
