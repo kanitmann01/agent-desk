@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { postJson } from '../api';
 import { useFaceWait } from '../face/useFaceWait';
 import { AGENT_INITIALS, AGENT_NAME } from '../face/name';
 import ErrorNote from '../components/ErrorNote';
-import type { AssistantTurn } from './types';
+import type { AssistantTurn, SourceFact } from './types';
 
 export const STARTER_PROMPTS = [
   'What changed in my numbers, and what should I do about it?',
@@ -44,6 +45,126 @@ function MessageText({ text }: { text: string }) {
         return <p key={index}>{inlineCode(paragraph)}</p>;
       })}
     </div>
+  );
+}
+
+const FACT_PREFIX = 'Remembered: ';
+
+/** The fact a remembered source names, matched by its exact line. */
+function factForSource(source: string, facts: SourceFact[] | undefined): SourceFact | undefined {
+  return (facts ?? []).find((fact) => source === `${FACT_PREFIX}${fact.text}`);
+}
+
+/**
+ * One remembered fact under the reply, with Correct and Forget.
+ *
+ * Both actions reuse the memory page's own routes: Correct rewrites the
+ * text through the edit route, Forget removes it through the delete
+ * route. Nothing here adds a store or a page.
+ */
+function FactSource({ fact }: { fact: SourceFact }) {
+  const fieldId = useId();
+  const [text, setText] = useState(fact.text);
+  const [shown, setShown] = useState(`${FACT_PREFIX}${fact.text}`);
+  const [editing, setEditing] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState('');
+  const [gone, setGone] = useState(false);
+
+  /** Save the corrected words through the memory edit route. */
+  async function correct() {
+    const next = text.trim();
+    if (!next || pending) return;
+    setPending(true);
+    setError('');
+    try {
+      const result = await postJson(`/memory/${fact.id}/edit`, { text: next });
+      if (!result.ok) throw new Error('edit failed');
+      setText(next);
+      setShown(`${FACT_PREFIX}${next}`);
+      setEditing(false);
+      setDone('Fact corrected.');
+    } catch {
+      setError('The fact was not corrected. Its old words are unchanged.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  /** Forget the fact through the memory delete route. */
+  async function forget() {
+    if (pending) return;
+    setPending(true);
+    setError('');
+    try {
+      const result = await postJson(`/memory/${fact.id}/delete`);
+      if (!result.ok) throw new Error('delete failed');
+      setGone(true);
+      setDone('Fact forgotten.');
+    } catch {
+      setError('The fact was not forgotten. It is still saved.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (gone) return done ? <span role="status">{done}</span> : null;
+  return (
+    <span className="assistant-fact">
+      {editing ? (
+        <span className="assistant-fact-edit">
+          <label className="assistant-fact-label" htmlFor={fieldId}>Correct fact</label>
+          <input
+            id={fieldId}
+            value={text}
+            autoComplete="off"
+            onChange={(event) => setText(event.target.value)}
+          />
+          <button
+            type="button"
+            className="assistant-copy"
+            disabled={pending || !text.trim()}
+            onClick={() => void correct()}
+            aria-label="Save fact"
+          >
+            {pending ? 'Saving' : 'Save'}
+          </button>
+          <button
+            type="button"
+            className="assistant-copy"
+            disabled={pending}
+            onClick={() => { setEditing(false); setText(fact.text); }}
+            aria-label="Cancel correction"
+          >
+            Cancel
+          </button>
+        </span>
+      ) : (
+        <>
+          <span>{shown}</span>
+          <button
+            type="button"
+            className="assistant-copy"
+            onClick={() => setEditing(true)}
+            aria-label={`Correct fact: ${text}`}
+          >
+            Correct
+          </button>
+          <button
+            type="button"
+            className="assistant-copy"
+            disabled={pending}
+            onClick={() => void forget()}
+            aria-label={`Forget fact: ${text}`}
+          >
+            {pending ? 'Forgetting' : 'Forget'}
+          </button>
+        </>
+      )}
+      {done && <span className="assistant-fact-result" role="status">{done}</span>}
+      {error && <span className="assistant-fact-error" role="alert">{error}</span>}
+    </span>
   );
 }
 
@@ -143,11 +264,28 @@ export default function Conversation({
                       {copied === copyIndex ? 'Copied' : 'Copy'}
                     </button>
                   )}
-                  {!user && turn.sources && turn.sources.length > 0 && (
-                    <p className="assistant-sources">
+                  {!user && ((turn.sources?.length ?? 0) > 0 || (turn.sourceFacts?.length ?? 0) > 0) && (
+                    <div className="assistant-sources">
                       <span className="assistant-sources-label">Sources</span>
-                      <span>{turn.sources.join(' · ')}</span>
-                    </p>
+                      {(turn.sources ?? []).map((source, index) => {
+                        const fact = factForSource(source, turn.sourceFacts);
+                        return (
+                          <Fragment key={`${source}-${index}`}>
+                            {index > 0 && <span aria-hidden="true">·</span>}
+                            {fact ? <FactSource fact={fact} /> : <span>{source}</span>}
+                          </Fragment>
+                        );
+                      })}
+                      {(turn.sourceFacts ?? [])
+                        .filter((fact) => !(turn.sources ?? []).some(
+                          (source) => source === `${FACT_PREFIX}${fact.text}`))
+                        .map((fact, index) => (
+                          <Fragment key={`fact-${fact.id}`}>
+                            {index > 0 && <span aria-hidden="true">·</span>}
+                            <FactSource fact={fact} />
+                          </Fragment>
+                        ))}
+                    </div>
                   )}
                   {!user && turn.stopped && <p className="assistant-stopped" role="status">Stopped.</p>}
                 </article>

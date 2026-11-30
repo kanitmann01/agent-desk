@@ -55,6 +55,7 @@ from nexuusbot.assistant import threadlog
 from nexuusbot.assistant.context import (
     build_context,
     build_conversation_block,
+    read_source_facts,
     read_sources,
     read_steps,
 )
@@ -96,7 +97,12 @@ from nexuusbot.inbox.core import (
 # Aliased: nexuusbot.assistant.context.build_context already owns this
 # name in this module, and it is the one the model turn calls.
 from nexuusbot.insight.context import build_context as build_insight_context
-from nexuusbot.insight.preferences import PreferenceStore, PreferencesError, changed
+from nexuusbot.insight.preferences import (
+    PreferenceStore,
+    PreferencesError,
+    changed,
+    prompt_lines,
+)
 from nexuusbot.insight.press import draft_reply, press_from_form, press_to_fields
 from nexuusbot.insight.reading import press_label
 from nexuusbot.insight.service import attach_cards
@@ -204,7 +210,10 @@ from nexuusbot.memory.embed import (
 from nexuusbot.memory.extract import (
     FACT_KINDS,
 )
-from nexuusbot.memory.service import build_facts_block
+from nexuusbot.memory.service import (
+    bounded_facts,
+    render_facts_block,
+)
 from nexuusbot.memory.store import MemoryStore, key_file_path, read_key_file
 from nexuusbot.memory import loop as memory_loop
 from nexuusbot.memory import profile_review
@@ -3218,7 +3227,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             text = answer.reply if answer.status == "ok" else f"{UNANSWERED_MARKER} {answer.cause}"
             threadlog.append(self.server.audit_conn, "assistant", text,
                              chat=chat_id,
-                             sources=answer.sources)  # type: ignore[attr-defined]
+                             sources=answer.sources,
+                             source_facts=answer.source_facts)  # type: ignore[attr-defined]
             chats = self.server.chats  # type: ignore[attr-defined]
             if chats is not None:
                 chats.touch(chat_id)
@@ -3277,7 +3287,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         inbox = getattr(server, "inbox", None)
         if inbox is None:
             return None
-        context, steps, sources = self._assistant_inputs(
+        context, steps, sources, source_facts = self._assistant_inputs(
             question, chat_id, summary_mode=False)
         steps = list(steps) + [f"Drafting the email to {request.to}"]
         if on_step is not None:
@@ -3306,7 +3316,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             reply = (f"I put your words in a draft email to {proposal.to} in "
                      "your Inbox. Your AI did not answer, so edit it there "
                      "before you accept. Nothing is sent until you accept it.")
-        return (Answer(status=STATUS_OK, reply=reply, sources=sources),
+        return (Answer(status=STATUS_OK, reply=reply, sources=sources,
+                       source_facts=source_facts),
                 steps, bool(composed))
 
     def _assistant_ask_stream(self, question: str,
@@ -3342,12 +3353,13 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 if answer.reply:
                     self._stream_event({"type": "delta",
                                         "text": answer.reply})
-                if answer.sources:
+                if answer.sources or answer.source_facts:
                     self._stream_event({"type": "sources",
-                                        "sources": answer.sources})
+                                        "sources": answer.sources,
+                                        "sourceFacts": answer.source_facts})
                 self._store_stream_turn(
                     chat_id, question, answer.reply, answer.sources,
-                    use_model=used_ai)
+                    source_facts=answer.source_facts, use_model=used_ai)
                 self._stream_event(
                     self._stream_done_payload(chat_id, STATUS_OK, ""))
             except (BrokenPipeError, ConnectionResetError,
@@ -3361,6 +3373,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         reply = ""
         sources: list[str] = []
+        source_facts: list[dict] = []
         status = "ok"
         cause = ""
         endpoint = model = ""
@@ -3372,7 +3385,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                     "Company endpoint calls are turned off in settings, so "
                     "this surface is paused. Everything else keeps working.")
             else:
-                context, steps, sources = self._assistant_inputs(
+                context, steps, sources, source_facts = self._assistant_inputs(
                     question, chat_id, summary_mode=False)
                 for step in steps:
                     self._stream_event({"type": "step", "text": step})
@@ -3400,9 +3413,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                     audit_store.record(
                         store, "llm.assistant", target=endpoint, status="ok",
                         model=model, request_bytes=request_bytes)
-                if sources:
+                if sources or source_facts:
                     self._stream_event({"type": "sources",
-                                        "sources": sources})
+                                        "sources": sources,
+                                        "sourceFacts": source_facts})
         except (BrokenPipeError, ConnectionResetError,
                 ConnectionAbortedError):
             # The reader pressed Stop: nothing more is written and no
@@ -3423,7 +3437,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             if not reply:
                 stored = f"{UNANSWERED_MARKER} {cause}"
                 sources = []
+                source_facts = []
         self._store_stream_turn(chat_id, question, stored, sources,
+                                source_facts=source_facts,
                                 use_model=status == "ok")
         try:
             self._stream_event(
@@ -3439,13 +3455,16 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
 
     def _store_stream_turn(self, chat_id: int | None, question: str,
                            text: str, sources: list[str], *,
+                           source_facts: list[dict] | None = None,
                            use_model: bool) -> None:
-        """Keep one streamed answer: its turn, sources, title and the
-        memory capture offer, on the same terms as the JSON ask."""
+        """Keep one streamed answer: its turn, sources, the named facts,
+        title and the memory capture offer, on the same terms as the JSON
+        ask."""
         server = self.server  # type: ignore[attr-defined]
         if server.audit_conn is not None and chat_id is not None:
             threadlog.append(server.audit_conn, "assistant", text,
-                             chat=chat_id, sources=sources)
+                             chat=chat_id, sources=sources,
+                             source_facts=source_facts)
             chats = server.chats  # type: ignore[attr-defined]
             if chats is not None:
                 chats.touch(chat_id)
@@ -3730,7 +3749,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         excel_status = excel.status() if excel is not None else None
         rows_reader = getattr(excel, "context_rows", None)
         workbook_rows = rows_reader() if callable(rows_reader) else None
-        context, _steps, sources = self._assistant_inputs(
+        context, _steps, sources, source_facts = self._assistant_inputs(
             question, chat_id, summary_mode=summary_mode,
             excel_status=excel_status, workbook_rows=workbook_rows)
         llm, endpoint, model = self._effective_llm("assistant")
@@ -3754,20 +3773,25 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return answer
         answer = assistant_reply(question, context, **common)
         if answer.status == STATUS_OK:
-            # The Sources line under the reply, from the same reads the
-            # context block was built from (038-1, ticket #529).
-            answer = replace(answer, sources=sources)
+            # The Sources line under the reply, and the facts it names
+            # with their ids, from the same reads the context block was
+            # built from (038-1, ticket #529; 038-5, ticket #547).
+            answer = replace(answer, sources=sources,
+                             source_facts=source_facts)
         return answer
 
     def _assistant_inputs(self, question: str, chat_id, *, summary_mode: bool,
                           excel_status=None, workbook_rows=None,
                           facts_block: str | None = None):
-        """(context, step lines, source names) for one assistant turn.
+        """(context, step lines, source names, named facts) for one
+        assistant turn.
 
         The steps and sources describe what the context block read, never
-        what the model happened to say: the connected workbook, today's
-        calendar and the recalled facts. The caller may hand in the reads
-        it already made so a turn builds them once.
+        what the model happened to say: the stated preferences it applied,
+        the connected workbook, today's calendar and the recalled facts.
+        The named facts carry the ids the memory routes take, so the
+        Sources line can offer Correct and Forget. The caller may hand in
+        the reads it already made so a turn builds them once.
         """
         server = self.server  # type: ignore[attr-defined]
         excel = server.excel
@@ -3778,8 +3802,17 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             workbook_rows = rows_reader() if callable(rows_reader) else None
         calendar_status = (
             server.calendar.status() if server.calendar is not None else None)
+        source_facts: list[dict] = []
         if facts_block is None:
-            facts_block = self._facts_block(question) if not summary_mode else ""
+            if summary_mode:
+                facts_block = ""
+            else:
+                facts_block, source_facts = self._facts_inputs(question)
+        preference_lines: list[str] = []
+        if not summary_mode:
+            document = PreferenceStore(default_data_dir()).read()
+            preference_lines = prompt_lines(
+                document, include_style=bool(document.get("updatedAt")))
         conversation = ""
         if not summary_mode and chat_id is not None and server.audit_conn is not None:
             conversation = build_conversation_block(
@@ -3791,35 +3824,48 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             conversation_block=conversation,
             question=question,
             workbook_rows=workbook_rows,
+            preference_lines=preference_lines,
         )
         return (
             context,
-            read_steps(excel_status, calendar_status, facts_block),
+            read_steps(excel_status, calendar_status, facts_block,
+                       preference_lines=preference_lines),
             read_sources(excel_status, calendar_status, facts_block,
-                        question=question, workbook_rows=workbook_rows),
+                         question=question, workbook_rows=workbook_rows,
+                         preference_lines=preference_lines),
+            source_facts,
         )
 
-    def _facts_block(self, question: str) -> str:
-        """The bounded recalled-facts block for the assistant prompt,
-        ranked against the user's question. Recall only: this path never
-        creates a fact; the bounds live in memory/service. A locked
-        memory store (ticket #94), or one that cannot be read just now
-        (a transient lock), contributes no block: the assistant keeps
-        answering, the bank is never read in plaintext. The semantic
-        half is derived per turn like every memory action (the review's
+    def _facts_inputs(self, question: str) -> tuple[str, list[dict]]:
+        """The bounded recalled-facts block and the facts it names.
+
+        Ranked against the user's question. Recall only: this path never
+        creates a fact; the bounds live in memory/service, so the block
+        and the named ids are always the same facts. A locked memory
+        store (ticket #94), or one that cannot be read just now (a
+        transient lock), contributes no block: the assistant keeps
+        answering, the bank is never read in plaintext. The semantic half
+        is derived per turn like every memory action (the review's
         finding 5): the assistant's recall gains the vector leg on the
         same terms as the memory page's, not only after some memory
         route happens to run first."""
         memory = self.server.memory  # type: ignore[attr-defined]
         if memory is None:
-            return ""
+            return "", []
         self._configure_memory_embeddings()
         try:
-            return build_facts_block(memory.recall(question))
+            facts = bounded_facts(memory.recall(question))
         except Exception:  # noqa: BLE001 - recall must never take the answer down
             LOG.warning("the memory store could not be read just now;"
                         " the answer proceeds without recalled facts")
-            return ""
+            return "", []
+        return render_facts_block(facts), read_source_facts(facts)
+
+    def _facts_block(self, question: str) -> str:
+        """The bounded recalled-facts block alone, for the skill run's
+        prompt; the assistant's turn reads the block and its ids together
+        through _facts_inputs."""
+        return self._facts_inputs(question)[0]
 
     def _job_resolution(self, job: str) -> Resolution | None:
         """The pure resolution for one job, or None when nothing serves it.
