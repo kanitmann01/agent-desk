@@ -187,11 +187,12 @@ first second; the region that will receive the result owns the rest.
 - **F6. A refetch keeps what is on screen (dimmed) instead of swapping in
   skeletons.** One loading indicator per region. A page never waits on
   its slowest part: the shell and the other regions appear at once.
-- **F7. Every surface obeys the same rules, including server-rendered
-  pages, which keep their normal navigation:** a busy button on every
-  form, and for a model-backed form a placeholder in the outgoing page
-  while the request is in flight. Pages must keep working with the script
-  off.
+- **F7. Every surface obeys the same rules.** The no-script requirement
+  is retired (owner decision, 2026-11-29): every target browser has
+  script. Product surfaces render in the one React kit; Python keeps the
+  data and the POST endpoints, and serves a plain fallback only when the
+  committed bundle is absent. A busy control still names its work, and a
+  model-backed action still shows a placeholder in place while in flight.
 
 ## The shell and the face
 
