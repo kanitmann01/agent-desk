@@ -1,8 +1,8 @@
-// The one navigation definition for the rail (spec 030): the eight
-// entries in their order, each with its address, its label and the
-// single-letter mark the collapsed rail shows. The shell component and
-// the no-script fallback both read this list, so the rail cannot split
-// in two; the test suite holds the definition equal to today's entries.
+// The one navigation definition for the rail: the eight entries in their
+// order, each with its address, its label and the SVG path the collapsed
+// rail shows. The shell component and the no-script fallback both read
+// this list, so the rail cannot split in two; the test suite holds the
+// definition equal to today's entries.
 
 import navigation from '../../../src/nexuusbot/server/static/navigation.json' with { type: 'json' };
 
@@ -11,8 +11,8 @@ export interface RailEntry {
   href: string;
   /** The label a person reads and a screen reader announces. */
   label: string;
-  /** The single-letter mark shown while the rail is collapsed. */
-  mark: string;
+  /** The stroke-icon path shown while the rail is collapsed. */
+  icon: string;
 }
 
 /** The rail's entries, in the order they render. */
