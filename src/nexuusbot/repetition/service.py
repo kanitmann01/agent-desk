@@ -34,7 +34,7 @@ from nexuusbot.repetition.skills import SkillStore
 
 LOG = logging.getLogger(__name__)
 
-PROPOSAL_THRESHOLD = 5
+PROPOSAL_THRESHOLD = 3
 COOLDOWN_DAYS = 14.0
 _SEED_SIMILARITY = 0.6
 
