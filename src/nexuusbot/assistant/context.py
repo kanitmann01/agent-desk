@@ -292,6 +292,25 @@ def build_conversation_block(turns: list) -> str:
     return "Earlier in this chat:\n" + "\n".join(lines) if lines else ""
 
 
+def recalled_texts(context: str) -> list[str]:
+    """The recalled fact texts a context's facts block carries, in order.
+
+    The answer lists these as the facts it used. A context with no facts
+    block yields nothing."""
+    from nexuusbot.memory.service import _BLOCK_HEADER
+
+    texts: list[str] = []
+    inside = False
+    for line in context.split("\n"):
+        if line == _BLOCK_HEADER:
+            inside = True
+        elif inside and line.startswith("- "):
+            texts.append(line[2:])
+        elif inside:
+            break
+    return texts
+
+
 def _preference_lines(preferences: dict | None) -> list[str]:
     """The stored reply preferences as prompt lines, the digest's own reader.
 

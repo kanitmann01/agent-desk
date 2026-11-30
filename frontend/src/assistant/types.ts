@@ -10,6 +10,8 @@ export interface AssistantTurn {
   role: 'user' | 'assistant';
   text: string;
   optimistic?: boolean;
+  /** The recalled fact texts an assistant answer drew on, when it drew on any. */
+  used?: string[];
 }
 
 export interface AssistantDocument {

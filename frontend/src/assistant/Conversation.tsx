@@ -121,6 +121,7 @@ export default function Conversation({
               return (
                 <article key={`${turn.ts}-${index}`} className={`assistant-message ${user ? 'is-user' : 'is-assistant'}`} data-optimistic={turn.optimistic || undefined}>
                   <div className="assistant-bubble"><MessageText text={turn.text} /></div>
+                  {!user && turn.used && turn.used.length > 0 ? <p className="assistant-used">Used: {turn.used.join('; ')}</p> : null}
                   {!user && (
                     <button type="button" className="assistant-copy" onClick={() => void copy(turn.text, copyIndex)} aria-label={`Copy ${AGENT_NAME} message ${copyIndex + 1}`}>
                       {copied === copyIndex ? 'Copied' : 'Copy'}

@@ -79,3 +79,20 @@ def test_a_research_turn_prompt_carries_the_recalled_facts():
         assert "The Berlin office has 40 people." in prompt
     finally:
         booted.close()
+
+
+def test_an_answer_lists_the_recalled_facts_it_used():
+    from nexuusbot.assistant.loop import assistant_reply
+
+    facts = ("Known facts about the user (derived abstractions; review them on "
+             "the memory page):\n- The Berlin office has 40 people.")
+    context = build_context(None, None, facts_block=facts, preferences={})
+    answer = assistant_reply("how many people work in Berlin?", context, llm=_CaptureLlm())
+    assert answer.sources == ["The Berlin office has 40 people."]
+
+
+def test_an_answer_without_facts_uses_no_sources():
+    from nexuusbot.assistant.loop import assistant_reply
+
+    context = build_context(None, None, preferences={})
+    assert assistant_reply("hi", context, llm=_CaptureLlm()).sources == []

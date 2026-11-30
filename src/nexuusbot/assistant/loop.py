@@ -14,6 +14,7 @@ import time as _time
 from dataclasses import dataclass
 
 from nexuusbot.assistant import audit
+from nexuusbot.assistant.context import recalled_texts
 from nexuusbot.llm import LlmUnavailable
 
 LOG = logging.getLogger("nexuusbot.assistant")
@@ -106,7 +107,8 @@ def assistant_reply(
     )
     return _ask(prompt, kind="assistant", llm=llm, audit_conn=audit_conn,
                 endpoint=endpoint, model=model, clock=clock,
-                summary_mode=False, timeout=timeout)
+                summary_mode=False, timeout=timeout,
+                used=recalled_texts(context))
 
 
 def _complete(llm, prompt: str, timeout: float | None) -> str:
@@ -131,7 +133,7 @@ def _complete(llm, prompt: str, timeout: float | None) -> str:
 
 
 def _ask(prompt: str, *, kind: str, llm, audit_conn, endpoint: str, model: str, clock,
-         summary_mode: bool, timeout: float | None = None) -> Answer:
+         summary_mode: bool, timeout: float | None = None, used: list | None = None) -> Answer:
     """Run one model call for a surface, degrading instead of raising.
 
     A failed call returns a degraded Answer whose cause is the endpoint's own
@@ -160,7 +162,7 @@ def _ask(prompt: str, *, kind: str, llm, audit_conn, endpoint: str, model: str, 
     if summary_mode:
         parsed = _parse_summary(text)
         return Answer(status=STATUS_OK, summary=parsed["summary"], sources=parsed["sources"])
-    return Answer(status=STATUS_OK, reply=text.strip())
+    return Answer(status=STATUS_OK, reply=text.strip(), sources=list(used or []))
 
 
 def _parse_summary(text: str) -> dict:
