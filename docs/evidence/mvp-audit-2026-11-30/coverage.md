@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 43 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Closed by spec 038: 7 / 91. Dropped by owner decision: 1. Inherited: 11. Open and assigned: 24. Unassigned: 0.**
+**Counter: closed by spec 037: 43 / 91. Closed by spec 036 (merged to main, verified here): 5 / 91. Closed by spec 038: 8 / 91. Dropped by owner decision: 1. Inherited: 11. Open and assigned: 23. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -157,7 +157,7 @@ Verified on the live React Settings surface, `frontend/src/settings/SettingsApp.
 
 | # | Pointer | Status | Proof |
 |---|---|---|---|
-| 30 | Outcomes do not tune suggestions | Open | Two dismissals lower that reason |
+| 30 | Outcomes do not tune suggestions | Closed by 038-4 | `50fce912`; `test_two_dismissals_of_one_reason_rank_its_next_card_below_an_untouched_one`, `test_an_accept_raises_its_reason_above_an_untouched_one` |
 | 48 | Saved preference not applied | Open | Bullets preference changes the reply |
 | 50 | "Learned from 0 interactions" | Open | Real count |
 | 52 | Nothing refers to what you just did | Open | "What I noticed" card |
