@@ -65,3 +65,15 @@ def test_an_unknown_address_offers_a_way_back_to_the_dashboard(env):
     assert 'href="/"' in page
     assert "Back to the dashboard" in page
     assert "Reconnect" not in page
+
+
+def test_a_non_json_calendar_upload_names_the_file_without_parser_text():
+    from nexuusbot.server import app as desk_app
+
+    problem = desk_app.calendar_document_problem(b"not json at all")
+    assert problem == (
+        "That file isn't a calendar export. Upload the .json file your calendar "
+        "sync produced."
+    )
+    for leak in ("Expecting value", "Traceback", "line 1 column"):
+        assert leak not in problem

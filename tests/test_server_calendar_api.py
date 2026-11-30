@@ -328,7 +328,7 @@ def test_path_set_rejects_bad_choices_with_honest_causes(env, auth, tmp_path):
         "/sources/calendar-bridge/path", {"path": str(junk)}, auth
     )
     assert status == 400
-    assert "not a calendar document" in json.loads(body)["error"]
+    assert "isn't a calendar export" in json.loads(body)["error"]
 
     # Nothing was stored: the bridge is still on discovery.
     assert env.server.calendar.explicit_path() is None
@@ -357,13 +357,13 @@ def test_upload_rejects_anything_that_is_not_a_calendar_document(env, auth):
 
     status, _h, body = post_raw(env, auth, "/sources/calendar-bridge/upload", "not json at all")
     assert status == 400
-    assert "not a calendar document" in json.loads(body)["error"]
+    assert "isn't a calendar export" in json.loads(body)["error"]
 
     status, _h, body = post_raw(
         env, auth, "/sources/calendar-bridge/upload", '{"events": "nope"}'
     )
     assert status == 400
-    assert "not a calendar document" in json.loads(body)["error"]
+    assert "isn't a calendar export" in json.loads(body)["error"]
     assert env.server.calendar.explicit_path() is None
 
 

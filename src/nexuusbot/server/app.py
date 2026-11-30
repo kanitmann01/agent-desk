@@ -703,8 +703,10 @@ def calendar_document_problem(data: bytes) -> str:
     """'' when the bytes parse as a calendar document; otherwise the cause."""
     try:
         parse_calendar_document(json.loads(data))
-    except (CalendarUnreadable, ValueError) as exc:
-        return f"That file is not a calendar document: {exc}"
+    except (CalendarUnreadable, ValueError):
+        LOG.info("calendar upload rejected", exc_info=True)
+        return ("That file isn't a calendar export. Upload the .json file your "
+                "calendar sync produced.")
     return ""
 
 def calendar_path_problem(path_text: str) -> str:
