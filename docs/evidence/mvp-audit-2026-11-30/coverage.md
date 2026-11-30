@@ -4,7 +4,7 @@ The metric for spec 037. One row per pointer from the Grok audit ("A harsh manag
 
 A row closes only when its test or recorded proof is on the integration branch. Inherited means the fix was already on main when the spec was written, from the post-audit `fix/feedback-2026-11-29` batch; it is not credited to this wave. Open means the named ticket owns it.
 
-**Counter: closed by spec 037: 6 / 91. Inherited: 11. Open and assigned: 74. Unassigned: 0.**
+**Counter: closed by spec 037: 9 / 91. Inherited: 11. Open and assigned: 71. Unassigned: 0.**
 
 ## Inherited: fixed on main after the audit, before this wave (11). Not this wave's work.
 
@@ -65,13 +65,13 @@ A row closes only when its test or recorded proof is on the integration branch. 
 | 29 | No "add your AI key" prompt without a key | Open | Alert names the key and links the form |
 | 60 | Calendar buttons give no feedback | Open | Same notice helper |
 
-## 037-7 Errors stay inside the app
+## 037-7 Errors stay inside the app (landed, `029f0175`)
 
 | # | Pointer | Status | Proof |
 |---|---|---|---|
-| 61 | Bad calendar file shows a parser trace | Open | One plain sentence |
-| 90 | 404 has no nav and no way home | Open | Shell and a Home link |
-| 91 | Server header does not say Nexuus Bot | Open | Header test |
+| 61 | Bad calendar file shows a parser trace | Closed by 037-7 | `029f0175`; `test_path_set_rejects_bad_choices_with_honest_causes` |
+| 90 | 404 has no nav and no way home | Closed by 037-7 | `029f0175`; `test_the_404_keeps_the_shell_and_a_home_link` |
+| 91 | Server header does not say Nexuus Bot | Closed by 037-7 | `029f0175`; `test_the_http_server_header_names_the_product` |
 
 ## 037-8a The screen tells the truth
 
