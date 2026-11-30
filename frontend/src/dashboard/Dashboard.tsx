@@ -18,6 +18,7 @@ import Brief from './Brief';
 import DecksCell from './DecksCell';
 import WhatChanged from './WhatChanged';
 import CommandBar from '../components/CommandBar';
+import Button from '../components/Button';
 import { useAnnouncement, usePhase } from '../components/feedback';
 import { useFaceActivity } from '../face/useFaceActivity';
 import { PendingBody } from './pending';
@@ -55,6 +56,9 @@ interface ResearchAnswer {
   sources: string[];
 }
 
+/** What Retry sends again: the typed question, or the saved ask that failed. */
+type RetryTarget = { question: string } | { skillId: number };
+
 /** True when the Get started strip was hidden earlier in this sitting. */
 function storedSetupDismissed(): boolean {
   try {
@@ -77,6 +81,11 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
   const [answerError, setAnswerError] = useState('');
   const [skillBusyId, setSkillBusyId] = useState<number | null>(null);
   const [researchBusy, setResearchBusy] = useState(false);
+  const [retryTarget, setRetryTarget] = useState<RetryTarget | null>(null);
+  const [detailsCopied, setDetailsCopied] = useState(false);
+  // The answer lands where the question was asked: focus follows it in.
+  const answerRef = useRef<HTMLElement>(null);
+  const copyTimer = useRef<number | null>(null);
   const answerBusy = researchBusy || skillBusyId !== null;
   const answerPhase = researchBusy ? RESEARCH_BUSY : 'Running the saved ask';
   // The answer's own box is reserved while the placeholder is up, so the
@@ -154,6 +163,40 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
     strip.focus();
   }, [setupDismissed, data]);
 
+  // An answer or an error takes focus where it appeared, so a finished call
+  // never looks like nothing happened (spec 037, 1.4).
+  useEffect(() => {
+    setDetailsCopied(false);
+    if (!answer && !answerError) return;
+    answerRef.current?.focus();
+  }, [answer, answerError]);
+
+  useEffect(() => () => {
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+  }, []);
+
+  /** Send the failed ask again: the question, or the saved ask. */
+  function retry() {
+    if (retryTarget === null) return;
+    if ('skillId' in retryTarget) void runSkill(retryTarget.skillId);
+    else void ask(retryTarget.question);
+  }
+
+  /** Copy the error's raw text and confirm it for two seconds. */
+  async function copyDetails() {
+    try {
+      await navigator.clipboard.writeText(answerError);
+      setDetailsCopied(true);
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => {
+        setDetailsCopied(false);
+        copyTimer.current = null;
+      }, 2000);
+    } catch {
+      setDetailsCopied(false);
+    }
+  }
+
   /** Show a research answer, or clear the area for a refused one. */
   function showAnswer(next: ResearchAnswer | null) {
     setAnswer(next);
@@ -167,6 +210,7 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
    * time.
    */
   async function ask(question: string): Promise<boolean> {
+    setRetryTarget({ question });
     setResearchBusy(true);
     setAnswerError('');
     let res;
@@ -204,6 +248,7 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
 
   /** Run a saved ask and show its result in the shared answer area. */
   async function runSkill(id: number) {
+    setRetryTarget({ skillId: id });
     setSkillBusyId(id);
     setAnswerError('');
     let res;
@@ -275,6 +320,37 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
           <p className="poll-note" role="status">{pollNote}</p>
         ) : null}
         <CommandBar busy={researchBusy} disabled={!data.research.enabled} needsAi={!aiConnected} onAsk={ask} />
+        {answer || answerPending.shown || answerError ? (
+          <section
+            ref={answerRef}
+            className="brief-answer"
+            aria-label="Research answer"
+            tabIndex={-1}
+          >
+            <h2>{researchTitle ?? 'Research'}</h2>
+            {answerPending.shown ? (
+              <PendingBody
+                phase={answerPhase}
+                slow={answerPending.slow}
+                lines={4}
+                className="brief-answer-copy"
+                quiet
+              />
+            ) : answerError ? (
+              <>
+                <p className="alert" role="alert">{answerError}</p>
+                <div className="brief-answer-actions">
+                  <Button tone="secondary" onClick={retry}>Retry</Button>
+                  <Button tone="secondary" onClick={() => void copyDetails()}>
+                    {detailsCopied ? 'Copied' : 'Copy details'}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <p className="brief-answer-copy" role="status">{answer?.summary}</p>
+            )}
+          </section>
+        ) : null}
         <Brief
           data={data}
           onRefetch={onRefetch}
@@ -290,24 +366,6 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
           onExpired={onExpired}
           count={data.ledger?.count}
         />
-        {answer || answerPending.shown || answerError ? (
-          <section className="brief-answer" aria-label="Research answer">
-            <h2>{researchTitle ?? 'Research'}</h2>
-            {answerPending.shown ? (
-              <PendingBody
-                phase={answerPhase}
-                slow={answerPending.slow}
-                lines={4}
-                className="brief-answer-copy"
-                quiet
-              />
-            ) : answerError ? (
-              <p className="alert" role="alert">{answerError}</p>
-            ) : (
-              <p className="brief-answer-copy" role="status">{answer?.summary}</p>
-            )}
-          </section>
-        ) : null}
         <footer className="page-foot">
           <p>
             {AGENT_NAME} <span className="mono">{data.version}</span>. Workbooks are copied before they
