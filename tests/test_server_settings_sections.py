@@ -145,18 +145,69 @@ def test_your_ai_says_what_answers_and_shows_the_model(env, auth):
     assert "use a different model for one of these" in said
 
 
-def test_your_tools_shows_each_tools_live_state_and_one_action(env, auth):
+def _source_editor(markup: str, source: str) -> str:
+    """One source row's native disclosure, from its opener to its close."""
+    marker = markup.index(f"id='editor-{source}'")
+    start = markup.rfind("<details", 0, marker)
+    return markup[start:markup.index("</details>", marker)]
+
+
+def test_your_tools_shows_each_tools_live_state_and_one_inline_editor(env, auth):
     tools = _sections(_page(env, auth))["tools"]
     assert "No sales workbook is connected." in tools
-    assert "data-pick" in tools and "Open a workbook" in tools
     assert "No calendar is connected." in tools
-    assert "<a class='btn btn-secondary' href='/walkthrough/calendar'>Set up</a>" in tools
     assert "Off. Nothing is read." in tools
+    for source in ("workbook", "calendar", "mail"):
+        editor = _source_editor(tools, source)
+        assert "<details class='source-editor'" in editor
+        assert "<summary class='btn btn-secondary source-editor-summary'>" in editor
+        assert ">Edit<span class='source-editor-mark'" in editor
+    # The old calendar edit link is now only the small documentation link.
+    assert "href='/walkthrough/calendar'>Set up</a>" not in tools
+    assert "href='/walkthrough/calendar'>Setup guide</a>" in tools
     # The mail digest's switch, the Outlook alerts switch under it in
     # the same card (spec 028 re-homed), then the calendar reminders
     # switch under that (spec 035).
     assert _switches(tools) == ["mail_enabled", "mail_feeder", "calendar_feeder"]
-    assert 'action="/settings/mail/folder"' in tools
+
+
+def test_workbook_editor_keeps_the_picker_and_links_to_its_inline_mapping(env, auth):
+    tools = _sections(_page(env, auth))["tools"]
+    editor = _source_editor(tools, "workbook")
+    assert "data-pick" in editor and "Open a workbook" in editor
+    assert "href='#workbook-mapping'>Data mapping</a>" in editor
+    assert "id='workbook-mapping'" in editor
+    assert 'action="/sources/excel-watch/mapping"' in editor
+    assert 'name="sheet"' in editor
+    for role in ("deal", "region", "stage", "amount", "close"):
+        assert f"name='{role}'" in editor
+
+
+def test_calendar_editor_posts_to_every_existing_bridge_endpoint(env, auth):
+    editor = _source_editor(_sections(_page(env, auth))["tools"], "calendar")
+    assert 'action="/sources/calendar-bridge/path"' in editor
+    assert 'name="path"' in editor and 'id="calendar-path"' in editor
+    assert 'action="/sources/calendar-bridge/upload"' in editor
+    assert 'enctype="multipart/form-data"' in editor
+    assert 'type="file"' in editor and 'accept=".json,application/json"' in editor
+    for action, hook in (("pick", "data-calendar-pick"),
+                         ("retest", "data-calendar-retest"),
+                         ("reset", "data-calendar-reset")):
+        assert f'action="/sources/calendar-bridge/{action}"' in editor
+        assert hook in editor
+    assert 'name="return_to" value="/settings#tools"' in editor
+
+
+def test_mail_editor_owns_both_forms_and_the_buried_disclosure_is_gone(env, auth):
+    tools = _sections(_page(env, auth))["tools"]
+    editor = _source_editor(tools, "mail")
+    assert 'action="/settings/mail/folder"' in editor
+    assert 'name="folder"' in editor and 'id="mail-folder"' in editor
+    assert 'action="/settings/mail/address"' in editor
+    assert 'name="address"' in editor and 'id="mail-self-address"' in editor
+    assert 'href="/mail">Open the mail page</a>' in editor
+    assert "settings-disclosure" not in tools
+    assert "Mail folder and your address" not in tools
 
 
 def test_the_memory_card_explains_how_memory_works_and_how_to_empty_it(env, auth):
@@ -239,12 +290,16 @@ def test_every_switch_row_explains_itself_without_script(env, auth):
     for key, label in rows:
         assert "title='" in label, key
         assert "aria-label='" in label, key
-        assert "<span class='setting-hint' aria-hidden='true'>i</span>" in label, key
+        assert ("<svg class='setting-hint' aria-hidden='true' focusable='false'"
+                in label), key
+        assert not re.search(r">\s*i\s*<", label), key
         sentence = re.search(r"title='([^']+)'", label).group(1)
         assert re.search(rf"aria-label='[^']+\.\s*{re.escape(sentence)}'", label), key
 
 
 def test_specific_rows_render_their_own_hint_sentence(env, auth):
+    """A choice row and on/off rows keep the full sentence as both the
+    native title and accessible name; the icon mark stays out of both."""
     page = _page(env, auth)
     sections = _sections(page)
     expected = {
@@ -284,6 +339,8 @@ def test_specific_rows_render_their_own_hint_sentence(env, auth):
     for section, rows in expected.items():
         for key, (label, sentence) in rows.items():
             row = dict(_toggle_rows(sections[section]))[key]
+            assert ("<svg class='setting-hint' aria-hidden='true' focusable='false'"
+                    in row), key
             assert f"title='{sentence}'" in row, key
             assert f"aria-label='{label}. {sentence}'" in row, key
 

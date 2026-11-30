@@ -1,6 +1,6 @@
 name: release
 
-# Public release channel. A tag push matching v* publishes both Windows
+# Public release channel. A tag push matching v* publishes four platform
 # lanes as fixed-name release assets, the checksum file, the standalone
 # SBOM, and the GitHub Pages download site. A workflow_dispatch publishes
 # the Pages site only; releases are tag-driven. See
@@ -128,10 +128,96 @@ jobs:
             dist/nexuus-bot-portable/manifest.json
           if-no-files-found: error
 
+  build-macos-arm64:
+    name: macOS Apple Silicon app (arm64)
+    runs-on: macos-26
+    timeout-minutes: 90
+    if: startsWith(github.ref, 'refs/tags/v')
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Pin the release timestamp
+        shell: bash
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      - name: Install Nuitka and the project
+        run: python -m pip install nuitka .
+      - name: Generate SBOM, gate licences, regenerate notices
+        run: |
+          python scripts/sbom.py
+          python scripts/license_gate.py build/sbom.cdx.json --report build/license-report.txt
+          python scripts/third_party_notices.py
+      - name: Build native app
+        run: python scripts/build_macos.py build --arch arm64
+      - name: Verify manifest, signature and architecture
+        run: python scripts/build_macos.py verify
+      - name: Smoke test /health
+        run: python scripts/build_macos.py smoke
+      - name: Zip the app with macOS metadata
+        working-directory: dist/nexuus-bot-macos
+        run: ditto -c -k --sequesterRsrc . "$GITHUB_WORKSPACE/nexuus-bot-macos-arm64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexuus-bot-macos-arm64-bundle
+          path: |
+            nexuus-bot-macos-arm64.zip
+            build/sbom.cdx.json
+            dist/nexuus-bot-macos/manifest.json
+            build/macos-smoke-report.json
+            build/nuitka-macos-report-arm64.xml
+          if-no-files-found: error
+
+  build-macos-x64:
+    name: macOS Intel app (x86_64)
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    if: startsWith(github.ref, 'refs/tags/v')
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Pin the release timestamp
+        shell: bash
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      - name: Install Nuitka and the project
+        run: python -m pip install nuitka .
+      - name: Generate SBOM, gate licences, regenerate notices
+        run: |
+          python scripts/sbom.py
+          python scripts/license_gate.py build/sbom.cdx.json --report build/license-report.txt
+          python scripts/third_party_notices.py
+      - name: Build native app
+        run: python scripts/build_macos.py build --arch x86_64
+      - name: Verify manifest, signature and architecture
+        run: python scripts/build_macos.py verify
+      - name: Smoke test /health
+        run: python scripts/build_macos.py smoke
+      - name: Zip the app with macOS metadata
+        working-directory: dist/nexuus-bot-macos
+        run: ditto -c -k --sequesterRsrc . "$GITHUB_WORKSPACE/nexuus-bot-macos-x64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexuus-bot-macos-x64-bundle
+          path: |
+            nexuus-bot-macos-x64.zip
+            build/sbom.cdx.json
+            dist/nexuus-bot-macos/manifest.json
+            build/macos-smoke-report.json
+            build/nuitka-macos-report-x86_64.xml
+          if-no-files-found: error
+
   release:
     name: Publish the GitHub release
     runs-on: ubuntu-latest
-    needs: [build-exe, build-portable]
+    needs: [build-exe, build-portable, build-macos-arm64, build-macos-x64]
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
       - uses: actions/checkout@v4
@@ -145,20 +231,34 @@ jobs:
         with:
           name: nexuus-bot-portable-bundle
           path: artifacts/portable
+      - name: Download the macOS Apple Silicon app artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: nexuus-bot-macos-arm64-bundle
+          path: artifacts/macos-arm64
+      - name: Download the macOS Intel app artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: nexuus-bot-macos-x64-bundle
+          path: artifacts/macos-x64
       - name: Stage assets and write SHA256SUMS.txt
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path staging | Out-Null
           Copy-Item artifacts/exe/nexuus-bot-win64-exe.zip staging/
           Copy-Item artifacts/portable/nexuus-bot-win64-portable.zip staging/
-          # Provenance files stay alongside the zips. The two lanes generate
-          # the same SBOM from the same dependency declaration; the portable
+          Copy-Item artifacts/macos-arm64/nexuus-bot-macos-arm64.zip staging/
+          Copy-Item artifacts/macos-x64/nexuus-bot-macos-x64.zip staging/
+          # Provenance files stay alongside the zips. The lanes generate the
+          # same SBOM from the same dependency declaration; the portable
           # lane's copy ships as the release asset, and each zip carries its
-          # own internal copy. The two manifests are kept under distinct
-          # names so neither lane's is lost.
+          # own internal copy. Each manifest is kept under a distinct name
+          # so no lane's provenance is lost.
           Copy-Item artifacts/portable/build/sbom.cdx.json staging/sbom.cdx.json
           Copy-Item artifacts/exe/dist/agent-desk/manifest.json staging/manifest-exe.json
           Copy-Item artifacts/portable/dist/nexuus-bot-portable/manifest.json staging/manifest-portable.json
+          Copy-Item artifacts/macos-arm64/dist/nexuus-bot-macos/manifest.json staging/manifest-macos-arm64.json
+          Copy-Item artifacts/macos-x64/dist/nexuus-bot-macos/manifest.json staging/manifest-macos-x64.json
           # "HASH  NAME" with two spaces, sorted by asset name, lowercase
           # hex, LF line endings: the exact format sha256sum -c accepts.
           $lines = Get-ChildItem staging -Filter *.zip | Sort-Object Name |
@@ -177,9 +277,10 @@ jobs:
             echo "# Nexuus Bot ${GITHUB_REF_NAME}"
             echo ""
             cat <<'EOF'
-          This release ships two Windows lanes. CI built, manifest-verified
-          and smoke tested both, and both carry the CycloneDX SBOM for this
-          build.
+          This release ships four platform lanes: two Windows bundles and
+          native macOS apps for Apple Silicon and Intel. CI built,
+          manifest-verified and smoke tested all four, and every bundle
+          carries the CycloneDX SBOM for this build.
 
           ## Downloads
 
@@ -187,6 +288,8 @@ jobs:
 
           - Portable zip (recommended): https://github.com/kanitmann01/agent-desk/releases/latest/download/nexuus-bot-win64-portable.zip
           - AgentDesk.exe bundle (IT lane): https://github.com/kanitmann01/agent-desk/releases/latest/download/nexuus-bot-win64-exe.zip
+          - macOS Apple Silicon (arm64): https://github.com/kanitmann01/agent-desk/releases/latest/download/nexuus-bot-macos-arm64.zip
+          - macOS Intel (x86_64): https://github.com/kanitmann01/agent-desk/releases/latest/download/nexuus-bot-macos-x64.zip
           - SHA256SUMS.txt: https://github.com/kanitmann01/agent-desk/releases/latest/download/SHA256SUMS.txt
           - SBOM: https://github.com/kanitmann01/agent-desk/releases/latest/download/sbom.cdx.json
 
@@ -209,6 +312,21 @@ jobs:
           then Run anyway, until the binary has download reputation or the
           release is signed. This lane is the artifact managed fleets
           allowlist.
+
+          ## macOS first run
+
+          Choose the zip matching your Mac: arm64 for Apple Silicon, x86_64 for
+          Intel. Unzip it, move the complete `Nexuus Bot.app` out of Downloads
+          to Applications or another normal user-writable folder, then
+          double-click it.
+
+          If Gatekeeper blocks the app, open System Settings > Privacy & Security
+          > Open Anyway (this may require admin authentication). On a managed
+          Mac where the override is disabled, IT must deploy or approve the app.
+
+          The apps are ad-hoc signed. They are not Developer ID signed and are
+          not notarized. Browser-downloaded quarantine can cause the block, and
+          ad-hoc signing alone is not a zero-warning path.
 
           ## AppLocker
 
@@ -234,7 +352,7 @@ jobs:
             done < staging/SHA256SUMS.txt
           } > release-notes.md
           cat release-notes.md
-      - name: Create the release and upload the four assets
+      - name: Create the release and upload the six assets
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -251,6 +369,8 @@ jobs:
           gh release upload "$GITHUB_REF_NAME" \
             staging/nexuus-bot-win64-portable.zip \
             staging/nexuus-bot-win64-exe.zip \
+            staging/nexuus-bot-macos-arm64.zip \
+            staging/nexuus-bot-macos-x64.zip \
             staging/SHA256SUMS.txt \
             staging/sbom.cdx.json \
             --clobber
@@ -264,4 +384,6 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+      - name: Wait for artifact metadata visibility
+        run: sleep 10
       - uses: actions/deploy-pages@v4

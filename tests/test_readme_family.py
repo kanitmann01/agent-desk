@@ -332,8 +332,16 @@ def test_the_readme_instructions_point_at_real_files():
         assert artifact not in readme, (
             f"the README names {artifact}, which no build produces"
         )
-    assert "No signed installer or released distribution exists." in readme, (
-        "the honest status line is gone"
+    from nexuusbot import __version__
+
+    status = next(
+        line for line in readme.splitlines() if line.startswith("**Status:**")
+    )
+    assert f"v{__version__}" in status and "publicly available" in status, (
+        "the status line does not name the current public release"
+    )
+    assert "Nexuus Bot has no signed release" in readme, (
+        "the honest signing status is gone"
     )
 
 

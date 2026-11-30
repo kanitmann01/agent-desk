@@ -246,13 +246,13 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
    squeezed. */
 .setting-row > span{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
 .setting-row > .btn,.setting-row > form{flex:none;max-width:100%}
-/* The hint mark on settings rows (035-9): quiet ink and a hairline edge,
-   no new chrome. The sentence itself rides in the label's native title,
-   so the mark only says one is there; it moves with the label's wrap.
-   The mark is aria-hidden and has no title of its own. If it takes the
-   hit, hovering it does not show that sentence. The pointer falls
-   through to the label. */
-.setting-hint{margin-left:8px;color:var(--ink-4);border:1px solid var(--hairline);border-radius:var(--r-control);font-size:11px;font-weight:700;padding:1px 6px;pointer-events:none}
+/* The settings kit's info icon (035-21): quiet token ink at text size,
+   no box of its own. The sentence rides in the label's native title, so
+   the mark only says one is there; it moves with the label's wrap. The
+   mark is aria-hidden and has no title of its own. If it takes the hit,
+   hovering it does not show that sentence. The pointer falls through to
+   the label, while user-select keeps the SVG out of copied row text. */
+.setting-hint{display:inline-flex;align-items:center;margin-left:8px;color:var(--ink-4);width:13px;height:13px;vertical-align:middle;user-select:none;cursor:help;pointer-events:none}
 .rail .user{margin-top:auto;display:flex;gap:10px;align-items:center;padding:10px 8px;border-top:1px solid var(--hairline);min-width:0}
 /* The avatar is a 30px mark: its initials stay on one line and clip
    inside the circle if they somehow outgrow it, so the mark never widens
@@ -563,6 +563,22 @@ input[type="radio"]:checked::after{content:"";width:8px;height:8px;border-radius
 .conn-state,.conn-state span{white-space:nowrap}
 .conn-ok{color:var(--good)}
 .conn-error{color:var(--bad)}
+/* 035-20 inline source editors: the native disclosure is the row's
+   secondary button. Opening it gives the forms the row's full width. */
+.source-row-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;min-width:0;max-width:100%}
+.source-editor{min-width:0;max-width:100%}
+.source-editor-summary{list-style:none;cursor:pointer;justify-content:center}
+.source-editor-summary::-webkit-details-marker{display:none}
+.source-editor-mark{display:inline-block;margin-left:8px;color:var(--ink-3);font-size:16px;line-height:1;transition:transform var(--dur) ease}
+.source-editor[open] .source-editor-mark{transform:rotate(45deg)}
+.source-editor-panel{display:flex;flex-direction:column;gap:12px;width:100%;max-width:560px;margin-top:12px;padding-top:12px;border-top:1px solid var(--hairline);text-align:left;font-weight:400}
+.source-editor-form{margin:0;max-width:none;gap:6px}
+.source-editor-form input,.source-editor-form select{width:100%}
+.source-editor-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+.source-editor-actions form{margin:0}
+.source-mapping{display:flex;flex-direction:column;gap:8px}
+.source-row-controls:has(.source-editor[open]){flex:1 1 100%;justify-content:flex-start}
+@media (max-width:560px){.source-row-controls{flex:1 1 100%;justify-content:flex-start}}
 """
 
 # The scripts the shell ships: the workbook picker flow, the Re-test
@@ -1102,7 +1118,8 @@ document.querySelectorAll('[data-calendar-retest]').forEach(function (btn) {
       });
   };
   var pick = document.querySelector('[data-calendar-pick]');
-  if (pick) pick.addEventListener('click', function () {
+  if (pick) pick.addEventListener('click', function (event) {
+    event.preventDefault();
     if (pick.getAttribute('aria-disabled') === 'true') return;
     beginControl(pick);
     post('/sources/calendar-bridge/pick').then(function (r) { return r.json(); })
@@ -1120,7 +1137,8 @@ document.querySelectorAll('[data-calendar-retest]').forEach(function (btn) {
       });
   });
   var usePath = document.querySelector('[data-calendar-path]');
-  if (usePath) usePath.addEventListener('click', function () {
+  if (usePath) usePath.addEventListener('click', function (event) {
+    event.preventDefault();
     if (usePath.getAttribute('aria-disabled') === 'true') return;
     var input = document.getElementById('calendar-path');
     var path = input ? input.value.trim() : '';
@@ -1129,7 +1147,8 @@ document.querySelectorAll('[data-calendar-retest]').forEach(function (btn) {
     apply('/sources/calendar-bridge/path', {path: path}, usePath);
   });
   var upload = document.querySelector('[data-calendar-upload]');
-  if (upload) upload.addEventListener('click', function () {
+  if (upload) upload.addEventListener('click', function (event) {
+    event.preventDefault();
     if (upload.getAttribute('aria-disabled') === 'true') return;
     var input = document.getElementById('calendar-file');
     var file = input && input.files && input.files[0];
@@ -1164,7 +1183,8 @@ document.querySelectorAll('[data-calendar-retest]').forEach(function (btn) {
     reader.readAsText(file);
   });
   var reset = document.querySelector('[data-calendar-reset]');
-  if (reset) reset.addEventListener('click', function () {
+  if (reset) reset.addEventListener('click', function (event) {
+    event.preventDefault();
     if (reset.getAttribute('aria-disabled') === 'true') return;
     beginControl(reset);
     apply('/sources/calendar-bridge/reset', null, reset);

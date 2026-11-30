@@ -14,6 +14,34 @@ function jsonResponse(data: unknown, status = 200): Response {
   } as Response;
 }
 
+const TRACKER_INSTANCES = {
+  pluginId: 'ar-aging',
+  configBacked: true,
+  aliasOf: null,
+  setupPluginId: 'ar-aging',
+  setupPluginName: 'AR Aging',
+  instances: [
+    {
+      schemaVersion: 1,
+      instanceId: 'pipeline',
+      name: 'Pipeline',
+      source: { kind: 'workbook', path: '/workspace/reports/q4.xlsx', sheet: null, headerRow: 1, range: null },
+      tracking: { labelColumn: 'Region', valueColumn: 'Booked', aggregate: 'sum' },
+      confirmedAt: '2026-11-17T10:00:00',
+      suggested: false,
+    },
+    {
+      schemaVersion: 1,
+      instanceId: 'board-pack',
+      name: 'Board pack',
+      source: null,
+      tracking: { good: 'up' },
+      confirmedAt: null,
+      suggested: false,
+    },
+  ],
+};
+
 describe('installed plugins', () => {
   beforeEach(() => {
     window.history.replaceState({}, '', '/marketplace/installed');
@@ -53,6 +81,48 @@ describe('installed plugins', () => {
     expect(await screen.findByText('AR Aging is now disabled.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Enable' })).toBeInTheDocument();
     expect(fetchMock.mock.calls.filter((call) => (call[1] as RequestInit | undefined)?.method === 'POST')).toHaveLength(1);
+  });
+
+  it('opens an installed tracker instance setup sheet in one click, preloaded with that instance', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/plugins/ar-aging/instances') return jsonResponse(TRACKER_INSTANCES);
+      if (url === '/api/marketplace/decks') return jsonResponse({ decks: [] });
+      return jsonResponse(installedResponse([installed()]));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    render(<MarketplaceApp />);
+
+    const pipeline = await screen.findByRole('rowheader', { name: 'Pipeline' });
+    const board = screen.getByRole('rowheader', { name: 'Board pack' });
+    expect(within(pipeline.closest('tr') as HTMLElement).getByRole('button', { name: 'Edit Pipeline' })).toBeInTheDocument();
+    expect(within(board.closest('tr') as HTMLElement).getByRole('button', { name: 'Edit Board pack' })).toBeInTheDocument();
+
+    await user.click(within(board.closest('tr') as HTMLElement).getByRole('button', { name: 'Edit Board pack' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit Board pack' });
+    expect(within(dialog).getByText(/Board pack currently reads Not set up · Needs setup/)).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/marketplace/installed');
+    expect(fetchMock.mock.calls.some(([input]) => String(input) === '/api/plugins/ar-aging/instances')).toBe(true);
+  });
+
+  it('renders no instance Edit row when the installed plugin has no instances', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/plugins/ar-aging/instances') {
+        return jsonResponse({ ...TRACKER_INSTANCES, instances: [] });
+      }
+      if (url === '/api/marketplace/decks') return jsonResponse({ decks: [] });
+      return jsonResponse(installedResponse([installed()]));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MarketplaceApp />);
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'AR Aging' })).toBeInTheDocument();
+    await waitFor(() => expect(fetchMock.mock.calls.some(
+      ([input]) => String(input) === '/api/plugins/ar-aging/instances')).toBe(true));
+    expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('rowheader', { name: 'Pipeline' })).not.toBeInTheDocument();
   });
 
   it('names the desk only on a plugin the desk made', async () => {

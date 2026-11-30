@@ -11,6 +11,30 @@ troubleshooting notes.
 The download site (`site/index.html`) embeds the same text in its agent setup
 section. Edit this file first, then update that block so the two stay in sync.
 
+## Packaged macOS download
+
+The next release, v0.1.1, includes native per-architecture apps built with
+Nuitka. Download `nexuus-bot-macos-arm64.zip` for Apple Silicon or
+`nexuus-bot-macos-x64.zip` for Intel from the
+[releases page](https://github.com/kanitmann01/agent-desk/releases). Each zip
+contains the complete `Nexuus Bot.app`, licenses, SBOM, and `manifest.json`.
+The apps are AD-HOC signed, not Developer ID signed, and not notarized. They
+carry their own runtime, so users do not install Python or Node.
+
+Unzip the archive, move the complete `Nexuus Bot.app` out of Downloads to
+Applications or another normal user-writable folder, then double-click it.
+If Gatekeeper blocks the app, open System Settings > Privacy & Security > Open
+Anyway (this may require admin authentication). On a managed Mac where the
+override is disabled, IT must deploy or approve the app. Browser-downloaded
+quarantine can cause the block; ad-hoc signing alone is not a zero-warning
+path. Zero-warning external distribution requires Apple Developer ID signing
+and notarization ($99/year), which is not configured.
+
+## Source setup prompt
+
+Copy this block when you want an agent to install and run Nexuus Bot from
+source instead of using a packaged download.
+
 ```text
 Set up and run Nexuus Bot on this machine, from source, entirely inside my user profile, with no admin steps.
 
