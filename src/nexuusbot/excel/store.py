@@ -57,6 +57,12 @@ def save_snapshot(conn: sqlite3.Connection, source: str, ts: float, rows: list, 
         for i, row in enumerate(rows)
     ]
     with conn:
+        # A frozen clock or a repeated write for one poll is the same
+        # snapshot, not a second copy of every row.
+        conn.execute(
+            "DELETE FROM snapshots WHERE source = ? AND poll_ts = ?",
+            (source, ts),
+        )
         conn.executemany(
             "INSERT INTO snapshots (source, poll_ts, row_index, row_digest, row_values)"
             " VALUES (?, ?, ?, ?, ?)",
@@ -66,6 +72,12 @@ def save_snapshot(conn: sqlite3.Connection, source: str, ts: float, rows: list, 
             "DELETE FROM snapshots WHERE source = ? AND poll_ts < ?",
             (source, ts - PRUNE_AFTER_S),
         )
+
+
+def clear_source(conn: sqlite3.Connection, source: str) -> None:
+    """Forget every snapshot for one source when its workbook or mapping changes."""
+    with conn:
+        conn.execute("DELETE FROM snapshots WHERE source = ?", (source,))
 
 
 def load_reference(conn: sqlite3.Connection, source: str, now: float, window_s: float = WINDOW_24H) -> "tuple[float, list] | None":

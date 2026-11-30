@@ -7,6 +7,7 @@ Path.home, so the same code paths run on any host without touching
 anything outside tmp_path.
 """
 
+import inspect
 import sys
 from pathlib import Path
 
@@ -15,8 +16,20 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from nexuusbot.probe.adapters import discover_onedrive, list_processes, subprocess_runner
+from nexuusbot.probe.adapters import (
+    REACH_TIMEOUT_S,
+    discover_onedrive,
+    list_processes,
+    reach_url,
+    subprocess_runner,
+)
 from nexuusbot.probe.core import OneDriveInfo, RunResult
+
+
+def test_reach_url_defaults_to_the_thirty_second_timeout():
+    default = inspect.signature(reach_url).parameters["timeout"].default
+
+    assert default == REACH_TIMEOUT_S == 30
 
 
 class TestSubprocessRunnerDecoding:

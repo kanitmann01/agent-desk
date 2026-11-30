@@ -152,8 +152,8 @@ def test_the_script_has_one_delegated_capture_listener_and_a_back_restore():
     assert "data-wait-ph" in source
     # F1: nothing shows under 100 milliseconds.
     assert "BUSY_DELAY_MS = 100" in source
-    # F4: the ten second line.
-    assert "TAKING_LONGER_MS = 10000" in source
+    # F4: the thirty second line.
+    assert "TAKING_LONGER_MS = 30000" in source
     assert "taking longer than usual" in source
 
 
@@ -301,7 +301,7 @@ def test_every_declared_wait_on_memory_inbox_and_settings_names_a_result_region(
         booted, path):
     booted.server.memory.add("Priya owns the Acme renewal.", source="page")
     booted.server.inbox.add(
-        kind="suggestion", origin="a test", title="Follow up",
+        kind="mail_follow_up", origin="a test", title="Follow up",
         body="A card", action_label="Do it")
     page = _get(booted, path)
     forms = re.findall(

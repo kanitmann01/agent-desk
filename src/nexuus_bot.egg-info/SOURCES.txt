@@ -343,6 +343,7 @@ tests/test_module_commands.py
 tests/test_naming_contract.py
 tests/test_operator_guides.py
 tests/test_pack_builder.py
+tests/test_pipeline_truth.py
 tests/test_plugin_card_face.py
 tests/test_plugin_cards.py
 tests/test_plugin_config.py

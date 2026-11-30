@@ -10,7 +10,7 @@ import { ConsentSheet } from './ConsentSheet';
 import { InstanceSetupSheet, instanceFileName } from './InstanceSetupSheet';
 import { MarketLink, useMarketplaceNav } from './context';
 import { MarketGrid, PublisherMark, SkeletonGrid, categoryLabel, riskLabel } from './MarketGrid';
-import { asksForWeb, canNever, describeScope, formatBytes, formatDate, pilotBudget, shortDigest, visibleScopes } from './permissions';
+import { asksForWeb, canNever, describeScope, formatBytes, formatDate, pilotBudget, pilotHelp, shortDigest, visibleScopes } from './permissions';
 import { SamplePreview } from './Sample';
 import { SignatureChip, StatusChip } from './StatusChip';
 import { BUSY_WATCHDOG_TEXT, useBusyWatchdog } from './useBusyWatchdog';
@@ -141,7 +141,7 @@ const POLICY_HELP = "Only whoever manages this desk's plugin policy can change t
  * Purge data, matching the Installed row.
  */
 function PluginActions({
-  detail, installed, busy, busyShown, actionFailed = false, cannotRun = false, onInstall, onUpdate, onConsent, onAction, onPurge, onRevert, onUninstall,
+  detail, installed, busy, busyShown, actionFailed = false, blocked = false, onInstall, onUpdate, onConsent, onAction, onPurge, onRevert, onUninstall,
 }: {
   detail: MarketDetail;
   installed: InstalledSummary | null;
@@ -149,7 +149,7 @@ function PluginActions({
   busyShown: boolean;
   /** The failure line a refused action leaves on the page or its sheet. */
   actionFailed?: string | false;
-  cannotRun?: boolean;
+  blocked?: boolean;
   onInstall: () => void;
   onUpdate: () => void;
   onConsent: () => void;
@@ -161,14 +161,14 @@ function PluginActions({
   const anyBusy = busy !== '';
   /** True while this exact action is the one in flight and past the 100 ms gate. */
   const pendingFor = (action: string) => busyShown && busy === action;
-  if (installed && cannotRun) {
+  if (installed && blocked) {
     // The Installed row's two actions, for the same reason: Uninstall stops
     // it and keeps the folder, Purge deletes the folder. Nothing that cannot
     // make it run comes back.
     return (
       <div className="mkt-actions">
-        <Button tone="primary" disabled={anyBusy} onClick={onUninstall}>Uninstall</Button>
-        <Button tone="secondary" disabled={anyBusy} onClick={onPurge}>Purge data</Button>
+        <Button tone="danger" disabled={anyBusy} onClick={onUninstall}>Uninstall</Button>
+        <Button tone="danger" disabled={anyBusy} onClick={onPurge}>Purge data</Button>
       </div>
     );
   }
@@ -219,7 +219,7 @@ function PluginActions({
               failed={actionFailed}>
         {installed.enabled ? 'Disable' : 'Enable'}
       </Button>
-      {!cannotRun && (
+      {!blocked && (
         <Button tone="secondary" disabled={anyBusy} onClick={() => onAction('retest')}
                 pending={pendingFor('retest')} pendingLabel="Re-testing…"
                 mood="reading" failed={actionFailed}>
@@ -227,8 +227,8 @@ function PluginActions({
         </Button>
       )}
       <Button tone="secondary" disabled={anyBusy} onClick={() => onAction('rollback')}>Roll back</Button>
-      <Button tone="secondary" disabled={anyBusy} onClick={onPurge}>Purge data</Button>
-      <Button tone="secondary" disabled={anyBusy} onClick={onUninstall}>Uninstall</Button>
+      <Button tone="danger" disabled={anyBusy} onClick={onPurge}>Purge data</Button>
+      <Button tone="danger" disabled={anyBusy} onClick={onUninstall}>Uninstall</Button>
     </div>
   );
 }
@@ -276,7 +276,7 @@ function PurgeDialog({ id, busy, error, onCancel, onConfirm }: {
         <div className="mkt-sheet-foot">
           <button type="button" className="btn btn-secondary" disabled={busy && !stuck}
                   onClick={onCancel}>Cancel</button>
-          <button type="button" className="btn btn-primary"
+          <button type="button" className="btn btn-danger"
                   disabled={typed !== expected || busy} aria-busy={busy ? 'true' : undefined}
                   onClick={onConfirm}>
             {busy ? 'Purging…' : 'Purge data'}
@@ -535,6 +535,8 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
   const never = canNever(plugin.capabilities);
   const title = manage ? `Manage ${plugin.name}` : plugin.name;
   const cannotRun = data.deskNetwork === false && asksForWeb(plugin.capabilities);
+  const policyBlocked = installed !== null && plugin.source !== 'installed' && !plugin.eligible;
+  const blocked = cannotRun || policyBlocked;
   // The instances panel keeps its shape from the first render in the manage
   // view; only a plugin that is not config-backed drops it once that is known.
   const instancesLoading = manage && installed !== null && instances === null && !instancesError;
@@ -711,7 +713,7 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
       busy={busy}
       busyShown={busyShown}
       actionFailed={error || sheetError || false}
-      cannotRun={cannotRun}
+      blocked={blocked}
       onInstall={openInstall}
       onUpdate={openUpdate}
       onConsent={openConsent}
@@ -750,11 +752,16 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
             </p>
           </div>
         </div>
-        {cannotRun ? (
+        {blocked ? (
           <div className="mkt-detail-side">
             <p className="mkt-attention">
-              This desk cannot read web pages yet, so this plugin cannot run here.
+              <strong>Permanently blocked on this desk.</strong>{' '}
+              <span>Re-testing cannot change this.</span>
             </p>
+            {cannotRun && <p className="mkt-attention">This desk cannot read web pages yet, so this plugin cannot run here.</p>}
+            {policyBlocked && plugin.ineligibleReasons.map((reason) => (
+              <p className="mkt-attention" key={reason.code || reason.message}>{reason.message}</p>
+            ))}
             {actions}
           </div>
         ) : actions}
@@ -932,7 +939,7 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
             {plugin.validation.ok === true ? 'Passed' : plugin.validation.ok === false ? 'Failed' : 'Not checked'}
           </span>
           <span className="w-note">Checked {formatDate(plugin.validation.checkedAt)}</span>
-          {installed && !cannotRun && <Button tone="secondary" disabled={busy !== ''}
+          {installed && !blocked && <Button tone="secondary" disabled={busy !== ''}
                                onClick={() => lifecycle('retest', 'validate')}
                                pending={busyShown && busy === 'validate'}
                                pendingLabel="Re-testing…" mood="reading" failed={error}>
@@ -987,11 +994,11 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
             <div><span>Status</span><strong tabIndex={0} title={installed.status.status}><StatusChip status={installed.status.status} /></strong></div>
             <div><span>Pinned version</span><strong className="mkt-mono" tabIndex={0} title={`v${installed.pinned.version}`}>v{installed.pinned.version}</strong></div>
             <div><span>Pinned digest</span><strong className="mkt-mono" tabIndex={0} title={installed.pinned.sha256}>{shortDigest(installed.pinned.sha256)}</strong></div>
-            <div><span>Pilot</span><strong tabIndex={0} title={pilotBudget(installed.pilot)}>{pilotBudget(installed.pilot)}</strong></div>
+            <div><span>Pilot</span><strong tabIndex={0} title={pilotHelp(installed.pilot)}>{pilotBudget(installed.pilot)}</strong></div>
             <div><span>Data folder</span><strong tabIndex={0} title={formatBytes(installed.dataDirSize)}>{formatBytes(installed.dataDirSize)}</strong></div>
             <div><span>Shared with peers</span><strong tabIndex={0} title={installed.shared ? 'Yes' : 'No'}>{installed.shared ? 'Yes' : 'No'}</strong></div>
           </div>
-          {installed.status.cause && !cannotRun && <p className="mkt-attention">{installed.status.cause}</p>}
+          {installed.status.cause && !blocked && <p className="mkt-attention">{installed.status.cause}</p>}
         </section>
       )}
 
@@ -1062,7 +1069,7 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
                       disabled={busy !== '' && !confirmStuck} onClick={() => setConfirmAction(null)}>
                 Cancel
               </button>
-              <Button tone="primary" disabled={busy !== ''}
+              <Button tone={confirmAction.action === 'rollback' ? 'secondary' : 'danger'} disabled={busy !== ''}
                       pending={busyShown && (busy === 'rollback' || busy === 'uninstall')}
                       pendingLabel={confirmAction.action === 'rollback' ? 'Rolling back…' : 'Uninstalling…'}
                       failed={confirmError}

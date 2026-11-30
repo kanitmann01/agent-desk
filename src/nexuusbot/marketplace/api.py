@@ -19,7 +19,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..plugins.render import PluginRenderError, render_sample
-from ..plugins.runtime import PluginError
+from ..plugins.runtime import PILOT_VIEWS, PluginError
 from ..registry.install import tree_digest
 from ..trust import TrustError
 from ..validator.core import validate_plugin
@@ -416,9 +416,10 @@ class _API:
                 shared = False
         else:
             shared = bool(record.get("shared"))
+        manifest = self._installed_manifest(record)
         return {
             "id": record.get("id", ""),
-            "name": record.get("name", record.get("id", "")),
+            "name": str(manifest.get("name") or record.get("name") or record.get("id", "")),
             "version": record.get("active_version", ""),
             "pinned": {"version": record.get("active_version", ""),
                        "sha256": record.get("sha256", "")},
@@ -427,7 +428,7 @@ class _API:
                 "cause": data_source.get("cause", ""),
                 "checked_at": data_source.get("checked_at", ""),
             },
-            "pilot": {"views": record.get("pilot_views_left", 0),
+            "pilot": {"views": PILOT_VIEWS,
                       "remaining": record.get("pilot_views_left", 0)},
             "update": ({
                 "version": pending.get("version", ""),

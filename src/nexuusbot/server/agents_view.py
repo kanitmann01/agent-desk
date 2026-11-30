@@ -108,7 +108,7 @@ def _presentation_card(packs, endpoint_ready: bool, sentence: str,
             f'<span class="thumbs">{thumbs}</span>'
             f"<b>{_esc(pack.name)}</b>"
             f'<select name="recipe-{_esc(pack.id)}" '
-            f'aria-label="Recipe for {_esc(pack.name)}">{options}</select>'
+            f'aria-label="Slide outline for {_esc(pack.name)}">{options}</select>'
             f"</label>"
         )
     variant_rows = "".join(
@@ -139,6 +139,7 @@ def _presentation_card(packs, endpoint_ready: bool, sentence: str,
         '<label class="empty" for="brief-presentation">Topic</label>'
         f'<textarea id="brief-presentation" name="brief" rows="2" required{disabled} '
         f'placeholder="e.g. the Q3 business review">{_esc(brief)}</textarea>'
+        f'<button class="btn btn-primary" type="submit"{disabled}>Run Presentation</button>'
         f'<fieldset class="template-tiles"{disabled}><legend class="empty">Template</legend>'
         f'{"".join(tiles)}</fieldset>'
         f'<fieldset class="variant-row"{disabled}><legend class="empty">Variant</legend>'
@@ -157,7 +158,6 @@ def _presentation_card(packs, endpoint_ready: bool, sentence: str,
         'placeholder="e.g. keep it to five slides, end with the hiring ask, '
         f'audience is the board">{_esc(ideas)}</textarea>'
         "</details>"
-        f'<button class="btn btn-primary" type="submit"{disabled}>Run Presentation</button>'
         "</form>"
         '<details class="deck-tools"><summary>Deck tools (for agents and scripts)</summary>'
         '<p class="empty">These run without a model endpoint. Create, inspect and render '
@@ -195,7 +195,7 @@ def _artifact_html(run: dict) -> str:
         text = (
             f"Template {artifact.get('templateId', '')} "
             f"({artifact.get('variant', '')}), "
-            f"recipe {artifact.get('recipe', '')}."
+            f"outline {artifact.get('recipe', '')}."
         )
         if artifact.get("phase") == "awaiting-review":
             rows = []
@@ -224,7 +224,7 @@ def _artifact_html(run: dict) -> str:
                 'data-wait="#agents-history" data-wait-shape="panel" '
                 'data-wait-label="Cancelling this run..." data-busy="Cancelling...">'
                 '<input type="hidden" name="continue" value="cancel">'
-                '<button class="btn" type="submit">Cancel</button></form>'
+                '<button class="btn btn-danger" type="submit">Cancel</button></form>'
             )
             return f"<pre>{_esc(text)}</pre>" + form
         if artifact.get("phase") == "research-failed":

@@ -4,7 +4,7 @@
 // lines and the added state. The sheet is driven by the session
 // document the answer endpoint returns, and it never navigates the
 // document: the site around it never moves.
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WizardWalkSheet, { type WizardApproveDoc, type WizardSessionDoc, type WizardWalkRequests } from '../marketplace/WizardWalkSheet';
@@ -40,7 +40,16 @@ const PREVIEW_DOC: WizardSessionDoc = {
   answers: { source: 'My mail', show: 'The items that need me',
              update: 'Each morning at 8' },
   questions: [],
-  draft: { id: 'wizard-morning-mail', name: 'Morning mail' },
+  draft: {
+    id: 'wizard-morning-mail',
+    name: 'Morning mail',
+    permissions: {
+      filesystem: { read: ['${workspace}/mail/*.eml'], write: ['${pluginData}'] },
+      network: { allow: [] },
+      llm: { allow: false },
+      shell: 'none',
+    },
+  },
   ui_schema: { title: 'Morning mail', columns: ['Subject', 'Waiting since'] },
   sample_rows: [
     { Subject: 'Review the contract', 'Waiting since': '2 days' },
@@ -147,7 +156,15 @@ describe('the wizard walk sheet (spec 035)', () => {
     ]);
     renderSheet(PREVIEW_DOC, requests);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Add widget' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Review and add widget' }));
+    const consent = screen.getByRole('dialog', { name: 'Review permissions and add Morning mail' });
+    expect(within(consent).getByText('What it can use')).toBeInTheDocument();
+    expect(within(consent).getByText('Reads files matching ${workspace}/mail/*.eml.')).toBeInTheDocument();
+    expect(within(consent).getByText('What it can never do')).toBeInTheDocument();
+    expect(within(consent).getByText('Runs no code')).toBeInTheDocument();
+    expect(requests.approve).not.toHaveBeenCalled();
+
+    await userEvent.click(within(consent).getByRole('button', { name: 'Add widget' }));
 
     expect(await screen.findByRole('status'))
       .toHaveTextContent('The widget is added and on your dashboard now');
@@ -158,6 +175,43 @@ describe('the wizard walk sheet (spec 035)', () => {
     expect(requests.approve).toHaveBeenCalledTimes(1);
     // The walk never leaves the current document: no navigation happened.
     expect(window.location.pathname).toBe('/marketplace');
+  });
+
+  it('names the workbook setup choices and shows optional network consent', async () => {
+    const workbook: WizardSessionDoc = {
+      ...PREVIEW_DOC,
+      description: 'Show regional pipeline movement and changes since the last read.',
+      draft: {
+        ...PREVIEW_DOC.draft,
+        name: 'Regional Pipeline Movement',
+        config: { kinds: ['workbook'] },
+        optionalPermissions: {
+          network: {
+            allow: ['example.com'],
+            userPrompt: 'Allow this tile to read the page?',
+          },
+        },
+      },
+      ui_schema: { title: 'Regional Pipeline Movement', elements: [] },
+      approval: {
+        does: 'Show regional pipeline movement and changes since the last read.',
+        reads: ['a workbook you pick in setup'],
+        never: ['Runs no code'],
+        remove: 'Delete it from the Plugins surface.',
+      },
+    };
+    const requests = scripted([[{}, workbook]]);
+    renderSheet(workbook, requests);
+
+    expect(await screen.findByText(/Workbook setup is still required/)).toHaveTextContent(
+      'choose Region as the label column',
+    );
+    expect(screen.getByText(/Movement compares the current reading with the previous one/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Review and add widget' }));
+    const consent = screen.getByRole('dialog', { name: 'Review permissions and add Regional Pipeline Movement' });
+    expect(within(consent).getByText('Contacts example.com.')).toBeInTheDocument();
+    expect(within(consent).queryByText(/userPrompt/)).not.toBeInTheDocument();
+    expect(requests.approve).not.toHaveBeenCalled();
   });
 
   it('renders a refused custom answer beside its invalid input', () => {

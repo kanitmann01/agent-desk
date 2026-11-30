@@ -161,7 +161,7 @@ describe('the sales tiles connect and change their workbook', () => {
     const moves = document.querySelector('.cell-moves') as HTMLElement;
     expect(within(hero).queryByRole('button', { name: 'Connect a workbook' })).toBeNull();
     expect(within(moves).queryByRole('button', { name: 'Connect a workbook' })).toBeNull();
-    expect(within(hero).queryByRole('button', { name: 'Change workbook' })).toBeNull();
+    expect(within(hero).queryByRole('button', { name: 'Change workbook (file)' })).toBeNull();
   });
 
   it('offers Change workbook on the configured Pipeline head, and a change re-tests', async () => {
@@ -175,7 +175,7 @@ describe('the sales tiles connect and change their workbook', () => {
     const hero = document.querySelector('.cell-hero') as HTMLElement;
     // The head already names the watched file; the change control sits beside it.
     expect(within(hero).getByText('sales.xlsx')).toBeInTheDocument();
-    await user.click(within(hero).getByRole('button', { name: 'Change workbook' }));
+    await user.click(within(hero).getByRole('button', { name: 'Change workbook (file)' }));
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
       '/sources/excel-watch/pick', '/sources/excel-watch',
     ]);

@@ -5,6 +5,7 @@
 // exports spell the dash as an em dash, so the regex strips both; the
 // escape keeps that character out of this tree.
 import type { AgentLoopSummary, DashboardData, DeltaPayload, DeskCheckSummary } from '../types';
+import { hhmmFromTs } from '../fmt';
 
 const ROW_INDEX = /(?:\u2014|-)\s*\d+$/;
 
@@ -25,6 +26,9 @@ export interface Mover {
   oldAmount: number | null;
   newAmount: number | null;
   delta: number;
+  /** Projected workbook rows behind the before and after values. */
+  before: unknown[] | null;
+  after: unknown[] | null;
 }
 
 export const MOVER_CAP = 5;
@@ -48,11 +52,6 @@ export function deskCheckAlert(
   };
 }
 
-// The agent loop's foot line uses the same clock spelling as the health
-// matrix (a local 24-hour HH:MM), kept here so the model stays import-free
-// of the component module.
-const LOOP_TIME = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-
 /**
  * The health cell's quiet "Agent checked at" line, or null when it stays quiet.
  *
@@ -65,7 +64,7 @@ export function agentCheckedLine(
 ): string | null {
   if (!agentLoop || agentLoop.enabled === false) return null;
   if (!agentLoop.lastRunTs || !Number.isFinite(agentLoop.lastRunTs)) return null;
-  return `Agent checked at ${LOOP_TIME.format(new Date(agentLoop.lastRunTs * 1000))}`;
+  return `Agent checked at ${hhmmFromTs(agentLoop.lastRunTs)}`;
 }
 
 /**
@@ -165,6 +164,8 @@ function pair(next: unknown[], prev: unknown[]): Mover {
     oldAmount,
     newAmount,
     delta: (newAmount ?? 0) - (oldAmount ?? 0),
+    before: prev,
+    after: next,
   };
 }
 
@@ -203,6 +204,8 @@ export function moversFromDelta(delta: DeltaPayload): Mover[] {
       oldAmount: null,
       newAmount: amount,
       delta: amount ?? 0,
+      before: null,
+      after: row,
     });
   }
 
@@ -218,6 +221,8 @@ export function moversFromDelta(delta: DeltaPayload): Mover[] {
       oldAmount: amount,
       newAmount: null,
       delta: amount == null ? 0 : -amount,
+      before: row,
+      after: null,
     });
   });
 
@@ -231,6 +236,24 @@ export function netPipeline(delta: DeltaPayload): number {
   const sum = (rows: unknown[][] | undefined) =>
     (rows ?? []).reduce((total, row) => total + (amountOf(row) ?? 0), 0);
   return sum(delta.added) - sum(delta.removed);
+}
+
+/** The pipeline reading as one sentence, keeping every nonzero count exact. */
+export function pipelineChangeSentence(
+  net: number,
+  changed: number,
+  added: number,
+  removed: number,
+): string {
+  const amount = Math.abs(Math.round(net)).toLocaleString('en-US');
+  const direction = net > 0 ? 'rose' : net < 0 ? 'fell' : 'did not change';
+  const counts = [
+    changed > 0 ? `${changed.toLocaleString('en-US')} changed` : '',
+    added > 0 ? `${added.toLocaleString('en-US')} added` : '',
+    removed > 0 ? `${removed.toLocaleString('en-US')} removed` : '',
+  ].filter(Boolean);
+  const detail = counts.length > 0 ? counts.join(', ') : 'no deals added, removed, or changed';
+  return `Net pipeline ${direction}${net === 0 ? '' : ` $${amount}`}: ${detail}.`;
 }
 
 /** A change rounded and grouped for display, with a + or − sign and "0" for zero. */
@@ -271,13 +294,14 @@ export interface StageNet {
 /**
  * The net change per pipeline stage, in the order the stages first
  * appear in the movers (largest move first). A deal that changed stage
- * counts where it sits now. Rows without a stage group under "Other".
+ * counts where it sits now. Rows without a stage do not invent a stage.
  */
 export function netByStage(movers: Mover[]): StageNet[] {
   const order: string[] = [];
   const totals = new Map<string, StageNet>();
   for (const mover of movers) {
-    const stage = mover.stage || 'Other';
+    const stage = mover.stage.trim();
+    if (!stage) continue;
     let entry = totals.get(stage);
     if (!entry) {
       entry = { stage, net: 0, deals: 0 };
@@ -333,10 +357,7 @@ export function recommendationRows(data: DashboardData): { rows: RecommendationR
 export function decisionsEmptyText(agentLoop?: AgentLoopSummary | null): string {
   if (agentLoop && agentLoop.enabled === false) return 'Automatic checks are off.';
   if (agentLoop && agentLoop.nextRunTs) {
-    const at = new Date(agentLoop.nextRunTs * 1000).toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    const at = hhmmFromTs(agentLoop.nextRunTs);
     return `Nothing needs a decision. The desk checks again at ${at}.`;
   }
   return 'Nothing needs a decision.';

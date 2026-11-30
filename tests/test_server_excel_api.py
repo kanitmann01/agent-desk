@@ -124,7 +124,10 @@ def test_registration_takes_the_first_snapshot(env, auth):
     payload = json.loads(body)
     assert payload["configured"] is True
     assert payload["state"] == "first"
-    assert payload["delta"] is None
+    assert payload["delta"] == {
+        "added": BASE_ROWS[1:], "removed": [], "unchanged": 0,
+    }
+    assert payload["rowsSeen"] == len(BASE_ROWS) - 1
 
 
 def test_registration_rejects_a_blank_path(env, auth):
@@ -260,6 +263,7 @@ def test_dashboard_renders_the_live_widget_once_registered(env, auth):
     _status, _h, page_body = env.request("GET", "/", auth)
     page = page_body.decode("utf-8")
     assert "First snapshot taken" in page  # honest: deltas start next poll
+    assert "Added 3, removed 0" in page  # the header is not a deal
     assert "No workbook is connected yet" not in page
 
     env.clock.advance(24 * 3600)
@@ -278,10 +282,12 @@ def test_zero_row_one_row_and_huge_values_render(env, auth):
     page = page_body.decode("utf-8")
     assert status == 200
     # The zero-row poll reads as "everything was removed", rendered as rows.
-    assert "4" in page and "Atlas ERP modules" in page
+    assert "3" in page and "Atlas ERP modules" in page
 
     env.clock.advance(24 * 3600)
-    env.workbook.write_bytes(make_xlsx([["Big", 1e300, 12345678901234.0]]))  # one row, huge values
+    env.workbook.write_bytes(make_xlsx([
+        ["Name", "Huge", "Value"], ["Big", 1e300, 12345678901234.0],
+    ]))  # one data row, huge values
     env.post_json("/sources/excel-watch/retest", {}, auth)
     _status, _h, page_body = env.request("GET", "/", auth)
     page = page_body.decode("utf-8")
@@ -291,7 +297,9 @@ def test_zero_row_one_row_and_huge_values_render(env, auth):
 
     # An unchanged re-poll is the designed zero state, not an empty card.
     env.clock.advance(24 * 3600)
-    env.workbook.write_bytes(make_xlsx([["Big", 1e300, 12345678901234.0]]))
+    env.workbook.write_bytes(make_xlsx([
+        ["Name", "Huge", "Value"], ["Big", 1e300, 12345678901234.0],
+    ]))
     env.post_json("/sources/excel-watch/retest", {}, auth)
     _status, _h, page_body = env.request("GET", "/", auth)
     assert "No changes in the last 24 hours." in page_body.decode("utf-8")

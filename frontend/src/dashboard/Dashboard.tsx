@@ -83,7 +83,7 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
   // real answer replaces it in place. Nothing shows under 100 ms. The wait
   // is a model call, so the face thinks; its failure line holds the face
   // blocked until it is cleared (spec 030: the ask rides the primitives).
-  const answerPending = usePhase(answerBusy, answerPhase, 100, 10000, {
+  const answerPending = usePhase(answerBusy, answerPhase, 100, 30000, {
     mood: 'thinking',
     failed: answerError,
   });

@@ -70,7 +70,7 @@ def _post(booted, auth, card_id, form=False):
 
 def test_a_waiting_card_draws_the_draft_reply_control():
     inbox = InboxStore(sqlite3.connect(":memory:", check_same_thread=False), time.time)
-    card = inbox.add("suggestion", "origin", "Overnight sales update")
+    card = inbox.add("mail_follow_up", "origin", "Overnight sales update")
     markup = card_html(card, time.time())
     assert "Draft a reply" in markup
     assert "action='/inbox/cards/" in markup
@@ -79,7 +79,7 @@ def test_a_waiting_card_draws_the_draft_reply_control():
 
 def test_the_draft_control_carries_the_wait_the_walk_reads():
     inbox = InboxStore(sqlite3.connect(":memory:", check_same_thread=False), time.time)
-    card = inbox.add("suggestion", "origin", "Overnight sales update")
+    card = inbox.add("mail_follow_up", "origin", "Overnight sales update")
     markup = card_html(card, time.time())
     assert "data-wait='#card-" in markup
     assert "data-wait-shape='answer'" in markup

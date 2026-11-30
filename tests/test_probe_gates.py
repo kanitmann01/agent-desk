@@ -484,7 +484,7 @@ class TestGateEmbeddings:
 
     def test_fail_carries_the_plain_cause_when_the_endpoint_refuses(self):
         embedder = ScriptedEmbedder(
-            error=EmbedderUnavailable("the endpoint did not answer within 10 seconds (timeout)")
+            error=EmbedderUnavailable("the endpoint did not answer within 30 seconds (timeout)")
         )
         result = gate_embeddings(embedder)
 

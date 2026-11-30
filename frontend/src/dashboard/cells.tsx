@@ -9,12 +9,11 @@ import type { TrackerView } from '../types';
 import type { StageNet } from './briefModel';
 import { formatCompact, formatGrouped, formatSigned } from './briefModel';
 import type { DigestItem, WatchView } from './sampleDesk';
+import { hhmm } from '../fmt';
 
-const TIME = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-
-/** A local clock time in 24-hour "HH:MM", in the browser's locale. */
+/** A local clock time in zero-padded 24-hour "HH:MM". */
 export function clock(at: Date): string {
-  return TIME.format(at);
+  return hhmm(at);
 }
 
 /**
@@ -56,7 +55,11 @@ function stageRank(stage: string): number {
 }
 
 /** Net change per stage as diverging columns on one zero line. */
-export function StageChart({ stages }: { stages: StageNet[] }) {
+export function StageChart({ stages, onSelect, selectedStage }: {
+  stages: StageNet[];
+  onSelect?: (stage: string) => void;
+  selectedStage?: string | null;
+}) {
   const ordered = [...stages].sort((a, b) => stageRank(a.stage) - stageRank(b.stage));
   const up = Math.max(0, ...ordered.map((s) => s.net));
   const down = Math.max(0, ...ordered.map((s) => -s.net));
@@ -72,7 +75,14 @@ export function StageChart({ stages }: { stages: StageNet[] }) {
           const height = (Math.abs(s.net) / span) * 100;
           const isUp = s.net >= 0;
           return (
-            <div className="stage-col" key={s.stage} aria-hidden="true">
+            <button
+              type="button"
+              className="stage-col"
+              key={s.stage}
+              aria-label={`${s.stage}, ${s.deals} ${s.deals === 1 ? 'deal' : 'deals'}, net ${formatSigned(s.net)}`}
+              aria-pressed={selectedStage === s.stage}
+              onClick={() => onSelect?.(s.stage)}
+            >
               <span
                 className={isUp ? 'stage-bar up' : 'stage-bar down'}
                 style={isUp
@@ -88,7 +98,7 @@ export function StageChart({ stages }: { stages: StageNet[] }) {
               >
                 {s.net > 0 ? '+' : s.net < 0 ? '−' : ''}{formatCompact(Math.abs(s.net))}
               </span>
-            </div>
+            </button>
           );
         })}
       </div>
@@ -255,7 +265,7 @@ export function TrackerFigure({ view, action }: { view: TrackerView; action?: Re
       ) : view.paceNote ? <p className="pace-note">{view.paceNote}</p> : null}
       <p className="cell-foot mono">
         {view.file}
-        {typeof view.rowsSeen === 'number' ? ` · ${view.rowsSeen.toLocaleString('en-US')} rows` : ''}
+        {typeof view.rowsSeen === 'number' ? ` · ${view.rowsSeen.toLocaleString('en-US')} ${view.rowsSeen === 1 ? 'row' : 'rows'}` : ''}
         {view.readAt ? ` · read ${readAgo(view.readAt)}` : ''}
         {view.seriesNote ? ` · ${view.seriesNote}` : ''}
       </p>

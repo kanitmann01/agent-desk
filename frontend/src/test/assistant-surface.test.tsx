@@ -256,7 +256,7 @@ describe('assistant composer and conversation', () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(documentFor(1))));
     const user = userEvent.setup();
     render(<AssistantApp />);
-    await screen.findByRole('heading', { name: 'Berlin office' });
+    await screen.findByRole('heading', { level: 1, name: 'Berlin office' });
     const toggle = screen.getByRole('button', { name: 'Chats' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await user.click(toggle);
@@ -264,5 +264,58 @@ describe('assistant composer and conversation', () => {
     expect(screen.getByRole('dialog', { name: 'Chats' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Close chats' }));
     expect(screen.queryByRole('dialog', { name: 'Chats' })).toBeNull();
+  });
+
+  it('names the Dashboard and Memory scope beside the pinned composer', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response(documentFor(1))));
+    render(<AssistantApp />);
+    await screen.findByRole('heading', { level: 1, name: 'Berlin office' });
+    expect(screen.getByText('Using Dashboard + Memory')).toBeInTheDocument();
+    expect(document.querySelector('.assistant-composer')).not.toBeNull();
+  });
+
+  it('offers connection and Settings actions when no AI is connected', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response({ ...documentFor(1), aiConnected: false })));
+    render(<AssistantApp />);
+    await screen.findByRole('heading', { level: 1, name: 'Berlin office' });
+    expect(screen.getByText(/No AI connection/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Choose a connection' })).toHaveAttribute('href', '/settings#ai');
+    expect(screen.getByRole('link', { name: 'Open Settings' })).toHaveAttribute('href', '/settings');
+    expect(screen.getByRole('textbox', { name: 'Message the assistant' })).toBeDisabled();
+  });
+
+  it('renders a timeout as a recovery card instead of a bare degraded message', async () => {
+    const cause = 'the AI provider did not answer within 60 seconds (timeout)';
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/assistant/ask') {
+        return response({
+          status: 'degraded', summary: '', sources: [], reply: '', cause, chat: 1,
+          turns: [
+            { ts: 3, role: 'user', text: 'What is open?' },
+            { ts: 4, role: 'assistant', text: `[degraded] ${cause}` },
+          ],
+        });
+      }
+      return response(init?.method === 'POST' ? { id: 1 } : documentFor(1));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    render(<AssistantApp />);
+    const composer = await screen.findByRole('textbox', { name: 'Message the assistant' });
+    await user.type(composer, 'What is open?');
+    await user.keyboard('{Enter}');
+    const recovery = await screen.findByRole('alert');
+    expect(recovery).toHaveTextContent(cause);
+    expect(within(recovery).getByRole('link', { name: 'Choose a connection' })).toHaveAttribute('href', '/settings#ai');
+    expect(within(recovery).getByRole('link', { name: 'Open Settings' })).toHaveAttribute('href', '/settings');
+    expect(screen.queryByText(/\[degraded\]/)).toBeNull();
+  });
+
+  it('prefills the composer from a prepared question deep link', async () => {
+    const prepared = 'Help me prepare for Harborlight Freight renewal call.\nGive me a short brief.';
+    window.history.replaceState({}, '', `/assistant?chat=1&question=${encodeURIComponent(prepared)}`);
+    vi.stubGlobal('fetch', vi.fn(async () => response(documentFor(1, true))));
+    render(<AssistantApp />);
+    expect(await screen.findByRole('textbox', { name: 'Message the assistant' })).toHaveValue(prepared);
   });
 });

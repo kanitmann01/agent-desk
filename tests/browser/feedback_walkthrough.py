@@ -4,12 +4,12 @@ The walk boots the same isolated desk as ``tests/browser/layout_audit.py``: a
 temporary data folder, a file-backed fake keychain, a loopback mock model,
 and no real ``~/.agent-desk``. It seeds the ``full`` condition, saves a
 connection to the mock, and then exercises up to seven actions. Each action
-gets three photographs (early wait, after ten seconds, and result) plus the
+gets three photographs (early wait, after thirty seconds, and result) plus the
 facts the feedback rules depend on.
 
-The mock answer is delayed by twelve seconds, which is long enough for the
-ten-second honesty line. The mock holds the response body open with
-whitespace while it waits, so the desk's ten-second idle socket cap does not
+The mock answer is delayed by thirty-two seconds, which is long enough for the
+thirty-second honesty line. The mock holds the response body open with
+whitespace while it waits, so the desk's thirty-second idle socket cap does not
 preempt the line; the JSON content still lands after the full delay.
 
 Usage, from anywhere:
@@ -41,9 +41,9 @@ ROOT = audit.ROOT
 DEFAULT_OUT = ROOT / "build" / "feedback-walkthrough"
 REPLY_FIXTURE = Path(__file__).with_name("layout_fixtures") / "reply-digest"
 FIXED_TIME = audit.FIXED_TIME
-DEFAULT_DELAY_MS = 12000
+DEFAULT_DELAY_MS = 32000
 EARLY_MS = 1500
-LATE_MS = 11000
+LATE_MS = 31000
 RESULT_TIMEOUT_MS = 180000
 VIEWPORT = {"width": 1280, "height": 900}
 SLOW_PHRASE = "taking longer than usual"
@@ -454,7 +454,7 @@ def _verdict(record: dict) -> tuple[str, list[str]]:
 
     A missing optional control is ``absent``; a missing required control is
     ``not met``. A present control is ``met`` only when the early wait, the
-    ten-second line, and the result all hold.
+    thirty-second line, and the result all hold.
     """
     if not record.get("present"):
         if record.get("required"):
@@ -473,11 +473,11 @@ def _verdict(record: dict) -> tuple[str, list[str]]:
     if not str(early.get("phase") or "").strip():
         failures.append("early: no phase line")
     if early.get("slow"):
-        failures.append("early: the ten-second line appeared too soon")
+        failures.append("early: the thirty-second line appeared too soon")
     if not late.get("busy"):
         failures.append("late: the control stopped being busy")
     if not late.get("pending"):
-        failures.append("late: no placeholder after ten seconds")
+        failures.append("late: no placeholder after thirty seconds")
     if not late.get("slow"):
         failures.append("late: no longer-than-usual line")
     if not result.get("ok"):

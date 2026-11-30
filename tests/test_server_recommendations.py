@@ -22,7 +22,7 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
 
 import server_harness
 from nexuusbot.assistant import audit as audit_store
-from nexuusbot.inbox.store import InboxStore
+from nexuusbot.inbox.store import InboxStore, UnknownCard
 from nexuusbot.ledger.store import Ledger
 from nexuusbot.memory.store import MemoryStore
 from nexuusbot.settings import SettingsStore
@@ -235,19 +235,65 @@ def test_memory_add_builds_a_recommendation_from_the_saved_fact(desk):
     assert recs[0]["sample"] is False
 
 
-def test_deleting_the_fact_withdraws_its_recommendation(desk):
+def test_deleting_the_fact_withdraws_its_recommendation_without_orphan_cards(desk):
     auth = _auth(desk)
     _toggle(desk, auth, "sample_data")
-    rec, _recs = _harborlight(desk, auth)
+    rec, recs = _harborlight(desk, auth)
+    old_ids = {item["cardId"] for item in recs}
     fact_id = rec["cites"][0]
     status, _headers, _body = desk.post_json(f"/memory/{fact_id}/delete", {}, auth)
     assert status == 200
-    assert all(r["cardId"] != rec["cardId"] for r in _recommendations(desk, auth))
-    card = desk.server.inbox.get(rec["cardId"])
-    assert card.status == "dismissed"
-    assert card.origin.startswith("Withdrawn:")
+    assert all(r["cardId"] not in old_ids for r in _recommendations(desk, auth))
+    for card_id in old_ids:
+        with pytest.raises(UnknownCard):
+            desk.server.inbox.get(card_id)
+    assert not [card for card in desk.server.inbox.dismissed()
+                if (card.meta or {}).get("recommendation")]
     actions = [entry.action for entry in desk.server.ledger.entries(limit=50)]
     assert "recommend.withdrawn" in actions
+
+
+def test_editing_a_dated_fact_replaces_its_deadline_and_meeting_cards(desk):
+    auth = _auth(desk)
+    _toggle(desk, auth, "sample_data")
+    rec, recs = _harborlight(desk, auth)
+    old_ids = {item["cardId"] for item in recs}
+    fact_id = rec["cites"][0]
+    status, _headers, _body = desk.post_json(
+        f"/memory/{fact_id}/edit", {"text": "Harborlight Freight renewal is due December 12."}, auth
+    )
+    assert status == 200
+    current = _recommendations(desk, auth)
+    assert all(item["cardId"] not in old_ids for item in current)
+    assert any("December 12" in item["title"] for item in current)
+    meeting = next(item for item in current if item["title"].startswith("Prep for "))
+    meeting_card = desk.server.inbox.get(meeting["cardId"])
+    assert "December 12" in meeting_card.body
+    assert "December 15" not in meeting_card.body
+    assert not [card for card in desk.server.inbox.dismissed()
+                if (card.meta or {}).get("recommendation")]
+
+
+def test_editing_a_fact_removes_an_already_dismissed_derived_card(desk):
+    auth = _auth(desk)
+    status, _headers, body = desk.post_json(
+        "/memory/add", {"text": "Quarterly pricing review due December 15."}, auth
+    )
+    assert status == 201
+    fact_id = json.loads(body)["id"]
+    [old] = _recommendations(desk, auth)
+    assert _dismiss(desk, auth, old["cardId"])[0] == 303
+    status, _headers, _body = desk.post_json(
+        f"/memory/{fact_id}/edit", {"text": "Quarterly pricing review due December 12."}, auth
+    )
+    assert status == 200
+    with pytest.raises(UnknownCard):
+        desk.server.inbox.get(old["cardId"])
+    assert not [card for card in desk.server.inbox.dismissed()
+                if (card.meta or {}).get("recommendation")]
+    assert [item["title"] for item in _recommendations(desk, auth)] == [
+        "Quarterly: December 12 (in 22 days)"
+    ]
 
 
 def test_recommendations_off_creates_no_new_cards_but_keeps_the_waiting_one(desk):

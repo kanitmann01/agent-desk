@@ -712,6 +712,40 @@ def no_ai_env(tmp_path, monkeypatch):
         booted.close()
 
 
+def test_offline_wizard_keeps_human_identity_through_preview_and_install(no_ai_env):
+    description = (
+        "A plugin that reads my watched sales workbook and shows regional "
+        "pipeline movement, grouped by region and change since last read."
+    )
+    auth = no_ai_env.exchange()
+    started = json.loads(no_ai_env.post_json(
+        "/wizard/start", {"description": description}, auth)[2])
+    status, _h, body = no_ai_env.post_json(
+        f"/wizard/{started['id']}/answer",
+        {"answers": {"source": "An Excel workbook", "show": "How it moved",
+                     "update": "When I open the desk"}},
+        auth,
+    )
+    assert status == 200
+    preview = json.loads(body)
+    assert preview["draft"]["name"] == "Regional Pipeline Movement"
+    assert preview["draft"]["id"] == "wizard-a-plugin-that-reads-my-watched-sales-wor"
+    assert preview["approval"]["does"] == description
+
+    status, _h, body = no_ai_env.post_json(
+        f"/wizard/{started['id']}/approve", {}, auth)
+    assert status == 200
+    plugin_id = json.loads(body)["install"]["id"]
+    status, _h, body = no_ai_env.request(
+        "GET", "/api/marketplace/installed", auth)
+    row = next(item for item in json.loads(body)["plugins"] if item["id"] == plugin_id)
+    assert row["name"] == "Regional Pipeline Movement"
+    status, _h, body = no_ai_env.request(
+        "GET", f"/api/marketplace/plugin/{plugin_id}", auth)
+    assert status == 200
+    assert json.loads(body)["plugin"]["name"] == "Regional Pipeline Movement"
+
+
 def test_start_without_an_ai_connection_fills_from_the_words(no_ai_env):
     """The JSON start on a desk with no AI connection: the words' own
     choices preselect the walk, the session says autofilled, and every

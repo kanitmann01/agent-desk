@@ -14,6 +14,8 @@ import ModalSheet from '../components/ModalSheet';
 import { announce } from '../components/feedback';
 import { useBusy } from '../components/useBusy';
 import { postJson } from '../api';
+import { ConsentSheet } from './ConsentSheet';
+import { permissionScopes } from './permissions';
 
 /** One multiple-choice step of the walk, as the session document carries it. */
 export interface WizardQuestion {
@@ -207,6 +209,7 @@ export default function WizardWalkSheet({
   const [installed, setInstalled] = useState<WizardApproveDoc | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [reviewing, setReviewing] = useState(false);
   // The shared 100 ms gate, so a fast request never flashes a busy label.
   const busyShown = useBusy(busy, 100, { quiet: true });
   const adapted = useRef(requests ?? realRequests(sessionId));
@@ -282,6 +285,7 @@ export default function WizardWalkSheet({
     try {
       const result = await adapted.current.approve();
       setInstalled(result);
+      setReviewing(false);
       announce('The widget was added and is on your dashboard now.');
     } catch {
       setError('The widget was not added. Close the sheet and try again.');
@@ -308,6 +312,33 @@ export default function WizardWalkSheet({
   function close() {
     if (added) onAdded?.();
     else onClose();
+  }
+
+  const draft = doc?.draft && typeof doc.draft === 'object' ? doc.draft : {};
+  const config = draft.config && typeof draft.config === 'object'
+    ? draft.config as Record<string, unknown> : null;
+  const workbookSetup = Array.isArray(config?.kinds) && config.kinds.includes('workbook');
+  const displayName = typeof draft.name === 'string' && draft.name.trim()
+    ? draft.name.trim()
+    : typeof doc?.ui_schema?.title === 'string' && doc.ui_schema.title.trim()
+      ? doc.ui_schema.title.trim() : 'this plugin';
+
+  if (reviewing) {
+    return (
+      <ConsentSheet
+        open
+        title={`Review permissions and add ${displayName}`}
+        intro={`Adding ${displayName} lets it use the scopes below. Nothing is installed until you approve it here.`}
+        scopes={permissionScopes(draft)}
+        canNever={Array.isArray(summary.never) ? summary.never : []}
+        confirmLabel="Add widget"
+        pendingLabel="Adding..."
+        busy={busy}
+        error={error}
+        onCancel={() => { if (!busy) setReviewing(false); }}
+        onConfirm={() => void runApprove()}
+      />
+    );
   }
 
   return (
@@ -349,11 +380,16 @@ export default function WizardWalkSheet({
               <div className="mkt-walk-line" key={index}>{line}</div>
             ))}
           </div>
+          {workbookSetup && (
+            <p className="mkt-fill-note">
+              Workbook setup is still required: choose the file, the value column, and the label column there.
+              To group by region, choose Region as the label column. Movement compares the current reading with the previous one.
+            </p>
+          )}
           <SummaryBlock summary={summary} />
           <div className="mkt-fill-actions">
-            <Button tone="primary" onClick={() => void runApprove()} disabled={busy}
-                    pending={busyShown} failed={error} pendingLabel="Adding...">
-              Add widget
+            <Button tone="primary" onClick={() => setReviewing(true)} disabled={busy}>
+              Review and add widget
             </Button>
           </div>
         </section>

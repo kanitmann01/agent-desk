@@ -297,12 +297,12 @@ def resolve_recipe(pack: TemplatePack, recipe: str, variant: str) -> tuple[str |
     """
     ids = recipe_ids(pack)
     if recipe not in ids:
-        return None, f"The recipe {recipe} belongs to a different template."
+        return None, f"The slide outline {recipe} belongs to a different template."
     other = "light" if variant == "dark" else "dark"
     suffix = f"-{other}"
     if recipe.endswith(suffix):
         swapped = recipe[: -len(suffix)] + f"-{variant}"
         if swapped in ids:
             return swapped, ""
-        return None, f"The recipe {recipe} does not match the {variant} variant."
+        return None, f"The slide outline {recipe} does not match the {variant} variant."
     return recipe, ""

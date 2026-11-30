@@ -1,7 +1,7 @@
 // The dashboard's first load (spec 027, F2): the shell and the brief's
 // own geometry in dotted wire, not a centered text card, so the page
 // does not rearrange when the payload lands. Nothing shows under 100 ms;
-// after ten seconds the one phase line says the wait is longer than
+// after thirty seconds the one phase line says the wait is longer than
 // usual.
 import Shell from '../shell/Shell';
 import { PhaseText, usePhase } from '../components/feedback';
@@ -22,7 +22,7 @@ function WireLines({ widths }: { widths: number[] }) {
  */
 export default function DashboardSkeleton() {
   // A first load's end is not news, so it never reaches the face (spec 030).
-  const load = usePhase(true, 'dashboard-load', 100, 10000, { quiet: true });
+  const load = usePhase(true, 'dashboard-load', 100, 30000, { quiet: true });
   if (!load.shown) return null;
   return (
     <div className="app">

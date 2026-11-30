@@ -363,8 +363,8 @@ def test_settings_chat_honours_an_explicit_timeout():
         stub.close()
 
 
-def test_settings_chat_and_chat_client_default_to_the_ten_second_cap():
-    """Omitting the keyword keeps the adapter's 10 second cap: the default
+def test_settings_chat_and_chat_client_default_to_the_thirty_second_cap():
+    """Omitting the keyword keeps the adapter's 30 second cap: the default
     is on the closure's signature, which is exactly the contract the
     introspection-free presentation calls rely on."""
     import inspect
@@ -376,7 +376,7 @@ def test_settings_chat_and_chat_client_default_to_the_ten_second_cap():
                    chat_client("http://127.0.0.1:9/v1", "k", "m"),
                    env_chat()):
         default = inspect.signature(client).parameters["timeout"].default
-        assert default == REQUEST_TIMEOUT_S == 10
+        assert default == REQUEST_TIMEOUT_S == 30
 
 
 def test_gateway_headers_ride_on_top_of_the_auth_headers():

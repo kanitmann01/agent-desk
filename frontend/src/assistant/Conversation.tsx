@@ -88,7 +88,14 @@ export default function Conversation({
       </header>
       <div className="assistant-thread" role="log" aria-label="Messages" aria-live="polite" aria-busy={sending}>
         {!aiConnected && (
-          <p className="assistant-connection" role="status">No AI connection is saved. <a href="/settings#ai">Add your AI key</a> to send a message.</p>
+          <div className="assistant-connection assistant-recovery" role="status">
+            <strong>No AI connection.</strong>
+            <p>Choose a connection to let the assistant answer from your Dashboard and Memory.</p>
+            <div className="assistant-recovery-actions">
+              <a className="btn btn-primary btn-sm" href="/settings#ai">Choose a connection</a>
+              <a className="btn btn-secondary btn-sm" href="/settings">Open Settings</a>
+            </div>
+          </div>
         )}
         {turns.length === 0 && !sending ? (
           <div className="assistant-empty">
@@ -125,9 +132,13 @@ export default function Conversation({
               </div>
             )}
             {error && (
-              <div className="assistant-error" role="alert">
+              <div className="assistant-error assistant-recovery" role="alert">
                 <p>{error.message}</p>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>Retry</button>
+                <div className="assistant-recovery-actions">
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>Retry</button>
+                  <a className="btn btn-secondary btn-sm" href="/settings#ai">Choose a connection</a>
+                  <a className="btn btn-secondary btn-sm" href="/settings">Open Settings</a>
+                </div>
               </div>
             )}
             {copyError && <p className="assistant-copy-error" role="status">Copy is unavailable in this browser.</p>}

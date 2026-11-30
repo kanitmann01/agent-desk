@@ -14,7 +14,7 @@ import sqlite3
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 for _p in (str(ROOT / "src"), str(ROOT / "tests")):
@@ -111,7 +111,13 @@ def test_meeting_match_cites_three_newest():
         "Prep for Harborlight Freight renewal call: 3 things you know about Harborlight Freight"
     )
     assert candidate.cites == (4, 3, 2)
-    assert candidate.href == "/assistant"
+    assert candidate.href.startswith("/assistant?")
+    prepared = parse_qs(urlsplit(candidate.href).query)["question"][0]
+    assert "Harborlight Freight renewal call" in prepared
+    assert "Newest Harborlight fact." in prepared
+    assert "Third Harborlight fact." in prepared
+    assert "Second Harborlight fact." in prepared
+    assert "short brief" in prepared
     assert candidate.action_label == "Prep in Assistant"
     assert candidate.body.count("\n") == 2
     assert "Newest Harborlight fact." in candidate.body.splitlines()[0]
@@ -195,9 +201,12 @@ def test_withdraw_when_event_leaves_window():
 
     calendar.events = []
     assert builder.refresh() == {"added": 0, "withdrawn": 1}
-    gone = inbox.get(card.id)
-    assert gone.status == STATUS_DISMISSED
-    assert "meeting" in gone.origin.lower()
+    assert card.id not in {stored.id for stored in inbox.all_cards()}
+    [withdrawn] = [
+        entry for entry in builder._ledger.entries(limit=20)
+        if entry.action == "recommend.withdrawn"
+    ]
+    assert "meeting" in withdrawn.why.lower()
     assert builder.waiting() == []
 
 
@@ -303,7 +312,10 @@ def test_server_dashboard_shows_the_prep_row_with_sample_data(tmp_path, monkeypa
         )
         assert row["whySource"] == "rule"
         assert row["actionLabel"] == "Prep in Assistant"
-        assert row["href"] == "/assistant"
+        assert row["href"].startswith("/assistant?")
+        prepared = parse_qs(urlsplit(row["href"]).query)["question"][0]
+        assert "Harborlight Freight renewal call" in prepared
+        assert "short brief" in prepared
         assert row["sample"] is True
         assert len(row["cites"]) == 3
 
@@ -312,6 +324,6 @@ def test_server_dashboard_shows_the_prep_row_with_sample_data(tmp_path, monkeypa
         text = page.decode("utf-8")
         assert "Prep for Harborlight Freight renewal call" in text
         assert "Prep in Assistant" in text
-        assert 'href="/assistant"' in text
+        assert 'href="/assistant?' in text
     finally:
         booted.close()

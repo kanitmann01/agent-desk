@@ -22,13 +22,11 @@ const WEEKDAYS = [
 
 /** Header date line in local time, e.g. `Tuesday, 18 November, 09:05.` */
 export function dateLineFor(now: Date): string {
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  return `${WEEKDAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]}, ${hh}:${mm}.`;
+  return `${WEEKDAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]}, ${hhmm(now)}.`;
 }
 
 /** Local wall-clock time as HH:MM, both parts zero-padded. */
-function hhmm(date: Date): string {
+export function hhmm(date: Date): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 

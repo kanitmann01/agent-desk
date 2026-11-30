@@ -178,6 +178,24 @@ describe('the tenth-of-a-second gate', () => {
   });
 });
 
+describe('the thirty-second slow-state boundary', () => {
+  it('keeps the phase line honest just below 30 seconds and adds the slow sentence at 30 seconds', async () => {
+    vi.useFakeTimers();
+    render(<PhaseLine active text="Reading the dashboard" quiet />);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(29999);
+    });
+    expect(screen.getByRole('status')).not.toHaveTextContent('taking longer than usual');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('taking longer than usual');
+    expect(screen.getByRole('status')).toHaveTextContent('You may leave this page');
+  });
+});
+
 describe('mood, failed and quiet', () => {
   it('honours thinking and reading moods', async () => {
     vi.useFakeTimers();
@@ -357,7 +375,7 @@ function ReadProbe() {
 /** A wait whose failure the test flips in place. */
 function FailingAsk({ active, onClear }: { active: boolean; onClear: () => void }) {
   const [failed, setFailed] = useState(false);
-  usePhase(active, 'Re-testing the data source', 100, 10000, {
+  usePhase(active, 'Re-testing the data source', 100, 30000, {
     mood: 'working',
     failed: failed ? 'The re-test did not run.' : false,
   });
@@ -372,7 +390,7 @@ function FailingAsk({ active, onClear }: { active: boolean; onClear: () => void 
 /** The press: a phase hook, a pending button and a placeholder, one wait. */
 function PressProbe() {
   const [busy, setBusy] = useState(false);
-  usePhase(busy, 'Drafting the reply', 100, 10000, { mood: 'thinking' });
+  usePhase(busy, 'Drafting the reply', 100, 30000, { mood: 'thinking' });
   return (
     <>
       <Button pending={busy} pendingLabel="Drafting the reply..." mood="thinking" onClick={() => setBusy(true)}>

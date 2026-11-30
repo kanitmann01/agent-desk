@@ -129,7 +129,7 @@ describe('the Decisions cell', () => {
       research: { enabled: true, lastAnsweredTs: 1_700_000_000 },
     });
     expect(screen.queryByText('Acme')).not.toBeInTheDocument();
-    expect(screen.getByText('No deal has moved in the last 24 hours.')).toBeInTheDocument();
+    expect(screen.getByText('No change in the last 24 hours.')).toBeInTheDocument();
   });
 
   it('shows the staged update banner above the grid', () => {
@@ -188,7 +188,7 @@ describe('the Brief workbook status', () => {
       />,
     );
     expect(screen.getByText('First snapshot taken. The 24-hour change starts at the next read.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Retest' }));
+    await user.click(screen.getByRole('button', { name: 'Refresh from workbook' }));
     expect(fetchMock.mock.calls.some(([url]) => String(url) === '/sources/excel-watch/retest')).toBe(true);
     expect(onRefetch).toHaveBeenCalled();
   });
@@ -212,12 +212,12 @@ describe('the Brief workbook status', () => {
         onExpired={NOOP_EXPIRED}
       />,
     );
-    await user.click(screen.getByRole('button', { name: 'Retest' }));
+    await user.click(screen.getByRole('button', { name: 'Refresh from workbook' }));
     await waitFor(() => {
       const entry = listFaceActivities().find((item) => item.mood === 'reading');
       expect(entry).toBeTruthy();
       expect(entry?.source).toBe('request');
-      expect(entry?.label).toBe('Re-testing the workbook');
+      expect(entry?.label).toBe('Refreshing from the workbook');
     });
     await act(async () => {
       release?.(Response.json({}));
@@ -245,11 +245,11 @@ describe('the Brief workbook status', () => {
         onExpired={NOOP_EXPIRED}
       />,
     );
-    await user.click(screen.getByRole('button', { name: 'Retest' }));
+    await user.click(screen.getByRole('button', { name: 'Refresh from workbook' }));
     await waitFor(() => {
       const entry = listFaceActivities().find(
         (item) => item.mood === 'blocked'
-          && item.label === 'The re-test did not run; try again in a moment.',
+          && item.label === 'The workbook refresh did not run; try again in a moment.',
       );
       expect(entry).toBeTruthy();
     });
@@ -366,16 +366,12 @@ const RICH: DashboardData = {
 };
 
 describe('the brief groups its numbers and its health rows', () => {
-  it('prints a grouped headline, grouped header counts and titled stats', () => {
+  it('prints a grouped headline and a sentence with grouped exact counts', () => {
     show(RICH);
     expect(document.querySelector('.kpi .value')).toHaveTextContent('+1,234,567');
-    const stats = Array.from(document.querySelectorAll('.hero-stats dd'));
-    expect(stats.map((dd) => dd.textContent)).toEqual(['1,234', '0', '0']);
-    expect(stats.map((dd) => dd.getAttribute('title'))).toEqual([
-      'Changed: 1,234',
-      'Added: 0',
-      'Removed: 0',
-    ]);
+    expect(document.querySelector('.pipeline-sentence')).toHaveTextContent(
+      'Net pipeline rose $1,234,567: 1,234 changed.',
+    );
   });
 
   it('counts the three desk sources and labels the plugin rows separately', () => {

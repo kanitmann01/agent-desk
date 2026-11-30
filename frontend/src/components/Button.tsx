@@ -6,7 +6,7 @@
 import { useId, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { useFaceWait, type FaceWaitOptions } from '../face/useFaceWait';
 
-type Tone = 'primary' | 'secondary';
+type Tone = 'primary' | 'secondary' | 'danger';
 
 type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'> & {
   children: ReactNode;
@@ -28,7 +28,8 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'> & 
 
 /**
  * Button for the desk's surfaces: primary is the one solid-green action,
- * secondary the quiet one.
+ * secondary the quiet one, and danger marks destructive triggers and
+ * confirmations. All three keep the same focus, disabled and pending behavior.
  *
  * `href` renders an anchor styled as the button; every other prop goes to
  * the button element, so form and ARIA semantics stay with the caller.

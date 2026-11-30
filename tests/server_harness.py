@@ -323,7 +323,8 @@ class Booted:
         if self._prev_templates is None or not Path(self._prev_templates).is_dir():
             self._templates_root = tempfile.TemporaryDirectory(prefix="agentdesk-templates-")
             os.environ["AGENTDESK_TEMPLATES"] = self._templates_root.name
-        self.server = server_app.create_server(port=0, **kwargs)
+        kwargs.setdefault("port", 0)
+        self.server = server_app.create_server(**kwargs)
         self.server.presentation_runner = _inert_presentation_runner
         self.server.presentation_dir = Path(self._decks_root.name)
         # Memory captures run inline under test, so a request's capture

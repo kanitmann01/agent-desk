@@ -132,6 +132,42 @@ def test_the_model_extracts_first_and_the_rules_take_over_when_it_fails():
     assert [inbox.get(c).draft for c in second.card_ids] == ["The Berlin office has 40 people."]
 
 
+@pytest.mark.parametrize("auto_approve", [False, True], ids=["review", "automatic"])
+def test_capture_drops_dashboard_snapshots_and_assistant_self_narration(auto_approve):
+    memory, inbox = _store(), _inbox()
+    candidates = [
+        CandidateFact(
+            text=("Over the past 24 hours, the pipeline had 13 rows added and 101 "
+                  "removed, including $425K in new Lumen Bank deals."),
+            entities=(("Lumen Bank", "org"),),
+        ),
+        CandidateFact(text="I checked the dashboard and found 13 new rows.", kind="experience"),
+        CandidateFact(text="The pipeline grew by $425K over the past 24 hours."),
+        CandidateFact(text="Over the past 24 hours, $425K in new Lumen Bank deals was added."),
+        CandidateFact(
+            text="Lumen Bank signed a $425K renewal on December 12.",
+            entities=(("Lumen Bank", "org"),),
+        ),
+    ]
+    outcome = loop.capture(
+        memory, inbox, channel="assistant",
+        excerpt=("You: What changed in the pipeline?\nAssistant: Over the past 24 hours, "
+                 "the pipeline had 13 rows added and 101 removed.\n"
+                 "You: Lumen Bank signed a $425K renewal on December 12."),
+        own_words="Lumen Bank signed a $425K renewal on December 12.",
+        settings=loop.CaptureSettings(auto_approve=auto_approve),
+        extract=lambda _excerpt: candidates, stage_card=_stage(inbox),
+    )
+    assert outcome.found == 1
+    assert [fact.text for fact in memory.all()] == (
+        ["Lumen Bank signed a $425K renewal on December 12."] if auto_approve else []
+    )
+    assert [inbox.get(card_id).draft for card_id in outcome.card_ids] == (
+        [] if auto_approve else ["Lumen Bank signed a $425K renewal on December 12."]
+    )
+    assert len(memory.sources()) == 1
+
+
 def test_capture_skips_what_is_stored_or_waiting_and_respects_channel_switches():
     memory, inbox = _store(), _inbox()
     memory.add("Priya Shah owns the Acme Corp renewal.", source="page")

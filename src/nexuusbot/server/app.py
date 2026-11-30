@@ -32,7 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import urllib.error
 import urllib.request
-from urllib.parse import parse_qs, quote, unquote
+from urllib.parse import parse_qs, quote, unquote, urlencode
 
 import nexuusbot
 from nexuusbot.agents.registry import ROSTER, find_agent
@@ -49,7 +49,7 @@ from nexuusbot.agents.store import AgentRunStore
 from nexuusbot.assistant import audit as audit_store
 from nexuusbot.briefs import generate_briefs
 from nexuusbot.assistant import threadlog
-from nexuusbot.assistant.context import build_context
+from nexuusbot.assistant.context import build_context, build_conversation_block
 from nexuusbot.assistant.loop import STATUS_OK, assistant_reply, research
 from nexuusbot.assistant.research_store import ResearchStore
 from nexuusbot.assistant.sessions import ChatStore
@@ -138,6 +138,7 @@ from nexuusbot.llm import (
     LlmUnavailable,
     NO_ENDPOINT_CAUSE,
     REQUEST_TIMEOUT_S,
+    assistant_timeout_seconds,
     base_url_problem,
     chat,
     chat_client,
@@ -207,14 +208,18 @@ from nexuusbot.server.audit_view import render_audit_page
 from nexuusbot.server.agents_view import render_agents_page
 from nexuusbot.server import pages
 from nexuusbot.server import routes
-from nexuusbot.server.auth import SessionStore, session_id_from_cookie
+from nexuusbot.server.auth import (
+    SessionStore,
+    bootstrap_token_path,
+    session_id_from_cookie,
+)
 from nexuusbot.server.capabilities_view import render_capabilities_page
 from nexuusbot.server.commitments import (
     render_commitments_unavailable,
     render_commitments_widget,
 )
 from nexuusbot.server.dashboard_state import build_dashboard_state
-from nexuusbot.server.inbox_view import render_inbox_page
+from nexuusbot.server.inbox_view import CLEAR_DISMISSED_ID, render_inbox_page
 from nexuusbot.server.mail_view import render_mail_page
 from nexuusbot.server.research import (
     render_assistant_page,
@@ -327,7 +332,8 @@ SECURITY_HEADERS = (
 # one approved product constant.
 START_BANNER = nexuusbot.PRODUCT_NAME + " is running: {url}"
 SESSION_RECOVERY = (
-    f"Open {nexuusbot.PRODUCT_NAME} from its shortcut to get a fresh link."
+    "This desk is still running, but its session ended. "
+    "Reconnect to reopen the page you requested."
 )
 
 MAX_BODY_BYTES = 1024 * 1024
@@ -1165,6 +1171,9 @@ class NexuusBotServer(ThreadingHTTPServer):
         self.memory_capture_lock = threading.Lock()
         self.memory_capture_runner = _background_runner
         self.memory_last_capture: dict | None = None
+        # Exact facts forgotten in this server session. Capture checks these
+        # before writing so a delayed or repeated turn cannot undo a wipe.
+        self.memory_forgotten_texts: set[str] = set()
         # The removal previews just shown (their observation text), so the
         # removal writes what the user read; and the model pass's flag.
         self.memory_previews = memory_loop.PreviewCache(time.time)
@@ -1739,9 +1748,15 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._refuse_and_close(403, title, message)
             return False
         if not self._authenticated():
+            store: SessionStore = self.server.sessions  # type: ignore[attr-defined]
+            return_to = (
+                self.path
+                if self.command == "GET" and self.path.startswith("/") else "/"
+            )
+            recovery = store.auth_path() + "?" + urlencode({"return_to": return_to})
             self._refuse_and_close(
-                401, "Session required",
-                SESSION_RECOVERY,
+                401, "Session required", SESSION_RECOVERY,
+                recovery_href=recovery,
             )
             return False
         return True
@@ -1785,7 +1800,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         )
         return "Wrong address", message
 
-    def _refuse_and_close(self, status: int, title: str, message: str) -> None:
+    def _refuse_and_close(
+        self, status: int, title: str, message: str, recovery_href: str = "",
+    ) -> None:
         """Answer a refusal with Connection: close. The body is read up
         to the stash limit first, because closing over an unread buffer
         sends RST on Windows and can eat the very response being sent; a
@@ -1796,7 +1813,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self.rfile.read(length)
         self._close_with_response = True
         self.close_connection = True
-        self._send_error_page(status, title, message)
+        self._send_error_page(status, title, message, recovery_href=recovery_href)
 
     # -- GET -------------------------------------------------------------
 
@@ -1817,7 +1834,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             if not verdict.allowed:
                 self._send_error_page(403, *self._guard_refusal_copy(verdict))
                 return
-            self._handle_auth(path[len("/auth/"):])
+            self._handle_auth(path[len("/auth/"):], _query)
             return
         if not self._gate():
             return
@@ -3015,7 +3032,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         chat_id = self._resolve_chat(requested)
         self._log_activity("assistant", question)
-        answer = self._run_llm_turn(question, summary_mode=False)
+        answer = self._run_llm_turn(question, summary_mode=False, chat_id=chat_id)
         reply = answer.reply if answer.status == "ok" else ""
         self._capture_memory(
             "assistant",
@@ -3236,7 +3253,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         answers[question["id"]] = choice
         return answers, None
 
-    def _run_llm_turn(self, question: str, *, summary_mode: bool):
+    def _run_llm_turn(self, question: str, *, summary_mode: bool, chat_id=None):
         """Answer one question, degraded rather than broken when the endpoint is off.
 
         A disabled endpoint setting short-circuits to a degraded answer carrying the
@@ -3257,10 +3274,21 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                     "this surface is paused. Everything else keeps working."
                 ),
             )
+        excel = server.excel
+        excel_status = excel.status() if excel is not None else None
+        rows_reader = getattr(excel, "context_rows", None)
+        workbook_rows = rows_reader() if callable(rows_reader) else None
+        conversation = ""
+        if not summary_mode and chat_id is not None and server.audit_conn is not None:
+            conversation = build_conversation_block(
+                threadlog.turns(server.audit_conn, chat=chat_id, limit=8))
         context = build_context(
-            server.excel.status() if server.excel is not None else None,
+            excel_status,
             server.calendar.status() if server.calendar is not None else None,
             facts_block=self._facts_block(question) if not summary_mode else "",
+            conversation_block=conversation,
+            question=question,
+            workbook_rows=workbook_rows,
         )
         llm, endpoint, model = self._effective_llm("assistant")
         common = {
@@ -3268,6 +3296,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             "audit_conn": server.audit_conn,
             "endpoint": endpoint,
             "model": model,
+            "timeout": assistant_timeout_seconds(server.settings),
         }
         if summary_mode:
             answer = research(question, context, **common)
@@ -3412,20 +3441,31 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         store: SessionStore = self.server.sessions  # type: ignore[attr-defined]
         return store.validate(session_id_from_cookie(self.headers.get("Cookie")))
 
-    def _handle_auth(self, token: str) -> None:
-        """Redeem a start-link token for a session cookie.
+    def _handle_auth(self, token: str, query: str = "") -> None:
+        """Redeem a start-link token and return to a guarded local page.
 
         A token the store will not exchange gets the 403 page; a good one sets the
-        cookie and redirects 303 to the dashboard, so the token does not stay in the
-        address bar.
+        cookie and redirects 303, so the token does not stay in the address bar.
+        return_to comes only from this server's 401 page and may name a local path,
+        never an external origin.
         """
         store: SessionStore = self.server.sessions  # type: ignore[attr-defined]
         sid = store.exchange(token)
         if sid is None:
             self._send_error_page(403, "Blocked", "That start link is not valid for this session.")
             return
+        requested = parse_qs(query).get("return_to", ["/"])[0]
+        local_path = (
+            requested
+            if requested.startswith("/") and not requested.startswith("//")
+            and "\\" not in requested
+            and all(ord(char) >= 32 and ord(char) != 127 for char in requested)
+            else "/"
+        )
         self.send_response(303)
-        self.send_header("Location", "/")
+        self.send_header(
+            "Location", quote(local_path, safe="/%?=&:#[]@!$&'()*+,;"),
+        )
         self.send_header("Set-Cookie", store.cookie_header(sid))
         self._common_headers()
         self.send_header("Content-Length", "0")
@@ -3915,14 +3955,14 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 })
                 self._send_json(
                     400,
-                    {"error": "choose a template, a variant and a recipe from the"
+                    {"error": "choose a template, a variant and a slide outline from the"
                               " /agents page",
                      "templates": sorted(packs), "recipes": known},
                 )
                 return
             self._send_json(400, {"error": notice})
 
-        choose_notice = ("Choose a template, a variant and a recipe from the picker; "
+        choose_notice = ("Choose a template, a variant and a slide outline from the picker; "
                          "the page lists what is installed.")
         if pack is None or not isinstance(variant, str) or variant not in pack.variants:
             if pack is not None and isinstance(variant, str) and variant not in pack.variants:
@@ -4599,6 +4639,17 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 "failed": {},
             }
 
+    def _settings_connections(self) -> list[dict] | None:
+        """Connection rows plus the same fresh model-call fact Capabilities reads."""
+        server = self.server  # type: ignore[attr-defined]
+        if server.keys is None:
+            return None
+        return [
+            {**_connection_payload(connection),
+             "lastCall": _model_call_status(server, connection.label)}
+            for connection in server.keys.all()
+        ]
+
     def _send_settings_page(self) -> None:
         """Render the settings page: sources, skills, endpoint, mail, registry, audit.
 
@@ -4619,10 +4670,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             audit_store.count(server.audit_conn)
             if server.audit_conn is not None else 0
         )
-        connections = (
-            [_connection_payload(c) for c in server.keys.all()]
-            if server.keys is not None else None
-        )
+        connections = self._settings_connections()
         bindings = (
             [_binding_payload(b) for b in server.keys.bindings()]
             if server.keys is not None else None
@@ -4708,29 +4756,40 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         values["research_provider_key"] = mask_llm_key(values.get("research_provider_key", ""))
         return values
 
-    def _endpoint_status(self) -> dict:
-        """Configured or not, and the truth about the last call. A down
-        endpoint shows degraded, never a false green. The form values
-        retired to the connections surface (spec 018 #234); the legacy
-        rows themselves stay in the store, read-only."""
+    def _endpoint_status(self, target: str | None = None) -> dict:
+        """Configured or not, and the truth about the last real model call.
+
+        The serving name comes from the same resolution hub as the call path.
+        Capabilities reads the assistant's current serving name, while each
+        Settings connection row can ask for its own name. A down endpoint
+        shows degraded, never a false green. The form values retired to the
+        connections surface (spec 018 #234); the legacy rows stay read-only.
+        Assistant and presentation timeouts remain independent settings.
+        """
         server = self.server  # type: ignore[attr-defined]
         settings = server.settings
-        saved_base = settings.get("llm_base") if settings is not None else ""
-        configured = bool(saved_base) or bool(server.llm_endpoint)
-        last = "never"
-        if server.audit_conn is not None:
-            for entry in audit_store.entries(server.audit_conn, 20):
-                if entry["action"].startswith("llm."):
-                    last = entry["status"]
-                    break
-        timeout = settings.get("presentation_timeout_s") if settings is not None else "30"
+        resolution = _server_resolution(server, "assistant")
+        configured = resolution is not None or bool(server.llm_endpoint)
+        if target is None:
+            if resolution is not None:
+                target = (resolution.connection.label
+                          if resolution.connection is not None
+                          else resolution.base_url)
+            else:
+                target = getattr(server, "llm_endpoint", "")
+        call = _model_call_status(server, target or None)
+        presentation = settings.get("presentation_timeout_s") if settings is not None else "30"
+        assistant = settings.get("assistant_timeout_s") if settings is not None else "60"
         # A refused timeout comes back in the query so the form shows the
         # typed value beside its cause instead of the last saved one.
-        typed = parse_qs(self.path.partition("?")[2]).get("presentation_timeout", [""])[0]
+        query = parse_qs(self.path.partition("?")[2])
         return {
             "configured": configured,
-            "last": last,
-            "presentationTimeout": typed or timeout or "30",
+            "last": call["last"],
+            "lastCause": call["lastCause"],
+            "lastTs": call["lastTs"],
+            "presentationTimeout": query.get("presentation_timeout", [presentation])[0] or presentation,
+            "assistantTimeout": query.get("assistant_timeout", [assistant])[0] or assistant,
         }
 
     def _send_settings_values(self) -> None:
@@ -4746,8 +4805,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         self._send_json(200, self._settings_public_values())
 
     def _endpoint_save(self) -> None:
-        """Save the one field the endpoint route still carries: the
-        presentation timeout.
+        """Save the independent Assistant and presentation timeouts.
 
         The base, key, model and research fields retired to the
         connections surface (spec 018 #234), and the legacy settings
@@ -4758,40 +4816,50 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if settings is None:
             return
         body = self._read_json_body() or {}
-        unknown = sorted(
-            name for name in body if name != "presentationTimeout"
-        )
+        fields = {
+            "presentationTimeout": (
+                "presentation_timeout_s", "presentation timeout", "presentation_timeout"),
+            "assistantTimeout": (
+                "assistant_timeout_s", "Assistant and Research timeout", "assistant_timeout"),
+        }
+        unknown = sorted(name for name in body if name not in fields)
         if unknown:
             self._send_json(400, {"error": (
                 "unknown endpoint field(s): " + ", ".join(unknown)
-                + "; accepted fields are presentationTimeout"
+                + "; accepted fields are presentationTimeout, assistantTimeout"
             )})
             return
-        if "presentationTimeout" in body:
-            timeout_raw = str(body.get("presentationTimeout") or "").strip()
+        saved = {}
+        for field, (key, label, query_key) in fields.items():
+            if field not in body:
+                continue
+            raw = str(body.get(field) or "").strip()
             try:
-                seconds = float(timeout_raw)
+                seconds = float(raw)
             except ValueError:
                 seconds = 0
-            if seconds < 5 or seconds > 300:
-                refusal = {"error": "presentation timeout must be a number of seconds from 5 to 300"}
+            if not (5 <= seconds <= 300):
+                refusal = {"error": f"{label} must be a number of seconds from 5 to 300"}
                 if self._is_form_submit():
                     self._send_redirect(
                         "/settings?connections_error=" + quote(refusal["error"])
-                        + "&presentation_timeout=" + quote(timeout_raw)
+                        + f"&{query_key}=" + quote(raw)
                         + "#endpoint")
                     return
                 self._send_json(400, refusal)
                 return
-            settings.set("presentation_timeout_s", timeout_raw)
+            settings.set(key, raw)
+            saved[field] = settings.get(key)
         if self._is_form_submit():
-            self._send_notice_redirect(
-                "/settings#endpoint", "The presentation timeout is saved.")
+            if set(saved) == {"presentationTimeout"}:
+                notice = "The presentation timeout is saved."
+            elif set(saved) == {"assistantTimeout"}:
+                notice = "The Assistant and Research timeout is saved."
+            else:
+                notice = "The AI timeouts are saved."
+            self._send_notice_redirect("/settings#endpoint", notice)
             return
-        self._send_json(200, {
-            "ok": True,
-            "presentationTimeout": settings.get("presentation_timeout_s"),
-        })
+        self._send_json(200, {"ok": True, **saved})
 
     # -- named connections (spec 018) -------------------------------------
 
@@ -6420,7 +6488,14 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if server.inbox is not None:
             self._evaluate_inbox(server.inbox)
         if self._is_form_submit():
-            self._send_notice_redirect("/mail", "The folder was read again.")
+            if status["state"] == STATE_ERROR:
+                self._send_notice_redirect("/mail", status["cause"], kind="alert")
+            elif status["state"] == STATE_UNCONFIGURED:
+                self._send_notice_redirect(
+                    "/mail", "No mail folder is chosen. Choose a folder in Settings.",
+                    kind="alert")
+            else:
+                self._send_notice_redirect("/mail", "The folder was read again.")
             return
         self._send_json(200, status)
 
@@ -6549,6 +6624,13 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if isinstance(thread, str) and thread:
             mail_store.mark_handled(thread)
 
+    def _mail_setting_error(self, message: str) -> None:
+        """A mail setting refusal in the same format the caller used."""
+        if self._is_form_submit():
+            self._send_notice_redirect("/settings#tools", message, kind="alert")
+            return
+        self._send_json(400, {"error": message})
+
     def _mail_folder_save(self) -> None:
         """The settings page's mail folder field. An empty value clears
         the choice; the watcher re-reads the folder right away."""
@@ -6559,15 +6641,19 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         body = self._read_json_body() or {}
         folder = body.get("folder")
         if not isinstance(folder, str):
-            self._send_json(400, {"error": 'expected {"folder": "..."}'})
+            self._mail_setting_error("Choose a mail folder.")
             return
-        settings.set("mail_folder", folder.strip())
-        if server.mail is not None and folder.strip():
+        folder = folder.strip()
+        settings.set("mail_folder", folder)
+        if server.mail is not None:
             server.mail.retest()
+        notice = (
+            "The mail folder is saved." if folder else "The mail folder choice is cleared."
+        )
         if self._is_form_submit():
-            self._send_notice_redirect("/settings#tools", "The mail folder is saved.")
+            self._send_notice_redirect("/settings#tools", notice)
             return
-        self._send_json(200, {"key": "mail_folder", "value": folder.strip()})
+        self._send_json(200, {"key": "mail_folder", "value": folder})
 
     def _mail_fetch_now(self) -> None:
         """Run one Outlook alert pass now, the Settings card's button.
@@ -6635,18 +6721,22 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         body = self._read_json_body() or {}
         address = body.get("address")
         if not isinstance(address, str):
-            self._send_json(400, {"error": 'expected {"address": "..."}'})
+            self._mail_setting_error("Enter your mail address.")
             return
         if "\r" in address or "\n" in address:
-            self._send_json(400, {"error": "the address cannot contain a line break"})
+            self._mail_setting_error("The mail address cannot contain a line break.")
             return
-        settings.set("mail_self_address", address.strip())
-        if server.mail is not None and address.strip():
+        address = address.strip()
+        settings.set("mail_self_address", address)
+        if server.mail is not None:
             server.mail.retest()
+        notice = (
+            "Your mail address is saved." if address else "Your mail address is cleared."
+        )
         if self._is_form_submit():
-            self._send_notice_redirect("/settings#tools", "Your mail address is saved.")
+            self._send_notice_redirect("/settings#tools", notice)
             return
-        self._send_json(200, {"key": "mail_self_address", "value": address.strip()})
+        self._send_json(200, {"key": "mail_self_address", "value": address})
 
     def _preferences_save(self) -> None:
         """The settings form for what the desk knows about this person.
@@ -6785,6 +6875,18 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         """
         inbox = self._require_store(self.server.inbox, "inbox")
         if inbox is None:
+            return
+        # The reserved id keeps Clear all on the existing dismissed action
+        # route. The reserved value is outside the generated card id shape.
+        if card_id == CLEAR_DISMISSED_ID:
+            cards = inbox.dismissed()
+            inbox.delete_rows([card.id for card in cards])
+            for card in cards:
+                self._audit("inbox.cleared", target=card.id, detail=card.title)
+            if self._is_form_submit():
+                self._send_notice_redirect("/inbox", "Dismissed cards cleared.")
+                return
+            self._send_json(200, {"cleared": len(cards)})
             return
         try:
             card = inbox.restore(card_id)
@@ -7971,7 +8073,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                                 "tile was removed and nothing was added.")}, 409)
                 return
         wizard.save(session)
-        summary = approval_summary(session.draft["manifest"])
+        summary = approval_summary(session.draft["manifest"], session.description)
         self._respond_form_or_json(f"/wizard/{session_id}", {
             "status": "installed", "pilot": True,
             "summary": summary, "install": result})
@@ -8088,7 +8190,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         payload["sample_rows"] = sample
         payload["installed"] = (draft.get("installed")
                                 if isinstance(draft, dict) else None)
-        payload["approval"] = approval_summary(payload["draft"]) if payload["draft"] else {}
+        payload["approval"] = (approval_summary(payload["draft"], session.description)
+                               if payload["draft"] else {})
         payload["degradedNote"] = self._wizard_endpoint_note()
         return payload
 
@@ -8296,15 +8399,19 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         status, payload = outcome.as_json()
         self._send_json(status, payload)
 
-    def _send_error_page(self, status: int, title: str, message: str) -> None:
-        """Send one HTML error page with the given status.
+    def _send_error_page(
+        self, status: int, title: str, message: str, recovery_href: str = "",
+    ) -> None:
+        """Send one HTML error page, optionally with a same-origin recovery action.
 
-        The page carries a title and a message and nothing else, so a refusal can be
-        specific without a traceback reaching the browser.
+        The action is supplied only after the Host/Origin guard and session check
+        pass, so an untrusted request never receives the bootstrap token.
         """
         self._send_bytes(
             status,
-            pages.render_error_page(title, message).encode("utf-8"),
+            pages.render_error_page(
+                title, message, recovery_href=recovery_href,
+            ).encode("utf-8"),
             "text/html; charset=utf-8",
         )
 
@@ -8475,7 +8582,7 @@ def create_server(
         (folder_data_dir / "inbox.sqlite3").exists()
         or (folder_data_dir / "memory.sqlite3").exists()
     )
-    sessions = SessionStore()
+    sessions = SessionStore(token_path=bootstrap_token_path(folder_data_dir))
     if excel is None:
         excel = _default_excel_watch()
     # Settings first: the default calendar bridge wires its breakdown
@@ -9649,6 +9756,28 @@ def _server_resolution(server, job: str) -> Resolution | None:
                            env=effective_llm_config(server.settings))
     except JobUnbound:
         return None
+
+
+def _model_call_status(server, target: str | None = None) -> dict:
+    """The newest real model call, optionally for one serving name.
+
+    Settings and Capabilities both read this audit-backed fact. A successful
+    key listing never overwrites it, so a cached model list cannot make a
+    failed model call read as healthy.
+    """
+    if server.audit_conn is None:
+        return {"last": "never", "lastCause": "", "lastTs": None}
+    for entry in audit_store.entries(server.audit_conn, 100):
+        if not entry["action"].startswith("llm."):
+            continue
+        if target is not None and entry["target"] != target:
+            continue
+        return {
+            "last": entry["status"],
+            "lastCause": entry.get("detail", ""),
+            "lastTs": entry.get("ts"),
+        }
+    return {"last": "never", "lastCause": "", "lastTs": None}
 
 
 def _ai_summary(server) -> dict:

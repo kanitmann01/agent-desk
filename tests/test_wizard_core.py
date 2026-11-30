@@ -719,6 +719,27 @@ def test_build_without_llm_compiles_a_draft_that_passes_the_shared_validator(tmp
     assert verdict.ok, verdict.as_dict()
 
 
+def test_offline_copy_uses_a_human_title_and_the_description_sentence():
+    """The offline fallback must not expose the machine slug as the title or
+    leave the card without a plain sentence describing the manager's ask."""
+    description = (
+        "A plugin that reads my watched sales workbook and shows regional "
+        "pipeline movement, grouped by region and change since last read."
+    )
+    draft = WizardCompiler(None).build(
+        make_store().create(description),
+        {"source": "An Excel workbook", "show": "How it moved",
+         "update": "When I open the desk"},
+    )
+
+    assert draft["manifest"]["id"] == "wizard-a-plugin-that-reads-my-watched-sales-wor"
+    assert draft["manifest"]["name"] == "Regional Pipeline Movement"
+    assert draft["ui_schema"]["title"] == "Regional Pipeline Movement"
+    assert draft["ui_schema"]["elements"][0] == {
+        "type": "text", "text": description,
+    }
+
+
 def test_build_refuses_before_the_choices_are_complete():
     """Answering one question builds nothing: the workbook default no longer
     fills in the rest behind the manager's back."""

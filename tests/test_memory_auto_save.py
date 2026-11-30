@@ -187,6 +187,55 @@ def test_the_activity_page_lists_the_auto_save_with_undo(tmp_path, monkeypatch):
         booted.close()
 
 
+@pytest.mark.parametrize("auto_approve", [False, True], ids=["review", "automatic"])
+def test_forget_everything_blocks_recapture_until_a_new_fact_appears(
+    tmp_path, monkeypatch, auto_approve
+):
+    booted = _boot_with_facts(FACTS, tmp_path, monkeypatch)
+    try:
+        booted.server.settings.set("memory_auto_approve", auto_approve)
+        auth = booted.exchange()
+        question = {"question": "Who owns the Acme renewal?"}
+        assert booted.post_json("/assistant/ask", question, auth)[0] == 200
+        before = json.loads(booted.request("GET", "/api/memory/loop", auth)[2])
+        assert before["counts"]["facts"] == (2 if auto_approve else 0)
+        assert bool(before["candidates"]) is not auto_approve
+
+        status, _headers, body = booted.post_json(
+            "/memory/forget-all", {"confirm": "yes"}, auth
+        )
+        assert status == 200
+        assert json.loads(body)["status"] == "ok"
+
+        # The same model reply and the same session must not undo the wipe.
+        assert booted.post_json("/assistant/ask", question, auth)[0] == 200
+        state = json.loads(booted.request("GET", "/api/memory/loop", auth)[2])
+        assert state["counts"]["facts"] == 0
+        assert state["candidates"] == []
+        assert booted.server.memory.sources() == []
+
+        # A genuinely different fact is still an explicit learning signal.
+        booted.server.llm.facts = [{
+            "text": "Priya Shah owns the Northstar renewal.",
+            "kind": "world",
+            "entities": [{"name": "Northstar", "type": "org"}],
+        }]
+        assert booted.post_json(
+            "/assistant/ask", {"question": "Who owns the Northstar renewal?"}, auth
+        )[0] == 200
+        state = json.loads(booted.request("GET", "/api/memory/loop", auth)[2])
+        if auto_approve:
+            assert [fact["text"] for fact in state["facts"]] == [
+                "Priya Shah owns the Northstar renewal."
+            ]
+        else:
+            assert [card["text"] for card in state["candidates"]] == [
+                "Priya Shah owns the Northstar renewal."
+            ]
+    finally:
+        booted.close()
+
+
 def test_an_existing_folder_still_asks_first(tmp_path, monkeypatch):
     data = _folder_with_inbox(tmp_path / "data")
     monkeypatch.setenv("AGENTDESK_DATA", str(data))

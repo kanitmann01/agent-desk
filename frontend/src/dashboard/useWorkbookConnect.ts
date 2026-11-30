@@ -10,7 +10,10 @@ export interface WorkbookConnect {
   // Which half of the walk is working, so the control that started it
   // carries the honest verb.
   busyKind: 'pick' | 'connect' | null;
-  pick: () => Promise<void>;
+  /** A changed workbook should open the mapping sheet after it is connected. */
+  mappingRequested: boolean;
+  acknowledgeMapping: () => void;
+  pick: (promptMapping?: boolean) => Promise<void>;
 }
 
 /**
@@ -27,12 +30,13 @@ export function useWorkbookConnect(
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [busyKind, setBusyKind] = useState<'pick' | 'connect' | null>(null);
+  const [mappingRequested, setMappingRequested] = useState(false);
 
   /**
    * Connect a workbook by the path the picker returned and reload the
    * dashboard; a note says why nothing changed.
    */
-  async function connect(path: string) {
+  async function connect(path: string, promptMapping = false) {
     setBusy(true);
     setBusyKind('connect');
     try {
@@ -45,6 +49,7 @@ export function useWorkbookConnect(
       }
       setNote('');
       await onConnected();
+      setMappingRequested(promptMapping);
     } catch {
       setNote('The dashboard could not reach its own server; nothing was connected. Try again.');
     } finally {
@@ -54,7 +59,7 @@ export function useWorkbookConnect(
   }
 
   /** Open the file dialog and connect the chosen workbook. */
-  async function pick() {
+  async function pick(promptMapping = false) {
     setBusy(true);
     setBusyKind('pick');
     try {
@@ -65,7 +70,7 @@ export function useWorkbookConnect(
         setNote('The file dialog did not open. Try again; if it keeps failing, restart the app.');
         return;
       }
-      await connect(body.path);
+      await connect(body.path, promptMapping);
     } catch {
       setNote('The dashboard could not reach its own server; the file dialog was not opened. Try again.');
     } finally {
@@ -74,5 +79,8 @@ export function useWorkbookConnect(
     }
   }
 
-  return { note, busy, busyKind, pick };
+  return {
+    note, busy, busyKind, pick, mappingRequested,
+    acknowledgeMapping: () => setMappingRequested(false),
+  };
 }

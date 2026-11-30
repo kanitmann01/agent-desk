@@ -406,9 +406,9 @@ class InboxStore:
     def delete_rows(self, ids: list[str]) -> None:
         """Delete the named cards outright, whatever their status.
 
-        Only the desk check's set-aside fix may call this: those rows cannot
-        be read by this build, so the user cannot dismiss them normally; the
-        fix keeps their exact content in a file and a ledger capture first.
+        The desk check's set-aside fix and the inbox's explicit Clear all
+        action call this. The former cannot be read by this build and keeps
+        a ledger capture first; the latter removes only the dismissed pile.
         """
         with self.conn:
             self.conn.executemany(
