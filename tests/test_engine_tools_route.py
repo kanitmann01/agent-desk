@@ -216,6 +216,7 @@ def test_a_proposed_fact_is_stored_with_an_undo_when_review_is_off():
     """Auto-approve: the fact lands on Memory and its entry's Undo removes it."""
     booted = Booted()
     try:
+        booted.server.settings.set("memory_auto_approve", True)
         status, _h, body = _engine_post(
             booted, {"tool": "propose_fact", "args": {"text": FACT}})
         assert status == 201, body

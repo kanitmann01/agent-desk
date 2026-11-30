@@ -292,6 +292,38 @@ def build_conversation_block(turns: list) -> str:
     return "Earlier in this chat:\n" + "\n".join(lines) if lines else ""
 
 
+def recalled_texts(context: str) -> list[str]:
+    """The recalled fact texts a context's facts block carries, in order.
+
+    The answer lists these as the facts it used. A context with no facts
+    block yields nothing."""
+    from nexuusbot.memory.service import _BLOCK_HEADER
+
+    texts: list[str] = []
+    inside = False
+    for line in context.split("\n"):
+        if line == _BLOCK_HEADER:
+            inside = True
+        elif inside and line.startswith("- "):
+            texts.append(line[2:])
+        elif inside:
+            break
+    return texts
+
+
+def _preference_lines(preferences: dict | None) -> list[str]:
+    """The stored reply preferences as prompt lines, the digest's own reader.
+
+    `None` reads the data folder's preferences.json, as the insight
+    context does; defaults add no line, so the prompt stays as it was."""
+    from nexuusbot.calendar.watcher import default_data_dir
+    from nexuusbot.insight.preferences import PreferenceStore, prompt_lines
+
+    if preferences is None:
+        preferences = PreferenceStore(default_data_dir()).read()
+    return prompt_lines(preferences)
+
+
 def read_steps(excel_status: dict | None, calendar_status: dict | None,
                facts_block: str = "", *,
                preference_lines: list[str] | None = None) -> list[str]:
@@ -373,6 +405,7 @@ def build_context(
     question: str = "",
     workbook_rows: list | None = None,
     preference_lines: list[str] | None = None,
+    preferences: dict | None = None,
 ) -> str:
     """The context block prepended to assistant and research prompts.
 
@@ -395,6 +428,10 @@ def build_context(
         lines.append(facts_block)
     if conversation_block:
         lines.append(conversation_block)
+    prefs = _preference_lines(preferences)
+    if prefs:
+        lines.append("User preferences:")
+        lines += prefs
     lines.append("Connected widget context (derived, read-only):")
     lines += _excel_lines(excel_status, question=question, workbook_rows=workbook_rows)
     lines += _calendar_lines(calendar_status)

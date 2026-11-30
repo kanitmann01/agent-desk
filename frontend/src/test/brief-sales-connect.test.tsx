@@ -88,6 +88,20 @@ function stubWorkbook(path: string | null) {
   return fetchMock;
 }
 
+/** The requested URLs in order, minus the dashboard's own learned-strip read. */
+function requestedUrls(fetchMock: ReturnType<typeof vi.fn>): string[] {
+  return fetchMock.mock.calls
+    .map(([url]) => String(url))
+    .filter((url) => url !== '/api/profile/learned');
+}
+
+/** The one call made to a URL, found by name rather than by position. */
+function callTo(fetchMock: ReturnType<typeof vi.fn>, url: string): [string, RequestInit?] {
+  const found = fetchMock.mock.calls.find(([input]) => String(input) === url);
+  if (!found) throw new Error(`no fetch call to ${url}`);
+  return found as [string, RequestInit?];
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -115,7 +129,7 @@ describe('the sales tiles connect and change their workbook', () => {
     const hero = document.querySelector('.cell-hero') as HTMLElement;
     expect(within(hero).getByRole('button', { name: 'Connect a workbook' })).toBeInTheDocument();
     await user.click(within(hero).getByRole('button', { name: 'Connect a workbook' }));
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['/sources/excel-watch/pick']);
+    expect(requestedUrls(fetchMock)).toEqual(['/sources/excel-watch/pick']);
     expect(within(hero).queryByText(/file dialog did not open/i)).toBeNull();
     expect(within(hero).queryByLabelText('Workbook file')).toBeNull();
     expect(within(hero).queryByLabelText('Workbook path')).toBeNull();
@@ -132,10 +146,10 @@ describe('the sales tiles connect and change their workbook', () => {
     );
     const hero = document.querySelector('.cell-hero') as HTMLElement;
     await user.click(within(hero).getByRole('button', { name: 'Connect a workbook' }));
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+    expect(requestedUrls(fetchMock)).toEqual([
       '/sources/excel-watch/pick', '/sources/excel-watch',
     ]);
-    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ path });
+    expect(JSON.parse(String(callTo(fetchMock, '/sources/excel-watch')[1]?.body))).toEqual({ path });
     expect(within(hero).queryByLabelText('Workbook path')).toBeNull();
     await vi.waitFor(() => expect(onRefetch).toHaveBeenCalled());
   });
@@ -178,10 +192,10 @@ describe('the sales tiles connect and change their workbook', () => {
     // The head already names the watched file; the change control sits beside it.
     expect(within(hero).getByText('sales.xlsx')).toBeInTheDocument();
     await user.click(within(hero).getByRole('button', { name: 'Change workbook (file)' }));
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+    expect(requestedUrls(fetchMock)).toEqual([
       '/sources/excel-watch/pick', '/sources/excel-watch',
     ]);
-    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ path });
+    expect(JSON.parse(String(callTo(fetchMock, '/sources/excel-watch')[1]?.body))).toEqual({ path });
     // Registering re-points the watch and polls it once; the reload brings
     // the re-tested read to the tiles.
     await vi.waitFor(() => expect(onRefetch).toHaveBeenCalled());

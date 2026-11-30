@@ -259,6 +259,7 @@ export default function Conversation({
                       <span>{AGENT_NAME} is working</span>
                     </div>
                   )}
+                  {!user && !turn.streaming && turn.text && turn.used && turn.used.length > 0 ? <p className="assistant-used">Used: {turn.used.join('; ')}</p> : null}
                   {!user && !turn.streaming && turn.text && (
                     <button type="button" className="assistant-copy" onClick={() => void copy(turn.text, copyIndex)} aria-label={`Copy ${AGENT_NAME} message ${copyIndex + 1}`}>
                       {copied === copyIndex ? 'Copied' : 'Copy'}

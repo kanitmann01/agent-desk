@@ -584,6 +584,7 @@ class ReplyLlm:
 
 def test_a_fact_learned_from_a_turn_is_listed_with_its_origin_and_a_forget(env, auth):
     env.server.llm = ReplyLlm()
+    env.server.settings.set("memory_auto_approve", True)
     typed = _add(env, auth, "The Acme renewal is due December 15.")
     env.post_json("/assistant/ask", {"question": "The Berlin office has 40 people."}, auth)
     [learned] = [f for f in env.server.memory.all() if f.text == "The Berlin office has 40 people."]

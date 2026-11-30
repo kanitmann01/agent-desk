@@ -26,6 +26,8 @@ export interface AssistantTurn {
   streaming?: boolean;
   /** True when the reader stopped the answer before it finished. */
   stopped?: boolean;
+  /** The recalled fact texts an assistant answer drew on, when it drew on any. */
+  used?: string[];
 }
 
 export interface AssistantDocument {

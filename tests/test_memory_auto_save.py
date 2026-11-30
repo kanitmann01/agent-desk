@@ -77,23 +77,23 @@ def test_auto_approve_migration_by_folder_age(tmp_path, monkeypatch):
     finally:
         booted.close()
 
-    # A fresh folder reads True and stores the explicit True at the boot
-    # that creates it (spec 022): by its next start the folder holds a
-    # database, and without the row that start would mistake it for an old
-    # folder and switch learning off. The switch stays the user's to change.
+    # A fresh folder reads False (ask first) and stores the explicit False at
+    # the boot that creates it (spec 022): by its next start the folder holds
+    # a database, and without the row that start would mistake it for an old
+    # folder. The switch stays the user's to change.
     fresh = tmp_path / "fresh"
     monkeypatch.setenv("AGENTDESK_DATA", str(fresh))
     booted = _default_stores(fresh)
     try:
-        assert booted.server.settings.get("memory_auto_approve") is True
+        assert booted.server.settings.get("memory_auto_approve") is False
     finally:
         booted.close()
     assert sqlite3.connect(fresh / "settings.sqlite3").execute(
         "SELECT value FROM settings WHERE key = 'memory_auto_approve'"
-    ).fetchone() == ("1",)
+    ).fetchone() == ("0",)
     booted = _default_stores(fresh)
     try:
-        assert booted.server.settings.get("memory_auto_approve") is True
+        assert booted.server.settings.get("memory_auto_approve") is False
     finally:
         booted.close()
 
@@ -115,6 +115,9 @@ def _boot_with_facts(facts, tmp_path, monkeypatch):
     monkeypatch.setenv("AGENTDESK_DATA", str(tmp_path / "data"))
     booted = server_harness.Booted(
         llm=ReplyLlm(facts=facts), llm_endpoint="http://endpoint.test/v1")
+    # These flows exercise automatic saving, so they turn it on explicitly;
+    # a new folder now starts with it off.
+    booted.server.settings.set("memory_auto_approve", True)
     return booted
 
 

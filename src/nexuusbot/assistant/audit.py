@@ -227,6 +227,10 @@ def ensure_schema(conn: sqlite3.Connection,
     except sqlite3.OperationalError:
         pass  # column already there
     try:
+        conn.execute("ALTER TABLE assistant_log ADD COLUMN used TEXT NOT NULL DEFAULT ''")
+    except sqlite3.OperationalError:
+        pass  # column already there
+    try:
         conn.execute("ALTER TABLE assistant_log ADD COLUMN sources TEXT NOT NULL DEFAULT ''")
     except sqlite3.OperationalError:
         pass  # column already there

@@ -53,7 +53,8 @@ def _source_facts(raw) -> list[dict]:
 def append(conn: sqlite3.Connection, role: str, text: str, *,
            chat: int, sources: list[str] | None = None,
            source_facts: list[dict] | None = None,
-           clock: Callable[[], float] = time.time) -> None:
+           clock: Callable[[], float] = time.time,
+           used: list | None = None) -> None:
     """Append one turn to a chat, then trim that chat to the newest
     MAX_TURNS turns.
 
@@ -71,8 +72,9 @@ def append(conn: sqlite3.Connection, role: str, text: str, *,
     with conn:
         conn.execute(
             "INSERT INTO assistant_log (ts, role, text, chat, sources,"
-            " source_facts) VALUES (?, ?, ?, ?, ?, ?)",
-            (clock(), role, text, chat_id, stored, stored_facts),
+            " source_facts, used) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (clock(), role, text, chat_id, stored, stored_facts,
+             json.dumps(list(used)) if used else ""),
         )
         # Bound the chat: keep the newest MAX_TURNS turns of this chat.
         conn.execute(
@@ -91,13 +93,20 @@ def turns(conn: sqlite3.Connection, *, chat: int,
     """
     chat_id = int(chat)
     rows = conn.execute(
-        "SELECT ts, role, text, sources, source_facts FROM"
+        "SELECT ts, role, text, sources, source_facts, used FROM"
         " (SELECT * FROM assistant_log WHERE chat = ? ORDER BY id DESC LIMIT ?)"
         " ORDER BY id ASC",
         (chat_id, limit),
     ).fetchall()
-    return [
-        {"ts": r[0], "role": r[1], "text": r[2],
-         "sources": _sources(r[3]), "sourceFacts": _source_facts(r[4])}
-        for r in rows
-    ]
+    out = []
+    for ts, role, text, stored_sources, stored_source_facts, used in rows:
+        turn = {
+            "ts": ts, "role": role, "text": text,
+            "sources": _sources(stored_sources),
+            "sourceFacts": _source_facts(stored_source_facts),
+        }
+        if used:
+            # The recalled facts an answer drew on; absent for every other turn.
+            turn["used"] = json.loads(used)
+        out.append(turn)
+    return out

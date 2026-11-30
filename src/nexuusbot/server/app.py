@@ -3347,7 +3347,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             threadlog.append(self.server.audit_conn, "assistant", text,
                              chat=chat_id,
                              sources=answer.sources,
-                             source_facts=answer.source_facts)  # type: ignore[attr-defined]
+                             source_facts=answer.source_facts,
+                             used=answer.sources or None)  # type: ignore[attr-defined]
             chats = self.server.chats  # type: ignore[attr-defined]
             if chats is not None:
                 chats.touch(chat_id)
@@ -3880,9 +3881,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         excel_status = excel.status() if excel is not None else None
         rows_reader = getattr(excel, "context_rows", None)
         workbook_rows = rows_reader() if callable(rows_reader) else None
-        context, _steps, sources, source_facts = self._assistant_inputs(
+        recalled_facts, source_facts = self._facts_inputs(question)
+        context, _steps, sources, _named = self._assistant_inputs(
             question, chat_id, summary_mode=summary_mode,
-            excel_status=excel_status, workbook_rows=workbook_rows)
+            excel_status=excel_status, workbook_rows=workbook_rows,
+            facts_block=recalled_facts)
         llm, endpoint, model = self._effective_llm("assistant")
         common = {
             "llm": llm,
@@ -10061,20 +10064,17 @@ def _store_memory_auto_approve_default(
     settings_store: SettingsStore, folder_was_used: bool) -> None:
     """Store the "learn automatically" value a folder does not have yet.
 
-    A folder an earlier build already used keeps "ask me first" (spec 016
-    section 6.5): it stores the explicit False. A folder born on this build
-    stores the explicit True at the boot that creates it (spec 022): without
-    that row its second start looked like an old folder, because by then the
-    folder holds a database, and the desk switched learning off by itself.
-    Only a missing row is ever written, so a value the user set survives. The
-    read runs once at boot, before request threads exist, so the bare
-    statement on the shared connection is safe.
+    Every folder without a row starts with "ask me first" (False), new or
+    old alike, so the boot never turns learning on by itself. Only a missing
+    row is written, so a value the user set survives. The read runs once at
+    boot, before request threads exist, so the bare statement on the shared
+    connection is safe.
     """
     row = settings_store.conn.execute(
         "SELECT value FROM settings WHERE key = 'memory_auto_approve'"
     ).fetchone()
     if row is None:
-        settings_store.set("memory_auto_approve", not folder_was_used)
+        settings_store.set("memory_auto_approve", False)
 
 
 def _entity_names(memory) -> dict[str, str]:

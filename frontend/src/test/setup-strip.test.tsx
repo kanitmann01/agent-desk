@@ -150,11 +150,11 @@ describe('the Get started strip (R24)', () => {
     render(<Dashboard data={desk(setupData([false, false, false]))} onRefetch={onRefetch} onExpired={NOOP_EXPIRED} />);
     const strip = screen.getByRole('region', { name: STRIP_NAME });
     await user.click(within(strip).getByRole('button', { name: 'Open' }));
-    // The What changed card's own ledger read rides the stub; the
-    // workbook calls are what this test pins.
+    // The What changed card's own ledger read and the learned strip's own
+    // read ride the stub; the workbook calls are what this test pins.
     const workbookCalls = fetchMock.mock.calls
       .map(([url]) => String(url))
-      .filter((url) => url !== '/api/ledger?limit=10');
+      .filter((url) => url !== '/api/ledger?limit=10' && url !== '/api/profile/learned');
     expect(workbookCalls).toEqual([
       '/sources/excel-watch/pick', '/sources/excel-watch',
     ]);
