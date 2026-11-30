@@ -1236,7 +1236,8 @@ class NexuusBotServer(ThreadingHTTPServer):
         # Tests inject a summarizer port; None builds the endpoint one.
         self.summarizer = None
         # The recommendation builder (spec 016 §6.3): turns deadlines in saved
-        # facts into waiting inbox cards. None only when a store it reads is absent.
+        # facts, upcoming meetings and the last real action into waiting inbox
+        # cards. None only when a store it reads is absent.
         self.recommender = (
             RecommendationBuilder(
                 inbox=inbox_store,
@@ -1245,6 +1246,8 @@ class NexuusBotServer(ThreadingHTTPServer):
                 settings=settings_store,
                 ledger=ledger,
                 clock=getattr(inbox_store, "clock", time.time),
+                activity=activity_log,
+                digests=self.digests,
             )
             if inbox_store is not None
             and memory_store is not None
