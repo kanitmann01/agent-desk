@@ -40,7 +40,7 @@ A row closes only when its test or recorded proof is on the integration branch. 
 
 | # | Pointer | Status | Proof |
 |---|---|---|---|
-| 79 | Client themes in the public repo | Closed by 037-3 | `70fcacf0`; brand-leak gate PASS over 3,340 roots; zero tracked hits for the client theme names and Montserrat; `ships one default theme, with no client theme in the public tree` (`frontend/src/test/tokens.test.ts`) |
+| 79 | Client themes in the public repo | Closed by 037-3 | `70fcacf0`; brand-leak gate PASS over 3,340 roots; zero tracked hits for either client theme name or its font; `ships one default theme, with no client theme in the public tree` (`frontend/src/test/tokens.test.ts`) |
 
 ## 037-4 One workbook across the desk
 
