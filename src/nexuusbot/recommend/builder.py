@@ -16,6 +16,7 @@ import time
 from datetime import datetime
 
 from nexuusbot.inbox.core import KIND_SUGGESTION
+from nexuusbot.recommend.rank import outcome_scores
 from nexuusbot.recommend.rules import Candidate, deadline_candidates, meeting_candidates
 
 LOG = logging.getLogger(__name__)
@@ -74,14 +75,62 @@ class RecommendationBuilder:
         return {"added": added, "withdrawn": withdrawn}
 
     def waiting(self) -> list:
-        """The waiting recommendation cards, soonest due first.
+        """The waiting recommendation cards, tuned by past decisions first.
 
-        Snoozed cards are waiting too, but they are not visible; the
-        dashboard reads this list, so only visible cards are returned.
+        The reasons with the best outcomes come first, then the soonest
+        due card, then the oldest. Snoozed cards are waiting too, but they
+        are not visible; the dashboard reads this list, so only visible
+        cards are returned.
         """
         cards = [card for card in self._inbox.waiting() if _recommendation(card)]
-        cards.sort(key=self._due_sort_key)
+        scores = outcome_scores(self._ledger)
+        cards.sort(key=lambda card: (
+            -scores.get(self._rule(card), 0),
+            self._due_sort_key(card),
+        ))
         return cards
+
+    def record_decision(self, card, decision: str):
+        """Record one accept or dismiss with the card's reason and source.
+
+        The entry names the rule and the cited fact ids, never their text,
+        so the next rank can weigh that reason without Activity repeating
+        memory. A card that is not a recommendation, or a decision this
+        desk does not know, records nothing.
+        """
+        recommendation = _recommendation(card)
+        if recommendation is None or self._ledger is None:
+            return None
+        action = {
+            "accept": "recommend.accepted",
+            "dismiss": "recommend.dismissed",
+        }.get(decision)
+        if action is None:
+            return None
+        word = "accepted" if decision == "accept" else "dismissed"
+        key = str(recommendation.get("key") or card.id)
+        return self._ledger.record(
+            actor="user",
+            action=action,
+            subject=f"recommendation/{key}",
+            why=(
+                f"You {word} a decision with this reason; the desk will suggest "
+                f"{'more' if decision == 'accept' else 'fewer'} of the same reason."
+            ),
+            undo_kind="none",
+            detail={
+                "rule": str(recommendation.get("rule") or ""),
+                "cites": [
+                    cite for cite in recommendation.get("cites") or []
+                    if isinstance(cite, int)
+                ],
+            },
+        )
+
+    @staticmethod
+    def _rule(card) -> str:
+        """The reason a recommendation card carries, or an empty string."""
+        return str((_recommendation(card) or {}).get("rule") or "")
 
     def _live(self) -> list:
         """Every unsettled recommendation card, snoozed ones included.
