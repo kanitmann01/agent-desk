@@ -3772,9 +3772,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
 
         A plain HTML form post (no JavaScript) gets the 303 back to the
         page it came from, carrying a sentence where the reader lands:
-        the caller's `notice`, or the payload's own error. A fetch client
-        gets the JSON payload at `status`. The no-JS half is an
-        accessibility commitment, never cut.
+        the caller's `notice`, or the payload's own error. A page whose
+        own query already carries that sentence keeps it alone, so the
+        page never answers twice. A fetch client gets the JSON payload
+        at `status`. The no-JS half is an accessibility commitment,
+        never cut.
         """
         if self._is_form_submit():
             sentence = notice
@@ -3787,6 +3789,15 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 if sentence:
                     kind = "alert"
             if not sentence:
+                self._send_redirect(page)
+                return
+            query = parse_qs(page.partition("#")[0].partition("?")[2])
+            said = {value for key, values in query.items()
+                    if key != "notice" for value in values}
+            if sentence in said:
+                # The page's own query already carries this sentence
+                # (the preferences error): a notice would answer twice.
+                # A target naming the shared notice still gets its kind.
                 self._send_redirect(page)
                 return
             self._send_notice_redirect(page, sentence, kind)
