@@ -935,15 +935,45 @@ def normalize_answers(answers: dict) -> dict:
     return kept
 
 
-def _human_copy(description: str, style: dict) -> tuple[str, str]:
-    """Widget title and blurb: the endpoint's copy when usable, else the
-    manager's own words, else a neutral default."""
-    title = (
-        _short_text(style.get("title"), TITLE_LIMIT)
-        or _short_text(description, TITLE_LIMIT)
-        or DEFAULT_TITLE
+def _description_sentence(description: str) -> str:
+    """The manager's description as one clean, bounded sentence."""
+    cleaned = " ".join(str(description or "").split()).strip()
+    return _short_text(cleaned, BLURB_LIMIT)
+
+
+def _title_from_description(description: str) -> str:
+    """A short human title from the ask, never the machine id.
+
+    The offline path strips the usual "a plugin that ... shows" lead-in and
+    takes the first named outcome. The user's wording is preserved unless it
+    is all lowercase, when title case makes the display name easier to scan.
+    """
+    text = " ".join(str(description or "").split()).strip()
+    text = re.sub(
+        r"^(?:a|an|the)\s+(?:plugin|widget|tile|dashboard\s+tile)\s+(?:that\s+)?",
+        "", text, flags=re.IGNORECASE,
     )
-    blurb = _short_text(style.get("description"), BLURB_LIMIT)
+    shown = re.search(
+        r"\b(?:show|shows|showing|display|displays|displaying)\s+(?:me\s+)?(.+)",
+        text, flags=re.IGNORECASE,
+    )
+    if shown:
+        text = shown.group(1)
+    text = re.split(r"[,;]", text, maxsplit=1)[0].strip(" .!?")
+    title = _short_text(text, TITLE_LIMIT).rstrip(" .!?")
+    if title and title == title.lower():
+        title = title.title()
+    return title or DEFAULT_TITLE
+
+
+def _human_copy(description: str, style: dict) -> tuple[str, str]:
+    """Widget title and blurb: endpoint copy when usable, otherwise a human
+    title and the description sentence derived from the manager's own ask."""
+    title = _short_text(style.get("title"), TITLE_LIMIT)
+    if not title or title.startswith("wizard-"):
+        title = _title_from_description(description)
+    blurb = _short_text(style.get("description"), BLURB_LIMIT) \
+        or _description_sentence(description)
     return title, blurb
 
 

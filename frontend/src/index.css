@@ -3,7 +3,7 @@
    Every component reads the semantic tokens below and nothing else:
    canvas, surface, rule, text, muted, accent, accent-tint, focus and
    heading, plus a few derived steps (surface-2/3, text-2, faint,
-   accent-text, on-accent, live). A theme is one block that sets them.
+   accent-text, on-accent, live, bad). A theme is one block that sets them.
    No component carries a hex.
 
    Unkey (default, dark): near-black canvas, 1px rules, Geist and Geist
@@ -42,6 +42,7 @@
   --on-accent:#060609;
   --focus:#E1F56A;
   --live:#E1F56A;
+  --bad:#E5484D;
   --scrim:rgb(0 0 0 / .72);
   --cell-texture:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'><circle cx='1' cy='1' r='0.8' fill='%2326272A'/></svg>");
   --hero-light:radial-gradient(ellipse 70% 140px at 50% 0,rgb(255 255 255 / .075),rgb(255 255 255 / 0));
@@ -69,6 +70,7 @@
   --on-accent:#082340;
   --focus:#F68076;
   --live:#F15840;
+  --bad:#FF6B6B;
   --scrim:rgb(4 17 32 / .78);
   --cell-texture:none;
   --hero-light:none;
@@ -96,6 +98,7 @@
   --on-accent:#FFFFFF;
   --focus:#2470B0;
   --live:#F75C1F;
+  --bad:#B42318;
   --scrim:rgb(8 35 64 / .45);
   --cell-texture:none;
   --hero-light:none;
@@ -428,6 +431,9 @@ table.rows td.neg{color:var(--text-2)}
 .btn-primary:active:not(:disabled){box-shadow:none}
 .btn-secondary{background:var(--surface);color:var(--heading);box-shadow:none;border:1px solid var(--rule-strong)}
 .btn-secondary:hover:not(:disabled){background:var(--surface-3)}
+.btn-danger{background:var(--surface);color:var(--bad);border:1px solid var(--bad)}
+.btn-danger:hover:not(:disabled){background:var(--surface-3)}
+.btn-danger:disabled{background:var(--surface-3);border-color:var(--rule-strong);color:var(--muted)}
 .btn-sm{min-height:30px;padding:4px 12px;font-size:13px;font-weight:600;flex:none}
 /* A button that has started work says so without moving: the idle and
    pending labels share one grid cell (both in the DOM, the inactive one

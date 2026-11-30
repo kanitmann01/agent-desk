@@ -17,7 +17,8 @@ export interface ScopeSentence {
  * brackets are dropped, and an empty value reads as "nothing".
  */
 function valueText(value: string): string {
-  const raw = value.replace(/^${workspace}/, 'your workspace');
+  const raw = value.replace(/^${workspace}/, 'your workspace')
+    .replace(/^${pluginData}/, "this plugin's data folder");
   return raw.replace(/^\[|\]$/g, '') || 'nothing';
 }
 
@@ -133,6 +134,41 @@ export function shortDigest(digest: string, length = 12): string {
 export function pilotBudget(pilot: { views: number; remaining: number } | null | undefined): string {
   if (!pilot || (pilot.views === 0 && pilot.remaining === 0)) return 'Not recorded';
   return `${pilot.remaining} of ${pilot.views} views left`;
+}
+
+/** Explain the existing pilot field, including what zero means. */
+export function pilotHelp(pilot: { views: number; remaining: number } | null | undefined): string {
+  const budget = pilotBudget(pilot);
+  if (budget === 'Not recorded') return 'The server did not record a pilot budget for this plugin.';
+  return `A view is one dashboard opening that shows this plugin. At zero, the Pilot badge ends; the plugin stays installed and keeps running. ${budget}.`;
+}
+
+/**
+ * The real permission leaves a wizard draft grants, in the same spelling the
+ * marketplace consent sheet reads. Prompt prose and refusals are not powers.
+ */
+export function permissionScopes(manifest: Record<string, unknown>): string[] {
+  const scopes = new Set<string>();
+  const allowed = new Set(['filesystem.read', 'filesystem.write', 'network.allow', 'llm.allow']);
+  const walk = (prefix: string, node: unknown) => {
+    if (node && typeof node === 'object' && !Array.isArray(node)) {
+      for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+        walk(prefix ? `${prefix}.${key}` : key, value);
+      }
+      return;
+    }
+    if (Array.isArray(node)) {
+      for (const value of node) walk(prefix, value);
+      return;
+    }
+    if (!allowed.has(prefix) || node === null || node === false || node === '' || node === 'none') return;
+    scopes.add(`${prefix}: ${String(node)}`);
+  };
+  for (const key of ['permissions', 'optionalPermissions']) {
+    const block = manifest[key];
+    if (block && typeof block === 'object' && !Array.isArray(block)) walk('', block);
+  }
+  return [...scopes].sort();
 }
 
 /**

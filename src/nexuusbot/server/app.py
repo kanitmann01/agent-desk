@@ -8020,7 +8020,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                                 "tile was removed and nothing was added.")}, 409)
                 return
         wizard.save(session)
-        summary = approval_summary(session.draft["manifest"])
+        summary = approval_summary(session.draft["manifest"], session.description)
         self._respond_form_or_json(f"/wizard/{session_id}", {
             "status": "installed", "pilot": True,
             "summary": summary, "install": result})
@@ -8137,7 +8137,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         payload["sample_rows"] = sample
         payload["installed"] = (draft.get("installed")
                                 if isinstance(draft, dict) else None)
-        payload["approval"] = approval_summary(payload["draft"]) if payload["draft"] else {}
+        payload["approval"] = (approval_summary(payload["draft"], session.description)
+                               if payload["draft"] else {})
         payload["degradedNote"] = self._wizard_endpoint_note()
         return payload
 

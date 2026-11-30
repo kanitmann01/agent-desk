@@ -11,7 +11,7 @@ import { getInstances, getMarket, marketErrorText, postMarket } from './client';
 import { ConsentSheet } from './ConsentSheet';
 import { MarketLink } from './context';
 import { InstanceSetupSheet, instanceFileName } from './InstanceSetupSheet';
-import { asksForWeb, canNeverFromScopes, formatBytes, formatDate, pilotBudget, shortDigest, visibleScopes } from './permissions';
+import { asksForWeb, canNeverFromScopes, formatBytes, formatDate, pilotBudget, pilotHelp, shortDigest, visibleScopes } from './permissions';
 import { StatusChip } from './StatusChip';
 import { BUSY_WATCHDOG_TEXT, useBusyWatchdog } from './useBusyWatchdog';
 import { useDialogFocus } from './useDialogFocus';
@@ -26,6 +26,8 @@ type Confirm =
   | { kind: 'rollback'; record: InstalledSummary }
   | { kind: 'uninstall'; record: InstalledSummary }
   | null;
+
+type RunBlock = { cannotRun: boolean; policyBlocked: boolean; reasons: string[] };
 
 /**
  * Render the typed confirmation that deletes a plugin's data and install
@@ -71,7 +73,7 @@ function PurgeDialog({ record, busy, error, onCancel, onConfirm }: {
         <div className="mkt-sheet-foot">
           <button type="button" className="btn btn-secondary" disabled={busy && !stuck}
                   onClick={onCancel}>Cancel</button>
-          <button type="button" className="btn btn-primary" disabled={typed !== expected || busy}
+          <button type="button" className="btn btn-danger" disabled={typed !== expected || busy}
                   aria-busy={busy ? 'true' : undefined}
                   onClick={onConfirm}>
             {busy ? 'Purging…' : 'Purge data'}
@@ -125,12 +127,12 @@ export function InstalledPage() {
   // read beside the installed list. null means the read has not answered
   // (or could not): an absent read claims nothing, so the section waits.
   const [decks, setDecks] = useState<DecksResponse['decks'] | null>(null);
-  const [cannotRunIds, setCannotRunIds] = useState<Set<string>>(() => new Set());
+  const [runBlocks, setRunBlocks] = useState<Record<string, RunBlock>>({});
   // What each plugin's detail said about its web use, keyed by plugin id and
   // pinned version, because capabilities belong to one release. A rollback or
   // update must not keep the previous version's answer for the rest of the
   // sitting.
-  const webUse = useRef(new Map<string, boolean>());
+  const webUse = useRef(new Map<string, RunBlock>());
   // Whether a sheet is still on screen when its request settles, so a late
   // failure can be announced on the page instead of swallowed by a sheet the
   // reader already left.
@@ -219,14 +221,14 @@ export function InstalledPage() {
     return () => { cancelled = true; };
   }, [attempt]);
 
-  // Decide the cannot-run state from the transport and each plugin's own
-  // capability data. The id and pinned version set is the input: a list
-  // reload after a mutation that keeps the same releases reuses the cached
-  // answer instead of re-reading every detail, while a rollback or update
-  // reaches the new release's capabilities. A failed read claims nothing.
+  // Decide permanent run blocks from the transport, capabilities and current
+  // catalog policy. The id and pinned version set is the input: a list reload
+  // after a mutation that keeps the same releases reuses the cached answer,
+  // while a rollback or update reaches the new release's facts. A failed read
+  // claims nothing. Local installs have no catalog policy to enforce here.
   useEffect(() => {
-    if (load.kind !== 'ready' || load.data.deskNetwork !== false) {
-      setCannotRunIds((current) => (current.size === 0 ? current : new Set()));
+    if (load.kind !== 'ready') {
+      setRunBlocks({});
       return undefined;
     }
     const entries = load.data.plugins.map((record) => ({
@@ -235,13 +237,15 @@ export function InstalledPage() {
     }));
     const cache = webUse.current;
     let cancelled = false;
-    /** Publish the answer for the releases now installed, ignoring a stale run. */
+    /** Publish the answers for the releases now installed, ignoring a stale run. */
     const apply = () => {
-      if (!cancelled) {
-        setCannotRunIds(new Set(entries
-          .filter((entry) => cache.get(entry.key) === true)
-          .map((entry) => entry.id)));
+      if (cancelled) return;
+      const next: Record<string, RunBlock> = {};
+      for (const entry of entries) {
+        const block = cache.get(entry.key);
+        if (block) next[entry.id] = block;
       }
+      setRunBlocks(next);
     };
     const missing = entries.filter((entry) => !cache.has(entry.key));
     if (missing.length === 0) {
@@ -252,15 +256,19 @@ export function InstalledPage() {
       try {
         const data = await getMarket<DetailResponse>(
           `/api/marketplace/plugin/${encodeURIComponent(entry.id)}`);
-        cache.set(entry.key, asksForWeb(data.plugin.capabilities));
+        cache.set(entry.key, {
+          cannotRun: load.data.deskNetwork === false && asksForWeb(data.plugin.capabilities),
+          policyBlocked: data.plugin.source !== 'installed' && !data.plugin.eligible,
+          reasons: data.plugin.ineligibleReasons.map((reason) => reason.message),
+        });
       } catch {
-        cache.set(entry.key, false);
+        cache.set(entry.key, { cannotRun: false, policyBlocked: false, reasons: [] });
       }
     })).then(apply);
     return () => { cancelled = true; };
     // `installedKey` and `deskNetwork` are the whole input; `load` itself is
     // a fresh object on every reload and must not re-run this effect.
-  }, [installedKey, deskNetwork]);
+  }, [installedKey, deskNetwork, load.kind]);
 
   /**
    * Run one mutation for a record, show the note it returns, then re-read the
@@ -507,7 +515,10 @@ export function InstalledPage() {
       {load.kind === 'ready' && load.data.plugins.length > 0 && (
         <ul className="mkt-installed" role="list">
           {load.data.plugins.map((record) => {
-            const cannotRun = cannotRunIds.has(record.id);
+            const block = runBlocks[record.id];
+            const cannotRun = block?.cannotRun === true;
+            const policyBlocked = block?.policyBlocked === true;
+            const blocked = cannotRun || policyBlocked;
             const anyBusy = busy !== null;
             const rowBusy = busy?.id === record.id;
             const instanceListing = instancesByPlugin[record.id];
@@ -535,14 +546,14 @@ export function InstalledPage() {
                     </p>
                   </div>
                   <div className="mkt-installed-flags">
-                    {cannotRun && <span className="mkt-chip" title="Cannot run on this desk">Cannot run on this desk</span>}
-                    <span className="mkt-chip" title={`Pilot: ${pilotBudget(record.pilot)}`}>Pilot: {pilotBudget(record.pilot)}</span>
+                    {blocked && <span className="mkt-chip" title={policyBlocked ? 'Permanently blocked on this desk' : 'Cannot run on this desk'}>{policyBlocked ? 'Permanently blocked' : 'Cannot run on this desk'}</span>}
+                    <span className="mkt-chip" title={pilotHelp(record.pilot)}>Pilot: {pilotBudget(record.pilot)}</span>
                     <span className="w-note">Data {formatBytes(record.dataDirSize)}</span>
                     <span className="w-note">Validated {formatDate(record.status.checked_at)}</span>
                   </div>
                 </div>
 
-                {record.status.cause && !cannotRun && <p className="mkt-attention">{record.status.cause}</p>}
+                {record.status.cause && !blocked && <p className="mkt-attention">{record.status.cause}</p>}
 
                 {instanceErrors[record.id] && (
                   <p className="mkt-error" role="alert">{instanceErrors[record.id]}</p>
@@ -583,18 +594,20 @@ export function InstalledPage() {
                   </section>
                 )}
 
-                {cannotRun && (
+                {blocked && (
                   <>
                     <div className="mkt-attention">
-                      <strong>Cannot run on this desk.</strong>{' '}
-                      <span>This desk cannot read web pages yet, so this plugin cannot run here.</span>
+                      <strong>Permanently blocked on this desk.</strong>{' '}
+                      <span>Re-testing cannot change this.</span>
+                      {cannotRun && <span>This desk cannot read web pages yet, so this plugin cannot run here.</span>}
+                      {block?.reasons.map((reason) => <span key={reason}>{reason}</span>)}
                     </div>
                     <div className="mkt-actions">
-                      <Button tone="primary" disabled={anyBusy}
+                      <Button tone="danger" disabled={anyBusy}
                               onClick={() => { setConfirmError(''); setConfirm({ kind: 'uninstall', record }); }}>
                         Uninstall
                       </Button>
-                      <Button tone="secondary" disabled={anyBusy}
+                      <Button tone="danger" disabled={anyBusy}
                               onClick={() => { setPurgeError(''); setPurgeRecord(record); }}>
                         Purge data
                       </Button>
@@ -602,7 +615,7 @@ export function InstalledPage() {
                   </>
                 )}
 
-                {!cannotRun && (record.pendingConsent ? (
+                {!blocked && (record.pendingConsent ? (
                   <div className="mkt-update-row">
                     <p>
                       <strong>Permission change needs review.</strong>{' '}
@@ -644,7 +657,7 @@ export function InstalledPage() {
                   <p className="w-note">Up to date. No update is waiting.</p>
                 ))}
 
-                {!cannotRun && (
+                {!blocked && (
                   <div className="mkt-actions mkt-installed-actions">
                     <Button tone="secondary" disabled={anyBusy} onClick={() => void toggle(record)}
                             pending={pendingFor(record.enabled ? 'disable' : 'enable')}
@@ -663,11 +676,11 @@ export function InstalledPage() {
                             onClick={() => { setConfirmError(''); setConfirm({ kind: 'rollback', record }); }}>
                       Roll back
                     </Button>
-                    <Button tone="secondary" disabled={anyBusy}
+                    <Button tone="danger" disabled={anyBusy}
                             onClick={() => { setPurgeError(''); setPurgeRecord(record); }}>
                       Purge data
                     </Button>
-                    <Button tone="secondary" disabled={anyBusy}
+                    <Button tone="danger" disabled={anyBusy}
                             onClick={() => { setConfirmError(''); setConfirm({ kind: 'uninstall', record }); }}>
                       Uninstall
                     </Button>
@@ -755,7 +768,7 @@ export function InstalledPage() {
                       disabled={busy !== null && !confirmStuck} onClick={() => setConfirm(null)}>
                 Cancel
               </button>
-              <Button tone="primary" disabled={busy !== null}
+              <Button tone={confirm.kind === 'rollback' ? 'secondary' : 'danger'} disabled={busy !== null}
                       pending={busyShown}
                       pendingLabel={confirm.kind === 'rollback' ? 'Rolling back…' : 'Uninstalling…'}
                       failed={confirmError}

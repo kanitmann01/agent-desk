@@ -333,6 +333,38 @@ def test_the_installed_view_names_the_desk_only_for_desk_made(booted, tmp_path):
     assert "madeBy" not in installed["manager-pick"]
 
 
+def test_installed_projection_prefers_the_active_manifest_human_name(booted, tmp_path):
+    """A stale lockfile name must not replace the active manifest's display
+    name with the machine id on the Installed page."""
+    from .plugins_fixtures import valid_zip
+
+    plugin_zip = valid_zip(
+        tmp_path / "human.zip",
+        overrides={"id": "wizard-human", "name": "Regional Pipeline Movement"},
+    )
+    booted.server.plugins.install(plugin_zip, source="wizard")
+    state = booted.server.plugins._read()
+    state["plugins"]["wizard-human"]["name"] = "wizard-human"
+    booted.server.plugins._write(state)
+
+    assert installed_plugins(booted)["wizard-human"]["name"] == "Regional Pipeline Movement"
+    status, body = get_json(booted, "/api/marketplace/plugin/wizard-human")
+    assert status == 200
+    assert body["plugin"]["name"] == "Regional Pipeline Movement"
+    assert body["plugin"]["id"] == "wizard-human"
+
+
+def test_pilot_budget_reports_total_views_separately_from_remaining(booted, tmp_path):
+    from nexuusbot.plugins.runtime import PILOT_VIEWS
+    from .plugins_fixtures import valid_zip
+
+    booted.server.plugins.install(valid_zip(tmp_path / "pilot.zip"), source="wizard")
+    booted.server.plugins.record_dashboard_view()
+
+    pilot = installed_plugins(booted)["sales-delta-widget"]["pilot"]
+    assert pilot == {"views": PILOT_VIEWS, "remaining": PILOT_VIEWS - 1}
+
+
 def test_install_refuses_a_missing_catalog_pin(booted):
     root = workspace(booted) / "fixtures"
     folder = make_plugin(root, "unpinned")

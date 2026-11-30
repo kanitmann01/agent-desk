@@ -130,12 +130,17 @@ def _answer_reaches_card(question: dict, answers: dict) -> bool:
     return resolve_choice(candidate) is not None
 
 
-def _does_line(draft: dict) -> str:
-    """One plain line for what the plugin does: description, then title."""
-    for key in ("description", "title"):
-        value = draft.get(key)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
+def _does_line(draft: dict, description: str = "") -> str:
+    """One plain line for what the plugin does: the generated description,
+    the manager's original sentence, then the human title."""
+    generated = draft.get("description")
+    if isinstance(generated, str) and generated.strip():
+        return generated.strip()
+    if isinstance(description, str) and description.strip():
+        return description.strip()
+    title = draft.get("title")
+    if isinstance(title, str) and title.strip():
+        return title.strip()
     ui_schema = draft.get("ui_schema")
     if isinstance(ui_schema, dict):
         value = ui_schema.get("title")
@@ -156,7 +161,7 @@ def _does_line(draft: dict) -> str:
     return "a small declarative widget"
 
 
-def approval_summary(draft: dict) -> dict:
+def approval_summary(draft: dict, description: str = "") -> dict:
     """The consolidated one-block summary from a plugin draft manifest.
 
     Returns {"does", "reads", "never", "remove"}: one line for what the
@@ -189,7 +194,7 @@ def approval_summary(draft: dict) -> dict:
         # names the setup handoff instead of a path nothing reads yet.
         reads = [SETUP_READS_LINE]
     return {
-        "does": _does_line(draft),
+        "does": _does_line(draft, description),
         "reads": reads,
         "never": never,
         "remove": REMOVE_LINE,
@@ -273,6 +278,18 @@ def _summary_html(summary: dict) -> str:
         '<p class="subhead">How to remove it</p>'
         f"<p>{_esc(summary.get('remove'))}</p>"
         "</section>"
+    )
+
+
+def _workbook_setup_note(draft: dict) -> str:
+    """Name the setup choices a workbook build cannot infer from prose."""
+    if not _is_config_backed(draft):
+        return ""
+    return (
+        '<p class="w-note">Workbook setup is still required: choose the file, '
+        'the value column, and the label column there. To group by region, '
+        'choose Region as the label column. Movement compares the current '
+        'reading with the previous one.</p>'
     )
 
 
@@ -465,7 +482,8 @@ def _preview_html(session_json: dict) -> str:
         '<span class="stamp"><span class="dot sample" aria-hidden="true">'
         "</span>Preview, sample data</span></div>"
         f"{widget_body}</section>"
-        f"{_summary_html(approval_summary(_draft_of(session_json)))}"
+        f"{_summary_html(approval_summary(_draft_of(session_json), str(session_json.get('description') or '')))}"
+        f"{_workbook_setup_note(_draft_of(session_json))}"
         '<div class="cardrow">'
         f'<form method="post" action="/wizard/{sid}/approve">'
         '<button type="submit" class="btn btn-primary">Add widget</button></form>'
@@ -530,7 +548,8 @@ def _approved_html(session_json: dict) -> str:
         f"{status_line('The widget is added and on your dashboard now.')}"
         "<p>The widget is on your dashboard now.</p>"
         f"{installed_line}"
-        f"{_summary_html(approval_summary(draft))}"
+        f"{_summary_html(approval_summary(draft, str(session_json.get('description') or '')))}"
+        f"{_workbook_setup_note(draft)}"
         f'<div class="cardrow">{cta}{publish_form}'
         '<a class="btn btn-secondary" href="/">'
         "Back to the dashboard</a></div>"

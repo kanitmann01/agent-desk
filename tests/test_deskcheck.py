@@ -94,12 +94,16 @@ def calendar_bridge(conn=None):
                           adapters)
 
 
-def plugin_runtime(tmp_path, **records):
+def plugin_runtime(tmp_path, sources=None, **records):
     """A real plugin runtime over a temp lockfile carrying the given entries."""
     plugins_dir = tmp_path / "plugins"
     plugins_dir.mkdir(parents=True, exist_ok=True)
-    entries = {plugin_id: {"id": plugin_id, "state": state}
-               for plugin_id, state in records.items()}
+    sources = sources or {}
+    entries = {
+        plugin_id: {"id": plugin_id, "state": state,
+                    **({"source": sources[plugin_id]} if plugin_id in sources else {})}
+        for plugin_id, state in records.items()
+    }
     (plugins_dir / "lockfile.json").write_text(
         json.dumps({"plugins": entries, "graveyard": {}}), encoding="utf-8")
     return PluginRuntime(plugins_dir, tmp_path / "plugin-data", tmp_path / "workspace")
@@ -247,6 +251,7 @@ CASES = [
         "retired-plugins-installed",
         lambda tmp_path: context(tmp_path, settings=settings_store(),
                                  plugins=plugin_runtime(tmp_path,
+                                                        sources={"retired-thing": "bundled"},
                                                         **{"retired-thing": "enabled"}),
                                  catalog_ids=frozenset({"kept-plugin"})),
         lambda tmp_path: context(tmp_path, settings=settings_store(),
@@ -301,6 +306,17 @@ def test_an_installed_but_uninstalled_plugin_is_not_retired(tmp_path):
         tmp_path, settings=settings_store(),
         plugins=plugin_runtime(tmp_path, **{"gone-thing": "uninstalled"}),
         catalog_ids=frozenset())
+    assert fired("retired-plugins-installed", ctx) == []
+
+
+@pytest.mark.parametrize("source", ["wizard", "desk", "zip", "studio", "org", "peer"])
+def test_a_non_bundled_install_is_not_retired_from_the_bundled_catalog(tmp_path, source):
+    ctx = context(
+        tmp_path, settings=settings_store(),
+        plugins=plugin_runtime(tmp_path, sources={"local-thing": source},
+                               **{"local-thing": "enabled"}),
+        catalog_ids=frozenset({"kept-plugin"}),
+    )
     assert fired("retired-plugins-installed", ctx) == []
 
 
@@ -424,7 +440,8 @@ def test_desk_check_api_lists_the_unreadable_inbox_row(booted, auth):
 
 
 def test_desk_check_api_fires_sample_not_wired_and_retired_plugins(tmp_path):
-    runtime = plugin_runtime(tmp_path, **{"retired-thing": "enabled"})
+    runtime = plugin_runtime(tmp_path, sources={"retired-thing": "bundled"},
+                             **{"retired-thing": "enabled"})
     server = server_harness.Booted(plugins=runtime)
     try:
         auth = server.exchange()
