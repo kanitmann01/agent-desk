@@ -6423,7 +6423,14 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if server.inbox is not None:
             self._evaluate_inbox(server.inbox)
         if self._is_form_submit():
-            self._send_notice_redirect("/mail", "The folder was read again.")
+            if status["state"] == STATE_ERROR:
+                self._send_notice_redirect("/mail", status["cause"], kind="alert")
+            elif status["state"] == STATE_UNCONFIGURED:
+                self._send_notice_redirect(
+                    "/mail", "No mail folder is chosen. Choose a folder in Settings.",
+                    kind="alert")
+            else:
+                self._send_notice_redirect("/mail", "The folder was read again.")
             return
         self._send_json(200, status)
 
@@ -6552,6 +6559,13 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if isinstance(thread, str) and thread:
             mail_store.mark_handled(thread)
 
+    def _mail_setting_error(self, message: str) -> None:
+        """A mail setting refusal in the same format the caller used."""
+        if self._is_form_submit():
+            self._send_notice_redirect("/settings#tools", message, kind="alert")
+            return
+        self._send_json(400, {"error": message})
+
     def _mail_folder_save(self) -> None:
         """The settings page's mail folder field. An empty value clears
         the choice; the watcher re-reads the folder right away."""
@@ -6562,15 +6576,19 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         body = self._read_json_body() or {}
         folder = body.get("folder")
         if not isinstance(folder, str):
-            self._send_json(400, {"error": 'expected {"folder": "..."}'})
+            self._mail_setting_error("Choose a mail folder.")
             return
-        settings.set("mail_folder", folder.strip())
-        if server.mail is not None and folder.strip():
+        folder = folder.strip()
+        settings.set("mail_folder", folder)
+        if server.mail is not None:
             server.mail.retest()
+        notice = (
+            "The mail folder is saved." if folder else "The mail folder choice is cleared."
+        )
         if self._is_form_submit():
-            self._send_notice_redirect("/settings#tools", "The mail folder is saved.")
+            self._send_notice_redirect("/settings#tools", notice)
             return
-        self._send_json(200, {"key": "mail_folder", "value": folder.strip()})
+        self._send_json(200, {"key": "mail_folder", "value": folder})
 
     def _mail_fetch_now(self) -> None:
         """Run one Outlook alert pass now, the Settings card's button.
@@ -6638,18 +6656,22 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         body = self._read_json_body() or {}
         address = body.get("address")
         if not isinstance(address, str):
-            self._send_json(400, {"error": 'expected {"address": "..."}'})
+            self._mail_setting_error("Enter your mail address.")
             return
         if "\r" in address or "\n" in address:
-            self._send_json(400, {"error": "the address cannot contain a line break"})
+            self._mail_setting_error("The mail address cannot contain a line break.")
             return
-        settings.set("mail_self_address", address.strip())
-        if server.mail is not None and address.strip():
+        address = address.strip()
+        settings.set("mail_self_address", address)
+        if server.mail is not None:
             server.mail.retest()
+        notice = (
+            "Your mail address is saved." if address else "Your mail address is cleared."
+        )
         if self._is_form_submit():
-            self._send_notice_redirect("/settings#tools", "Your mail address is saved.")
+            self._send_notice_redirect("/settings#tools", notice)
             return
-        self._send_json(200, {"key": "mail_self_address", "value": address.strip()})
+        self._send_json(200, {"key": "mail_self_address", "value": address})
 
     def _preferences_save(self) -> None:
         """The settings form for what the desk knows about this person.

@@ -16,6 +16,7 @@ carries thread metadata only and no LLM call exists anywhere in the
 mail path.
 """
 
+import errno
 import os
 import re
 import secrets
@@ -127,6 +128,30 @@ def parse_eml(text: str) -> Message:
         importance=(header("Importance") or header("X-Priority")),
     )
     return message  # the parsed object, body included, dies here
+
+
+def folder_error_message(exc: OSError) -> str:
+    """A folder failure in the reader's words, without an OS error dump.
+
+    The exception class and errno distinguish the recovery action. The raw
+    exception text can contain local paths and platform wording, so it stays
+    in the log rather than reaching a page or an API client.
+    """
+    if isinstance(exc, PermissionError) or exc.errno in (errno.EACCES, errno.EPERM):
+        return (
+            "Nexuus can't open your mail folder. Check that this app has "
+            "permission to read it.")
+    if isinstance(exc, NotADirectoryError) or exc.errno == errno.ENOTDIR:
+        return (
+            "The mail folder path points to a file, not a folder. "
+            "Choose a folder in Settings.")
+    if isinstance(exc, FileNotFoundError) or exc.errno == errno.ENOENT:
+        return (
+            "Nexuus can't find your mail folder. Choose the folder in "
+            "Settings, then try again.")
+    return (
+        "Nexuus can't read your mail folder. Check that the folder is "
+        "available and try again.")
 
 
 def read_eml_folder_reported(folder: Path) -> tuple[list[Message], int]:
