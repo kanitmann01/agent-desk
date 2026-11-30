@@ -19,6 +19,7 @@ import TrackerCard from './TrackerCard';
 import PluginCardView from './PluginCardView';
 import SkillsCard from './SkillsCard';
 import SetupStrip from './SetupStrip';
+import WorkbookFallback from '../components/WorkbookFallback';
 import { pluginKind, kindTag } from './pluginKind';
 import { useWorkbookConnect } from './useWorkbookConnect';
 import {
@@ -322,7 +323,7 @@ export default function Brief({
   // register's poll plus the reload after a success is the re-test.
   const workbookPhase = workbook.busyKind === 'pick'
     ? 'Opening the file dialog'
-    : 'Connecting the workbook';
+    : workbook.busyKind === 'upload' ? 'Uploading the workbook' : 'Connecting the workbook';
 
   /** The tile's connect control: the server's picker first. */
   function workbookButton(origin: 'pipeline' | 'moves', label: string) {
@@ -349,13 +350,22 @@ export default function Brief({
    */
   function workbookWalk(origin: 'pipeline' | 'moves') {
     if (showSetup || connectFrom !== origin) return null;
-    if (!workbook.busy && !workbook.note) return null;
+    if (!workbook.busy && !workbook.note && !workbook.fallback) return null;
     return (
       <>
         {workbook.busy ? (
           <PhaseLine active text={workbookPhase} phaseKey={workbook.busyKind ?? ''} mood="reading" failed={workbook.note} />
         ) : null}
         {workbook.note ? <p className="alert" role="status">{workbook.note}</p> : null}
+        {workbook.fallback ? (
+          <WorkbookFallback
+            busy={workbook.busy}
+            uploading={workbook.busyKind === 'upload'}
+            connecting={workbook.busyKind === 'connect'}
+            onUpload={(file) => void workbook.upload(file)}
+            onPath={(path) => void workbook.connectPath(path)}
+          />
+        ) : null}
       </>
     );
   }

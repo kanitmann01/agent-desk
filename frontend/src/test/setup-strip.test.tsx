@@ -149,17 +149,18 @@ describe('the Get started strip (R24)', () => {
     expect(onRefetch).toHaveBeenCalled();
   });
 
-  it('keeps the picker and no typed path when the file dialog does not open', async () => {
-    stubWorkbook(null);
+  it('offers the upload and typed path when the file dialog cannot open', async () => {
+    const sentence = 'The file dialog could not open on this computer. Upload the file instead.';
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(
+      { error: 'config:picker-unavailable', message: sentence }, { status: 503 })));
     const user = userEvent.setup();
     render(<Dashboard data={desk(setupData([false, false, false]))} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
     const strip = screen.getByRole('region', { name: STRIP_NAME });
     expect(within(strip).getByRole('button', { name: 'Open' })).toBeInTheDocument();
     await user.click(within(strip).getByRole('button', { name: 'Open' }));
-    expect(await within(strip).findByText(/The file dialog did not open/)).toBeInTheDocument();
-    expect(within(strip).queryByText(/Type the workbook path/)).toBeNull();
-    expect(within(strip).queryByLabelText('Workbook path')).toBeNull();
-    expect(within(strip).queryByRole('button', { name: 'Connect' })).toBeNull();
+    expect(await within(strip).findByText(sentence)).toBeInTheDocument();
+    expect(within(strip).getByLabelText('Workbook file')).toBeVisible();
+    expect(within(strip).getByLabelText('Workbook path')).toBeVisible();
     expect(within(strip).getByRole('button', { name: 'Open' })).toBeInTheDocument();
   });
 

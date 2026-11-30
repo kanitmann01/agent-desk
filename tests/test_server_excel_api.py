@@ -10,6 +10,7 @@ import json
 import sqlite3
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 
@@ -128,6 +129,104 @@ def test_registration_takes_the_first_snapshot(env, auth):
         "added": BASE_ROWS[1:], "removed": [], "unchanged": 0,
     }
     assert payload["rowsSeen"] == len(BASE_ROWS) - 1
+
+
+def test_upload_stores_a_safe_workbook_and_connects_it(env, auth, tmp_path, monkeypatch):
+    data_dir = tmp_path / "data"
+    monkeypatch.setattr(server_app, "default_data_dir", lambda: data_dir)
+    raw = env.workbook.read_bytes()
+    headers = {
+        **auth,
+        "Content-Type": "application/octet-stream",
+        "Content-Length": str(len(raw)),
+        "X-Workbook-Name": quote(r"..\Q4-sales.xlsx", safe=""),
+    }
+
+    status, _h, body = env.request("POST", "/sources/excel-watch/upload", headers, raw)
+
+    assert status == 200, body
+    payload = json.loads(body)
+    stored = data_dir / "workbooks" / "Q4-sales.xlsx"
+    assert payload["path"] == str(stored)
+    assert payload["configured"] is True
+    assert payload["state"] == "first"
+    assert stored.read_bytes() == raw
+    assert env.watch.registered_path == str(stored)
+    assert env.watch._timer is not None and env.watch._timer.is_alive()
+    assert list((data_dir / "workbooks").iterdir()) == [stored]
+
+
+def test_upload_over_the_cap_is_413_and_leaves_the_watch_unchanged(env, auth, tmp_path, monkeypatch):
+    monkeypatch.setattr(server_app, "default_data_dir", lambda: tmp_path / "data")
+    raw = b"x" * (server_app.MAX_UPLOAD_BYTES + 1)
+    headers = {
+        **auth,
+        "Content-Type": "application/octet-stream",
+        "Content-Length": str(len(raw)),
+        "X-Workbook-Name": "too-big.xlsx",
+    }
+
+    status, _h, body = env.request("POST", "/sources/excel-watch/upload", headers, raw)
+
+    assert status == 413
+    assert json.loads(body)["error"] == "config:too-large"
+    assert env.watch.registered_path is None
+
+
+def test_upload_drops_a_windows_drive_and_keeps_one_base_name(env, auth, tmp_path, monkeypatch):
+    data_dir = tmp_path / "data"
+    monkeypatch.setattr(server_app, "default_data_dir", lambda: data_dir)
+    raw = env.workbook.read_bytes()
+    headers = {
+        **auth,
+        "Content-Type": "application/octet-stream",
+        "Content-Length": str(len(raw)),
+        "X-Workbook-Name": quote("C:Q4-sales.xlsx", safe=""),
+    }
+
+    status, _h, body = env.request("POST", "/sources/excel-watch/upload", headers, raw)
+
+    assert status == 200, body
+    stored = data_dir / "workbooks" / "Q4-sales.xlsx"
+    assert json.loads(body)["path"] == str(stored)
+    assert stored.read_bytes() == raw
+
+
+def test_upload_replaces_characters_a_windows_name_cannot_hold(env, auth, tmp_path, monkeypatch):
+    data_dir = tmp_path / "data"
+    monkeypatch.setattr(server_app, "default_data_dir", lambda: data_dir)
+    raw = env.workbook.read_bytes()
+    headers = {
+        **auth,
+        "Content-Type": "application/octet-stream",
+        "Content-Length": str(len(raw)),
+        "X-Workbook-Name": quote("Q4:sales.xlsx", safe=""),
+    }
+
+    status, _h, body = env.request("POST", "/sources/excel-watch/upload", headers, raw)
+
+    assert status == 200, body
+    stored = data_dir / "workbooks" / "Q4-sales.xlsx"
+    assert json.loads(body)["path"] == str(stored)
+    assert stored.read_bytes() == raw
+
+
+def test_empty_workbook_upload_is_refused(env, auth, tmp_path, monkeypatch):
+    data_dir = tmp_path / "data"
+    monkeypatch.setattr(server_app, "default_data_dir", lambda: data_dir)
+    headers = {
+        **auth,
+        "Content-Type": "application/octet-stream",
+        "Content-Length": "0",
+        "X-Workbook-Name": "empty.xlsx",
+    }
+
+    status, _h, body = env.request("POST", "/sources/excel-watch/upload", headers, b"")
+
+    assert status == 400
+    assert "no bytes" in json.loads(body)["error"]
+    assert env.watch.registered_path is None
+    assert not (data_dir / "workbooks").exists()
 
 
 def test_registration_rejects_a_blank_path(env, auth):
