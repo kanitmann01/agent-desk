@@ -15,6 +15,16 @@ import { isChoiceKey } from '../vocabulary';
 import type { DeskCheckFinding, SkillRow } from '../types';
 import type { SectionProps } from './YourAI';
 
+// The four ask-first classes in plain words, in the order a person reads
+// them. ASK_FIRST in ledger/__init__.py is the authority; the settings
+// drift test fails if this list and the gate disagree.
+const ASK_FIRST_LINES = [
+  'Send email',
+  'Delete your data',
+  'Uninstall a plugin',
+  'Install a plugin',
+];
+
 /** One settings row, picking the toggle or the choice row by key. */
 function SettingRow(props: {
   settingKey: string;
@@ -171,8 +181,11 @@ function AgentCard({ doc, reload, toggle }: SectionProps) {
         : null}
       <p className="empty">On by default: the desk acts on its own, and every change it
         makes by itself is recorded on <a href="/settings/activity">Activity</a> with
-        an Undo button. It still asks first before sending email or messages,
-        deleting your data, uninstalling a plugin, or installing a new plugin.</p>
+        an Undo button.</p>
+      <p className="empty">It still asks first before:</p>
+      <ul className="ask-first">
+        {ASK_FIRST_LINES.map((line) => <li key={line}>{line}</li>)}
+      </ul>
     </SectionCard>
   );
 }

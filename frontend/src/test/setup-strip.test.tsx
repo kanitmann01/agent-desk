@@ -32,10 +32,19 @@ const STEPS: SetupStep[] = [
   },
 ];
 
+// The four plain lines the server derives from ASK_FIRST (ticket 09).
+const ASK_FIRST_LINES = [
+  'Send email', 'Delete your data', 'Uninstall a plugin', 'Install a plugin',
+];
+
 /** The setup object with the given steps marked done. */
 function setupData(done: boolean[], sample = false,
                    sampleOffer = !done[1] && !done[2]): SetupData {
-  return { sample, sampleOffer, steps: STEPS.map((step, index) => ({ ...step, done: done[index] })) };
+  return {
+    sample, sampleOffer,
+    steps: STEPS.map((step, index) => ({ ...step, done: done[index] })),
+    askFirst: ASK_FIRST_LINES,
+  } as SetupData;
 }
 
 const BASE: DashboardData = {
@@ -93,7 +102,8 @@ describe('the Get started strip (R24)', () => {
     const strip = screen.getByRole('region', { name: STRIP_NAME });
     expect(strip).toHaveTextContent('0 of 3 done');
     // The steps come in the server's order, the first open one current.
-    const rows = within(strip).getAllByRole('listitem');
+    const stepsList = strip.querySelector('.gs-steps') as HTMLElement;
+    const rows = within(stepsList).getAllByRole('listitem');
     expect(rows.map((row) => row.querySelector('.gs-title')?.textContent)).toEqual(STEPS.map((step) => step.title));
     expect(rows[0]).toHaveAttribute('aria-current', 'step');
     expect(rows[1]).not.toHaveAttribute('aria-current');
@@ -105,6 +115,15 @@ describe('the Get started strip (R24)', () => {
     const decisions = screen.getByRole('region', { name: 'Needs a decision' });
     expect(within(decisions).queryByText('Add your AI key')).toBeNull();
     expect(within(decisions).queryByText('Ask your first question')).toBeNull();
+  });
+
+  it('names the four ask-first actions from the setup payload', () => {
+    render(<Dashboard data={desk(setupData([false, false, false]))} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
+    const strip = screen.getByRole('region', { name: STRIP_NAME });
+    expect(strip).toHaveTextContent('It asks first before:');
+    const asks = within(strip).getByRole('list', { name: 'Asks first before' });
+    expect(within(asks).getAllByRole('listitem').map((item) => item.textContent))
+      .toEqual(ASK_FIRST_LINES);
   });
 
   it('makes each open step one click', () => {
@@ -135,7 +154,8 @@ describe('the Get started strip (R24)', () => {
     render(<Dashboard data={desk(setupData([true, false, false]))} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
     const strip = screen.getByRole('region', { name: STRIP_NAME });
     expect(strip).toHaveTextContent('1 of 3 done');
-    const rows = within(strip).getAllByRole('listitem');
+    const stepsList = strip.querySelector('.gs-steps') as HTMLElement;
+    const rows = within(stepsList).getAllByRole('listitem');
     expect(rows[0]).toHaveClass('is-done');
     expect(rows[0]).toHaveTextContent('Done');
     expect(within(rows[0]).queryByRole('link', { name: 'Add' })).toBeNull();
