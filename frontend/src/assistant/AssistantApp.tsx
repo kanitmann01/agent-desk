@@ -265,6 +265,7 @@ export default function AssistantApp() {
     readerRef.current = reader;
     const decoder = new TextDecoder();
     let buffer = '';
+    /** True while this stream still owns the thread and the user has not stopped it. */
     const live = () => generation === streamGeneration.current && !stoppedRef.current;
     try {
       for (;;) {
