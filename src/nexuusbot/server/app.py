@@ -8014,18 +8014,23 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         inbox_service.evaluate(inbox, _local_now(), on_snooze_return=on_return,
                                **self._budget_values())
 
-    def _after_memory_change(self) -> None:
+    def _after_memory_change(self, *, withdraw_only: bool = False) -> None:
         """Keep recommendations caught up after a memory write.
 
         The builder adds waiting cards for deadlines that just became known and
         withdraws cards whose fact was just removed or replaced, then the inbox
         spends its notification budget on whatever is new: quiet hours and the
         daily cap therefore apply to recommendations exactly as to every card.
+        `withdraw_only` is the Forget everything pass: the cards the wiped
+        facts fed are withdrawn, and no new card is offered while the wipe is
+        still the action the person chose.
         """
         recommender = getattr(self.server, "recommender", None)  # type: ignore[attr-defined]
         added = 0
         if recommender is not None:
-            added = int(recommender.refresh().get("added") or 0)
+            added = int(
+                recommender.refresh(add=not withdraw_only).get("added") or 0
+            )
         if added and self.server.inbox is not None:  # type: ignore[attr-defined]
             self._evaluate_inbox(self.server.inbox)  # type: ignore[attr-defined]
 
