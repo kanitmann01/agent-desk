@@ -142,6 +142,9 @@ describe('no silent pipeline states', () => {
     // #04: the hero is a delta, never a total, and it says which read it is since.
     render(<Brief data={dataWith(STATUS)} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
     expect(screen.getByText('Net change in pipeline, since the last read')).toBeInTheDocument();
+    // STATUS adds 120 + 50 and removes 100: the figure is that net, not 170
+    // (the added total) and not the workbook's own total.
+    expect(document.querySelector('.hero-figure .value')).toHaveTextContent('+70');
     const note = document.querySelector('.pipeline-note') as HTMLElement;
     expect(note).toHaveTextContent(/^Last read/);
     expect(note.querySelector(`time[datetime="${READ_AT}"]`)).not.toBeNull();
