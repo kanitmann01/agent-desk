@@ -138,7 +138,7 @@ def test_the_walk_reports_every_check_and_the_metric(readiness, capsys):
     assert readiness.CHECK_NUMBERS[-1] == 30
     assert all(line.startswith(("PASS R", "FAIL R")) for line in verdicts)
     passed = sum(line.startswith("PASS") for line in verdicts)
-    assert lines[-1] == f"METRIC ready={passed}"
+    assert lines[-1] == f"METRIC ready={passed}/{readiness.CHECK_COUNT}"
     assert code == (0 if passed == readiness.CHECK_COUNT else 1)
     # Nothing the walk touched outlives it. A folder another run removed
     # while this walk was running is not the walk's leftover.
