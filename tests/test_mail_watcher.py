@@ -7,11 +7,15 @@ fixtures and a frozen clock. The budget itself lives in the inbox
 service; these tests also prove mail cards obey it like any other card.
 """
 
+import errno
+import os
 import sqlite3
 import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 for _p in (str(ROOT / "src"), str(ROOT / "tests")):
@@ -293,7 +297,8 @@ def test_a_path_to_a_file_gets_a_plain_folder_error(tmp_path):
         "The mail folder path points to a file, not a folder. Choose a folder in Settings.")
 
 
-def test_a_permission_error_gets_a_plain_folder_error(tmp_path):
+def test_a_permission_error_gets_a_plain_folder_error(monkeypatch, tmp_path):
+    monkeypatch.setattr("nexuusbot.mail.core.sys.platform", "linux")
     case = WatchCase(tmp_path)
 
     def denied(_folder):
@@ -304,6 +309,21 @@ def test_a_permission_error_gets_a_plain_folder_error(tmp_path):
     assert status["state"] == STATE_ERROR
     assert status["cause"] == (
         "Nexuus can't open your mail folder. Check that this app has permission to read it.")
+
+
+def test_a_permission_error_on_macos_includes_privacy_settings_guidance(monkeypatch, tmp_path):
+    monkeypatch.setattr("nexuusbot.mail.core.sys.platform", "darwin")
+    case = WatchCase(tmp_path)
+
+    def denied(_folder):
+        raise PermissionError("Operation not permitted")
+
+    case.watch.adapters = Adapters(read_folder=denied, clock=lambda: case.now)
+    status = case.watch.poll()
+    assert status["state"] == STATE_ERROR
+    assert "System Settings" in status["cause"]
+    assert "Files and Folders" in status["cause"]
+    assert "Full Disk Access" in status["cause"]
 
 
 def test_view_returns_the_page_payload_without_filing_cards(tmp_path):
@@ -597,3 +617,210 @@ def test_the_seeded_sample_mail_folder_files_a_sample_digest(tmp_path):
         "Sample: Field services rollout",
         "Sample: Q4 plan",
     ]
+
+
+# -- path normalization, state synchronization, feeder writer & view -------
+
+
+def test_resolve_folder_normalizes_quotes_file_uris_env_vars_and_tilde(monkeypatch, tmp_path):
+    """resolve_folder handles quoted paths, file:// URIs, env vars, ~
+    expansion, and rejects NUL bytes cleanly."""
+    monkeypatch.delenv("AGENTDESK_MAIL_FOLDER", raising=False)
+    target = tmp_path / "My Mail"
+    assert resolve_folder(f'  "{target}"  ') == target
+    assert resolve_folder(f"'{target}'") == target
+
+    # Environment variable expansion.
+    monkeypatch.setenv("NEXUUS_TEST_MAIL_DIR", str(tmp_path))
+    assert resolve_folder("$NEXUUS_TEST_MAIL_DIR/sub") == tmp_path / "sub"
+
+    # Tilde expansion.
+    assert resolve_folder("~/mail-export") == Path("~/mail-export").expanduser()
+
+    # file:// URI with percent-encoded space (case-insensitive scheme).
+    monkeypatch.setattr("nexuusbot.mail.watcher.os.name", "posix")
+    assert resolve_folder("FILE:///Users/alice/My%20Mail") == Path("/Users/alice/My Mail")
+    assert resolve_folder("'file://localhost/Users/alice/My%20Mail'") == Path("/Users/alice/My Mail")
+
+    # Windows drive letter in file:///C:/... strips the leading slash.
+    monkeypatch.setattr("nexuusbot.mail.watcher.os.name", "nt")
+    assert resolve_folder("file:///C:/Users/Alice/My%20Mail") == Path("C:/Users/Alice/My Mail")
+
+    # NUL bytes (literal or percent-encoded) raise OSError(EINVAL).
+    with pytest.raises(OSError) as raw_nul:
+        resolve_folder(f"{tmp_path}\x00bad")
+    assert raw_nul.value.errno == errno.EINVAL
+    with pytest.raises(OSError) as uri_nul:
+        resolve_folder("file:///Users/alice/bad%00mail")
+    assert uri_nul.value.errno == errno.EINVAL
+
+
+def test_poll_and_view_handle_nul_byte_path_as_error_without_crashing(tmp_path):
+    """A NUL byte in the folder setting settles cleanly into STATE_ERROR
+    in both poll() and view() instead of raising out of the watcher."""
+    case = WatchCase(tmp_path, mailbox=FIXTURES)
+    case.watch.poll()
+    case.watch.folder_provider = lambda: f"{tmp_path}\x00evil"
+
+    status = case.watch.poll()
+    assert status["state"] == STATE_ERROR
+    assert status["messageCount"] == 0
+    assert status["unparsedFiles"] == 0
+    assert status["digestThreads"] == []
+    assert status["followUps"] == []
+    assert status["lastSuccessfulReadTs"] == SAMPLE_NOW
+    assert status["lastSuccessfulFolder"] == str(FIXTURES)
+
+    view = case.watch.view()
+    assert view["state"] == STATE_ERROR
+    assert view["messages"] == []
+    assert view["cause"]
+
+
+def test_poll_resets_stale_counts_on_error_and_unconfigured_while_keeping_last_good(tmp_path):
+    """Switching to a missing or empty folder clears stale message counts
+    and thread sets while keeping lastSuccessfulReadTs and
+    lastSuccessfulFolder intact for recovery UI."""
+    case = WatchCase(tmp_path, mailbox=FIXTURES)
+    ok_status = case.watch.poll()
+    assert ok_status["messageCount"] > 0
+    assert ok_status["digestThreads"]
+    assert ok_status["followUps"]
+
+    # Transition to missing folder -> error state, zeroed counts, kept recovery info.
+    case.folder = tmp_path / "missing-folder"
+    err_status = case.watch.poll()
+    assert err_status["state"] == STATE_ERROR
+    assert err_status["messageCount"] == 0
+    assert err_status["unparsedFiles"] == 0
+    assert err_status["digestThreads"] == []
+    assert err_status["followUps"] == []
+    assert err_status["lastSuccessfulReadTs"] == SAMPLE_NOW
+    assert err_status["lastSuccessfulFolder"] == str(FIXTURES)
+
+    # Transition to unconfigured -> zeroed counts, kept recovery info.
+    case.watch.folder_provider = lambda: ""
+    unconf = case.watch.poll()
+    assert unconf["state"] == STATE_UNCONFIGURED
+    assert unconf["messageCount"] == 0
+    assert unconf["unparsedFiles"] == 0
+    assert unconf["digestThreads"] == []
+    assert unconf["followUps"] == []
+    assert unconf["lastSuccessfulReadTs"] == SAMPLE_NOW
+    assert unconf["lastSuccessfulFolder"] == str(FIXTURES)
+
+    # Recovering to a good folder clears the previous error cause.
+    case.watch.folder_provider = lambda: str(FIXTURES)
+    recovered = case.watch.poll()
+    assert recovered["state"] == STATE_WATCHING
+    assert recovered["cause"] == ""
+    assert recovered["messageCount"] == ok_status["messageCount"]
+
+
+def test_view_synchronizes_status_on_read_and_error(tmp_path):
+    """view() keeps status() aligned on clean reads and errors without
+    filing inbox cards or writing audit rows."""
+    case = WatchCase(tmp_path, mailbox=FIXTURES)
+    view = case.watch.view()
+    status = case.watch.status()
+    assert view["state"] == STATE_WATCHING
+    assert status["state"] == STATE_WATCHING
+    assert status["cause"] == ""
+    assert status["folder"] == str(FIXTURES)
+    assert status["messageCount"] == len(view["messages"])
+    assert status["unparsedFiles"] == view["unparsedFiles"]
+    assert case.inbox.waiting() == []
+    assert case.audit == []
+
+    # Now point to a missing folder and call view() -> status() matches.
+    missing = tmp_path / "vanished"
+    case.folder = missing
+    err_view = case.watch.view()
+    err_status = case.watch.status()
+    assert err_view["state"] == STATE_ERROR
+    assert err_status["state"] == STATE_ERROR
+    assert err_status["cause"] == err_view["cause"]
+    assert err_status["folder"] == str(missing)
+    assert err_status["messageCount"] == 0
+    assert err_status["unparsedFiles"] == 0
+    assert err_status["lastSuccessfulFolder"] == str(FIXTURES)
+
+
+def test_feeder_write_mail_normalizes_tilde_quotes_and_rejects_invalid_paths(monkeypatch, tmp_path):
+    """write_mail expands ~ and strips quotes before mkdir so a ~/path
+    never creates a literal '~' directory, and rejects NUL bytes."""
+    from nexuusbot.feeder.writer import write_mail
+
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    monkeypatch.setenv("HOME", str(fake_home))
+    monkeypatch.setenv("USERPROFILE", str(fake_home))
+    work = tmp_path / "cwd"
+    work.mkdir()
+    monkeypatch.chdir(work)
+
+    written = write_mail([], "~/mail-out", now=SAMPLE_NOW, window_days=14)
+    assert written == 0
+    assert (fake_home / "mail-out").is_dir()
+    assert not (work / "~").exists()
+
+    quoted = tmp_path / "quoted-out"
+    assert write_mail([], f'"{quoted}"', now=SAMPLE_NOW, window_days=14) == 0
+    assert quoted.is_dir()
+
+    with pytest.raises(OSError) as nul_exc:
+        write_mail([], f"{tmp_path}\x00bad", now=SAMPLE_NOW, window_days=14)
+    assert nul_exc.value.errno == errno.EINVAL
+
+    with pytest.raises(ValueError):
+        write_mail([], "   ", now=SAMPLE_NOW, window_days=14)
+
+
+def test_mail_view_renders_unparsed_counts_and_updated_empty_copy():
+    """mail_view reports skipped unreadable file counts in the status
+    line and empty message state, and names .eml/.emlx and subfolders."""
+    from nexuusbot.mail.core import Message
+    from nexuusbot.server.mail_view import render_mail_page
+
+    base_view = {
+        "state": STATE_WATCHING,
+        "cause": "",
+        "folder": "/Users/alice/Mail",
+        "messages": [],
+        "unparsedFiles": 0,
+        "digest": [],
+        "followUps": [],
+        "selfDetection": True,
+        "handled": [],
+        "followUpDays": 2,
+        "fetch": None,
+        "lastSuccessfulReadTs": SAMPLE_NOW,
+        "lastSuccessfulFolder": "/Users/alice/Mail",
+    }
+
+    empty_html = render_mail_page("1.0", base_view)
+    assert "No .eml or .emlx files found in this folder yet." in empty_html
+    assert "subfolders are included" in empty_html
+    assert "skipped as unreadable" not in empty_html
+
+    unparsed_only = render_mail_page("1.0", {**base_view, "unparsedFiles": 2})
+    assert "(2 skipped as unreadable)" in unparsed_only
+    assert "2 files in this folder could not be parsed as .eml or .emlx mail." in unparsed_only
+
+    one_unparsed = render_mail_page("1.0", {**base_view, "unparsedFiles": 1})
+    assert "(1 skipped as unreadable)" in one_unparsed
+    assert "1 file in this folder could not be parsed as .eml or .emlx mail." in one_unparsed
+
+    msg = Message(
+        id="<m1@example.com>",
+        in_reply_to="",
+        sender="a@example.com",
+        to="employee@example.com",
+        cc="",
+        subject="Update",
+        date_ts=SAMPLE_NOW,
+        thread="Update",
+    )
+    mixed_html = render_mail_page("1.0", {**base_view, "messages": [msg], "unparsedFiles": 3})
+    assert "1 messages read (headers only) (3 skipped as unreadable)." in mixed_html
+
