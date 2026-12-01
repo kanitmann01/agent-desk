@@ -143,7 +143,7 @@ from nexuusbot.feeder.platform import (
     default_reminder_collectors,
 )
 from nexuusbot.feeder.runner import OutlookFeeder
-from nexuusbot.ledger import Ledger, LedgerError, may_act
+from nexuusbot.ledger import Ledger, LedgerError, ask_first_lines, may_act
 from nexuusbot.ledger import undo as ledger_undo
 from nexuusbot.ledger.undo import _capture_current, _payload
 from nexuusbot.engine import (
@@ -5690,6 +5690,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 "preferenceNotice": self._preference_notice(),
                 "learned": learned,
                 "deskCheck": self._desk_check_for_page(server),
+                "askFirst": ask_first_lines(),
                 "agentLoop": agent_loop,
                 "update": update,
                 "registryStatus": self._registry_status_for_settings(),

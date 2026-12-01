@@ -437,6 +437,9 @@ export interface SetupData {
   sampleOffer: boolean;
   /** The Connect Outlook control's status; absent on older servers. */
   outlook?: OutlookStatus | null;
+  /** The ledger gate's ask-first classes in plain words; absent on
+   *  older servers. */
+  askFirst?: string[];
 }
 
 // One recent presentation run that wrote a deck file, or is still running
