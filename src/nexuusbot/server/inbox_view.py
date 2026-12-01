@@ -89,8 +89,10 @@ def card_html(card: Card, now_ts: float) -> str:
     href = _local_href(recommendation.get("href"))
     label = card.action_label or recommendation.get("actionLabel") or "Open"
     card_id = html.escape(card.id)
-    if href:
-        # A page label opens that page. Accepting would consume the card.
+    if href and card.kind != "skill_proposal":
+        # A page label opens that page; accepting would consume the card.
+        # A skill proposal's label promises acceptance, so it keeps the
+        # form even when it also carries a page to open.
         action = (
             f"<a class='btn btn-primary' href='{html.escape(href)}'>"
             f"{html.escape(label)}</a>"
