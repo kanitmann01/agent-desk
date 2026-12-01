@@ -240,6 +240,13 @@ def _workbook_facts(excel: dict) -> str:
                 parts.append(f"against target {target}")
         if parts:
             facts.append(f"{head}: {', '.join(parts)}")
+    # The mapped sheet's own total (ticket 04): the one figure the tracker
+    # card and the sales status quote, so a deck can cite it as a total
+    # rather than asking the model to add rows up.
+    total = excel.get("total")
+    if isinstance(total, (int, float)) and not isinstance(total, bool):
+        column = str(excel.get("total_column") or "amount").strip() or "amount"
+        facts.append(f"total {column} {_figure_text(float(total))}")
     return "; ".join(facts)
 
 

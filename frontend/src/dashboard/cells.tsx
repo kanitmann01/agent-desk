@@ -154,17 +154,7 @@ function SketchLine({ area }: { area: boolean }) {
   );
 }
 
-/** "read 2 min ago" for a reading timestamp, second precision. */
-export function readAgo(at: number): string {
-  const seconds = Math.max(0, Math.round(Date.now() / 1000 - at));
-  if (seconds < 45) return 'just now';
-  if (seconds < 3600) return `${Math.max(1, Math.round(seconds / 60))} min ago`;
-  if (seconds < 86400) return `${Math.round(seconds / 3600)} h ago`;
-  return `${Math.round(seconds / 86400)} d ago`;
-}
-
-/**
- * A displayed figure as a number, or null when nothing numeric is in it.
+/** A displayed figure as a number, or null when nothing numeric is in it.
  *
  * Every character but digits, a decimal point and a minus sign is stripped
  * first, so a currency symbol, a thousands separator or a unit suffix parses.
@@ -229,6 +219,7 @@ export function TrackerFigure({ view, action }: { view: TrackerView; action?: Re
         {action}
       </div>
       <div className="tracker-figure">
+        <span className="figure-label">Total</span>
         <span className="figure">{valueText}</span>
         {view.unit ? <span className="figure-unit">{view.unit}</span> : null}
       </div>
@@ -267,7 +258,14 @@ export function TrackerFigure({ view, action }: { view: TrackerView; action?: Re
         {view.file}
         {view.sheet ? ` · ${view.sheet}` : ''}
         {typeof view.rowsSeen === 'number' ? ` · ${view.rowsSeen.toLocaleString('en-US')} ${view.rowsSeen === 1 ? 'row' : 'rows'}` : ''}
-        {view.readAt ? ` · read ${readAgo(view.readAt)}` : ''}
+        {view.readAt ? (
+          <>
+            {' · read '}
+            <time dateTime={new Date(view.readAt * 1000).toISOString()}>
+              {clock(new Date(view.readAt * 1000))}
+            </time>
+          </>
+        ) : ''}
         {view.seriesNote ? ` · ${view.seriesNote}` : ''}
       </p>
     </div>

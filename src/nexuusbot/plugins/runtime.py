@@ -856,7 +856,7 @@ class PluginRuntime:
         """
         return state["plugins"].get(plugin_id)
 
-    def _instance_cards(self, plugin_id: str, entry) -> list[dict]:
+    def _instance_cards(self, plugin_id: str, entry, watch: dict | None = None) -> list[dict]:
         """Build one dashboard card per instance of a config-backed plugin.
 
         An instance that is not confirmed gets a setup card whose step is "columns"
@@ -864,6 +864,8 @@ class PluginRuntime:
         gets a tracker card with its live reading. A reading that cannot be produced
         becomes an attention card carrying the reason instead of a stale value. The
         entry may be None when an alias names a plugin this runtime no longer holds.
+        ``watch`` is the dashboard's already-made excel-watch status, so a tracker
+        on the same file and sheet shares the snapshot instead of re-reading it.
         """
         from nexuusbot.plugins.config import ConfigError, InstanceStore
         from nexuusbot.plugins.tracker import read_tracker
@@ -888,7 +890,7 @@ class PluginRuntime:
                                         version=version, pilot=pilot, step=step))
                 continue
             try:
-                reading = read_tracker(store, plugin_id, instance_id)
+                reading = read_tracker(store, plugin_id, instance_id, watch=watch)
                 cause = ""
             except ConfigError as exc:
                 cause = exc.message
@@ -975,7 +977,7 @@ class PluginRuntime:
             if exc.code != "config:exists":
                 raise
 
-    def widget_cards(self) -> list[dict]:
+    def widget_cards(self, watch: dict | None = None) -> list[dict]:
         """Widget card data for enabled, installed plugins, pilot and amber
         included.
 
@@ -983,7 +985,9 @@ class PluginRuntime:
         store, so both the JSON payload and the rendered page can call it
         without a GET changing state. An attached data source is read live
         (stale marking included); the ui-schema render model rides along as
-        ``payload`` for views that can draw it.
+        ``payload`` for views that can draw it. ``watch`` is the dashboard's
+        one excel-watch status: a tracker that follows the same workbook,
+        sheet and amount column reads that snapshot rather than the file.
         """
         state = self._read()
         cards = []
@@ -993,7 +997,7 @@ class PluginRuntime:
             if folds:
                 target_entry = (entry if target == plugin_id
                                 else self._plugin_entry(state, target))
-                cards.extend(self._instance_cards(target, target_entry))
+                cards.extend(self._instance_cards(target, target_entry, watch))
                 continue
             if not self.runner.attached(entry["id"]):
                 # A runtime is rebuilt on every server start and the

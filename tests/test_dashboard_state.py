@@ -12,7 +12,7 @@ import os
 import sqlite3
 import sys
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -297,6 +297,165 @@ SALES_MAPPING = {
         "amount": "Revenue", "close": "Product line",
     },
 }
+
+# One owner's workbook with a deals tab and a notes tab. The watch maps the
+# deals tab; the tracker is confirmed on the same file and tab, so every
+# surface below reads one workbook at one clock.
+ONE_NUMBER_DEALS = [
+    ["Product line", "Units", "Revenue", "Close"],
+    ["Atlas ERP modules", 41, 164000, "2027-01-15"],
+    ["Field services", 12, 58000, "2027-02-01"],
+    ["Care plans", 7, 22500, "2027-03-01"],
+]
+ONE_NUMBER_CHANGED = [
+    ["Product line", "Units", "Revenue", "Close"],
+    ["Atlas ERP modules", 41, 177500, "2027-01-15"],
+    ["Field services", 12, 58000, "2027-02-01"],
+    ["Care plans", 7, 22500, "2027-03-01"],
+]
+ONE_NUMBER_NOTES = [["Note", "Amount"], ["Decoy", 999]]
+ONE_NUMBER_MAPPING = {
+    "sheet": "Declared first",
+    "columns": {
+        "deal": "Product line", "region": "Units", "stage": "Units",
+        "amount": "Revenue", "close": "Close",
+    },
+}
+ONE_NUMBER_TOTAL = 177500 + 58000 + 22500
+ONE_NUMBER_NET = 177500 - 164000
+
+
+def one_number_desk(tmp_path, *, tracker_sheet="Declared first", tracker_column="Revenue"):
+    """A workspace holding one two-sheet workbook, a mapped watch and one
+    confirmed tracker on the same file.
+
+    The watch is polled once on the first deals snapshot, then the file is
+    edited and polled again, so the status carries a real delta as well as a
+    total. The tracker's setup preview names its own sheet, which is the
+    sheet the card would read.
+    """
+    from nexuusbot.plugins import setup_flow
+    from nexuusbot.plugins.config import MAX_INSTANCE_CAP
+    from nexuusbot.plugins.runtime import PluginRuntime
+    from excel_fixtures import make_xlsx_reversed_tabs
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    workbook = workspace / "owner.xlsx"
+    workbook.write_bytes(make_xlsx_reversed_tabs(ONE_NUMBER_NOTES, ONE_NUMBER_DEALS))
+    clock = FixedClock()
+    adapters = ExcelAdapters(
+        copy_shadow=lambda p: Path(p),
+        parse_workbook=lambda p, sheet=None: parse_workbook_bytes(Path(p).read_bytes(), sheet),
+        clock=clock,
+    )
+    watch = ExcelWatch(sqlite3.connect(":memory:", check_same_thread=False), adapters)
+    watch.register(str(workbook))
+    watch.set_mapping(ONE_NUMBER_MAPPING)
+    watch.poll()
+
+    runtime = PluginRuntime(
+        plugins_dir=tmp_path / "plugins",
+        data_dir=tmp_path / "plugin-data",
+        workspace_dir=workspace,
+    )
+    runtime.install(ROOT / "registry" / "plugins" / "excel-report", source="dir")
+    store = InstanceStore(runtime.data_dir, runtime.workspace_dir)
+    store.create("excel-report", "main", "Pipeline")
+    store.stage_file("excel-report", "main", workbook)
+    setup_flow.preview(runtime, MAX_INSTANCE_CAP, "main", sheet=tracker_sheet,
+                       plugin_id="excel-report")
+    store.confirm("excel-report", "main", {
+        "labelColumn": "Product line" if tracker_sheet == "Declared first" else "Note",
+        "valueColumn": tracker_column,
+        "aggregate": "sum",
+    })
+
+    workbook.write_bytes(make_xlsx_reversed_tabs(ONE_NUMBER_NOTES, ONE_NUMBER_CHANGED))
+    clock.advance(60)
+    watch.poll()
+    return workbook, watch, runtime
+
+
+def test_one_workbook_reads_one_total_and_one_read_time_on_every_surface(tmp_path):
+    """#04: the home brief, the sales tile, the tracker card and the deck
+    facts quote one total and one read time for one workbook.
+
+    Totals are compared with totals; the hero's delta is compared with the
+    watch delta it renders, never with a total. Any surface computing a
+    different total or read time fails here.
+    """
+    from nexuusbot.presentations.pipeline import gather
+
+    _workbook, watch, runtime = one_number_desk(tmp_path)
+    booted = server_harness.Booted(excel=watch, plugins=runtime)
+    try:
+        auth = booted.exchange()
+        payload = get_payload(booted, auth)
+        page = get_page(booted, auth)
+        sales = payload["sales"]["status"]
+        card = next(item for item in payload["plugins"]["cards"]
+                    if item["id"] == "excel-report~main")
+        tracker = card["payload"]["tracker"]
+        deck = gather([], watch.status(), None, {"excel-report"})[0]
+    finally:
+        watch.stop_polling()
+        booted.close()
+
+    # One total: the sales status, the tracker card and the deck facts.
+    assert sales["total"] == ONE_NUMBER_TOTAL
+    assert float(tracker["value"]) == ONE_NUMBER_TOTAL
+    assert f"total Revenue {ONE_NUMBER_TOTAL}" in deck["text"], deck["text"]
+
+    # The sales tile states the same total on the server-rendered page.
+    tile = widget_by_id(page, "sales-24h")
+    assert f"Total Revenue {ONE_NUMBER_TOTAL:,}" in tile["text"], tile["text"]
+
+    # One read time: the payload clock, the tracker card and the deck's ISO.
+    assert tracker["readAt"] == sales["last_ok_ts"]
+    stamp = datetime.fromtimestamp(sales["last_ok_ts"], timezone.utc)
+    assert deck["at"] == stamp.strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert datetime.fromtimestamp(sales["last_ok_ts"]).strftime("%H:%M") in tile["text"]
+
+    # Deltas are compared with deltas: the hero's net change is the watch
+    # delta's amount arithmetic, not the workbook total.
+    delta = sales["delta"]
+    net = sum(float(row[3]) for row in delta["added"]) \
+        - sum(float(row[3]) for row in delta["removed"])
+    assert net == ONE_NUMBER_NET
+    assert net != ONE_NUMBER_TOTAL
+    assert delta == watch.status()["delta"]
+
+
+def test_a_tracker_on_another_sheet_keeps_its_own_total(tmp_path):
+    """#04: a tracker pointed at a different sheet is allowed to diverge;
+    it reads its own sheet instead of borrowing the watch's total, and the
+    watch still reports the deals total."""
+    from nexuusbot.presentations.pipeline import gather
+
+    _workbook, watch, runtime = one_number_desk(
+        tmp_path, tracker_sheet="Archive first", tracker_column="Amount")
+    booted = server_harness.Booted(excel=watch, plugins=runtime)
+    try:
+        auth = booted.exchange()
+        payload = get_payload(booted, auth)
+        sales = payload["sales"]["status"]
+        card = next(item for item in payload["plugins"]["cards"]
+                    if item["id"] == "excel-report~main")
+        tracker = card["payload"]["tracker"]
+        deck = gather([], watch.status(), None, {"excel-report"})[0]
+    finally:
+        watch.stop_polling()
+        booted.close()
+
+    # The divergence is expected and named: the tracker's own sheet totals
+    # 999, and it does not claim to be the watch snapshot.
+    assert float(tracker["value"]) == 999
+    assert tracker["sheet"] == "Archive first"
+    assert tracker["readAt"] != sales["last_ok_ts"]
+    # The watch surfaces keep quoting the deals total they read.
+    assert sales["total"] == ONE_NUMBER_TOTAL
+    assert f"total Revenue {ONE_NUMBER_TOTAL}" in deck["text"]
 
 
 def test_every_non_live_sales_state_carries_a_cause_and_the_last_good_read(tmp_path):
