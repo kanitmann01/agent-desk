@@ -6948,8 +6948,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         current state, while a replayed form post redirects to the inbox, which is what
         a double-click means. A mail draft's file is written before the acceptance is
         recorded, so a failed write leaves the card waiting for a retry instead of an
-        accepted card that wrote nothing. Acceptance then runs the card's kind-specific
-        follow-up and the fact-carried hook, and both decisions are audited under
+        accepted card that wrote nothing. The confirmation then names the outbox file
+        it wrote and says nothing was sent, in the form redirect and in the JSON body
+        the page script reads. Acceptance then runs the card's kind-specific follow-up
+        and the fact-carried hook, and both decisions are audited under
         inbox.approved or inbox.denied.
         """
         inbox = self._require_store(self.server.inbox, "inbox")
@@ -6977,8 +6979,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         # recorded: if the outbox write fails, the card stays waiting
         # and the user can retry, rather than an accepted card having
         # written nothing.
+        outbox_path = None
         if decision == "accept" and isinstance(current.meta.get("mailDraft"), dict):
-            if not self._write_mail_reply(current):
+            outbox_path = self._write_mail_reply(current)
+            if outbox_path is None:
                 return
         try:
             card = (inbox.accept(card_id, waiting_only=True)
@@ -7025,15 +7029,20 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             "inbox.accepted" if decision == "accept" else "inbox.dismissed",
             card.title,
         )
+        notice = "The card was accepted."
+        if decision == "accept" and outbox_path is not None:
+            notice = (f"Wrote the draft to the outbox at {outbox_path.parent} "
+                      f"as {outbox_path.name}. Nothing was sent.")
         if self._is_form_submit():
-            if decision == "accept":
-                notice = "The card was accepted."
-            else:
+            if decision == "dismiss":
                 notice = ("The card moved to Dismissed at the bottom of the "
                           "inbox. Restore it there for 30 days.")
             self._send_notice_redirect("/inbox", notice)
             return
-        self._send_json(200, card.to_json(inbox.now_ts()))
+        payload = card.to_json(inbox.now_ts())
+        if decision == "accept" and outbox_path is not None:
+            payload["notice"] = notice
+        self._send_json(200, payload)
 
     def _on_ask_card_decided(self, card, decision: str) -> None:
         """Carry out the one ask-first question the desk check asks.
@@ -7770,14 +7779,14 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         self._send_json(201, card.to_json(server.inbox.now_ts()))
 
-    def _write_mail_reply(self, card) -> bool:
+    def _write_mail_reply(self, card) -> Path | None:
         """Acceptance's effect, done first: write the threaded .eml into
-        the outbox. False means the write failed and the response is
-        already sent; the card stays waiting for a retry. A line break
-        in the reply metadata (possible through the generic cards
-        route, which stores meta as given) is the write_reply header
-        injection guard speaking: refused with a 400, nothing written,
-        the card untouched."""
+        the outbox, and return its path for the confirmation. None means
+        the write failed and the response is already sent; the card stays
+        waiting for a retry. A line break in the reply metadata (possible
+        through the generic cards route, which stores meta as given) is
+        the write_reply header injection guard speaking: refused with a
+        400, nothing written, the card untouched."""
         draft_info = card.meta.get("mailDraft")
         mail = self.server.mail  # type: ignore[attr-defined]
         try:
@@ -7791,14 +7800,14 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             )
         except ValueError as exc:
             self._send_json(400, {"error": str(exc)})
-            return False
+            return None
         except OSError as exc:
             LOG.exception("outbox write failed")
             self._send_json(500, {"error": f"the reply file could not be written: {exc}"})
-            return False
+            return None
         # The audit row names the file, never the reply text.
         self._audit("mail.sent", target=path.name, detail=str(path))
-        return True
+        return path
 
     def _on_mail_follow_up_decided(self, card) -> None:
         """Either decision on a follow-up card ends the nagging: the
