@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import sys
 from datetime import datetime, timedelta
 from glob import glob
 from pathlib import Path
@@ -1227,12 +1228,21 @@ class PluginWidgetRunner:
         """
         watch = self.mail
         if watch is None:
+            if sys.platform == "darwin":
+                return self._attention(
+                    "The Outlook brief is not running. Turn on mail in Settings, "
+                    "choose the folder your .eml or .emlx exports land in, then re-test."), {}
             return self._attention(
                 "The Outlook brief is not running. Turn on mail in Settings, "
                 "choose the folder your .eml exports land in, then re-test."), {}
         view = watch.view()
         state = str(view.get("state", ""))
         if state == STATE_UNCONFIGURED:
+            if sys.platform == "darwin":
+                return self._attention(
+                    "No mail folder is chosen yet. Export messages as .eml or "
+                    ".emlx files into a folder, then turn on mail and choose "
+                    "that folder in Settings."), {}
             return self._attention(
                 "No mail folder is chosen yet. Turn on mail in Settings and "
                 "pick a folder, or run tools/export-outlook.ps1 -OutDir "
@@ -1245,10 +1255,18 @@ class PluginWidgetRunner:
         if not messages:
             skipped = int(view.get("unparsedFiles") or 0)
             if skipped:
+                if sys.platform == "darwin":
+                    return self._attention(
+                        f"{skipped} mail file(s) in the mail folder could not be "
+                        "parsed. Re-export them as .eml or .emlx files, then re-test."), {}
                 return self._attention(
                     f"{skipped} .eml file(s) in the mail folder could not be "
                     "parsed. Re-export them with tools/export-outlook.ps1, "
                     "then re-test."), {}
+            if sys.platform == "darwin":
+                return self._attention(
+                    "The mail folder is empty. Export messages as .eml or .emlx "
+                    "files into that folder, then re-test."), {}
             return self._attention(
                 "The mail folder is empty. Export Outlook mail into it with "
                 "tools/export-outlook.ps1 -OutDir <folder>, then re-test."), {}

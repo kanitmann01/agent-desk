@@ -747,6 +747,33 @@ def test_outlook_brief_without_a_folder_points_at_the_export_script(workspace, t
     assert runner.payload("p1")["elements"] == []
 
 
+def test_outlook_brief_on_macos_avoids_windows_powershell_copy(
+        workspace, tmp_path, monkeypatch):
+    """On macOS, recovery copy points at .eml/.emlx exports rather than PowerShell."""
+    from nexuusbot.plugins import execute as execute_module
+
+    monkeypatch.setattr(execute_module.sys, "platform", "darwin")
+    now = datetime(2026, 11, 18, 9, 0, 0).astimezone().timestamp()
+    version_dir = tmp_path / "plugin"
+    _write_ui(version_dir, [
+        {"type": "metric", "binding": "messages", "label": "Messages"},
+    ])
+
+    unconfigured = _mail_runner(workspace, tmp_path, now, {}, folder=lambda: "")
+    status_unconf = unconfigured.attach("p1", _pipeline_manifest("outlook-brief"),
+                                        version_dir, tmp_path / "data-unconf")
+    assert status_unconf["status"] == "attention"
+    assert "export-outlook.ps1" not in status_unconf["cause"]
+    assert ".emlx" in status_unconf["cause"]
+
+    empty = _mail_runner(workspace, tmp_path, now, {}, folder=lambda: str(tmp_path / "mail"))
+    status_empty = empty.attach("p2", _pipeline_manifest("outlook-brief"),
+                                version_dir, tmp_path / "data-empty")
+    assert status_empty["status"] == "attention"
+    assert "export-outlook.ps1" not in status_empty["cause"]
+    assert ".emlx" in status_empty["cause"]
+
+
 def test_outlook_brief_with_an_empty_folder_is_amber(workspace, tmp_path):
     now = datetime(2026, 11, 18, 9, 0, 0).astimezone().timestamp()
     runner = _mail_runner(workspace, tmp_path, now, {},

@@ -289,6 +289,7 @@ POST_ROUTES: tuple[Route, ...] = (
     Route("POST", "/api/dashboard/view", "_dashboard_view_report"),
     Route("POST", "/settings/endpoint/save", "_endpoint_save"),
     Route("POST", "/settings/mail/folder", "_mail_folder_save"),
+    Route("POST", "/settings/mail/pick", "_mail_folder_pick"),
     Route("POST", "/settings/mail/address", "_mail_address_save"),
     Route("POST", "/settings/mail/fetch-now", "_mail_fetch_now"),
     Route("POST", "/settings/calendar/fetch-now", "_calendar_feeder_fetch_now"),

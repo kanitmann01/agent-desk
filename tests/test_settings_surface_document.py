@@ -401,14 +401,20 @@ def test_toggle_and_ledger_json_answers_stay(booted):
     assert json.loads(body) == {"pinned": True}
 
 
-def test_mail_folder_json_and_form_answers_stay(booted):
+def test_mail_folder_json_and_form_answers_stay(booted, tmp_path):
+    """Saving a valid mail folder keeps both the JSON and form-redirect contracts."""
+    mail_dir = tmp_path / "mail-exports"
+    mail_dir.mkdir()
     status, _h, body = _post_json(
-        booted, "/settings/mail/folder", {"folder": "C:/mail-exports"})
+        booted, "/settings/mail/folder", {"folder": str(mail_dir)})
     assert status == 200
-    assert json.loads(body) == {"key": "mail_folder", "value": "C:/mail-exports"}
+    payload = json.loads(body)
+    assert payload["key"] == "mail_folder"
+    assert payload["value"] == str(mail_dir)
+    assert isinstance(payload["mailStatus"], dict)
 
     status, resp_headers, _body = _post_form(
-        booted, "/settings/mail/folder", {"folder": "C:/mail-exports"})
+        booted, "/settings/mail/folder", {"folder": str(mail_dir)})
     assert status == 303
     assert resp_headers["Location"].startswith("/settings?notice=")
     assert resp_headers["Location"].endswith("#tools")

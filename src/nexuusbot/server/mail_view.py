@@ -62,9 +62,11 @@ def _status_line(view: dict) -> str:
             f"<p class='origin-why' id='mail-status'>Folder: <span class='mono'>{folder}</span>, "
             f"{count} messages, error: {cause}</p>"
         )
+    unparsed = int(view.get("unparsedFiles") or 0)
+    skipped_note = f" ({unparsed} skipped as unreadable)" if unparsed > 0 else ""
     return (
         f"<p class='origin-why' id='mail-status'>Folder: <span class='mono'>{folder}</span>, "
-        f"{count} messages read (headers only). Follow-up threshold: {days} days "
+        f"{count} messages read (headers only){skipped_note}. Follow-up threshold: {days} days "
         "without a message from you.</p>"
     )
 
@@ -183,10 +185,19 @@ def _message_rows(view: dict, drafts: dict | None = None) -> str:
     drafts = drafts or {}
     messages = view.get("messages") or []
     if not messages:
+        unparsed = int(view.get("unparsedFiles") or 0)
+        if unparsed > 0:
+            noun = "file" if unparsed == 1 else "files"
+            return (
+                "<h2>Messages</h2>"
+                f"<p class='empty' id='mail-messages-empty'>{unparsed} {noun} in this "
+                "folder could not be parsed as .eml or .emlx mail.</p>"
+            )
         return (
             "<h2>Messages</h2>"
-            "<p class='empty' id='mail-messages-empty'>No .eml files in the folder "
-            "yet. Drop some in and check the folder again.</p>"
+            "<p class='empty' id='mail-messages-empty'>No .eml or .emlx files found "
+            "in this folder yet. Export messages into this folder (subfolders are "
+            "included) and check the folder again.</p>"
         )
     rows = []
     for message in view.get("messages") or []:

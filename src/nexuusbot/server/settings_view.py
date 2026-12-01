@@ -1190,11 +1190,11 @@ Leave the worksheet on First sheet to clear a saved mapping.</p>
 def _mail_folder_card(mail_folder: str) -> str:
     """The existing folder form, visible beside the source controls."""
     folder = html.escape(mail_folder, quote=True)
-    body = f"""<p>Choose the folder of exported .eml files the desk reads. Only
-headers are read; message bodies are discarded.</p>
+    body = f"""<p>Choose the folder of exported .eml or .emlx files (subfolders
+included) the desk reads. Only headers are read; message bodies are discarded.</p>
 <form method="post" action="/settings/mail/folder" class="cardform">
 <label class="empty" for="mail-folder">Mail folder</label>
-<input id="mail-folder" type="text" name="folder" value="{folder}" placeholder="C:/Users/you/mail-exports" autocomplete="off">
+<input id="mail-folder" type="text" name="folder" value="{folder}" placeholder="/Users/you/mail-exports or ~/mail-exports" autocomplete="off">
 <button class="btn btn-secondary" type="submit">Save folder</button>
 </form>"""
     return settings_card("mail-folder-card", "Mail folder",
