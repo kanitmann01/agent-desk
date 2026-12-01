@@ -254,7 +254,7 @@ export default function MemoryLoop({ endpoint = '/api/memory/loop', pollMs = 800
       </div>
       <ForgetEverything facts={data.counts.standing} />
       {previewing && <RemovePreviewSkeleton failed={previewError ?? false} />}
-      {plan && <RemoveDialog plan={plan} onCancel={closePlan} onConfirm={confirmRemoval} />}
+      {plan && <RemoveDialog plan={plan} windowS={data.undoWindowS} onCancel={closePlan} onConfirm={confirmRemoval} />}
       {undo && <UndoBar undo={undo} onUndo={runUndo} onExpire={dropUndo} />}
     </div>
   );
@@ -1355,7 +1355,12 @@ function RemovePreviewSkeleton({ failed }: { failed: string | boolean }) {
  * inside the dialog, and focus returns to whatever held it when it opened.
  * A failed removal keeps the dialog and the plan on screen with the reason.
  */
-function RemoveDialog({ plan, onCancel, onConfirm }: { plan: RemovalPlan; onCancel: () => void; onConfirm: () => Promise<Ack> }) {
+function RemoveDialog({ plan, windowS, onCancel, onConfirm }: {
+  plan: RemovalPlan;
+  windowS: number;
+  onCancel: () => void;
+  onConfirm: () => Promise<Ack>;
+}) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const [working, setWorking] = useState(false);
@@ -1411,6 +1416,7 @@ function RemoveDialog({ plan, onCancel, onConfirm }: { plan: RemovalPlan; onCanc
           <p className="ml-note">{count(plan.sourcesRemoved.length, 'excerpt')} of the original conversation will be deleted too.</p>
         )}
         {nothingElse && plan.target.type !== 'observation' && <p className="ml-note">Nothing else changes.</p>}
+        {windowS > 0 && <p className="ml-note">You can undo this for {windowS} seconds.</p>}
         {working && (
           <WaitLine active working={`Removing ${noun}…`}
             slow="Still removing… This is taking longer than usual. You can leave this page."

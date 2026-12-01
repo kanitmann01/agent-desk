@@ -21,11 +21,12 @@ def preview_table(path, *, sheet, header_row, range_text, limit: int = 20) -> di
     """Read the top of a file as a header row plus the data rows under it.
 
     CSV and JSON are a single sheet named after the file; a workbook reports every
-    sheet and ``sheet`` chooses the rows from that sheet.
+    sheet and ``sheet`` chooses the rows from that sheet. A named sheet the workbook
+    no longer has is refused rather than replaced by its first tab.
     ``limit`` caps the returned rows, not the work: a workbook is parsed whole.
-    Raises ``config:missing-file``, ``config:unreadable``, ``config:not-a-table``,
-    ``config:empty-table`` or ``config:bad-preview`` with a message meant for the
-    person who opened the file.
+    Raises ``config:missing-file``, ``config:sheet-missing``, ``config:unreadable``,
+    ``config:not-a-table``, ``config:empty-table`` or ``config:bad-preview`` with a
+    message meant for the person who opened the file.
     """
     candidate = Path(path)
     if not candidate.is_file():
@@ -41,6 +42,11 @@ def preview_table(path, *, sheet, header_row, range_text, limit: int = 20) -> di
         chosen = sheets[0]
     else:
         sheets = _sheet_names(candidate)
+        if sheet and sheet not in sheets:
+            raise ConfigError(
+                "config:sheet-missing",
+                f'That workbook does not have a "{sheet}" sheet. Choose another sheet.',
+            )
         chosen = sheet if sheet in sheets else (sheets[0] if sheets else "Sheet")
         grid = [[_cell(value) for value in row] for row in parse_workbook_bytes(
             candidate.read_bytes(), chosen)]
@@ -163,22 +169,23 @@ def _json_value(value) -> str:
 def _sheet_names(path: Path) -> list[str]:
     """List the sheet names in a workbook without parsing its cells.
 
-    A file that is not a readable zip or has no ``xl/workbook.xml`` reads as no
+    A file that is not a readable zip, has no ``xl/workbook.xml``, or carries a
+    declaration the parser cannot read (torn XML, an encrypted archive) reads as no
     sheets rather than an error, which is what lets the caller fall back to a default
     name.
     """
     try:
         with zipfile.ZipFile(path) as archive:
             raw = archive.read("xl/workbook.xml")
-    except (OSError, zipfile.BadZipFile, KeyError):
+        names = []
+        for _event, elem in ET.iterparse(io.BytesIO(raw), events=("end",)):
+            if elem.tag.rsplit("}", 1)[-1] == "sheet":
+                name = elem.get("name")
+                if name:
+                    names.append(name)
+                elem.clear()
+    except (OSError, zipfile.BadZipFile, KeyError, ET.ParseError, RuntimeError):
         return []
-    names = []
-    for _event, elem in ET.iterparse(io.BytesIO(raw), events=("end",)):
-        if elem.tag.rsplit("}", 1)[-1] == "sheet":
-            name = elem.get("name")
-            if name:
-                names.append(name)
-            elem.clear()
     return names
 
 

@@ -131,6 +131,8 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
   );
   // The layout's custom title for the answer area, when one was saved.
   const researchTitle = data.layout.cards.find((card) => card.key === 'research')?.title;
+  // The week line rides the payload; older servers simply have none.
+  const week = (data as DashboardData & { week?: string }).week;
 
   /** Hide the Get started strip for this sitting. */
   function dismissSetup() {
@@ -346,6 +348,7 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
           onRefetch={onRefetch}
           onExpired={onExpired}
           count={data.ledger?.count}
+          week={week}
         />
         <footer className="page-foot">
           <p>

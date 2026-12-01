@@ -94,6 +94,7 @@ Rules:
 - manual-metric: value, target, unit, lastUpdated, history, delta
 - calendar-read: nextEventTitle, nextEventTime, eventsToday, upcoming, rows
 - mail-digest: messages, threads, unread, topSenders, windowNote
+- outlook-brief: messages, threads, threadRows, topEmailSubject, topEmailLine, topEmailWhy, replyOptions, windowNote
 - research-brief: summary, sourcesCount, answeredAt, sources, rows
 - desk-state: value, rows, status, tone
 - compare: left, right, delta, direction, rows
@@ -118,6 +119,7 @@ shows the blank state at runtime.
 - csv-watch: same shape with a .csv file.
 - calendar-read: `{"type":"calendar-read"}`
 - mail-digest: `{"type":"mail-digest"}`
+- outlook-brief: `{"type":"outlook-brief"}` (the same header-only mail folder read as mail-digest; no body is read)
 - research-brief: `{"type":"research-brief"}`
 - json-watch: `{"type":"json-watch","file":"${workspace}/...json","selectors":{"value":"$.totals.booked","rows":"$.deals[*].name"}}` (only `$.a.b` and `$.a[*].n`)
 - markdown-watch: `{"type":"markdown-watch","file":"${workspace}/notes/*.md","heading":"Actions"}`

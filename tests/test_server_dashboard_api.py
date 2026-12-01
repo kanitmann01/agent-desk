@@ -27,6 +27,7 @@ from nexuusbot.calendar.watcher import CalendarBridge
 from nexuusbot.excel.watcher import Adapters as ExcelAdapters
 from nexuusbot.excel.watcher import ExcelWatch
 from nexuusbot.excel.xlsx import parse_workbook_bytes
+from nexuusbot.plugins.config import InstanceStore
 from nexuusbot.plugins.execute import PluginWidgetRunner
 from nexuusbot.plugins.runtime import PluginRuntime
 from plugins_fixtures import valid_zip
@@ -117,13 +118,13 @@ def test_dashboard_api_requires_a_session(booted):
 def test_first_run_payload_has_every_section_in_the_honest_states(booted, auth):
     payload = get_dashboard(booted, auth)
     # The whole contract: nothing missing, nothing extra. The decks
-    # projection (035-4) and the digest freshness plus ledger count
-    # (035-16) are additive keys beside the original sections.
+    # projection (035-4), the digest freshness plus ledger count (035-16)
+    # and the week line (A6) are additive keys beside the original sections.
     assert sorted(payload) == [
         "agentLoop", "commitments", "decks", "deskCheck", "deskNetwork",
         "digest", "flags", "inbox", "layout", "learned", "ledger", "plugins",
         "recommendations", "research", "sales", "sample", "setup",
-        "skills", "sources", "update", "version",
+        "skills", "sources", "update", "version", "week",
     ]
     # The marketplace's fact, reported on the dashboard too: production
     # builds the runner without a transport.
@@ -460,6 +461,76 @@ def test_the_dashboard_card_payload_is_pinned_for_a_live_card(
             },
         },
     }
+
+
+def _tracker_runtime(tmp_path: Path) -> tuple[PluginRuntime, Path]:
+    """A runtime with the registry workbook tracker installed for instances."""
+    workspace = tmp_path / "workspace"
+    workspace.mkdir(parents=True)
+    runtime = PluginRuntime(
+        plugins_dir=tmp_path / "plugins",
+        data_dir=tmp_path / "data",
+        workspace_dir=workspace,
+        now="2026-11-11T16:00:00",
+    )
+    root = Path(__file__).resolve().parents[1]
+    runtime.install(root / "registry" / "plugins" / "excel-report", source="dir")
+    return runtime, workspace
+
+
+def _confirmed_tracker(runtime: PluginRuntime, workspace: Path, workbook: Path) -> None:
+    """Create and confirm the instance whose card the dashboard will read."""
+    store = InstanceStore(runtime.data_dir, workspace)
+    store.create("excel-report", "main", "Q4 bookings")
+    store.stage_file("excel-report", "main", workbook)
+    store.confirm("excel-report", "main", {
+        "labelColumn": "Product line", "valueColumn": "Units", "aggregate": "sum",
+    })
+
+
+def test_dashboard_stays_200_when_an_instance_workbook_is_locked(
+        booted, auth, tmp_path, monkeypatch):
+    """A locked workbook is an attention card with a plain cause, not a 500.
+
+    A file another program holds open makes the direct read raise
+    ``PermissionError``; GET /api/dashboard must still answer its payload.
+    """
+    runtime, workspace = _tracker_runtime(tmp_path)
+    workbook = workspace / "q4.xlsx"
+    workbook.write_bytes(base_workbook())
+    _confirmed_tracker(runtime, workspace, workbook)
+    booted.server.plugins = runtime
+    read_bytes = Path.read_bytes
+
+    def locked(path):
+        """Stand in for Excel keeping the workbook open."""
+        if path == workbook:
+            raise PermissionError(13, "The process cannot access the file",
+                                  str(path))
+        return read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", locked)
+
+    payload = get_dashboard(booted, auth)  # helper asserts the 200
+    (card,) = payload["plugins"]["cards"]
+    assert card["freshness"] == "attention"
+    assert "open in Excel" in card["cause"]
+
+
+def test_dashboard_stays_200_when_an_instance_workbook_is_corrupt(
+        booted, auth, tmp_path):
+    """A corrupt workbook is an attention card with a plain cause, not a 500."""
+    runtime, workspace = _tracker_runtime(tmp_path)
+    workbook = workspace / "q4.xlsx"
+    workbook.write_bytes(base_workbook())
+    _confirmed_tracker(runtime, workspace, workbook)
+    workbook.write_bytes(b"this is not an xlsx archive")
+    booted.server.plugins = runtime
+
+    payload = get_dashboard(booted, auth)  # helper asserts the 200
+    (card,) = payload["plugins"]["cards"]
+    assert card["freshness"] == "attention"
+    assert "valid .xlsx" in card["cause"]
 
 
 @pytest.fixture()

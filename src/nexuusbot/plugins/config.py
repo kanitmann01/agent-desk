@@ -227,10 +227,10 @@ class InstanceStore:
 
         Refuses when no file is staged (``config:missing-file``), when the file lies
         outside the workspace without an accepted grant (``config:outside-workspace``),
-        when the columns are unusable (``config:bad-tracking``), and when the row
-        selection names rows the file does not have (``config:not-granted``). Success
-        writes ``confirmedAt`` plus the normalised tracking, which is what later reads
-        are held to.
+        when the columns are unusable or the value column is not on the chosen sheet
+        (``config:bad-tracking``), and when the row selection names rows the file does
+        not have (``config:not-granted``). Success writes ``confirmedAt`` plus the
+        normalised tracking, which is what later reads are held to.
         """
         document = self.read(plugin_id, instance_id)
         source = document.get("source") or {}
@@ -240,6 +240,7 @@ class InstanceStore:
         candidate = Path(raw).resolve()
         self._require_inside_or_accepted(plugin_id, instance_id, candidate)
         clean = _tracking(tracking, document.get("tracking") or {})
+        _require_value_column_in_file(candidate, source, clean)
         _require_rows_in_file(candidate, source, clean)
         document["tracking"] = clean
         document["confirmedAt"] = _now()
@@ -314,6 +315,36 @@ class InstanceStore:
         """
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(document, indent=2), encoding="utf-8")
+
+
+def _require_value_column_in_file(candidate: Path, source: dict, clean: dict) -> None:
+    """Refuse a value column the chosen sheet does not carry.
+
+    The check reads the sheet the user chose, not the workbook's first tab, so
+    a column that exists only on another tab cannot be saved. A workbook this
+    check cannot open is left to the read path to explain.
+    """
+    from nexuusbot.excel.core import WorkbookUnreadable
+    from nexuusbot.plugins.preview import preview_table
+
+    try:
+        table = preview_table(
+            candidate,
+            sheet=source.get("sheet"),
+            header_row=int(source.get("headerRow") or 1),
+            range_text=source.get("range"),
+            limit=1,
+        )
+    except (WorkbookUnreadable, OSError):
+        return
+    headers = [cell.strip().lower() for cell in table["headers"]]
+    name = str(clean["valueColumn"]).strip()
+    if name.lower() not in headers:
+        raise ConfigError(
+            "config:bad-tracking",
+            f'The value column "{name}" is not on the "{table["sheet"]}" sheet. '
+            "Pick a column this sheet has.",
+        )
 
 
 def _require_rows_in_file(candidate: Path, source: dict, clean: dict) -> None:

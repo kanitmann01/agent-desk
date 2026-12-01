@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import time
 
-from nexuusbot.plugins.config import InstanceStore
+from nexuusbot.plugins.config import ConfigError, InstanceStore
 from nexuusbot.plugins.preview import preview_table
 from nexuusbot.plugins.sources import cell_date
 
@@ -29,9 +29,12 @@ def pace_line(spent: float, elapsed: float, plan: float, period: float) -> str:
 def read_tracker(store: InstanceStore, plugin_id: str, instance_id: str) -> dict:
     """Read a confirmed tracker's file and return its value, history and provenance.
 
-    Only the granted file is opened. With no time column the first 500 data rows
-    are read and the points are the last 30 re-reads of that total. With a time
-    column the first 5000 rows are bucketed and the points are those periods.
+    Only the granted file is opened. The preview is the sheet the instance chose
+    during setup; a workbook that no longer has that sheet, or no longer has the
+    value column on it, is refused rather than read from its first sheet or
+    totalled as 0. With no time column the first 500 data rows are read and the
+    points are the last 30 re-reads of that total. With a time column the first
+    5000 rows are bucketed and the points are those periods.
     The configured row selection indexes the preview, so row numbers are positions
     in the preview rather than in the sheet. The value is appended to the instance's
     ``history.json`` when it differs from the previous reading. ``sample`` is true when the file sits
@@ -40,6 +43,7 @@ def read_tracker(store: InstanceStore, plugin_id: str, instance_id: str) -> dict
     """
     document = store.read(plugin_id, instance_id)
     path = store.granted_file(plugin_id, instance_id)
+    source = document.get("source") or {}
     tracking = document.get("tracking") or {}
     chart = str(tracking.get("chart") or "line").lower()
     if chart not in _CHARTS:
@@ -47,13 +51,19 @@ def read_tracker(store: InstanceStore, plugin_id: str, instance_id: str) -> dict
     date_name = str(tracking.get("dateColumn") or "").strip()
     preview = preview_table(
         path,
-        sheet=None,
-        header_row=int((document.get("source") or {}).get("headerRow") or 1),
-        range_text=(document.get("source") or {}).get("range"),
+        sheet=source.get("sheet"),
+        header_row=int(source.get("headerRow") or 1),
+        range_text=source.get("range"),
         limit=_SERIES_LIMIT if date_name else _SCALAR_LIMIT,
     )
     headers = [cell.strip().lower() for cell in preview["headers"]]
     value_at = _index(headers, tracking.get("valueColumn"))
+    if value_at is None:
+        raise ConfigError(
+            "config:bad-tracking",
+            f'The value column "{tracking.get("valueColumn")}" is not on the '
+            f'"{preview["sheet"]}" sheet. Pick a column this sheet has.',
+        )
     body = list(preview["rows"])
     selected = tracking.get("rows")
     if isinstance(selected, list):
@@ -116,6 +126,8 @@ def read_tracker(store: InstanceStore, plugin_id: str, instance_id: str) -> dict
         "deltaLabel": delta_label,
         "seriesNote": series_note,
         "file": path.name,
+        "sheet": preview["sheet"],
+        "aggregate": tracking.get("aggregate") or "sum",
         "unit": str(tracking.get("unit") or ""),
         "paceNote": pace_note,
         "goal": goal,

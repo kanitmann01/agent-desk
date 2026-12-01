@@ -760,6 +760,29 @@ def test_purge_without_confirmation_returns_the_confirmation_error(booted):
     assert body["purged"] == "purge-me"
 
 
+def test_a_catalog_install_promises_no_undo_it_cannot_keep(booted):
+    """A catalog install writes no ledger entry, so its payload must not
+    carry an undo answer the owner would never find on Activity."""
+    root = workspace(booted) / "fixtures"
+    folder = make_plugin(root, "no-undo-promise")
+    write_org_catalog(booted, [catalog_entry(folder, "no-undo-promise")])
+
+    status, detail = get_json(booted, "/api/marketplace/plugin/no-undo-promise")
+    assert status == 200
+    assert '"undo"' not in json.dumps(detail)
+    assert "you can undo" not in json.dumps(detail).lower()
+
+    status, body = post_json(
+        booted, "/api/marketplace/install", {"id": "no-undo-promise"})
+    assert status == 200
+    assert '"undo"' not in json.dumps(body)
+    assert "you can undo" not in json.dumps(body).lower()
+
+    assert '"undo"' not in json.dumps(installed_plugins(booted)["no-undo-promise"])
+    assert [entry for entry in booted.server.ledger.entries()
+            if entry.action == "plugin.installed"] == []
+
+
 def test_installed_lists_runtime_records(booted):
     root = workspace(booted) / "fixtures"
     v1 = make_plugin(root, "listed")

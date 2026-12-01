@@ -215,6 +215,9 @@ export function SeriesChart({ points, kind, label }: { points: number[]; kind: s
 
 /** The tracker pattern: name, big figure, signed delta, trend, pace. */
 export function TrackerFigure({ view, action }: { view: TrackerView; action?: ReactNode }) {
+  // The server sends the sheet and aggregate with the tracker block; the
+  // shared TrackerView type does not carry them yet, so read them here.
+  const source = view as TrackerView & { sheet?: string; aggregate?: string };
   // The wire carries the raw value; the tile groups it for display only.
   const goal = view.goal ? parseFigure(view.goal.value) : null;
   const now = parseFigure(view.value);
@@ -229,6 +232,7 @@ export function TrackerFigure({ view, action }: { view: TrackerView; action?: Re
         {action}
       </div>
       <div className="tracker-figure">
+        <span className="figure-unit">{source.aggregate === 'sum' ? 'Total' : 'Value'}</span>
         <span className="figure">{valueText}</span>
         {view.unit ? <span className="figure-unit">{view.unit}</span> : null}
       </div>
@@ -265,6 +269,7 @@ export function TrackerFigure({ view, action }: { view: TrackerView; action?: Re
       ) : view.paceNote ? <p className="pace-note">{view.paceNote}</p> : null}
       <p className="cell-foot mono">
         {view.file}
+        {source.sheet ? ` · ${source.sheet}` : ''}
         {typeof view.rowsSeen === 'number' ? ` · ${view.rowsSeen.toLocaleString('en-US')} ${view.rowsSeen === 1 ? 'row' : 'rows'}` : ''}
         {view.readAt ? ` · read ${readAgo(view.readAt)}` : ''}
         {view.seriesNote ? ` · ${view.seriesNote}` : ''}

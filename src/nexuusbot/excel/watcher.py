@@ -59,26 +59,58 @@ def _grid_cell(value):
     return str(value).strip()
 
 
+class MappingMismatch(WorkbookUnreadable):
+    """A saved mapping the workbook no longer honors (sheet, name or amount)."""
+
+
+def _mapping_problem(rows: list, mapping: dict) -> str | None:
+    """Why a mapping cannot read these parsed rows, in plain words.
+
+    One check shared by the save validator, the load re-check and every
+    mapped poll, so all three refuse a text amount column and a column
+    that left the sheet with the same sentence.
+    """
+    columns = mapping.get("columns") if isinstance(mapping, dict) else None
+    if not isinstance(columns, dict):
+        return "the saved column mapping is not usable"
+    header = [_grid_cell(cell) for cell in rows[0]] if rows else []
+    for role in ROLE_COLUMNS:
+        name = _grid_cell(columns.get(role))
+        if not name or name not in header:
+            return f'the mapped {role} column ("{name or "unnamed"}") is not on the sheet'
+    amount_index = header.index(_grid_cell(columns["amount"]))
+    for row in rows[1:GRID_MAX_ROWS + 1]:
+        value = row[amount_index] if amount_index < len(row) else None
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return None
+    name = _grid_cell(columns["amount"])
+    return f'the amount column "{name}" has no numbers in its first {GRID_MAX_ROWS} rows'
+
+
+def _mapping_cause(reason: str) -> str:
+    """The tile's plain sentence for a mapping that no longer fits."""
+    return (
+        f"The saved sales mapping does not match the workbook: {reason}. "
+        "Change the data mapping or reconnect the workbook."
+    )
+
+
 def _project_rows(rows: list, mapping: dict) -> list:
     """Read parsed rows through a saved mapping.
 
     The sheet's first row is its header; every data row is rebuilt in the
     fixed positional order (deal, region, stage, amount, close) from the
     columns the mapping names. A mapped name the header row does not
-    carry is the unreadable cause: the watch says so instead of reading
-    the wrong column as pipeline data.
+    carry, or an amount column with no number in its bounded rows, is the
+    unreadable cause: the watch says so instead of reading the wrong
+    column as pipeline data.
     """
-    columns = mapping.get("columns") if isinstance(mapping, dict) else None
-    if not isinstance(columns, dict):
-        raise WorkbookUnreadable("the saved column mapping is not usable")
+    problem = _mapping_problem(rows, mapping)
+    if problem:
+        raise MappingMismatch(problem)
+    columns = mapping["columns"]
     header = [_grid_cell(cell) for cell in rows[0]] if rows else []
-    indexes = []
-    for role in ROLE_COLUMNS:
-        name = _grid_cell(columns.get(role))
-        if not name or name not in header:
-            raise WorkbookUnreadable(
-                f'the mapped {role} column ("{name or "unnamed"}") is not on the sheet')
-        indexes.append(header.index(name))
+    indexes = [header.index(_grid_cell(columns[role])) for role in ROLE_COLUMNS]
     return [
         [row[i] if i < len(row) else "" for i in indexes]
         for row in rows[1:]
@@ -254,12 +286,7 @@ class ExcelWatch:
             return f"could not read the workbook: {exc}"
         finally:
             shadow_mod.remove_shadow(shadow_path)
-        header = [_grid_cell(cell) for cell in rows[0]] if rows else []
-        for role in ROLE_COLUMNS:
-            name = columns[role]
-            if _grid_cell(name) not in header:
-                return f'no column named "{name}" on sheet "{sheet}"'
-        return None
+        return _mapping_problem(rows, mapping)
 
     def probe_sheet(self, sheet: str | None) -> dict:
         """A bounded grid read from the workbook right now, for one sheet.
@@ -341,14 +368,13 @@ class ExcelWatch:
     def _register_locked(self, path: str) -> PollResult:
         """Point the watch at a path, persist it, and poll once.
 
-        Registering is an explicit source change. Its baseline starts empty,
-        and a different workbook drops the previous workbook's mapping. The
-        path is stored before the first poll so a restart resumes a workbook
-        whose first read fails; the caller already holds the lock.
+        Registering is an explicit source change. Its baseline starts empty.
+        A saved mapping is kept: the next read checks it against the new
+        workbook and reports a mismatch, rather than dropping the owner's
+        choices silently. The path is stored before the first poll so a
+        restart resumes a workbook whose first read fails; the caller
+        already holds the lock.
         """
-        previous = self._path
-        if previous is not None and previous != path:
-            self.set_mapping(None)
         self._path = path
         self._last_result = None
         self._last_rows = []
@@ -408,6 +434,24 @@ class ExcelWatch:
         try:
             shadow_path = self.adapters.copy_shadow(self._path)
             sheet = mapping.get("sheet") if isinstance(mapping, dict) else None
+            names = None
+            if self.adapters.sheet_names is not None:
+                try:
+                    names = list(self.adapters.sheet_names(shadow_path))
+                except Exception:  # noqa: BLE001 - a tab-list read must never break a poll
+                    LOG.exception("sheet name read failed")
+                    self._last_sheets = []
+                    names = None
+                if names is not None:
+                    self._last_sheets = names
+                    if isinstance(mapping, dict):
+                        if not names:
+                            # An unreadable workbook declares no sheets at
+                            # all; that is a read failure, not a mapping miss.
+                            raise WorkbookUnreadable("the workbook could not be opened")
+                        if sheet not in names:
+                            raise MappingMismatch(
+                                f'no sheet named "{sheet}" in the workbook')
             rows_raw = (
                 self.adapters.parse_workbook(shadow_path, sheet)
                 if sheet else self.adapters.parse_workbook(shadow_path)
@@ -417,6 +461,10 @@ class ExcelWatch:
             # map by the workbook's names. The header is never a deal.
             rows = (_project_rows(rows_raw, mapping) if isinstance(mapping, dict)
                     else rows_raw[1:])
+        except MappingMismatch as exc:
+            self._last_reference_ts = None
+            result = PollResult(STATE_UNREADABLE, cause=_mapping_cause(str(exc)))
+            self._audit("excel.poll", "error")
         except WorkbookLocked:
             self._last_reference_ts = None
             result = PollResult(
@@ -435,12 +483,6 @@ class ExcelWatch:
             )
             self._audit("excel.poll", "error")
         else:
-            if self.adapters.sheet_names is not None:
-                try:
-                    self._last_sheets = list(self.adapters.sheet_names(shadow_path))
-                except Exception:  # noqa: BLE001 - a tab-list read must never break a poll
-                    LOG.exception("sheet name read failed")
-                    self._last_sheets = []
             # Every poll's baseline is the read before it, not a snapshot
             # from 24 hours ago. A Refresh from the workbook therefore
             # always reports what moved since the previous read, instead of
@@ -539,14 +581,20 @@ class ExcelWatch:
                 "reference_ts": None,
             }
         state = result.state
+        cause = result.cause
         if state in (STATE_HEALTHY, STATE_FIRST_SNAPSHOT) and self._last_ok_ts is not None:
             if now - self._last_ok_ts > self.stale_after_s:
                 state = "stale"
+                if not cause:
+                    cause = (
+                        "This reading is out of date: the workbook has not been "
+                        "read recently. Re-test to refresh it."
+                    )
         return {
             "configured": True,
             "path": self._path,
             "state": state,
-            "cause": result.cause,
+            "cause": cause,
             "delta": result.delta.to_json() if result.delta is not None else None,
             "rowsSeen": result.rows_seen,
             "stages": _stage_counts(self._last_data_rows),
@@ -571,6 +619,14 @@ class ExcelWatch:
                 self._path = store.get_meta(self.conn, store.WORKBOOK_PATH_KEY)
             if self._path is None:
                 return False
+            if isinstance(self._mapping, dict):
+                problem = self.validate_mapping(self._mapping)
+                # A read failure is the poll's own cause to report (locked,
+                # unreadable); only a mapping that genuinely does not fit is
+                # stated here, before the first poll runs.
+                if problem and not problem.startswith("could not read the workbook:"):
+                    self._last_result = PollResult(
+                        STATE_UNREADABLE, cause=_mapping_cause(problem))
         # The threads start outside the lock: a poll must never wait for
         # it indirectly while the resumer still holds it.
         self.start_polling()
@@ -586,11 +642,25 @@ class ExcelWatch:
         self._timer.start()
 
     def _poll_quietly(self) -> None:
-        """One poll that swallows failures: background threads must not crash."""
+        """One poll that swallows failures: background threads must not crash.
+
+        A failure the poll could not turn into a state still has to reach
+        the next status read: the last good reading stays on screen with a
+        plain cause instead of the tile going quiet about it.
+        """
         try:
             self.poll()
-        except Exception:  # noqa: BLE001 - the loop must survive any poll
+        except Exception as exc:  # noqa: BLE001 - the loop must survive any poll
             LOG.exception("excel poll failed")
+            reason = str(exc).strip() or type(exc).__name__
+            with self._lock:
+                self._last_result = PollResult(
+                    STATE_UNREADABLE,
+                    cause=(
+                        f"Can't refresh the workbook: {reason}. "
+                        "The last good reading is still shown."
+                    ),
+                )
 
     def _poll_loop(self) -> None:
         """Poll once, then rearm the timer unless stop_polling() has been called.

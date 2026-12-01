@@ -560,6 +560,15 @@ def test_an_inbox_accept_works_without_script(booted):
     assert booted.server.inbox.get(card.id).status != STATUS_WAITING
 
 
+def test_the_script_repeats_the_servers_accept_notice():
+    """A fetch accept shows the server's own outcome, not a generic sentence."""
+    source = pages.APP_JS
+    block = source[source.index("function inboxDecision("):]
+    block = block[:block.index("\n}\n")]
+    assert "res.data.notice" in block
+    assert "encodeURIComponent(said)" in block
+
+
 def test_an_inbox_dismiss_works_without_script(booted):
     card = _seed_card(booted)
     page = _get(booted, "/inbox")

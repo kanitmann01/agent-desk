@@ -19,6 +19,20 @@ ASK_FIRST = frozenset({"mail.send", "data.delete", "plugin.uninstall", "plugin.i
 # an undoable ledger entry, the same exception skill.create has. Do not
 # "fix" it into this set without revisiting that spec.
 
+# The same four classes in plain words, in the order a person reads them.
+# The set above stays the authority; a test fails if the two disagree.
+ASK_FIRST_WORDS = {
+    "mail.send": "Send email",
+    "data.delete": "Delete your data",
+    "plugin.uninstall": "Uninstall a plugin",
+    "plugin.install": "Install a plugin",
+}
+
+
+def ask_first_lines() -> list[str]:
+    """The four plain lines the desk asks about before acting."""
+    return list(ASK_FIRST_WORDS.values())
+
 
 def may_act(settings: SettingsStore, action: str) -> bool:
     """Whether the desk may take this action by itself, without asking.
@@ -31,8 +45,10 @@ def may_act(settings: SettingsStore, action: str) -> bool:
 
 __all__ = [
     "ASK_FIRST",
+    "ASK_FIRST_WORDS",
     "Entry",
     "Ledger",
     "LedgerError",
+    "ask_first_lines",
     "may_act",
 ]

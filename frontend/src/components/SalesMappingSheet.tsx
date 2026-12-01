@@ -56,6 +56,16 @@ function positionalAssignments(grid: SalesGrid): Assignments {
   return assignments;
 }
 
+/** The column a refusal names, and the role that chose it, when one is shown. */
+function offendingColumn(
+  message: string,
+  assignments: Assignments,
+): { name: string; role: RoleKey | null } {
+  const name = /"([^"]+)"/.exec(message)?.[1] ?? '';
+  const role = ROLES.find((item) => name !== '' && assignments[item.key] === name)?.key ?? null;
+  return { name, role };
+}
+
 /**
  * The mapping sheet over the bounded grid: pick the sheet, click a
  * header to assign each role, save. The save route validates against
@@ -80,6 +90,12 @@ export default function SalesMappingSheet({ status, onClose, onSaved, onExpired 
   const headers = grid.columns.map(cellText);
   const chosen = ROLES.map((role) => assignments[role.key]).filter(Boolean) as string[];
   const complete = sheetName !== '' && chosen.length === ROLES.length && new Set(chosen).size === ROLES.length;
+  // A refused save names the column in its sentence; the reason sits by
+  // that header. A name the sheet does not have (an older mapping) has no
+  // header to sit by, so it sits by the role that chose it.
+  const offending = error ? offendingColumn(error, assignments) : { name: '', role: null };
+  const headerReason = offending.name !== '' && headers.includes(offending.name) ? error : '';
+  const chipReason = headerReason === '' && offending.role !== null ? error : '';
 
   /** Drop assignments the probed sheet's headers cannot honor. */
   function keepKnown(next: Assignments, knownHeaders: string[]): Assignments {
@@ -216,6 +232,9 @@ export default function SalesMappingSheet({ status, onClose, onSaved, onExpired 
             <span className="pick-chip" key={role.key} data-role-chip={role.key}>
               <span className="pick-k">{role.mark}</span>
               {assignments[role.key] || 'not chosen'}
+              {chipReason !== '' && offending.role === role.key ? (
+                <span className="cell-foot" role="note" data-role-reason={role.key}>{chipReason}</span>
+              ) : null}
             </span>
           ))}
         </p>
@@ -235,6 +254,9 @@ export default function SalesMappingSheet({ status, onClose, onSaved, onExpired 
                             <span className="sales-map-mark" key={role.key} data-role-mark={role.key} aria-hidden="true">{role.mark}</span>
                           ))}
                         </button>
+                        {headerReason !== '' && offending.name === header ? (
+                          <span className="cell-foot" role="note" data-column-reason={header}>{headerReason}</span>
+                        ) : null}
                       </th>
                     );
                   })}

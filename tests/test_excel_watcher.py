@@ -148,12 +148,78 @@ def test_unreadable_file_is_an_amber_cause_not_a_crash(tmp_path):
     assert "not a workbook" in result.cause
 
 
+def test_a_corrupt_workbook_is_unreadable_not_a_mapping_mismatch(tmp_path):
+    """A broken file with a saved mapping says it cannot be read.
+
+    The walk found the hero telling the owner to remap a workbook that
+    never parsed; only a valid workbook with a genuinely missing sheet is
+    a mapping mismatch.
+    """
+    from excel_fixtures import make_xlsx, make_xlsx_reversed_tabs
+    from nexuusbot.excel.xlsx import parse_workbook_file, sheet_names_file
+
+    mapping = {
+        "sheet": "Archive first",
+        "columns": {"deal": "Deal", "region": "Region", "stage": "Stage",
+                    "amount": "Amount", "close": "Close date"},
+    }
+    rows = [
+        ["Stage", "Deal", "Amount", "Region", "Close date"],
+        ["Negotiate", "Acme", 41000.0, "West", "2027-01-15"],
+    ]
+    book = tmp_path / "sales.xlsx"
+    book.write_bytes(make_xlsx_reversed_tabs(rows, [["Notes"], ["kept"]]))
+    watch = ExcelWatch(
+        sqlite3.connect(":memory:"),
+        Adapters(
+            copy_shadow=lambda p: Path(p),
+            parse_workbook=parse_workbook_file,
+            clock=FakeClock(),
+            sheet_names=sheet_names_file,
+        ),
+    )
+    watch.set_mapping(mapping)
+    assert watch.register(str(book)).state == "first"
+    last_ok = watch.status()["last_ok_ts"]
+
+    book.write_bytes(b"this is not an xlsx archive")
+    result = watch.poll()
+    assert result.state == "unreadable"
+    assert "Can't read the workbook" in result.cause
+    assert "saved sales mapping" not in result.cause
+    assert "valid .xlsx" in result.cause
+    assert watch.status()["last_ok_ts"] == last_ok
+
+    # A valid workbook whose declared sheets miss the mapped one is still
+    # the mapping mismatch, never the read failure.
+    book.write_bytes(make_xlsx(rows))
+    result = watch.poll()
+    assert result.state == "unreadable"
+    assert "saved sales mapping" in result.cause
+    assert 'no sheet named "Archive first"' in result.cause
+
+
 def test_stale_data_is_marked_stale_not_current(tmp_path):
     watch, clock = make_watch(tmp_path, [BASE])
     watch.register("Q4-sales.xlsx")
     assert watch.status()["state"] == "first"
     clock.advance(watch.stale_after_s + 1)
-    assert watch.status()["state"] == "stale"
+    status = watch.status()
+    assert status["state"] == "stale"
+    # Stale is a state the card explains: an empty cause would leave the
+    # tile saying "stale" with no reason.
+    assert "out of date" in status["cause"]
+
+
+def test_a_swallowed_poll_failure_leaves_its_cause_for_the_status(tmp_path):
+    watch, _clock = make_watch(tmp_path, [BASE, RuntimeError("the disk went away")])
+    watch.register("Q4-sales.xlsx")
+    # The background loop calls exactly this; an unexpected failure must
+    # reach the next status read instead of vanishing into the log.
+    watch._poll_quietly()
+    status = watch.status()
+    assert status["state"] == "unreadable"
+    assert "the disk went away" in status["cause"]
 
 
 def test_poll_without_registration_is_a_programming_error(tmp_path):

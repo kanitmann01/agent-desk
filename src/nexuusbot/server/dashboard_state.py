@@ -21,7 +21,9 @@ import nexuusbot
 from nexuusbot.assistant import audit as audit_store
 from nexuusbot.calendar.watcher import STATE_EMPTY
 from nexuusbot.layout import resolved_layout
+from nexuusbot.ledger import ask_first_lines
 from nexuusbot.plugins.cards import card_to_api
+from nexuusbot.repetition.activity import ASK_KINDS
 from nexuusbot.server import demo_data
 from nexuusbot.server.outlook_view import outlook_status
 from nexuusbot.server.core import (
@@ -86,6 +88,9 @@ def setup_payload(ai_connected: bool, sample: bool, excel, calendar,
         "sample": bool(sample),
         "sampleOffer": not (workbook_done or calendar_done),
         "outlook": outlook,
+        # The gate's four classes in plain words, so the strip and Settings
+        # read one server list instead of a hand-copied sentence.
+        "askFirst": ask_first_lines(),
     }
 
 
@@ -148,6 +153,7 @@ class DashboardState:
     agent_loop: dict
     digest: dict
     ledger_state: dict
+    week: str
     recommendations: tuple[dict, ...]
     decks: tuple[dict, ...]
     update: dict
@@ -159,8 +165,8 @@ class DashboardState:
 
         The key set is part of the API contract: version, sample,
         deskNetwork, flags, sources, sales, commitments, research, inbox,
-        deskCheck, decks, skills, layout, plugins, recommendations, update
-        and setup, each with the nested shape the SPA reads.
+        deskCheck, decks, skills, layout, plugins, week, recommendations,
+        update and setup, each with the nested shape the SPA reads.
         """
         return {
             "version": self.version,
@@ -196,6 +202,7 @@ class DashboardState:
             "agentLoop": dict(self.agent_loop),
             "digest": dict(self.digest),
             "ledger": dict(self.ledger_state),
+            "week": self.week,
             "recommendations": [dict(item) for item in self.recommendations],
             "update": dict(self.update),
             "skills": [
@@ -349,6 +356,95 @@ def deck_rows(runs: list[dict]) -> list[dict]:
             "createdAt": run.get("createdTs"),
         })
     return rows
+
+
+# The week line's window: the seven days ending at the dashboard read.
+WEEK_SECONDS = 7 * 24 * 60 * 60
+# Only the newest runs are scanned for decks; a desk with more than this
+# many presentation runs in a week would need a window query.
+WEEK_RUN_LIMIT = 200
+
+
+def _plural(count: int, one: str, many: str) -> str:
+    """The noun that agrees with the count."""
+    return one if count == 1 else many
+
+
+def week_line(*, audit_conn, activity, agents, now_ts: float) -> str:
+    """The last seven days of desk work as one paste-ready sentence.
+
+    The counts come from the stores that already record each event: card
+    decisions and workbook reads from the audit trail, questions from the
+    activity log, decks from the agents runs, and undos from the audit row
+    the undo route writes. Only what happened is named; a week with no
+    rows says so instead of inventing zeros. The window is [now - 7 days,
+    now): the first instant counts, the read itself does not.
+    """
+    since = float(now_ts) - WEEK_SECONDS
+    until = float(now_ts)
+    counts = {"accepted": 0, "dismissed": 0, "decks": 0,
+              "reads": 0, "asks": 0, "undos": 0}
+
+    if audit_conn is not None:
+        row = audit_conn.execute(
+            "SELECT"
+            " COALESCE(SUM(CASE WHEN action = 'inbox.approved' THEN 1 ELSE 0 END), 0),"
+            " COALESCE(SUM(CASE WHEN action = 'inbox.denied' THEN 1 ELSE 0 END), 0),"
+            " COALESCE(SUM(CASE WHEN action = 'excel.poll' AND status = 'ok'"
+            " THEN 1 ELSE 0 END), 0),"
+            " COALESCE(SUM(CASE WHEN action = 'ledger.undo' THEN 1 ELSE 0 END), 0)"
+            " FROM audit WHERE ts >= ? AND ts < ?",
+            (since, until),
+        ).fetchone()
+        if row is not None:
+            counts["accepted"], counts["dismissed"], counts["reads"], counts["undos"] = (
+                int(value or 0) for value in row
+            )
+
+    if activity is not None:
+        marks = ", ".join("?" for _ in ASK_KINDS)
+        row = activity.conn.execute(
+            f"SELECT COUNT(*) FROM activity WHERE kind IN ({marks})"
+            " AND ts >= ? AND ts < ?",
+            (*ASK_KINDS, since, until),
+        ).fetchone()
+        counts["asks"] = int(row[0]) if row else 0
+
+    if agents is not None:
+        for run in deck_rows(agents.recent(limit=WEEK_RUN_LIMIT)):
+            created = run.get("createdAt")
+            if (run.get("file") and isinstance(created, (int, float))
+                    and since <= created < until):
+                counts["decks"] += 1
+
+    parts = []
+    if counts["accepted"]:
+        number = counts["accepted"]
+        parts.append(f"{number} {_plural(number, 'card', 'cards')} accepted")
+    if counts["dismissed"]:
+        number = counts["dismissed"]
+        parts.append(f"{number} {_plural(number, 'card', 'cards')} dismissed")
+    if counts["decks"]:
+        number = counts["decks"]
+        parts.append(f"{number} {_plural(number, 'deck', 'decks')} built")
+    if counts["reads"]:
+        number = counts["reads"]
+        parts.append(f"{number} workbook {_plural(number, 'read', 'reads')}")
+    if counts["asks"]:
+        number = counts["asks"]
+        parts.append(f"{number} {_plural(number, 'question', 'questions')}")
+    if counts["undos"]:
+        number = counts["undos"]
+        parts.append(f"{number} {_plural(number, 'undo', 'undos')}")
+    if not parts:
+        return "Nothing happened this week."
+    if len(parts) == 1:
+        body = parts[0]
+    elif len(parts) == 2:
+        body = f"{parts[0]} and {parts[1]}"
+    else:
+        body = ", ".join(parts[:-1]) + ", and " + parts[-1]
+    return f"This week: {body}."
 
 
 def dashboard_plugin_cards(cards: list[dict]) -> list[dict]:
@@ -529,6 +625,15 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
     except Exception:  # noqa: BLE001 - a broken run store never breaks the dashboard
         decks = ()
 
+    # The week line: one paste-ready sentence over the last seven days,
+    # counted from the stores that already record what happened. A read
+    # that fails says so rather than inventing activity.
+    try:
+        week = week_line(audit_conn=audit_conn, activity=activity,
+                         agents=agents, now_ts=now_ts)
+    except Exception:  # noqa: BLE001 - the week never breaks the dashboard
+        week = "The week line could not be read."
+
     try:
         from nexuusbot.server.app import update_payload
 
@@ -561,6 +666,7 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
         agent_loop=agent_loop,
         digest=digest,
         ledger_state=ledger_state,
+        week=week,
         recommendations=recommendations,
         decks=decks,
         update=update_state,
