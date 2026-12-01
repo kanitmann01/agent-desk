@@ -11,7 +11,7 @@ import { useState } from 'react';
 import type { PluginCard, PluginElement, PluginSetup } from '../types';
 import Button from '../components/Button';
 import TrackerSetup from './TrackerSetup';
-import { DeltaBanner, drawableElements, ElementView, InsightBlocks, PressOffer } from './PluginCardView';
+import { DeltaBanner, drawableElements, ElementView, InsightBlocks, PressOffer } from './trackerParts';
 import { TrackerFigure, WireState } from './cells';
 
 interface TrackerCardProps {

@@ -269,7 +269,7 @@ describe('the press on a card', () => {
 // hand-built body is exactly where the two encodings drifted apart, and no
 // behavioural assertion can tell a copy of every field from a spread.
 describe('the body the SPA posts (ticket 08)', () => {
-  const source = readFileSync(resolve(here, '..', 'dashboard', 'PluginCardView.tsx'), 'utf8');
+  const source = readFileSync(resolve(here, '..', 'dashboard', 'trackerParts.tsx'), 'utf8');
 
   it('assembles no press body field by field', () => {
     expect(source).not.toMatch(/body\.(?:kind|text|subject|sender|last|thread|stage)\s*=/);

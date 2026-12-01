@@ -358,7 +358,7 @@ describe('the counter-evidence press', () => {
   });
 
   it("announces the check's own phase and pending verb; the face outcome rides the primitives (030-1)", () => {
-    const source = readFileSync(resolve(here, '..', 'dashboard', 'PluginCardView.tsx'), 'utf8');
+    const source = readFileSync(resolve(here, '..', 'dashboard', 'trackerParts.tsx'), 'utf8');
     expect(source).toContain("'Checking the counter-evidence'");
     expect(source).toContain("'Checking the counter-evidence...'");
     // 030-1: the hand-written done label is gone; the phase hook, with
