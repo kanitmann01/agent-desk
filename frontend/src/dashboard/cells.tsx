@@ -265,6 +265,7 @@ export function TrackerFigure({ view, action }: { view: TrackerView; action?: Re
       ) : view.paceNote ? <p className="pace-note">{view.paceNote}</p> : null}
       <p className="cell-foot mono">
         {view.file}
+        {view.sheet ? ` · ${view.sheet}` : ''}
         {typeof view.rowsSeen === 'number' ? ` · ${view.rowsSeen.toLocaleString('en-US')} ${view.rowsSeen === 1 ? 'row' : 'rows'}` : ''}
         {view.readAt ? ` · read ${readAgo(view.readAt)}` : ''}
         {view.seriesNote ? ` · ${view.seriesNote}` : ''}

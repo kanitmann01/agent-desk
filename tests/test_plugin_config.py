@@ -561,6 +561,172 @@ def test_tracker_reads_the_granted_file_and_pace_uses_only_the_users_numbers(tmp
     assert pace_line(15, 2, 30, 10) == "7.50 per day against 3.00 per day"
 
 
+def test_the_tracker_reads_the_chosen_second_sheet_not_the_first(tmp_path):
+    """A tracker set up on the second tab totals that tab, not the first.
+
+    The first tab holds a decoy 999; the chosen tab sums to 30. The reading
+    and the card both name the sheet that was read.
+    """
+    from nexuusbot.plugins import setup_flow
+    from nexuusbot.plugins.cards import tracker_card
+    from nexuusbot.plugins.runtime import PluginRuntime
+    from tests import excel_fixtures
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    book = workspace / "owner.xlsx"
+    book.write_bytes(excel_fixtures.make_xlsx_reversed_tabs(
+        [
+            ["Deal", "Region", "Stage", "Amount"],
+            ["Acme", "AMER", "Propose", 10],
+            ["Bolt", "EMEA", "Qualify", 20],
+        ],
+        [["Note", "Amount"], ["Do not read this as pipeline", 999]],
+    ))
+    runtime = PluginRuntime(
+        plugins_dir=tmp_path / "plugins",
+        data_dir=tmp_path / "data",
+        workspace_dir=workspace,
+    )
+    plugin_id = "excel-report"
+    setup_flow.stage(runtime, 6, "main", "Pipeline", str(book), plugin_id=plugin_id)
+    setup_flow.preview(runtime, 6, "main", sheet="Archive first", plugin_id=plugin_id)
+    setup_flow.confirm(
+        runtime, 6, "main",
+        {"labelColumn": "Deal", "valueColumn": "Amount", "aggregate": "sum"},
+        suggested=False, plugin_id=plugin_id,
+    )
+
+    store = InstanceStore(runtime.data_dir, workspace)
+    reading = read_tracker(store, plugin_id, "main")
+    assert reading["value"] == 30
+    assert reading["rowsSeen"] == 2
+    assert reading["sheet"] == "Archive first"
+    assert reading["table"]["headers"][0] == "Deal"
+    card = tracker_card(plugin_id, "main", title="Pipeline", version="",
+                        pilot=False, reading=reading)
+    assert card["payload"]["tracker"]["sheet"] == "Archive first"
+
+
+def test_a_value_column_absent_from_the_chosen_sheet_is_refused_at_confirm(tmp_path):
+    """Saving a tracker whose value column is not on the chosen sheet is refused.
+
+    The name is on the workbook's first tab, so a first-sheet read would take
+    it; against the chosen sheet the save names the column and the sheet and
+    leaves the instance unconfirmed.
+    """
+    from nexuusbot.plugins import setup_flow
+    from nexuusbot.plugins.runtime import PluginRuntime
+    from tests import excel_fixtures
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    book = workspace / "owner.xlsx"
+    book.write_bytes(excel_fixtures.make_xlsx_reversed_tabs(
+        [["Deal", "Region", "Amount"], ["Acme", "AMER", 10]],
+        [["Note", "Booked"], ["Decoy", 999]],
+    ))
+    runtime = PluginRuntime(
+        plugins_dir=tmp_path / "plugins",
+        data_dir=tmp_path / "data",
+        workspace_dir=workspace,
+    )
+    plugin_id = "excel-report"
+    setup_flow.stage(runtime, 6, "main", "Pipeline", str(book), plugin_id=plugin_id)
+    setup_flow.preview(runtime, 6, "main", sheet="Archive first", plugin_id=plugin_id)
+    with pytest.raises(ConfigError) as refused:
+        setup_flow.confirm(
+            runtime, 6, "main",
+            {"labelColumn": "Deal", "valueColumn": "Booked", "aggregate": "sum"},
+            suggested=False, plugin_id=plugin_id,
+        )
+    assert refused.value.code == "config:bad-tracking"
+    assert '"Booked"' in refused.value.message
+    assert '"Archive first"' in refused.value.message
+    store = InstanceStore(runtime.data_dir, workspace)
+    assert store.read(plugin_id, "main")["confirmedAt"] is None
+
+
+def test_a_value_column_renamed_after_save_is_refused_at_read_not_zero(tmp_path):
+    """A saved tracker whose sheet no longer has the value column refuses.
+
+    Before, no header matched and the sum of no numbers was a confident 0;
+    the read names the column and the sheet instead.
+    """
+    from tests import excel_fixtures
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    book = workspace / "q4.xlsx"
+    book.write_bytes(excel_fixtures.make_xlsx([
+        ["Region", "Booked"],
+        ["East", 10],
+        ["West", 20],
+    ]))
+    store = InstanceStore(tmp_path / "data", workspace)
+    store.create("excel-report", "main", "Q4 bookings")
+    store.stage_file("excel-report", "main", book)
+    store.confirm("excel-report", "main", {
+        "labelColumn": "Region",
+        "valueColumn": "Booked",
+        "aggregate": "sum",
+    })
+    assert read_tracker(store, "excel-report", "main")["value"] == 30
+
+    book.write_bytes(excel_fixtures.make_xlsx([
+        ["Region", "Renamed"],
+        ["East", 10],
+        ["West", 20],
+    ]))
+    with pytest.raises(ConfigError) as refused:
+        read_tracker(store, "excel-report", "main")
+    assert refused.value.code == "config:bad-tracking"
+    assert '"Booked"' in refused.value.message
+    assert '"Data"' in refused.value.message
+
+
+def test_a_saved_sheet_that_is_gone_is_refused_not_read_from_the_first(tmp_path):
+    """A workbook that dropped the chosen tab is refused, not read elsewhere.
+
+    The rewrite keeps one readable tab with a matching value column, so a
+    fallback to the first sheet would quietly serve its numbers.
+    """
+    from nexuusbot.plugins import setup_flow
+    from nexuusbot.plugins.runtime import PluginRuntime
+    from tests import excel_fixtures
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    book = workspace / "owner.xlsx"
+    book.write_bytes(excel_fixtures.make_xlsx_reversed_tabs(
+        [["Deal", "Amount"], ["Acme", 10]],
+        [["Note", "Amount"], ["Decoy", 999]],
+    ))
+    runtime = PluginRuntime(
+        plugins_dir=tmp_path / "plugins",
+        data_dir=tmp_path / "data",
+        workspace_dir=workspace,
+    )
+    plugin_id = "excel-report"
+    setup_flow.stage(runtime, 6, "main", "Pipeline", str(book), plugin_id=plugin_id)
+    setup_flow.preview(runtime, 6, "main", sheet="Archive first", plugin_id=plugin_id)
+    setup_flow.confirm(
+        runtime, 6, "main",
+        {"labelColumn": "Deal", "valueColumn": "Amount", "aggregate": "sum"},
+        suggested=False, plugin_id=plugin_id,
+    )
+
+    book.write_bytes(excel_fixtures.make_xlsx([
+        ["Deal", "Amount"],
+        ["Other", 30],
+    ]))
+    store = InstanceStore(runtime.data_dir, workspace)
+    with pytest.raises(ConfigError) as refused:
+        read_tracker(store, plugin_id, "main")
+    assert refused.value.code == "config:sheet-missing"
+    assert '"Archive first"' in refused.value.message
+
+
 def _confirmed(tmp_path, rows, tracking, name="kpi.xlsx"):
     from tests import excel_fixtures
     workspace = tmp_path / "workspace"

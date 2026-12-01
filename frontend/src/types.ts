@@ -147,6 +147,8 @@ export interface TrackerView {
   deltaLabel?: string;
   seriesNote?: string;
   file: string;
+  /** The sheet the reading came from, named beside the file. */
+  sheet?: string;
   rowsSeen?: number;
   /** Epoch seconds of the reading behind this card. */
   readAt?: number;
