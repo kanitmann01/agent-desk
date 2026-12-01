@@ -7,8 +7,9 @@ over HTTP exactly as a browser would: the bootstrap token exchange, the
 pages a new user opens, the form a key is saved through, one assistant
 turn, a restart, a learned fact, forgetting everything, and the two real
 sources. Every check prints one PASS or FAIL line that names what it
-expected and what it found; the run ends with `METRIC ready=<passes>` and
-exits non-zero when any check failed.
+expected and what it found; the run ends with `METRIC ready=<passes>/<checks>`,
+so a partial run cannot be mistaken for the whole. It exits non-zero when
+any check failed.
 
     python tests/browser/demo_readiness.py
 
@@ -17,6 +18,13 @@ Stdlib only, loopback only. Hermetic: it never reads or writes the real
 network. The mock's words are canned; the plumbing they ride is the real
 one, so a pass means the product does the thing, not that the model is
 clever.
+
+The Settings form checks read the server-rendered page. This checkout
+carries the committed SPA bundle, which the shipped desk serves at
+/settings, so those reads hide the bundle for that one page (the same
+no-build posture tests/conftest.py pins for the server suite); the SPA
+Settings is proven through the browser by tests/browser/walk.py. Every
+other check runs the shipped surface, marketplace link included.
 
 The checks are frozen by spec 022: a check may be reworded, never
 removed, and a new one is a new number.
@@ -35,7 +43,8 @@ Fresh desk (nothing configured yet)
   R08  asking without an AI is not a server error and the answer the
        post itself returned says why
   R09  Memory: an explanation block of 200+ characters, in plain words
-  R10  learning is switched on for a fresh folder
+  R10  learning is on for a fresh folder, and a save waits for your OK
+       (037-11: capture on, Learn automatically off)
   R11  the rail: every link answers 200, at most nine, none to
        Activity or Capabilities
   R12  IT-only surfaces: the computer check is linked only from Advanced,
@@ -52,8 +61,9 @@ Adding the AI (the form a browser posts)
        still answers (the key came back from the keychain)
 
 Memory
-  R19  after one turn that states a durable fact, Memory lists it and
-       recall carries it
+  R19  after one turn that states a durable fact, the Save to memory card
+       waits in the Inbox and Memory does not list the fact yet; approving
+       the card saves it, and Memory lists it and recall carries it
   R20  Memory offers "Forget everything" once a fact exists; after it,
        Memory is empty and recall no longer carries the fact
   R21  the audit export records memory.forget_all
@@ -208,6 +218,7 @@ class Desk:
         from nexuusbot.keys.secrets import KeychainSecrets
         from nexuusbot.server import app as server_app
 
+        self.data_dir = Path(data_dir)
         os.environ["AGENTDESK_DATA"] = str(data_dir)
         self.server = server_app.create_server(
             port=0,
@@ -503,6 +514,30 @@ def _wait_until(probe, seconds: float = 10.0):
     return answer
 
 
+def _server_form_page(desk: Desk, path: str) -> bytes:
+    """GET a page from the server-rendered no-build posture.
+
+    The shipped checkout serves the SPA shell at /settings, so the frozen
+    Settings form checks (R04, R05, R10, R15) would read the shell and find
+    none of their elements. They read the server page instead: the bundle is
+    hidden for this one read and put back at once, so every other check runs
+    the shipped surface, marketplace link included. tests/conftest.py pins
+    the same no-build posture for the server suite, and tests/browser/walk.py
+    proves the SPA Settings in a browser.
+    """
+    from nexuusbot.server import app as server_app
+    from nexuusbot.server import memory_api as server_memory_api
+
+    real = (server_app.SPA_DIR, server_memory_api.SPA_DIR)
+    nowhere = desk.data_dir / "no-spa-build"
+    server_app.SPA_DIR = nowhere
+    server_memory_api.SPA_DIR = nowhere
+    try:
+        return desk.get(path)[2]
+    finally:
+        server_app.SPA_DIR, server_memory_api.SPA_DIR = real
+
+
 def _fresh_desk(desk: Desk, report: Report) -> None:
     """R01 to R12: what a new user meets before anything is configured."""
     dashboard = desk.get_json("/api/dashboard")
@@ -534,7 +569,7 @@ def _fresh_desk(desk: Desk, report: Report) -> None:
     # Attribute quotes are normalised to double quotes before the string
     # searches below: the page quotes attributes with single quotes, and a
     # check must read what an attribute says, not how it is quoted.
-    settings_html = desk.get("/settings")[2].decode("utf-8").replace("'", '"')
+    settings_html = _server_form_page(desk, "/settings").decode("utf-8").replace("'", '"')
     report.run(4, "Settings opens on the AI", lambda: (
         _before(settings_html)('id="connection-form"', "data-setting="),
         "an on/off switch comes before the key form"))
@@ -579,9 +614,21 @@ def _fresh_desk(desk: Desk, report: Report) -> None:
     report.run(9, "memory explains itself", lambda: (
         explanation >= 200,
         f"explanation has {explanation} characters (needed: 200)"))
-    report.run(10, "learning is on by default", lambda: (
-        switch_state(settings_html, "memory_auto_approve").lower() == "on",
-        f"the Learn automatically switch reads {switch_state(settings_html, 'memory_auto_approve')!r}"))
+    def learning_is_on():
+        """Capture runs for a fresh folder; a save waits for your OK.
+
+        The stored default is ask-first (037-11, "learns-you"): the desk
+        captures as you work, and a candidate waits in the Inbox until it
+        is approved, so nothing is saved without the user knowing.
+        """
+        capture = desk.get_json("/api/memory/loop").get("capture") or {}
+        assistant = switch_state(settings_html, "memory_capture_assistant")
+        return (bool(capture.get("enabled")) and capture.get("autoApprove") is False
+                and assistant.lower() == "on",
+                f"capture enabled={capture.get('enabled')!r}, "
+                f"autoApprove={capture.get('autoApprove')!r}, "
+                f"Learn from Assistant conversations reads {assistant!r}")
+    report.run(10, "learning is on by default, saving asks first", learning_is_on)
 
     def rail_is_whole():
         """Every rail link answers, there are few, none to an IT surface."""
@@ -657,7 +704,8 @@ def _add_the_ai(desk: Desk, mock, mock_port: int, report: Report) -> None:
 
     def settings_agree():
         """The Your AI section shows the model and never says not set."""
-        text = element_text(desk.get("/settings")[2].decode("utf-8"), "ai").lower()
+        text = element_text(
+            _server_form_page(desk, "/settings").decode("utf-8"), "ai").lower()
         return (("not set" not in text and "not configured" not in text
                  and MOCK_MODEL in text),
                 "the Your AI section says not set or not configured, or does not show the model")
@@ -694,23 +742,52 @@ def _survives_restart(desk: Desk, report: Report) -> None:
     report.run(18, "the AI survives a restart", still_connected)
 
 
+def _draft_card_for(desk: Desk, fact: str) -> str:
+    """The id of the waiting 'Save to memory' card whose draft holds `fact`.
+
+    The card shows the candidate in its editable draft, so the fact's words
+    are on the page before anything is written; no card means capture did
+    not happen, and the caller says so.
+    """
+    for element in parse(desk.get("/inbox")[2].decode("utf-8")):
+        if element["tag"] != "article" or fact not in element["text"]:
+            continue
+        card_id = str(element["attrs"].get("id") or "")
+        if card_id.startswith("card-"):
+            return card_id[len("card-"):]
+    return ""
+
+
 def _learns(desk: Desk, report: Report) -> None:
-    """R19: one turn states a fact; Memory lists it and recall carries it."""
+    """R19: one turn states a fact; the desk asks, then the approved save lands."""
     def recall_page():
         """The Memory page rendered for a recall of the fact's subject."""
         _status, _headers, body = desk.post_json("/memory/recall", {"query": "Acme renewal"})
         return body.decode("utf-8")
 
     def learned():
-        """The fact is stored by itself and recall finds it."""
+        """The fact is staged for review, then saved only when approved."""
         status, _headers, _body = desk.post_json(
             "/assistant/ask", {"question": f"Remember this: {REMEMBERED}"})
+        if status != 200:
+            return False, f"the ask answered {status}"
+        card = _wait_until(lambda: _draft_card_for(desk, REMEMBERED), seconds=15.0)
+        if not card:
+            return False, ("ask answered 200; no Save to memory card carrying "
+                           "the fact appeared in the Inbox")
+        # The 037-11 gate: capture happens by itself, the write does not.
+        waiting = REMEMBERED not in page_text(desk.get("/memory")[2].decode("utf-8"))
+        accepted = desk.post_form(f"/inbox/cards/{card}/accept", {})
+        if accepted[0] not in (200, 303):
+            return False, f"approving card {card} answered {accepted[0]}"
         listed = _wait_until(lambda: REMEMBERED in page_text(
-            desk.get("/memory")[2].decode("utf-8")))
-        recalled = _wait_until(lambda: REMEMBERED in recall_page())
-        return (status == 200 and bool(listed) and bool(recalled),
-                f"ask answered {status}; listed on the Memory page: {bool(listed)}; recalled: {bool(recalled)}")
-    report.run(19, "learning happens by itself", learned)
+            desk.get("/memory")[2].decode("utf-8")), seconds=15.0)
+        recalled = _wait_until(lambda: REMEMBERED in recall_page(), seconds=15.0)
+        return (waiting and bool(listed) and bool(recalled),
+                f"ask answered 200; card {card} waited in the Inbox; "
+                f"saved before approval: {not waiting}; "
+                f"listed after approval: {bool(listed)}; recalled: {bool(recalled)}")
+    report.run(19, "learning asks, then happens", learned)
 
 
 def _forgets(desk: Desk, report: Report) -> None:
@@ -1349,7 +1426,7 @@ def walk() -> Report:
 def main() -> int:
     """Run the walk, print the metric, and exit 0 only when all passed."""
     report = walk()
-    print(f"METRIC ready={report.passed}", flush=True)
+    print(f"METRIC ready={report.passed}/{CHECK_COUNT}", flush=True)
     return 0 if report.passed == CHECK_COUNT else 1
 
 

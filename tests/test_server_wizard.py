@@ -365,15 +365,17 @@ def test_approve_installs_in_pilot_mode_with_consolidated_summary(env, auth):
 
 def test_approve_json_post_keeps_the_install_document(env, auth):
     """Scripted installs keep today's 200 JSON contract in shape (T1):
-    status, pilot, summary, install. The form-post redirect changes
-    nothing for a client that asked for JSON."""
+    status, pilot, summary, install, and the undo answer #07 adds. The
+    form-post redirect changes nothing for a client that asked for JSON."""
     started = json.loads(env.post_json("/wizard/start", {"description": CANONICAL}, auth)[2])
     answer_all(env, started["id"], auth)
     status, headers, body = env.post_json(f"/wizard/{started['id']}/approve", {}, auth)
     payload = json.loads(body)
     assert status == 200
     assert "application/json" in headers["Content-Type"]
-    assert set(payload) == {"status", "pilot", "summary", "install"}
+    assert set(payload) == {"status", "pilot", "summary", "install", "undo"}
+    assert payload["undo"]["install"]["sentence"] == (
+        "You can undo this: uninstalling the plugin removes it.")
     assert payload["status"] == "installed"
     assert payload["pilot"] is True
     install = payload["install"]

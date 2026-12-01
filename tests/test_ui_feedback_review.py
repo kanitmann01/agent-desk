@@ -653,7 +653,8 @@ def test_the_memory_forget_all_redirect_names_the_outcome(booted):
     status, headers, _body = _post_form(
         booted, "/memory/forget-all", {"confirm": "yes"})
     assert status == 303
-    assert _notice(headers["Location"]) == "Forgot 2 facts."
+    assert _notice(headers["Location"]) == (
+        "Forgot 2 facts. This cannot be undone.")
 
 
 def test_the_capabilities_redirect_names_the_outcome(booted):

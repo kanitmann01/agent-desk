@@ -14,6 +14,7 @@ import ModalSheet from '../components/ModalSheet';
 import { announce } from '../components/feedback';
 import { useBusy } from '../components/useBusy';
 import { postJson } from '../api';
+import type { UndoAnswer } from '../undo';
 import { ConsentSheet } from './ConsentSheet';
 import { permissionScopes } from './permissions';
 
@@ -42,6 +43,8 @@ export interface WizardSessionDoc {
   installed?: { id?: string; version?: string; pilot?: boolean } | null;
   approval?: WizardSummary | null;
   featureRequest?: { reason?: string } | null;
+  // The ledger's answer for the install the approve step confirms.
+  undo?: { install: UndoAnswer };
 }
 
 export interface WizardUiSchema {
@@ -64,6 +67,7 @@ export interface WizardApproveDoc {
   pilot?: boolean;
   summary?: WizardSummary;
   install?: { id?: string; version?: string; pilot?: boolean };
+  undo?: { install: UndoAnswer };
 }
 
 /** The requests the walk drives, one adapter per transport. */
@@ -286,7 +290,10 @@ export default function WizardWalkSheet({
       const result = await adapted.current.approve();
       setInstalled(result);
       setReviewing(false);
-      announce('The widget was added and is on your dashboard now.');
+      const answer = (result.undo ?? doc?.undo)?.install.sentence;
+      announce(answer
+        ? `The widget was added and is on your dashboard now. ${answer}`
+        : 'The widget was added and is on your dashboard now.');
     } catch {
       setError('The widget was not added. Close the sheet and try again.');
     }
@@ -331,6 +338,7 @@ export default function WizardWalkSheet({
         intro={`Adding ${displayName} lets it use the scopes below. Nothing is installed until you approve it here.`}
         scopes={permissionScopes(draft)}
         canNever={Array.isArray(summary.never) ? summary.never : []}
+        undo={doc?.undo?.install ?? null}
         confirmLabel="Add widget"
         pendingLabel="Adding..."
         busy={busy}

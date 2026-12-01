@@ -79,6 +79,24 @@ export function catalog(entries: MarketCard[] = [card()], deskNetwork?: boolean)
   };
 }
 
+export function installUndo() {
+  return {
+    canUndo: true,
+    sentence: 'You can undo this: uninstalling the plugin removes it.',
+    windowS: null,
+    expiresTs: null,
+  };
+}
+
+export function noUndo() {
+  return {
+    canUndo: false,
+    sentence: 'This cannot be undone.',
+    windowS: null,
+    expiresTs: null,
+  };
+}
+
 export function installed(overrides: Partial<InstalledSummary> = {}): InstalledSummary {
   return {
     id: 'ar-aging',
@@ -94,6 +112,7 @@ export function installed(overrides: Partial<InstalledSummary> = {}): InstalledS
     dataDirSize: 2048,
     rollbackAvailable: true,
     configBacked: false,
+    undo: { uninstall: noUndo(), purge: noUndo() },
     ...overrides,
   };
 }
@@ -110,6 +129,11 @@ export function detailResponse(overrides: Partial<DetailResponse> = {}): DetailR
   return {
     plugin: detail(),
     installed: null,
+    undo: {
+      install: installUndo(),
+      uninstall: noUndo(),
+      purge: noUndo(),
+    },
     versions: [
       { version: '1.2.0', digest: 'sha256:0123456789abcdef', yanked: false },
       { version: '1.1.0', digest: 'sha256:fedcba9876543210', yanked: false },
@@ -147,6 +171,7 @@ export function pack(overrides: Partial<Pack> = {}): Pack {
     eligible: true,
     blockedMember: null,
     blockedReason: '',
+    undo: { install: installUndo() },
     ...overrides,
   };
 }

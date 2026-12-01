@@ -10,6 +10,7 @@ from datetime import datetime
 from urllib.parse import quote
 
 from nexuusbot.inbox.core import Card
+from nexuusbot.ledger import undo_answer
 from nexuusbot.server.demo import Widget  # noqa: F401  (contract reference)
 from nexuusbot.server.demo_data import is_sample_card
 from nexuusbot.server.pages import page_shell, status_line
@@ -84,6 +85,14 @@ def card_html(card: Card, now_ts: float) -> str:
         f"info:</span> {html.escape(instruction)}</p>"
         if isinstance(instruction, str) and instruction.strip() else ""
     )
+    # Accepting a proposed send is the ask-first mail.send action. The
+    # card says whether that can be undone before the owner presses it,
+    # in the ledger's own words.
+    undo_html = ""
+    if isinstance((card.meta or {}).get("mailDraft"), dict):
+        undo_html = (
+            f"<p class='card-instruction'>{html.escape(undo_answer('mail.send')['sentence'])}</p>"
+        )
     recommendation = (card.meta or {}).get("recommendation")
     recommendation = recommendation if isinstance(recommendation, dict) else {}
     href = _local_href(recommendation.get("href"))
@@ -173,6 +182,7 @@ def card_html(card: Card, now_ts: float) -> str:
         f"{body_html}"
         f"{draft_preview}"
         f"{instruction_html}"
+        f"{undo_html}"
         f"<p class='origin-why'>{html.escape(card.origin)}{window}</p>"
         f"<div class='cardrow card-primary'>{action}</div>"
         f"{source}"
