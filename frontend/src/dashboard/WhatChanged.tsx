@@ -6,9 +6,9 @@
 // only what the server holds. An empty ledger says so plainly instead
 // of showing a blank box. Nothing here is named anything but the
 // product's own words (the glossary rule).
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getJson, postJson } from '../api';
-import type { LedgerEntry } from '../types';
+import type { LedgerEntry, WeekSummary } from '../types';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import WidgetCard from '../components/WidgetCard';
@@ -28,6 +28,8 @@ interface WhatChangedProps {
   onExpired: () => void;
   /** The payload's ledger change count, shown in the card's stamp. */
   count?: number;
+  /** The last seven days in one paste-ready line, from the payload. */
+  week?: WeekSummary;
 }
 
 interface LedgerRead {
@@ -42,10 +44,32 @@ interface LedgerRead {
  * count), so a poll refresh is not needed for an undo to land: the card
  * re-reads after one.
  */
-export default function WhatChanged({ onRefetch, onExpired, count }: WhatChangedProps) {
+export default function WhatChanged({ onRefetch, onExpired, count, week }: WhatChangedProps) {
   const [entries, setEntries] = useState<LedgerEntry[] | null>(null);
   const [note, setNote] = useState('');
   const [undoingId, setUndoingId] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+  }, []);
+
+  /** Copy the week line and confirm it for two seconds. */
+  async function copyWeek() {
+    if (!week) return;
+    try {
+      await navigator.clipboard.writeText(week.text);
+      setCopied(true);
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => {
+        setCopied(false);
+        copyTimer.current = null;
+      }, 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
 
   const readLedger = useCallback(async (): Promise<LedgerEntry[] | null> => {
     try {
@@ -110,6 +134,18 @@ export default function WhatChanged({ onRefetch, onExpired, count }: WhatChanged
         menuItems={[{ label: 'Open Activity', href: '/settings/activity' }]}
         foot="Changes the desk makes on its own land here, newest first. Undo reverses one change; the undo itself is recorded."
       >
+        {week ? (
+          <div className="wc-week">
+            <p className="wc-week-text">{week.text}</p>
+            <Button
+              tone="secondary"
+              className="btn-sm wc-week-copy"
+              onClick={() => void copyWeek()}
+            >
+              {copied ? 'Copied' : 'Copy this week'}
+            </Button>
+          </div>
+        ) : null}
         {rows.length > 0 ? (
           <ul className="wc-list">
             {rows.map((entry) => {
