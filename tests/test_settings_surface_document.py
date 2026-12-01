@@ -185,6 +185,29 @@ def test_settings_json_read_carries_every_section(booted):
     assert doc["noticeKind"] == "status"
 
 
+def test_settings_json_read_carries_the_ask_first_list(booted):
+    """Settings renders the gate's list from the document, not its own copy."""
+    status, _h, body = _get(booted, "/settings", "application/json")
+    assert status == 200
+    assert json.loads(body)["askFirst"] == [
+        "Send email or messages",
+        "Delete your data",
+        "Uninstall a plugin",
+        "Install a plugin",
+    ]
+
+
+def test_the_server_settings_page_renders_the_ask_first_list(booted):
+    """The bundle-absent page names the same four lines, in place of prose."""
+    status, _h, body = _get(booted, "/settings")
+    assert status == 200
+    page = body.decode("utf-8")
+    for line in ("Send email or messages", "Delete your data",
+                 "Uninstall a plugin", "Install a plugin"):
+        assert f"<li>{line}</li>" in page
+    assert "uninstalling a plugin, or installing a new plugin" not in page
+
+
 def test_settings_json_read_names_a_notice_from_the_query(booted):
     status, _h, body = _get(
         booted, "/settings?notice=The+mail+folder+is+saved.&notice_kind=alert",

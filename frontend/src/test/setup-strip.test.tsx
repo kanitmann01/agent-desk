@@ -13,6 +13,12 @@ const NOOP_REFETCH = async () => {};
 const NOOP_EXPIRED = () => {};
 const STRIP_NAME = 'Three steps and your desk is ready';
 const DISMISSED_KEY = 'agentdesk.setupDismissed';
+const ASK_FIRST = [
+  'Send email or messages',
+  'Delete your data',
+  'Uninstall a plugin',
+  'Install a plugin',
+];
 
 const STEPS: SetupStep[] = [
   {
@@ -35,7 +41,10 @@ const STEPS: SetupStep[] = [
 /** The setup object with the given steps marked done. */
 function setupData(done: boolean[], sample = false,
                    sampleOffer = !done[1] && !done[2]): SetupData {
-  return { sample, sampleOffer, steps: STEPS.map((step, index) => ({ ...step, done: done[index] })) };
+  return {
+    sample, sampleOffer, askFirst: ASK_FIRST,
+    steps: STEPS.map((step, index) => ({ ...step, done: done[index] })),
+  };
 }
 
 const BASE: DashboardData = {
@@ -93,7 +102,7 @@ describe('the Get started strip (R24)', () => {
     const strip = screen.getByRole('region', { name: STRIP_NAME });
     expect(strip).toHaveTextContent('0 of 3 done');
     // The steps come in the server's order, the first open one current.
-    const rows = within(strip).getAllByRole('listitem');
+    const rows = within(strip.querySelector('.gs-steps') as HTMLElement).getAllByRole('listitem');
     expect(rows.map((row) => row.querySelector('.gs-title')?.textContent)).toEqual(STEPS.map((step) => step.title));
     expect(rows[0]).toHaveAttribute('aria-current', 'step');
     expect(rows[1]).not.toHaveAttribute('aria-current');
@@ -105,6 +114,25 @@ describe('the Get started strip (R24)', () => {
     const decisions = screen.getByRole('region', { name: 'Needs a decision' });
     expect(within(decisions).queryByText('Add your AI key')).toBeNull();
     expect(within(decisions).queryByText('Ask your first question')).toBeNull();
+  });
+
+  it('lists what the desk never does without asking, from the server list', () => {
+    render(<Dashboard data={desk(setupData([false, false, false]))} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
+    const strip = screen.getByRole('region', { name: STRIP_NAME });
+    expect(strip).toHaveTextContent('The desk never does these without asking:');
+    const list = within(strip).getByRole('list', { name: 'Never without asking' });
+    expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual(ASK_FIRST);
+    // The old hand-copied sentence is gone: the list is the only copy.
+    expect(strip).not.toHaveTextContent('uninstalling a plugin, or installing a new plugin');
+  });
+
+  it('renders the list the server sends, not a sentence of its own', () => {
+    const sent = ['First thing it asks about', 'Second thing it asks about'];
+    render(<Dashboard data={desk({ ...setupData([false, false, false]), askFirst: sent })} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
+    const strip = screen.getByRole('region', { name: STRIP_NAME });
+    const list = within(strip).getByRole('list', { name: 'Never without asking' });
+    expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual(sent);
+    expect(within(list).queryByText('Send email or messages')).toBeNull();
   });
 
   it('makes each open step one click', () => {
@@ -135,7 +163,7 @@ describe('the Get started strip (R24)', () => {
     render(<Dashboard data={desk(setupData([true, false, false]))} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
     const strip = screen.getByRole('region', { name: STRIP_NAME });
     expect(strip).toHaveTextContent('1 of 3 done');
-    const rows = within(strip).getAllByRole('listitem');
+    const rows = within(strip.querySelector('.gs-steps') as HTMLElement).getAllByRole('listitem');
     expect(rows[0]).toHaveClass('is-done');
     expect(rows[0]).toHaveTextContent('Done');
     expect(within(rows[0]).queryByRole('link', { name: 'Add' })).toBeNull();
@@ -371,7 +399,7 @@ it('ticks the Get started strip at once when the tracker connects a workbook', a
   // No timer ran: the only thing that could have changed the strip is the
   // connect's own refetch.
   await waitFor(() => expect(strip).toHaveTextContent('1 of 3 done'));
-  const rows = within(strip).getAllByRole('listitem');
+  const rows = within(strip.querySelector('.gs-steps') as HTMLElement).getAllByRole('listitem');
   expect(rows[1]).toHaveClass('is-done');
   expect(rows[1]).not.toHaveAttribute('aria-current');
 });
