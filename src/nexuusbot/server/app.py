@@ -2867,6 +2867,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 staged = Path(handle.name)
             problem = workbook_path_problem(str(staged))
             if problem:
+                # Clean up before answering: the response is the client's
+                # signal, and a reader of the folder must not race it.
+                staged.unlink(missing_ok=True)
+                staged = None
                 self._send_json(400, {"error": problem})
                 return
             # The bytes are read with the watch's own reader before they
@@ -2875,6 +2879,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             try:
                 excel.adapters.parse_workbook(str(staged))
             except WorkbookUnreadable as exc:
+                staged.unlink(missing_ok=True)
+                staged = None
                 self._send_json(400, {
                     "error": f"Can't read the workbook: {exc}. Check it is a valid .xlsx.",
                 })
@@ -6947,8 +6953,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         current state, while a replayed form post redirects to the inbox, which is what
         a double-click means. A mail draft's file is written before the acceptance is
         recorded, so a failed write leaves the card waiting for a retry instead of an
-        accepted card that wrote nothing. Acceptance then runs the card's kind-specific
-        follow-up and the fact-carried hook, and both decisions are audited under
+        accepted card that wrote nothing. The confirmation then names the outbox file
+        it wrote and says nothing was sent, in the form redirect and in the JSON body
+        the page script reads. Acceptance then runs the card's kind-specific follow-up
+        and the fact-carried hook, and both decisions are audited under
         inbox.approved or inbox.denied.
         """
         inbox = self._require_store(self.server.inbox, "inbox")
@@ -6976,8 +6984,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         # recorded: if the outbox write fails, the card stays waiting
         # and the user can retry, rather than an accepted card having
         # written nothing.
+        outbox_path = None
         if decision == "accept" and isinstance(current.meta.get("mailDraft"), dict):
-            if not self._write_mail_reply(current):
+            outbox_path = self._write_mail_reply(current)
+            if outbox_path is None:
                 return
         try:
             card = (inbox.accept(card_id, waiting_only=True)
@@ -7024,15 +7034,20 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             "inbox.accepted" if decision == "accept" else "inbox.dismissed",
             card.title,
         )
+        notice = "The card was accepted."
+        if decision == "accept" and outbox_path is not None:
+            notice = (f"Wrote the draft to the outbox at {outbox_path.parent} "
+                      f"as {outbox_path.name}. Nothing was sent.")
         if self._is_form_submit():
-            if decision == "accept":
-                notice = "The card was accepted."
-            else:
+            if decision == "dismiss":
                 notice = ("The card moved to Dismissed at the bottom of the "
                           "inbox. Restore it there for 30 days.")
             self._send_notice_redirect("/inbox", notice)
             return
-        self._send_json(200, card.to_json(inbox.now_ts()))
+        payload = card.to_json(inbox.now_ts())
+        if decision == "accept" and outbox_path is not None:
+            payload["notice"] = notice
+        self._send_json(200, payload)
 
     def _on_ask_card_decided(self, card, decision: str) -> None:
         """Carry out the one ask-first question the desk check asks.
@@ -7769,14 +7784,14 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         self._send_json(201, card.to_json(server.inbox.now_ts()))
 
-    def _write_mail_reply(self, card) -> bool:
+    def _write_mail_reply(self, card) -> Path | None:
         """Acceptance's effect, done first: write the threaded .eml into
-        the outbox. False means the write failed and the response is
-        already sent; the card stays waiting for a retry. A line break
-        in the reply metadata (possible through the generic cards
-        route, which stores meta as given) is the write_reply header
-        injection guard speaking: refused with a 400, nothing written,
-        the card untouched."""
+        the outbox, and return its path for the confirmation. None means
+        the write failed and the response is already sent; the card stays
+        waiting for a retry. A line break in the reply metadata (possible
+        through the generic cards route, which stores meta as given) is
+        the write_reply header injection guard speaking: refused with a
+        400, nothing written, the card untouched."""
         draft_info = card.meta.get("mailDraft")
         mail = self.server.mail  # type: ignore[attr-defined]
         try:
@@ -7790,14 +7805,14 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             )
         except ValueError as exc:
             self._send_json(400, {"error": str(exc)})
-            return False
+            return None
         except OSError as exc:
             LOG.exception("outbox write failed")
             self._send_json(500, {"error": f"the reply file could not be written: {exc}"})
-            return False
+            return None
         # The audit row names the file, never the reply text.
         self._audit("mail.sent", target=path.name, detail=str(path))
-        return True
+        return path
 
     def _on_mail_follow_up_decided(self, card) -> None:
         """Either decision on a follow-up card ends the nagging: the
@@ -8021,13 +8036,31 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         withdraws cards whose fact was just removed or replaced, then the inbox
         spends its notification budget on whatever is new: quiet hours and the
         daily cap therefore apply to recommendations exactly as to every card.
+        A Forget everything wipe withdraws the cards its facts fed and offers
+        nothing new while the bank it just emptied would otherwise mint a fresh
+        recommendation in the same breath.
         """
-        recommender = getattr(self.server, "recommender", None)  # type: ignore[attr-defined]
+        server = self.server  # type: ignore[attr-defined]
+        recommender = getattr(server, "recommender", None)
         added = 0
         if recommender is not None:
-            added = int(recommender.refresh().get("added") or 0)
-        if added and self.server.inbox is not None:  # type: ignore[attr-defined]
-            self._evaluate_inbox(self.server.inbox)  # type: ignore[attr-defined]
+            memory = getattr(server, "memory", None)
+            wiped = (
+                bool(getattr(server, "memory_forgotten_texts", ()))
+                and memory is not None
+                and not memory.all()
+                and not memory.sources()
+            )
+            if wiped and server.inbox is not None:
+                # Withdraw only: the builder's public refresh has no add
+                # switch yet, so this uses its withdraw half. No card is
+                # recorded or offered during the wipe.
+                recommender._withdraw_stale(
+                    server.inbox.all_cards(), recommender._candidates())
+            else:
+                added = int(recommender.refresh().get("added") or 0)
+        if added and server.inbox is not None:
+            self._evaluate_inbox(server.inbox)
 
     def _audit(self, action: str, target: str = "", detail: str = "",
                status: str = "ok") -> None:
