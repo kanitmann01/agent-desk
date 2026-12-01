@@ -171,15 +171,38 @@ describe('the sales mapping sheet', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('a refused save shows the server reason and stays open', async () => {
+  it('a refused save shows the reason beside the offending column and stays open', async () => {
     const user = userEvent.setup();
-    const fetchMock = vi.fn(async () => Response.json({ error: 'no column named "Colour" on sheet "Sales rows"' }, { status: 400 }));
+    const reason = 'the amount column "Amount" has no numbers in its first 50 rows';
+    const fetchMock = vi.fn(async () => Response.json({ error: reason }, { status: 400 }));
     vi.stubGlobal('fetch', fetchMock);
     const onClose = vi.fn();
     render(<SalesMappingSheet status={MAPPED_STATUS} onClose={onClose} onSaved={NOOP_REFETCH} onExpired={NOOP} />);
     await user.click(screen.getByRole('button', { name: 'Save and re-test' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('no column named "Colour"');
+    expect(await screen.findByRole('alert')).toHaveTextContent(reason);
+    // The reason also sits by the column it names, not only in the alert.
+    const column = headerOf('Amount').closest('th') as HTMLElement;
+    expect(within(column).getByText(reason)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('a refused mapping names the column beside its role when the sheet lacks it', async () => {
+    const user = userEvent.setup();
+    const reason = 'the mapped amount column ("Total") is not on the sheet';
+    const fetchMock = vi.fn(async () => Response.json({ error: reason }, { status: 400 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const status: SalesStatus = {
+      ...MAPPED_STATUS,
+      mapping: {
+        sheet: 'Sales rows',
+        columns: { ...MAPPED_STATUS.mapping!.columns, amount: 'Total' },
+      },
+    };
+    render(<SalesMappingSheet status={status} onClose={NOOP} onSaved={NOOP_REFETCH} onExpired={NOOP} />);
+    await user.click(screen.getByRole('button', { name: 'Save and re-test' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(reason);
+    const chip = document.querySelector('[data-role-chip="amount"]') as HTMLElement;
+    expect(within(chip).getByText(reason)).toBeInTheDocument();
   });
 
   it('decline closes without any request: an unsaved change never re-tests', async () => {

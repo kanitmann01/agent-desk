@@ -92,6 +92,13 @@ PROJECTED = [
     ["Bolt", "East", "Propose", 9000.0, "2027-02-01"],
 ]
 
+# The same headers with a text amount: the save must name the offending
+# column instead of banking a mapping whose amount is never a number.
+TEXT_AMOUNT_ROWS = [
+    ["Stage", "Deal", "Amount", "Region", "Close date"],
+    ["Negotiate", "Acme", "TBD", "West", "2027-01-15"],
+]
+
 
 class FakeClock:
     def __init__(self) -> None:
@@ -225,6 +232,48 @@ def test_the_mapping_survives_a_restart():
     assert reopened.mapping == MAPPING
 
 
+def test_a_saved_mapping_is_rechecked_on_load_and_never_read_positionally():
+    conn = sqlite3.connect(":memory:", check_same_thread=False)
+    store.ensure_schema(conn)
+    store.set_meta(conn, store.WORKBOOK_PATH_KEY, "Q4-sales.xlsx")
+    store.set_meta(conn, store.SALES_MAPPING_KEY, json.dumps(MAPPING))
+    adapters = Adapters(
+        copy_shadow=lambda p: Path(p),
+        parse_workbook=lambda p, sheet=None: [["Deal", "Amount"], ["Acme", 1.0]],
+        clock=FakeClock(),
+        sheet_names=lambda path: [SHEET_MAIN, SHEET_OTHER],
+    )
+    watch = ExcelWatch(conn, adapters)
+    try:
+        watch.resume()
+        # Deterministic: the resume thread and this read agree on the
+        # same mismatch, so either one may land last.
+        watch.poll()
+    finally:
+        watch.stop_polling()
+    status = watch.status()
+    assert status["state"] == "unreadable"
+    assert "saved sales mapping" in status["cause"]
+    assert "Region" in status["cause"]
+    # Not applied, and no positional fallback: the mismatched read wrote
+    # no snapshot at all.
+    assert store.snapshot_count(conn, watch._source) == 0
+
+
+def test_registering_another_workbook_keeps_the_mapping_and_shows_the_mismatch():
+    watch, _clock, _calls = make_watch(lambda sheet: SHEET_B_ROWS)
+    watch.register("first.xlsx")
+    watch.set_mapping(MAPPING)
+    watch.adapters.parse_workbook = lambda path, sheet=None: [["Deal", "Amount"], ["Acme", 1.0]]
+    watch.register("second.xlsx")
+    # A path change no longer drops the owner's mapping without saying so.
+    assert watch.mapping == MAPPING
+    status = watch.status()
+    assert status["state"] == "unreadable"
+    assert "saved sales mapping" in status["cause"]
+    assert "Region" in status["cause"]
+
+
 def test_a_mapped_column_that_left_the_sheet_is_the_amber_cause():
     watch, _clock, _calls = make_watch(lambda sheet: [["Deal", "Amount"], ["Acme", 1.0]])
     watch.register("Q4-sales.xlsx")
@@ -270,6 +319,15 @@ def test_validate_mapping_refuses_an_unknown_column_and_sheet():
     assert "Ghost" in watch.validate_mapping({**MAPPING, "sheet": "Ghost"})
     assert watch.validate_mapping("nope") is not None
     assert watch.validate_mapping({**MAPPING, "columns": {"deal": "Deal"}}) is not None
+
+
+def test_validate_mapping_refuses_an_amount_column_with_no_numbers():
+    watch, _clock, _calls = make_watch(lambda sheet: TEXT_AMOUNT_ROWS)
+    watch.register("Q4-sales.xlsx")
+    problem = watch.validate_mapping(MAPPING)
+    assert problem is not None
+    assert "Amount" in problem
+    assert "numbers" in problem
 
 
 # ---- the route seam ---------------------------------------------------
@@ -369,6 +427,23 @@ def test_saving_refuses_a_sheet_the_workbook_does_not_have(env, auth):
         "/sources/excel-watch/mapping", {"mapping": {**MAPPING, "sheet": "Ghost"}}, auth)
     assert status == 400
     assert env.watch.mapping is None
+
+
+def test_saving_a_text_amount_column_is_refused_and_the_previous_mapping_stays(env, auth):
+    env.workbook.write_bytes(_rename_tabs(make_xlsx(SHEET_B_ROWS), {"Data": SHEET_MAIN}))
+    _register(env, auth)
+    status, _h, _body = env.post_json(
+        "/sources/excel-watch/mapping", {"mapping": MAPPING}, auth)
+    assert status == 200
+    # The workbook's amount cells became text: the next save is refused
+    # with the column named, and the mapping that was in force stays.
+    env.workbook.write_bytes(_rename_tabs(make_xlsx(TEXT_AMOUNT_ROWS), {"Data": SHEET_MAIN}))
+    status, _h, body = env.post_json(
+        "/sources/excel-watch/mapping", {"mapping": MAPPING}, auth)
+    assert status == 400
+    assert "Amount" in json.loads(body)["error"]
+    assert "numbers" in json.loads(body)["error"]
+    assert env.watch.mapping == MAPPING
 
 
 def test_an_incomplete_mapping_is_refused(env, auth):
