@@ -97,6 +97,29 @@ class AgentRunStore:
             (limit,),
         )
 
+    def decks_between(self, since: float, until: float) -> int:
+        """How many presentation runs wrote a deck in [since, until).
+
+        A run counts once it wrote a file: one still building has no deck
+        yet, and a run for another agent was never a deck.
+        """
+        with self._lock:
+            rows = self.conn.execute(
+                "SELECT status, artifact FROM agent_runs"
+                " WHERE agent_id = 'presentation'"
+                " AND created_ts >= ? AND created_ts < ?",
+                (since, until),
+            ).fetchall()
+        total = 0
+        for status, artifact in rows:
+            try:
+                parsed = json.loads(artifact) if artifact else {}
+            except ValueError:
+                parsed = {}
+            if status != "running" and isinstance(parsed, dict) and parsed.get("file"):
+                total += 1
+        return total
+
     def get(self, run_id: int) -> dict | None:
         """One run by id, or None when no row carries it."""
         rows = self._rows(

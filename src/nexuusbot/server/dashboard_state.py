@@ -21,6 +21,7 @@ import nexuusbot
 from nexuusbot.assistant import audit as audit_store
 from nexuusbot.calendar.watcher import STATE_EMPTY
 from nexuusbot.layout import resolved_layout
+from nexuusbot.ledger import ask_first_lines
 from nexuusbot.plugins.cards import card_to_api
 from nexuusbot.server import demo_data
 from nexuusbot.server.outlook_view import outlook_status
@@ -86,6 +87,7 @@ def setup_payload(ai_connected: bool, sample: bool, excel, calendar,
         "sample": bool(sample),
         "sampleOffer": not (workbook_done or calendar_done),
         "outlook": outlook,
+        "askFirst": ask_first_lines(),
     }
 
 
@@ -148,6 +150,7 @@ class DashboardState:
     agent_loop: dict
     digest: dict
     ledger_state: dict
+    week: dict
     recommendations: tuple[dict, ...]
     decks: tuple[dict, ...]
     update: dict
@@ -196,6 +199,7 @@ class DashboardState:
             "agentLoop": dict(self.agent_loop),
             "digest": dict(self.digest),
             "ledger": dict(self.ledger_state),
+            "week": dict(self.week),
             "recommendations": [dict(item) for item in self.recommendations],
             "update": dict(self.update),
             "skills": [
@@ -529,6 +533,24 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
     except Exception:  # noqa: BLE001 - a broken run store never breaks the dashboard
         decks = ()
 
+    # The week line (ticket 05): one paste-ready sentence over the last
+    # seven days, counted from the stores that already record what
+    # happened. A read that fails says so instead of inventing activity.
+    try:
+        from nexuusbot.ledger.week import week_rollup
+
+        week = week_rollup(audit_conn=audit_conn, activity=activity,
+                           agents=agents, now=now_ts)
+    except Exception:  # noqa: BLE001 - the week never breaks the dashboard
+        week = {
+            "days": 7,
+            "since": now_ts - 7 * 86400,
+            "until": now_ts,
+            "counts": {},
+            "empty": False,
+            "text": "The week line could not be read.",
+        }
+
     try:
         from nexuusbot.server.app import update_payload
 
@@ -561,6 +583,7 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
         agent_loop=agent_loop,
         digest=digest,
         ledger_state=ledger_state,
+        week=week,
         recommendations=recommendations,
         decks=decks,
         update=update_state,
