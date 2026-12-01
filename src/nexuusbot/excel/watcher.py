@@ -444,14 +444,9 @@ class ExcelWatch:
                     names = None
                 if names is not None:
                     self._last_sheets = names
-                    if isinstance(mapping, dict):
-                        if not names:
-                            # An unreadable workbook declares no sheets at
-                            # all; that is a read failure, not a mapping miss.
-                            raise WorkbookUnreadable("the workbook could not be opened")
-                        if sheet not in names:
-                            raise MappingMismatch(
-                                f'no sheet named "{sheet}" in the workbook')
+                    if isinstance(mapping, dict) and sheet not in names:
+                        raise MappingMismatch(
+                            f'no sheet named "{sheet}" in the workbook')
             rows_raw = (
                 self.adapters.parse_workbook(shadow_path, sheet)
                 if sheet else self.adapters.parse_workbook(shadow_path)
@@ -477,10 +472,9 @@ class ExcelWatch:
             self._audit("excel.poll", "blocked")
         except WorkbookUnreadable as exc:
             self._last_reference_ts = None
-            name = str(self._path or "").replace("\\", "/").rsplit("/", 1)[-1]
             result = PollResult(
                 STATE_UNREADABLE,
-                cause=f"Can't read {name}: {exc}. Check it is a valid .xlsx.",
+                cause=f"Can't read the workbook: {exc}. Check it is a valid .xlsx.",
             )
             self._audit("excel.poll", "error")
         else:
