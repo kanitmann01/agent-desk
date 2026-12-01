@@ -2867,6 +2867,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 staged = Path(handle.name)
             problem = workbook_path_problem(str(staged))
             if problem:
+                # Clean up before answering: the response is the client's
+                # signal, and a reader of the folder must not race it.
+                staged.unlink(missing_ok=True)
+                staged = None
                 self._send_json(400, {"error": problem})
                 return
             # The bytes are read with the watch's own reader before they
@@ -2875,6 +2879,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             try:
                 excel.adapters.parse_workbook(str(staged))
             except WorkbookUnreadable as exc:
+                staged.unlink(missing_ok=True)
+                staged = None
                 self._send_json(400, {
                     "error": f"Can't read the workbook: {exc}. Check it is a valid .xlsx.",
                 })
