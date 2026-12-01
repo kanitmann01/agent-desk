@@ -444,9 +444,14 @@ class ExcelWatch:
                     names = None
                 if names is not None:
                     self._last_sheets = names
-                    if isinstance(mapping, dict) and sheet not in names:
-                        raise MappingMismatch(
-                            f'no sheet named "{sheet}" in the workbook')
+                    if isinstance(mapping, dict):
+                        if not names:
+                            # An unreadable workbook declares no sheets at
+                            # all; that is a read failure, not a mapping miss.
+                            raise WorkbookUnreadable("the workbook could not be opened")
+                        if sheet not in names:
+                            raise MappingMismatch(
+                                f'no sheet named "{sheet}" in the workbook')
             rows_raw = (
                 self.adapters.parse_workbook(shadow_path, sheet)
                 if sheet else self.adapters.parse_workbook(shadow_path)
