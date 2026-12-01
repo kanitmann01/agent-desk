@@ -264,6 +264,14 @@ describe('the cell text-fit markup', () => {
     expect(screen.queryByText(/1 rows/)).toBeNull();
   });
 
+  it('names the sheet the reading came from, beside the file', () => {
+    render(<TrackerFigure view={{
+      name: 'Pipeline', value: '30', unit: '', delta: 'First reading', direction: 'flat',
+      points: [], file: 'owner.xlsx', sheet: 'Deals', rowsSeen: 2,
+    }} />);
+    expect(screen.getByText(/owner\.xlsx · Deals · 2 rows/)).toBeInTheDocument();
+  });
+
   it('titles stage labels and their deal counts', () => {
     render(<StageChart stages={[{ stage: 'Prospect', deals: 3, net: 4 }]} />);
     const span = document.querySelector('.stage-axis span');
