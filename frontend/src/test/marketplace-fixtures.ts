@@ -171,6 +171,7 @@ export function pack(overrides: Partial<Pack> = {}): Pack {
     eligible: true,
     blockedMember: null,
     blockedReason: '',
+    undo: { install: installUndo() },
     ...overrides,
   };
 }

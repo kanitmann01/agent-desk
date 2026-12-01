@@ -288,6 +288,8 @@ export interface Pack {
   eligible: boolean;
   blockedMember: string | null;
   blockedReason: string;
+  // The ledger's answer for the install this pack confirms.
+  undo: { install: UndoAnswer };
 }
 
 export interface PacksResponse {

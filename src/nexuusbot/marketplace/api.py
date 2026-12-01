@@ -810,6 +810,9 @@ class _API:
             "eligible": blocked is None,
             "blockedMember": blocked["id"] if blocked else None,
             "blockedReason": blocked["message"] if blocked else "",
+            # A pack install is an install: the consent and its result
+            # show the ledger's answer.
+            "undo": {"install": undo_answer("plugin.install")},
         }
 
     def _member_scopes(self, entry: dict) -> list:
@@ -1674,6 +1677,7 @@ class _API:
             "alreadyInstalled": already,
             "total": len(prepared),
             "status": "installed",
+            "undo": {"install": undo_answer("plugin.install")},
         })
 
     def post_update(self, body: dict) -> None:

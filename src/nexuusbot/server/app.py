@@ -9314,7 +9314,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         summary = approval_summary(session.draft["manifest"], session.description)
         self._respond_form_or_json(f"/wizard/{session_id}", {
             "status": "installed", "pilot": True,
-            "summary": summary, "install": result})
+            "summary": summary, "install": result,
+            "undo": {"install": undo_answer("plugin.install")}})
 
     def _wizard_escalate(self, session_id: str, reason: str) -> None:
         """End a wizard session as escalated and send the user back to its page.
@@ -9430,6 +9431,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                                 if isinstance(draft, dict) else None)
         payload["approval"] = (approval_summary(payload["draft"], session.description)
                                if payload["draft"] else {})
+        # The add-this-widget approval is an install: its consent shows
+        # the ledger's answer before the owner approves it.
+        payload["undo"] = {"install": undo_answer("plugin.install")}
         payload["degradedNote"] = self._wizard_endpoint_note()
         return payload
 
