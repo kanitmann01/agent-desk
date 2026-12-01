@@ -760,6 +760,51 @@ def test_purge_without_confirmation_returns_the_confirmation_error(booted):
     assert body["purged"] == "purge-me"
 
 
+def test_the_marketplace_confirms_and_results_carry_the_ledgers_undo_answer(booted):
+    """The ask-first plugin classes state the ledger's answer before the
+    owner confirms and again in the result: an install can be undone by
+    uninstalling; an uninstall or a purge cannot be undone at all."""
+    root = workspace(booted) / "fixtures"
+    folder = make_plugin(root, "undo-shape")
+    write_org_catalog(booted, [catalog_entry(folder, "undo-shape")])
+    install_answer = {
+        "canUndo": True,
+        "sentence": "You can undo this: uninstalling the plugin removes it.",
+        "windowS": None,
+        "expiresTs": None,
+    }
+    no_undo = {
+        "canUndo": False,
+        "sentence": "This cannot be undone.",
+        "windowS": None,
+        "expiresTs": None,
+    }
+
+    status, detail = get_json(booted, "/api/marketplace/plugin/undo-shape")
+    assert status == 200
+    assert detail["undo"] == {
+        "install": install_answer, "uninstall": no_undo, "purge": no_undo}
+
+    status, body = post_json(
+        booted, "/api/marketplace/install", {"id": "undo-shape"})
+    assert status == 200
+    assert body["undo"] == install_answer
+
+    record = installed_plugins(booted)["undo-shape"]
+    assert record["undo"] == {"uninstall": no_undo, "purge": no_undo}
+
+    status, body = post_json(
+        booted, "/api/marketplace/uninstall", {"id": "undo-shape"})
+    assert status == 200
+    assert body["undo"] == no_undo
+
+    status, body = post_json(
+        booted, "/api/marketplace/purge-data",
+        {"id": "undo-shape", "confirm": "delete-data:undo-shape"})
+    assert status == 200
+    assert body["undo"] == no_undo
+
+
 def test_installed_lists_runtime_records(booted):
     root = workspace(booted) / "fixtures"
     v1 = make_plugin(root, "listed")

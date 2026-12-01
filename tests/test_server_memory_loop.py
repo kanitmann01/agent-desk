@@ -206,6 +206,54 @@ def test_remove_refuses_bad_and_unknown_targets(env, auth):
     assert status == 404
 
 
+def test_the_removal_confirm_and_result_carry_the_real_undo_window(env, auth):
+    """The one ask-first deletion with a clock: the preview and the result
+    both state the server's own window, and no clock is invented."""
+    from nexuusbot.memory import loop
+
+    memory = env.server.memory
+    fact = loop.store_fact(memory, "Priya Shah owns the Acme Corp renewal.",
+                           source="page").fact
+    status, _h, body = env.post_json(
+        "/api/memory/remove/preview", {"target": {"type": "fact", "id": fact.id}}, auth)
+    assert status == 200
+    preview = json.loads(body)
+    assert preview["undo"] == {
+        "canUndo": True,
+        "sentence": "You can undo this for the next 30 seconds.",
+        "windowS": 30.0,
+        "expiresTs": None,
+    }
+
+    status, _h, body = env.post_json(
+        "/api/memory/remove", {"target": {"type": "fact", "id": fact.id}}, auth)
+    assert status == 200
+    answer = json.loads(body)
+    assert answer["undo"]["canUndo"] is True
+    assert answer["undo"]["windowS"] == 30.0
+    assert answer["undo"]["sentence"] == "You can undo this for the next 30 seconds."
+    assert answer["undo"]["expiresTs"] > 0
+
+
+def test_an_expired_removal_says_it_is_final(env, auth):
+    """Past the window the undo is gone, and the answer says so."""
+    from nexuusbot.memory import loop
+
+    now = [time.time() + 1000.0]
+    env.server.memory_undo = loop.UndoBuffer(lambda: now[0], window_s=5)
+    memory = env.server.memory
+    fact = loop.store_fact(memory, "The Berlin office has 40 people.", source="page").fact
+    status, _h, body = env.post_json(
+        "/api/memory/remove", {"target": {"type": "fact", "id": fact.id}}, auth)
+    assert status == 200
+    token = json.loads(body)["undo"]["token"]
+    now[0] += 10
+    status, _h, body = env.post_json("/api/memory/undo", {"token": token}, auth)
+    assert status == 410
+    assert json.loads(body)["error"] == (
+        "The undo window has passed, so that removal is final.")
+
+
 def test_keep_both_puts_a_replaced_fact_back_into_recall(env, auth):
     old = _add(env, auth, "The Acme renewal is due December 1.")
     new = _add(env, auth, "The Acme renewal is due December 15.")

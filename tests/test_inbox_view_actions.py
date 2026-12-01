@@ -111,3 +111,20 @@ def test_inbox_script_uses_browser_local_time_and_inline_undo_count_sync():
     assert "function syncInboxCount()" in APP_JS
     assert "min-height:44px" in STYLES
     assert ".card-secondary summary" in STYLES
+
+
+def test_a_mail_send_card_says_it_cannot_be_undone_before_the_accept_button():
+    """Accepting a mail draft is the ask-first mail.send action: the card
+    must say there is no undo before the owner presses it."""
+    markup = card_html(_card(None, "Write to outbox", meta={"mailDraft": {
+        "messageId": "<north-1@example.com>",
+        "to": "a@example.com",
+        "subject": "Re: North contract",
+    }, "draft": "The numbers hold."}), NOW)
+    assert "This cannot be undone." in markup
+    assert markup.index("This cannot be undone.") < markup.index("data-accept=")
+
+
+def test_an_accept_card_without_a_mail_draft_claims_no_undo_answer():
+    markup = card_html(_card(None, "Accept"), NOW)
+    assert "cannot be undone" not in markup

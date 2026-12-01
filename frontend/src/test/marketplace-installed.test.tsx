@@ -4,7 +4,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MarketplaceApp from '../marketplace/MarketplaceApp';
-import { installed, installedResponse } from './marketplace-fixtures';
+import { installed, installedResponse, noUndo } from './marketplace-fixtures';
 
 function jsonResponse(data: unknown, status = 200): Response {
   return {
@@ -161,6 +161,53 @@ describe('installed plugins', () => {
     await user.click(screen.getByRole('button', { name: 'Uninstall' }));
     const uninstall = screen.getByRole('dialog', { name: 'Uninstall AR Aging' });
     expect(within(uninstall).getByRole('button', { name: 'Uninstall' })).toHaveClass('btn-danger');
+  });
+
+  it('states the ledger no-undo answer on the purge confirm and in its result', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (init?.method === 'POST') {
+        expect(url).toBe('/api/marketplace/purge-data');
+        return jsonResponse({ ok: true, purged: 'ar-aging', undo: noUndo() });
+      }
+      return jsonResponse(installedResponse([installed()]));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    render(<MarketplaceApp />);
+
+    await screen.findByRole('heading', { level: 2, name: 'AR Aging' });
+    await user.click(screen.getByRole('button', { name: 'Purge data' }));
+    const dialog = screen.getByRole('dialog', { name: 'Purge data for AR Aging' });
+    expect(within(dialog).getByText(/This cannot be undone\./)).toBeInTheDocument();
+    await user.type(
+      within(dialog).getByLabelText(/Type delete-data:ar-aging to confirm/),
+      'delete-data:ar-aging',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Purge data' }));
+    expect(await screen.findByText('AR Aging data purged. This cannot be undone.')).toBeInTheDocument();
+  });
+
+  it('states the ledger no-undo answer on the uninstall confirm and in its result', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (init?.method === 'POST') {
+        expect(url).toBe('/api/marketplace/uninstall');
+        return jsonResponse({ ok: true, id: 'ar-aging', undo: noUndo() });
+      }
+      return jsonResponse(installedResponse([installed()]));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    render(<MarketplaceApp />);
+
+    await screen.findByRole('heading', { level: 2, name: 'AR Aging' });
+    await user.click(screen.getByRole('button', { name: 'Uninstall' }));
+    const dialog = screen.getByRole('dialog', { name: 'Uninstall AR Aging' });
+    expect(within(dialog).getByText(/This cannot be undone\./)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Uninstall' }));
+    expect(await screen.findByText(
+      'AR Aging uninstalled. Its data folder was kept. This cannot be undone.')).toBeInTheDocument();
   });
 
   it('opens an installed tracker instance setup sheet in one click, preloaded with that instance', async () => {
@@ -328,7 +375,7 @@ describe('installed plugins', () => {
     expect(confirm).toBeEnabled();
     await user.click(confirm);
 
-    expect(await screen.findByText('AR Aging data purged.')).toBeInTheDocument();
+    expect(await screen.findByText('AR Aging data purged. This cannot be undone.')).toBeInTheDocument();
     expect(await screen.findByText('Nothing is installed yet.')).toBeInTheDocument();
   });
 

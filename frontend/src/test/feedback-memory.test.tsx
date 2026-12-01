@@ -26,6 +26,7 @@ function state(overrides: Partial<LoopState> = {}): LoopState {
     extractor: { mode: 'model', detail: 'Your AI is connected.' },
     lastCapture: null,
     undoWindowS: 30,
+    forgetUndo: { canUndo: false, sentence: 'This cannot be undone.', windowS: null, expiresTs: null },
     counts: { waiting: 3, facts: 2, standing: 2, replaced: 0, entities: 1, observations: 1, flagged: 0, sources: 1 },
     candidates: [
       {

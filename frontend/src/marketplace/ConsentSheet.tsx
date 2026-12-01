@@ -4,6 +4,7 @@
 import type { ReactNode } from 'react';
 import Button from '../components/Button';
 import { useBusy } from '../components/useBusy';
+import type { UndoAnswer } from '../undo';
 import { describeScope, visibleScopes } from './permissions';
 import { useDialogFocus } from './useDialogFocus';
 
@@ -18,6 +19,9 @@ export interface ConsentSheetProps {
   confirmLabel: string;
   // The continuous verb while the confirm works; falls back to the label.
   pendingLabel?: string;
+  // The ledger's undo answer for the action this sheet confirms, stated
+  // before the owner presses the confirm button.
+  undo?: UndoAnswer | null;
   // The plugin needs web access this desk does not have: say so before the
   // reader approves it, not after it lands on the desk.
   cannotRun?: boolean;
@@ -38,7 +42,7 @@ export interface ConsentSheetProps {
  */
 export function ConsentSheet({
   open, title, intro, scopes, addedScopes = [], removedScopes = [],
-  canNever, confirmLabel, pendingLabel, cannotRun = false, busy = false, error = '',
+  canNever, confirmLabel, pendingLabel, undo = null, cannotRun = false, busy = false, error = '',
   onCancel, onConfirm, children,
 }: ConsentSheetProps) {
   const { sheetRef, firstRef } = useDialogFocus<HTMLButtonElement>(open, onCancel);
@@ -111,6 +115,7 @@ export function ConsentSheet({
             </ul>
           </section>
           {children}
+          {undo && <p className="mkt-sheet-note">{undo.sentence}</p>}
           {cannotRun && (
             <p className="mkt-attention">
               This desk cannot read web pages yet, so this plugin cannot run here.

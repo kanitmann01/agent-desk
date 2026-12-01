@@ -15,6 +15,7 @@ import { SamplePreview } from './Sample';
 import { SignatureChip, StatusChip } from './StatusChip';
 import { BUSY_WATCHDOG_TEXT, useBusyWatchdog } from './useBusyWatchdog';
 import { useDialogFocus } from './useDialogFocus';
+import type { UndoAnswer } from '../undo';
 import type { DetailResponse, InstanceDocument, InstancesResponse, MarketDetail, InstalledSummary } from './types';
 
 type Load =
@@ -251,8 +252,9 @@ function PluginActions({
  * Confirming stays disabled until `delete-data:<id>` is typed exactly, and a
  * refusal is reported inside the dialog so the typed phrase is not lost.
  */
-function PurgeDialog({ id, busy, error, onCancel, onConfirm }: {
+function PurgeDialog({ id, undo, busy, error, onCancel, onConfirm }: {
   id: string;
+  undo: UndoAnswer;
   busy: boolean;
   error: string;
   onCancel: () => void;
@@ -276,7 +278,7 @@ function PurgeDialog({ id, busy, error, onCancel, onConfirm }: {
           </div>
         </div>
         <div className="mkt-sheet-body">
-          <p>This deletes the plugin's data folder and its install record. There is no undo.</p>
+          <p>This deletes the plugin's data folder and its install record. {undo.sentence}</p>
           <label className="mkt-field">
             <span>Type <code tabIndex={0} title={expected}>{expected}</code> to confirm</span>
             <input ref={firstRef} value={typed} onChange={(event) => setTyped(event.target.value)}
@@ -593,11 +595,11 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
     setSheetError('');
     try {
       if (action === 'install') {
-        const res = await postMarket<{ id: string; version: string; status: string }>(
+        const res = await postMarket<{ id: string; version: string; status: string; undo?: UndoAnswer }>(
           '/api/marketplace/install',
           { id: plugin.id, version: plugin.version },
         );
-        setMessage(`Installed ${plugin.name} ${res.version}.`);
+        setMessage(`Installed ${plugin.name} ${res.version}. ${(res.undo ?? data.undo.install).sentence}`);
       } else if (action === 'update') {
         const res = await postMarket<{ to: string; pendingConsent: boolean }>(
           '/api/marketplace/update', { id: plugin.id },
@@ -644,7 +646,7 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
     if (action === 'uninstall') {
       setConfirmError('');
       setConfirmAction({ action: 'uninstall', title: 'Uninstall plugin',
-        body: 'The plugin stops running. Its data folder is kept until you purge it.' });
+        body: `The plugin stops running. Its data folder is kept until you purge it. ${data.undo.uninstall.sentence}` });
       return;
     }
     run(async () => {
@@ -718,7 +720,7 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
     try {
       await postMarket('/api/marketplace/purge-data',
         { id: plugin.id, confirm: `delete-data:${plugin.id}` });
-      announce(`${plugin.name} data purged.`);
+      announce(`${plugin.name} data purged. ${data.undo.purge.sentence}`);
       setPurgeOpen(false);
       navigate('/marketplace/installed');
     } catch (err) {
@@ -1049,6 +1051,7 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
         removedScopes={sheetRemoved}
         canNever={never}
         cannotRun={cannotRun}
+        undo={consent?.kind === 'install' ? data.undo.install : null}
         confirmLabel={consent?.kind === 'install' ? 'Install plugin'
           : consent?.kind === 'update' ? 'Update plugin' : 'Accept update'}
         pendingLabel={consent?.kind === 'install' ? 'Installing…'
@@ -1078,7 +1081,7 @@ export function PluginDetailPage({ id, manage = false }: { id: string; manage?: 
       )}
 
       {purgeOpen && (
-        <PurgeDialog id={plugin.id} busy={busy === 'purge'} error={purgeError}
+        <PurgeDialog id={plugin.id} undo={data.undo.purge} busy={busy === 'purge'} error={purgeError}
                      onCancel={() => setPurgeOpen(false)} onConfirm={confirmPurge} />
       )}
 

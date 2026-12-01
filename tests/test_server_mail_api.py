@@ -468,6 +468,28 @@ def test_form_replay_redirects_instead_of_erroring(env, auth):
     assert len(list(env.outbox.glob("*.eml"))) == 1
 
 
+def test_the_mail_accept_card_and_its_notice_state_there_is_no_undo(env, auth):
+    """The ask-first mail.send confirmation and its result repeat the
+    ledger's answer: an accepted card cannot be undone."""
+    _enable_mail(env, auth, folder=FIXTURES)
+    card = _draft_card(env, auth)
+    page = env.request("GET", "/inbox", auth)[2].decode("utf-8")
+    assert "This cannot be undone." in page
+    assert page.index("This cannot be undone.") < page.index(
+        f"/inbox/cards/{card['id']}/accept")
+
+    form_headers = {"Content-Type": "application/x-www-form-urlencoded", **auth}
+    status, headers, _b = env.post_json(
+        f"/inbox/cards/{card['id']}/accept", {}, form_headers)
+    assert status == 303
+    path, notice, kind = _redirect_notice(headers)
+    assert (path, kind) == ("/inbox", "status")
+    # The result keeps the mail wording and repeats the ledger's answer.
+    assert notice.startswith("Wrote the draft to the outbox at ")
+    assert "Nothing was sent." in notice
+    assert notice.endswith("This cannot be undone.")
+
+
 def test_inbox_page_labels_mail_cards(env, auth):
     _enable_mail(env, auth, folder=FIXTURES)
     env.post_json("/mail/retest", {}, auth)

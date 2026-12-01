@@ -16,6 +16,7 @@ import { asksForWeb, canNeverFromScopes, formatBytes, formatDate, pilotBudget, p
 import { StatusChip } from './StatusChip';
 import { BUSY_WATCHDOG_TEXT, useBusyWatchdog } from './useBusyWatchdog';
 import { useDialogFocus } from './useDialogFocus';
+import type { UndoAnswer } from '../undo';
 import type { DecksResponse, DetailResponse, InstanceDocument, InstalledResponse, InstalledSummary, InstancesResponse } from './types';
 
 type Load =
@@ -37,8 +38,9 @@ type RunBlock = { cannotRun: boolean; policyBlocked: boolean; reasons: string[] 
  * The confirm button stays disabled until the input matches
  * `delete-data:<id>` exactly, because there is no undo.
  */
-function PurgeDialog({ record, busy, error, onCancel, onConfirm }: {
+function PurgeDialog({ record, undo, busy, error, onCancel, onConfirm }: {
   record: InstalledSummary;
+  undo: UndoAnswer;
   busy: boolean;
   error: string;
   onCancel: () => void;
@@ -62,7 +64,7 @@ function PurgeDialog({ record, busy, error, onCancel, onConfirm }: {
           </div>
         </div>
         <div className="mkt-sheet-body">
-          <p>This deletes {formatBytes(record.dataDirSize)} of plugin data and its install record. There is no undo.</p>
+          <p>This deletes {formatBytes(record.dataDirSize)} of plugin data and its install record. {undo.sentence}</p>
           <label className="mkt-field">
             <span>Type <code tabIndex={0} title={expected}>{expected}</code> to confirm</span>
             <input ref={firstRef} value={typed} onChange={(event) => setTyped(event.target.value)}
@@ -437,8 +439,8 @@ export function InstalledPage() {
       }, reportConfirmFailure);
     } else {
       ok = await run(record, 'uninstall', async () => {
-        await postMarket('/api/marketplace/uninstall', { id: record.id });
-        return `${record.name} uninstalled. Its data folder was kept.`;
+        const res = await postMarket<{ undo?: UndoAnswer }>('/api/marketplace/uninstall', { id: record.id });
+        return `${record.name} uninstalled. Its data folder was kept. ${(res.undo ?? record.undo.uninstall).sentence}`;
       }, reportConfirmFailure);
     }
     if (ok) setConfirm(null);
@@ -457,9 +459,9 @@ export function InstalledPage() {
     setBusy({ id: purgeRecord.id, action: 'purge' });
     setPurgeError('');
     try {
-      await postMarket('/api/marketplace/purge-data',
+      const res = await postMarket<{ undo?: UndoAnswer }>('/api/marketplace/purge-data',
         { id: purgeRecord.id, confirm: `delete-data:${purgeRecord.id}` });
-      setMessage(`${purgeRecord.name} data purged.`);
+      setMessage(`${purgeRecord.name} data purged. ${(res.undo ?? purgeRecord.undo.purge).sentence}`);
       setPurgeRecord(null);
       await loadList();
     } catch (err) {
@@ -775,7 +777,8 @@ export function InstalledPage() {
       </ConsentSheet>
 
       {purgeRecord && (
-        <PurgeDialog record={purgeRecord} busy={busy?.id === purgeRecord.id} error={purgeError}
+        <PurgeDialog record={purgeRecord} undo={purgeRecord.undo.purge}
+                     busy={busy?.id === purgeRecord.id} error={purgeError}
                      onCancel={() => setPurgeRecord(null)} onConfirm={() => void doPurge()} />
       )}
 
@@ -791,7 +794,7 @@ export function InstalledPage() {
             <div className="mkt-sheet-body">
               <p>{confirm.kind === 'rollback'
                 ? 'The previous installed version becomes active. The current version stays in history.'
-                : 'The plugin stops running. Its data folder is kept until you purge it.'}</p>
+                : `The plugin stops running. Its data folder is kept until you purge it. ${confirm.record.undo.uninstall.sentence}`}</p>
               {confirmStuck && <p className="mkt-attention" role="status">{BUSY_WATCHDOG_TEXT}</p>}
               {confirmError && <p className="mkt-error" role="alert">{confirmError}</p>}
             </div>

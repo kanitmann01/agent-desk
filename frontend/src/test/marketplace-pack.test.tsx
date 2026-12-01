@@ -50,6 +50,7 @@ describe('pack install', () => {
     expect(within(dialog).getByText('Reads files matching ${workspace}/sales/**.')).toBeInTheDocument();
     expect(within(dialog).getByText(/This installs 2 plugins together. All or none/)).toBeInTheDocument();
     expect(within(dialog).getByText('It can never read or write files outside the paths listed above.')).toBeInTheDocument();
+    expect(within(dialog).getByText('You can undo this: uninstalling the plugin removes it.')).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'Install all 2' }));
 

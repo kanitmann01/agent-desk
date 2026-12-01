@@ -178,6 +178,41 @@ def test_a_first_post_shows_the_confirmation_and_deletes_nothing(env, auth):
                 if row["action"] == "memory.forget_all"]
 
 
+def test_the_fetch_ask_and_result_carry_the_ledgers_no_undo_answer(env, auth):
+    """The JSON flow a script client uses states the ledger's answer both
+    before the confirmed post and in its result."""
+    _add(env, auth, "The Acme renewal is due December 15.")
+    status, _h, body = env.post_json("/memory/forget-all", {}, auth)
+    assert status == 200
+    ask = json.loads(body)
+    assert ask["confirm"] is True
+    assert ask["undo"] == {
+        "canUndo": False,
+        "sentence": "This cannot be undone.",
+        "windowS": None,
+        "expiresTs": None,
+    }
+
+    status, _h, body = env.post_json(
+        "/memory/forget-all", {"confirm": "yes"}, auth)
+    assert status == 200
+    done = json.loads(body)
+    assert done["forgot"] == 1
+    assert done["undo"]["canUndo"] is False
+    assert done["undo"]["sentence"] == "This cannot be undone."
+
+
+def test_the_form_result_repeats_the_no_undo_answer(env, auth):
+    """A browser without scripting is told the same thing after the wipe."""
+    _add(env, auth, "The Acme renewal is due December 15.")
+    status, headers, _b = _post_form(
+        env, auth, "/memory/forget-all", {"confirm": "yes"})
+    assert status == 303
+    notice = headers["Location"].split("notice=", 1)[1]
+    from urllib.parse import unquote
+    assert unquote(notice) == "Forgot 1 fact. This cannot be undone."
+
+
 # -- the action --------------------------------------------------------------
 
 

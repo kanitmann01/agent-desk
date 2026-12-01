@@ -11,6 +11,7 @@ and React renders them as text.
 from __future__ import annotations
 
 from nexuusbot.inbox.core import KIND_MEMORY_DRAFT, KIND_MEMORY_REFLECTION
+from nexuusbot.ledger import undo_answer
 from nexuusbot.memory.loop import (
     AUTO_SOURCE_PREFIX,
     CHANNEL_LABELS,
@@ -222,6 +223,9 @@ def build_loop_state(memory, inbox, capture: dict, extractor: dict,
         "extractor": extractor,
         "lastCapture": last_capture,
         "undoWindowS": undo_window_s,
+        # Forget everything has no window; its confirmation states the
+        # ledger's answer from this one field.
+        "forgetUndo": undo_answer("data.delete"),
         "counts": {
             "waiting": len(candidates),
             "facts": len(facts),
