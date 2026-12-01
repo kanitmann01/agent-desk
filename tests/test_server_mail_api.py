@@ -484,7 +484,10 @@ def test_the_mail_accept_card_and_its_notice_state_there_is_no_undo(env, auth):
     assert status == 303
     path, notice, kind = _redirect_notice(headers)
     assert (path, kind) == ("/inbox", "status")
-    assert notice == "The card was accepted. This cannot be undone."
+    # The result keeps the mail wording and repeats the ledger's answer.
+    assert notice.startswith("Wrote the draft to the outbox at ")
+    assert "Nothing was sent." in notice
+    assert notice.endswith("This cannot be undone.")
 
 
 def test_inbox_page_labels_mail_cards(env, auth):

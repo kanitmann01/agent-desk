@@ -20,7 +20,16 @@ for _path in (str(ROOT / "src"), str(ROOT / "tests")):
 
 import pytest
 
-from nexuusbot.ledger import ASK_FIRST, Entry, Ledger, LedgerError, may_act, undo_answer
+from nexuusbot.ledger import (
+    ASK_FIRST,
+    ASK_FIRST_WORDS,
+    Entry,
+    Ledger,
+    LedgerError,
+    ask_first_lines,
+    may_act,
+    undo_answer,
+)
 from nexuusbot.ledger.undo import undo
 from nexuusbot.settings import SettingsStore
 
@@ -300,3 +309,14 @@ def test_undo_answer_carries_a_real_window_and_never_invents_one() -> None:
     plain = undo_answer("data.delete")
     assert plain["canUndo"] is False
     assert "seconds" not in plain["sentence"]
+
+
+def test_the_plain_words_name_exactly_the_gate_actions() -> None:
+    """A fifth ask-first class cannot ship without the words a person reads."""
+    assert set(ASK_FIRST_WORDS) == ASK_FIRST
+    assert ask_first_lines() == [
+        "Send email or messages",
+        "Delete your data",
+        "Uninstall a plugin",
+        "Install a plugin",
+    ]

@@ -20,6 +20,7 @@ from nexuusbot.insight.preferences import PreferenceStore, changed
 from nexuusbot.keys.presets import PRESETS, preset_for
 from nexuusbot.keys.resolve import JOB_LABELS
 from nexuusbot.keys.store import mask_key
+from nexuusbot.ledger import ask_first_lines
 from nexuusbot.repetition.skills import render_skill_md
 from nexuusbot.server import audit_view
 from nexuusbot.server.outlook_view import outlook_connect_html
@@ -389,7 +390,7 @@ def _agent_section(settings_values: dict, agent_loop: dict | None) -> str:
     """The Agent section: autonomy, the loop cadence, and its last pass.
 
     Spec 016 section 9.3: the autonomy switch with the four ask-first
-    classes in its help text, the Check every cycle, the last and next
+    classes as one short list, the Check every cycle, the last and next
     pass line with Run now, and the lastSteps table (step, ok, ms, note).
     Before the first pass the section carries the empty state; at Check
     every Off it says the automatic checks are off. The recommendation
@@ -418,6 +419,8 @@ def _agent_section(settings_values: dict, agent_loop: dict | None) -> str:
                        "now.</p>")
     steps = loop.get("lastSteps") or []
     steps_html = _agent_steps_table(steps) if steps else ""
+    ask_first_html = "<ul class='empty'>" + "".join(
+        f"<li>{html.escape(line)}</li>" for line in ask_first_lines()) + "</ul>"
     body = f"""<div class='settings-block'>
 {toggle_row("autonomy", on)}
 {toggle_row("agent_loop_minutes", minutes, section="agent")}
@@ -430,8 +433,8 @@ def _agent_section(settings_values: dict, agent_loop: dict | None) -> str:
 {steps_html}
 <p class='empty'>On by default: the desk acts on its own, and every change it
 makes by itself is recorded on <a href="/settings/activity">Activity</a> with
-an Undo button. It still asks first before sending email or messages,
-deleting your data, uninstalling a plugin, or installing a new plugin.</p>"""
+an Undo button. It never does these without asking:</p>
+{ask_first_html}"""
     return settings_card("agent", "Agent", stamp, body)
 
 

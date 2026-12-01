@@ -36,6 +36,21 @@ _UNDO_SENTENCES = {
     "plugin.install": "You can undo this: uninstalling the plugin removes it.",
 }
 
+# The same four classes in the words a person reads, in the order the
+# Settings card has named them. ASK_FIRST stays the authority; the test
+# pins these keys to it, so a fifth class cannot ship without words.
+ASK_FIRST_WORDS = {
+    "mail.send": "Send email or messages",
+    "data.delete": "Delete your data",
+    "plugin.uninstall": "Uninstall a plugin",
+    "plugin.install": "Install a plugin",
+}
+
+
+def ask_first_lines() -> list[str]:
+    """The ask-first classes as one plain-words line each, for both surfaces."""
+    return list(ASK_FIRST_WORDS.values())
+
 
 def may_act(settings: SettingsStore, action: str) -> bool:
     """Whether the desk may take this action by itself, without asking.
@@ -88,9 +103,11 @@ def undo_answer(
 __all__ = [
     "ASK_FIRST",
     "ASK_FIRST_UNDO",
+    "ASK_FIRST_WORDS",
     "Entry",
     "Ledger",
     "LedgerError",
+    "ask_first_lines",
     "may_act",
     "undo_answer",
 ]

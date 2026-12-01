@@ -97,6 +97,12 @@ export function settingsDocument(overrides: Partial<SettingsDocument> = {}): Set
     preferenceNotice: '',
     learned: { focusTopics: [{ topic: 'renewals', learnedFrom: { asks: 6 } }], entries: [{ id: 'e1', text: 'Works with Harborlight', ts: 1_700_000_000 }] },
     deskCheck: { ranTs: 1_700_000_000, findings: [{ id: 'folder', title: 'No mail folder', cause: 'Pick the folder.', fix: 'auto', fixLabel: 'Fix it' }] },
+    askFirst: [
+      'Send email or messages',
+      'Delete your data',
+      'Uninstall a plugin',
+      'Install a plugin',
+    ],
     agentLoop: { running: false, lastRunTs: 1_700_000_000, nextRunTs: 1_700_003_600, lastSteps: [{ name: 'desk-check', ok: true, ms: 12, note: 'done' }] },
     update: { current: '1.2.3', available: '', lastResult: 'none', lastCause: '', lastCheckTs: null },
     registryStatus: { ok: true, path: 'D:/registry', origin: 'checkout', message: '', saved_path: '' },
@@ -222,6 +228,21 @@ describe('settings sections', () => {
     for (const mark of marks) {
       expect(mark.getAttribute('aria-hidden')).toBe('true');
     }
+  });
+
+  it('shows the ask-first list the document sends, in place of the copied sentence', async () => {
+    const sent = ['First thing it asks about', 'Second thing it asks about'];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith('/settings/activity')) return response(activityDocument());
+      return response(settingsDocument({ askFirst: sent }));
+    }));
+    render(<SettingsApp />);
+
+    const list = await screen.findByRole('list', { name: 'Never without asking' });
+    expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual(sent);
+    expect(screen.queryByText('Send email or messages')).toBeNull();
+    expect(screen.queryByText(/uninstalling a plugin, or installing a new plugin/)).toBeNull();
   });
 
   it('posts a toggle, flips optimistically, names the work, and rolls back on a refusal', async () => {
