@@ -237,6 +237,20 @@ def test_an_empty_calendar_is_not_connected(tmp_path, monkeypatch):
     assert setup["steps"][2]["href"] == "/sources/calendar-bridge/microsoft/connect"
 
 
+def test_the_strip_carries_the_ask_first_list_from_the_gate(tmp_path, monkeypatch):
+    """The strip renders the gate's four classes, not a hand-copied sentence."""
+    monkeypatch.setenv("AGENTDESK_DATA", str(tmp_path))
+    setup = dashboard_state.setup_payload(
+        ai_connected=False, sample=False,
+        excel=_Workbook(None), calendar=_Calendar(None))
+    assert setup["askFirst"] == [
+        "Send email or messages",
+        "Delete your data",
+        "Uninstall a plugin",
+        "Install a plugin",
+    ]
+
+
 def test_an_environment_key_is_connected_on_the_dashboard(monkeypatch):
     """The dashboard reads the same hub as Settings (finding 7): an AI set
     in the environment is connected, and the first setup step is done."""
