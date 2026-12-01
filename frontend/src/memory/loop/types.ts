@@ -2,6 +2,8 @@
 // memory_loop_api.py). Every row is a stored fact, entity, excerpt,
 // observation or a waiting review card; nothing is invented here.
 
+import type { UndoAnswer } from '../../undo';
+
 export interface ChannelSetting {
   id: string;
   label: string;
@@ -105,6 +107,8 @@ export interface LoopState {
   extractor: { mode: 'model' | 'rules'; detail: string };
   lastCapture: LastCapture | null;
   undoWindowS: number;
+  // Forget everything has no window; its confirmation shows this answer.
+  forgetUndo: UndoAnswer;
   counts: {
     waiting: number;
     facts: number;

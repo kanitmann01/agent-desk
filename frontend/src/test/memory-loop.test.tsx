@@ -28,6 +28,7 @@ function state(overrides: Partial<LoopState> = {}): LoopState {
     extractor: { mode: 'rules', detail: 'No AI is saved, so facts are found by the built-in rules.' },
     lastCapture: null,
     undoWindowS: 30,
+    forgetUndo: { canUndo: false, sentence: 'This cannot be undone.', windowS: null, expiresTs: null },
     counts: { waiting: 1, facts: 2, standing: 2, replaced: 0, entities: 1, observations: 1, flagged: 0, sources: 1 },
     candidates: [{
       cardId: 'c1', type: 'fact', text: 'Acme moved the renewal to March 3.', title: 'Memory fact',
@@ -160,7 +161,14 @@ describe('MemoryLoop', () => {
   });
 
   it('carries the server control wait on the Forget form, so the phase line and face run', async () => {
-    serve(state());
+    serve(state({
+      forgetUndo: {
+        canUndo: false,
+        sentence: 'This cannot be undone.',
+        windowS: null,
+        expiresTs: null,
+      },
+    }));
     const user = userEvent.setup();
     render(<MemoryLoop pollMs={0} />);
     await user.click(await screen.findByRole('button', { name: 'Forget everything' }));
@@ -169,6 +177,8 @@ describe('MemoryLoop', () => {
     expect(form.getAttribute('data-wait-shape')).toBe('panel');
     expect(form.getAttribute('data-wait-label')).toBe('Forgetting every fact. This cannot be undone.');
     expect(form.getAttribute('data-busy')).toBe('Forgetting...');
+    // The paragraph's no-undo line is the payload's own sentence.
+    expect(within(form).getByText(/This cannot be undone\./)).toBeTruthy();
   });
 
   it('approves, rejects and edits a candidate through the inbox card routes', async () => {
@@ -330,8 +340,25 @@ describe('MemoryLoop', () => {
       entitiesRemoved: [], sourcesRemoved: [], factsRestored: [],
     };
     const { calls, set } = serve(state(), {
-      '/api/memory/remove/preview': { plan },
-      '/api/memory/remove': { removed, undo: { token: 'tok', expiresTs: NOW + 30 } },
+      '/api/memory/remove/preview': {
+        plan,
+        undo: {
+          canUndo: true,
+          sentence: 'You can undo this for the next 30 seconds.',
+          windowS: 30,
+          expiresTs: null,
+        },
+      },
+      '/api/memory/remove': {
+        removed,
+        undo: {
+          token: 'tok',
+          canUndo: true,
+          sentence: 'You can undo this for the next 30 seconds.',
+          windowS: 30,
+          expiresTs: NOW + 30,
+        },
+      },
       '/api/memory/undo': { ok: true },
     });
     const user = userEvent.setup();
@@ -348,12 +375,17 @@ describe('MemoryLoop', () => {
     expect(document.querySelector('[data-face-slot="modal"]')).toBeNull();
     expect(within(dialog).getByText('Observations removed')).toBeTruthy();
     expect(within(dialog).getByText('Acme renews in February and has 40 seats.')).toBeTruthy();
+    // The confirm states the real window before the removal runs.
+    expect(within(dialog).getByText('You can undo this for the next 30 seconds.')).toBeTruthy();
     expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(calls.at(-1)).toEqual({ url: '/api/memory/remove/preview', body: { target: { type: 'fact', id: 1 } } });
 
     set(state({ facts: state().facts.slice(1), observations: [], counts: { ...state().counts, standing: 1, facts: 1, observations: 0 } }));
     await user.click(within(dialog).getByRole('button', { name: 'Remove 1 fact' }));
     const bar = await screen.findByText(/Removed 1 fact · 1 observation removed/);
+    // The result repeats the same window sentence.
+    expect(within(bar.closest('.ml-undo') as HTMLElement)
+      .getByText(/You can undo this for the next 30 seconds\./)).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(within(screen.getByRole('tabpanel')).queryByText('Acme renews in February.')).toBeNull());
 

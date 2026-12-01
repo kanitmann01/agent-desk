@@ -5,7 +5,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MarketplaceApp from '../marketplace/MarketplaceApp';
-import { detail, detailResponse, installed } from './marketplace-fixtures';
+import { detail, detailResponse, installUndo, installed } from './marketplace-fixtures';
 
 function jsonResponse(data: unknown, status = 200): Response {
   return {
@@ -94,7 +94,27 @@ describe('plugin detail', () => {
       expect(String(post?.[0])).toBe('/api/marketplace/install');
       expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ id: 'ar-aging', version: '1.2.0' });
     });
-    expect(await screen.findByText('Installed AR Aging 1.2.0.')).toBeInTheDocument();
+    expect(await screen.findByText('Installed AR Aging 1.2.0. You can undo this: uninstalling the plugin removes it.')).toBeInTheDocument();
+  });
+
+  it('states the ledger undo answer on the install consent and in its result', async () => {
+    stubDetail(detailResponse(), {
+      install: {
+        id: 'ar-aging', version: '1.2.0', scopes: [], widening: [],
+        status: 'installed', undo: installUndo(),
+      },
+    });
+    const user = userEvent.setup();
+    render(<MarketplaceApp />);
+    await screen.findByRole('heading', { level: 1, name: 'AR Aging' });
+
+    await user.click(screen.getByRole('button', { name: 'Install plugin' }));
+    const dialog = screen.getByRole('dialog', { name: 'Install AR Aging' });
+    expect(within(dialog).getByText('You can undo this: uninstalling the plugin removes it.')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Install plugin' }));
+    expect(await screen.findByText(
+      'Installed AR Aging 1.2.0. You can undo this: uninstalling the plugin removes it.')).toBeInTheDocument();
   });
 
   it('marks the widened scopes when a staged update needs consent', async () => {

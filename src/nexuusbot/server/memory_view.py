@@ -37,6 +37,7 @@ Ticket #96 adds the graph page; this page reaches it from Maintenance.
 import html
 
 from nexuusbot import PRODUCT_NAME
+from nexuusbot.ledger import undo_answer
 from nexuusbot.server.core import count_noun
 from nexuusbot.server.memory_loop_api import _card_for, origin_of
 from nexuusbot.server.pages import page_shell, status_line
@@ -98,18 +99,21 @@ def _forget_section(facts: list[Fact], confirming: bool) -> str:
     # Double-quoted attributes: the readiness checks read these hooks
     # literally (the form's action, the confirm field).
     if confirming:
+        # The no-undo line is the ledger's own answer, shared with the
+        # settings card and the island's confirmation.
+        no_undo = html.escape(undo_answer("data.delete")["sentence"])
         return (
             '<section id="forget-everything" class="ml-maint" '
             'aria-labelledby="forget-everything-h">\n'
             '<form method="post" action="/memory/forget-all" class="ml-maint-row" '
             'data-wait="#forget-wait" data-wait-shape="panel" '
-            'data-wait-label="Forgetting every fact. This cannot be undone." '
+            f'data-wait-label="Forgetting every fact. {no_undo}" '
             'data-busy="Forgetting...">\n'
             '<input type="hidden" name="confirm" value="yes">\n'
             "<div class='ml-maint-copy'>"
             "<b id='forget-everything-h'>Forget every fact?</b>"
             f"<p>This removes {count_noun(len(facts), 'fact')} and everything "
-            "the desk made from them. It cannot be undone.</p></div>\n"
+            f"the desk made from them. {no_undo}</p></div>\n"
             "<div class='ml-maint-act'>"
             "<a class='btn btn-secondary' href='/memory' autofocus>Keep my facts</a>"
             "<button class='btn btn-danger' type='submit'>Forget everything</button>"

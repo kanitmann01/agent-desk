@@ -124,12 +124,13 @@ export function PackPage({ id }: { id: string }) {
     setError('');
     setMessage('');
     try {
-      const res = await postMarket<{ id: string; installed: { id: string; version: string }[]; alreadyInstalled: string[] }>(
+      const res = await postMarket<{ id: string; installed: { id: string; version: string }[]; alreadyInstalled: string[]; undo?: { install: { sentence: string } } }>(
         '/api/marketplace/packs/install', { id: pack.id });
       const count = res.installed.length;
+      const answer = (res.undo ?? pack.undo).install.sentence;
       setMessage(count === 0
         ? 'Every plugin in this pack was already installed.'
-        : `Installed ${count} plugin${count === 1 ? '' : 's'} from ${pack.name}.`);
+        : `Installed ${count} plugin${count === 1 ? '' : 's'} from ${pack.name}. ${answer}`);
       setSheetOpen(false);
     } catch (err) {
       if (err instanceof MarketApiError && err.details.blockedMember) {
@@ -215,6 +216,7 @@ export function PackPage({ id }: { id: string }) {
         intro={`This installs ${pack.members.length} plugins together. All or none: the server installs nothing if one member is blocked.`}
         scopes={scopes}
         canNever={canNeverFromScopes(scopes)}
+        undo={pack.undo.install}
         confirmLabel={`Install all ${pack.members.length}`}
         pendingLabel="Installing…"
         busy={busy}

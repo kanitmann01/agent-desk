@@ -28,6 +28,7 @@ from nexuusbot.ledger import (
     LedgerError,
     ask_first_lines,
     may_act,
+    undo_answer,
 )
 from nexuusbot.ledger.undo import undo
 from nexuusbot.settings import SettingsStore
@@ -278,6 +279,36 @@ def test_ask_first_never_allowed() -> None:
         assert may_act(settings, "deskcheck.fix") is False
     finally:
         settings.conn.close()
+
+
+def test_undo_answer_is_the_ledgers_own_answer_for_every_ask_first_kind() -> None:
+    """The sentence a confirm shows comes from the ledger, not a copy beside
+    it: the install has its registered reverse, the other three do not."""
+    install = undo_answer("plugin.install")
+    assert install["canUndo"] is True
+    assert install["windowS"] is None and install["expiresTs"] is None
+    assert install["sentence"] == (
+        "You can undo this: uninstalling the plugin removes it.")
+
+    for action in ("mail.send", "data.delete", "plugin.uninstall"):
+        answer = undo_answer(action)
+        assert answer["canUndo"] is False, action
+        assert answer["windowS"] is None and answer["expiresTs"] is None
+        assert answer["sentence"] == "This cannot be undone."
+
+
+def test_undo_answer_carries_a_real_window_and_never_invents_one() -> None:
+    """Only a caller that holds a real window passes one; without it the
+    answer keeps the ledger's no-clock shape."""
+    windowed = undo_answer("data.delete", window_s=30.0, expires_ts=1_030.0)
+    assert windowed["canUndo"] is True
+    assert windowed["windowS"] == 30.0
+    assert windowed["expiresTs"] == 1_030.0
+    assert windowed["sentence"] == "You can undo this for the next 30 seconds."
+
+    plain = undo_answer("data.delete")
+    assert plain["canUndo"] is False
+    assert "seconds" not in plain["sentence"]
 
 
 def test_the_plain_words_name_exactly_the_gate_actions() -> None:

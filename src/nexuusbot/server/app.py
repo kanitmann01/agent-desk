@@ -143,7 +143,13 @@ from nexuusbot.feeder.platform import (
     default_reminder_collectors,
 )
 from nexuusbot.feeder.runner import OutlookFeeder
-from nexuusbot.ledger import Ledger, LedgerError, ask_first_lines, may_act
+from nexuusbot.ledger import (
+    Ledger,
+    LedgerError,
+    ask_first_lines,
+    may_act,
+    undo_answer,
+)
 from nexuusbot.ledger import undo as ledger_undo
 from nexuusbot.ledger.undo import _capture_current, _payload
 from nexuusbot.engine import (
@@ -7056,6 +7062,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             if decision == "dismiss":
                 notice = ("The card moved to Dismissed at the bottom of the "
                           "inbox. Restore it there for 30 days.")
+            elif isinstance(card.meta.get("mailDraft"), dict):
+                # A proposed send is the ask-first mail.send action: the
+                # result repeats the ledger's answer the card stated.
+                notice = f"{notice} {undo_answer('mail.send')['sentence']}"
             self._send_notice_redirect("/inbox", notice)
             return
         payload = card.to_json(inbox.now_ts())
@@ -9351,7 +9361,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         summary = approval_summary(session.draft["manifest"], session.description)
         self._respond_form_or_json(f"/wizard/{session_id}", {
             "status": "installed", "pilot": True,
-            "summary": summary, "install": result})
+            "summary": summary, "install": result,
+            "undo": {"install": undo_answer("plugin.install")}})
 
     def _wizard_escalate(self, session_id: str, reason: str) -> None:
         """End a wizard session as escalated and send the user back to its page.
@@ -9467,6 +9478,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                                 if isinstance(draft, dict) else None)
         payload["approval"] = (approval_summary(payload["draft"], session.description)
                                if payload["draft"] else {})
+        # The add-this-widget approval is an install: its consent shows
+        # the ledger's answer before the owner approves it.
+        payload["undo"] = {"install": undo_answer("plugin.install")}
         payload["degradedNote"] = self._wizard_endpoint_note()
         return payload
 

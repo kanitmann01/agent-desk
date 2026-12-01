@@ -37,6 +37,8 @@ function learnedRows(learned: LearnedDocument | null) {
 function MemoryCard() {
   const [pending, setPending] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // The server's undo answer for this deletion, shown before and after.
+  const [undoSentence, setUndoSentence] = useState('');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
@@ -50,14 +52,19 @@ function MemoryCard() {
         setError((result.data as { error?: string }).error || 'Nothing was forgotten. Try again.');
         return;
       }
-      const data = result.data as { confirm?: boolean; status?: string; forgot?: number };
+      const data = result.data as {
+        confirm?: boolean; status?: string; forgot?: number;
+        undo?: { sentence?: string };
+      };
       if (data.confirm) {
+        setUndoSentence(data.undo?.sentence ?? '');
         setConfirming(true);
         return;
       }
       setConfirming(false);
+      const answer = data.undo?.sentence ?? '';
       setNotice(data.status === 'ok' && data.forgot
-        ? `Forgot ${data.forgot} ${data.forgot === 1 ? 'fact' : 'facts'}.`
+        ? `Forgot ${data.forgot} ${data.forgot === 1 ? 'fact' : 'facts'}.${answer ? ` ${answer}` : ''}`
         : 'Nothing was left to forget.');
     } catch {
       setError('The desk could not be reached just now. Nothing was forgotten; try again.');
@@ -82,8 +89,8 @@ function MemoryCard() {
       {confirming
         ? (
           <div className="alert" role="alert">
-            <p>Forget everything on this computer? This cannot be undone; the desk
-              asks once because there is no Undo for it.</p>
+            <p>Forget everything on this computer? {undoSentence} The desk asks
+              once because there is no Undo for it.</p>
             <div className="cardrow">
               <Button tone="danger" pending={pending} failed={Boolean(error)} pendingLabel="Forgetting everything..." onClick={() => void forget(true)}>
                 Forget everything

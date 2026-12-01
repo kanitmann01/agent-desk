@@ -691,7 +691,7 @@ describe('the fifth review defects', () => {
     await act(async () => { purge.release(jsonResponse({ ok: true, purged: 'ar-aging' })); });
     await settle();
     await settle();
-    expect(screen.getByText('AR Aging data purged.')).toBeInTheDocument();
+    expect(screen.getByText('AR Aging data purged. This cannot be undone.')).toBeInTheDocument();
     expect(screen.getByText('Nothing is installed yet.')).toBeInTheDocument();
   });
 
