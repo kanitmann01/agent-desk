@@ -112,6 +112,7 @@ def quiet_note(quiet: list[dict]) -> str:
     calls = len(quiet) - reads
 
     def count_word(count: int, singular: str, plural: str) -> str:
+        """One count read as a number with its singular or plural word."""
         return f"{count} {singular if count == 1 else plural}"
 
     parts = []

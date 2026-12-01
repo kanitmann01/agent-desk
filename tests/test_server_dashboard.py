@@ -112,13 +112,12 @@ class RailScan(HTMLParser):
 def test_rail_links_the_daily_surfaces(page):
     scan = RailScan()
     scan.feed(page)
-    # Dashboard, inbox, assistant, then the agents surface (spec 012),
-    # then the four pages the consolidation shipped (activity, memory,
-    # mail, capabilities), then the plugins page, then settings: the
-    # shared rail carries every server-rendered surface, so Assistant,
-    # Agents, Marketplace and Settings are on every page too.
+    # Dashboard, inbox, the calendar surface 038-9 added, assistant, the
+    # agents surface (spec 012), then memory, mail, the plugins page and
+    # settings: the shared rail carries every server-rendered surface, so
+    # Assistant, Agents, Marketplace and Settings are on every page too.
     assert scan.hrefs == [
-        "/", "/inbox", "/assistant", "/agents", "/memory", "/mail",
+        "/", "/inbox", "/calendar", "/assistant", "/agents", "/memory", "/mail",
         "/marketplace", "/settings",
     ]
 

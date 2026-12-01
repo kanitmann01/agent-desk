@@ -265,6 +265,7 @@ export default function AssistantApp() {
     readerRef.current = reader;
     const decoder = new TextDecoder();
     let buffer = '';
+    /** True while this stream is still the one the user watches: not replaced by a newer ask, not stopped. */
     const live = () => generation === streamGeneration.current && !stoppedRef.current;
     try {
       for (;;) {

@@ -66,12 +66,14 @@ class RecommendationBuilder:
         self._activity = activity
         self._digests = digests
 
-    def refresh(self) -> dict:
+    def refresh(self, *, add: bool = True) -> dict:
         """Withdraw stale cards and add the soonest new candidates.
 
         Returns {"added": n, "withdrawn": m}. With recommendations off the
         builder does nothing at all, so existing cards keep waiting until
-        the user dismisses them.
+        the user dismisses them. `add=False` is a withdraw-only pass: a
+        wipe removes the cards its facts fed and offers nothing new in the
+        same breath.
         """
         if not self._settings.get("recommendations"):
             return {"added": 0, "withdrawn": 0}
@@ -83,9 +85,11 @@ class RecommendationBuilder:
         candidates = self._candidates()
         withdrawn, kept = self._withdraw_stale([*live, *dismissed], candidates)
         kept_ids = {card.id for card in kept}
-        added = self._add_candidates(
-            [card for card in live if card.id in kept_ids], candidates
-        )
+        added = 0
+        if add:
+            added = self._add_candidates(
+                [card for card in live if card.id in kept_ids], candidates
+            )
         return {"added": added, "withdrawn": withdrawn}
 
     def waiting(self) -> list:

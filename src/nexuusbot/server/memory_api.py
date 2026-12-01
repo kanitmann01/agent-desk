@@ -364,7 +364,7 @@ class MemoryApiMixin:
                 server.memory_forgotten_texts.update(
                     normalize_fact_text(text) for text in forgotten_texts if text
                 )
-                self._after_memory_change()
+                self._after_memory_change(withdraw_only=True)
         self._schedule_observation_pass()
         self._audit(
             "memory.forget_all",

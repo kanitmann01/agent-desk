@@ -242,6 +242,7 @@ function LearnedStrip() {
   );
 }
 
+/** The home dashboard: the pipeline hero, the moves table, the decisions and the digest, then one row of plugin cells, all from the one payload. */
 export default function Brief({
   data, onRefetch, onExpired, setupDismissed = false, onDismissSetup,
   skillBusyId = null, onRunSkill = () => {},

@@ -61,8 +61,10 @@ def test_the_post_returns_before_the_model_finishes_and_the_row_is_ok_after():
         run_id = payload["id"]
         assert booted.server.agents.get(run_id)["status"] == "running"
         gate.set()
+        # Building is the worker's own progress status, not the end: wait
+        # for the settled row, which is ok or degraded.
         row = _wait_for(lambda: booted.server.agents.get(run_id),
-                        lambda row: row["status"] != "running")
+                        lambda row: row["status"] in ("ok", "degraded"))
         assert row["status"] == "ok", row
         assert row["artifact"]["file"].endswith("/deck.pptx")
     finally:
