@@ -618,6 +618,61 @@ def _csv_plugin(tmp_path):
     return manifest, version
 
 
+def test_status_carries_the_human_cause_for_stale_and_partial_reads(tmp_path):
+    """A stale or partial read is still shown, and its card says why.
+
+    Only a fully ok read leaves ``cause`` empty; every other state names the
+    human reason the reader produced.
+    """
+    runner = PluginWidgetRunner(tmp_path / "workspace")
+    manifest, version = _csv_plugin(tmp_path)
+    path = write_csv(tmp_path / "workspace" / "sales.csv",
+                     "Region,Sales\nNorth,10\nSouth,5\nEast\n")
+    os.utime(path, None)
+
+    partial = runner.attach("p", manifest, version, tmp_path / "data")
+    assert partial["status"] == "fresh"
+    assert partial["state"] == "partial"
+    assert partial["cause"] == (
+        "2 of 3 rows parsed; the rest were malformed and skipped.")
+
+    age(path, 2 * DAY)
+    stale = runner.status("p")
+    assert stale["state"] == "stale"
+    assert "has not changed since" in stale["cause"]
+
+
+def test_status_carries_the_human_cause_for_a_coarse_fallback(tmp_path):
+    """A coarse read is shown, and its card names the fallback it used."""
+    runner = PluginWidgetRunner(tmp_path / "workspace")
+    fallback = write_csv(tmp_path / "workspace" / "sales.csv",
+                         "Region,Sales\nNorth,10\n")
+    os.utime(fallback, None)
+    version = tmp_path / "plugin"
+    version.mkdir()
+    (version / "widget.ui.json").write_text(
+        json.dumps({"type": "card", "elements": []}), encoding="utf-8")
+    manifest = {
+        "id": "csv-widget",
+        "contributes": {"widgets": [{
+            "id": "csv",
+            "dataSource": {
+                "type": "excel-watch", "file": "${workspace}/absent.xlsx",
+                "fallback": {
+                    "type": "csv-watch", "file": str(fallback),
+                    "keyColumn": "Region", "valueColumn": "Sales",
+                },
+            },
+            "render": {"type": "ui-schema", "file": "widget.ui.json"},
+        }]},
+    }
+
+    status = runner.attach("p", manifest, version, tmp_path / "data")
+
+    assert status["state"] == "coarse"
+    assert "declared CSV fallback" in status["cause"]
+
+
 def test_payload_carries_the_source_envelope_and_maps_states(tmp_path):
     runner = PluginWidgetRunner(tmp_path / "workspace")
     manifest, version = _csv_plugin(tmp_path)

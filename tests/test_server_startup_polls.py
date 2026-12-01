@@ -122,10 +122,17 @@ def test_registered_workbook_is_watched_again_after_a_restart(workbook, tmp_path
         server_app.start_background_polls(booted.server)
         assert wait_until(lambda: booted.server.excel.status()["configured"])
         headers = booted.exchange()
-        _status, _h, body = booted.request("GET", "/", headers)
-        page = body.decode("utf-8")
-        assert "First snapshot taken" in page  # real state, no demo numbers
-        assert "+&nbsp;&euro;14,320" not in page
+        status, _h, body = booted.request("GET", "/api/dashboard", headers)
+        assert status == 200
+        sales = json.loads(body)["sales"]
+        # The dashboard the SPA reads is live from its first load: the
+        # workbook is the registered one, healthy because the first run
+        # left a snapshot to compare with, and its rows were seen.
+        assert sales["mode"] == "live"
+        assert sales["status"]["configured"] is True
+        assert sales["status"]["path"] == str(workbook)
+        assert sales["status"]["state"] == "healthy"
+        assert sales["status"]["rowsSeen"] == 3
     finally:
         booted.server.excel.stop_polling()
         booted.close()

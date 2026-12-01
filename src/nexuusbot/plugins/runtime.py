@@ -861,9 +861,12 @@ class PluginRuntime:
         An instance that is not confirmed gets a setup card whose step is "columns"
         once a source path is chosen and "source" before that; a confirmed instance
         gets a tracker card with its live reading. A reading that cannot be produced
-        becomes an attention card carrying the reason instead of a stale value. The
-        entry may be None when an alias names a plugin this runtime no longer holds.
+        becomes an attention card carrying the reason instead of a stale value; that
+        includes a workbook another program holds open and one whose bytes cannot be
+        parsed, so the dashboard read never fails on the user's file. The entry may
+        be None when an alias names a plugin this runtime no longer holds.
         """
+        from nexuusbot.excel.core import WorkbookUnreadable
         from nexuusbot.plugins.config import ConfigError, InstanceStore
         from nexuusbot.plugins.tracker import read_tracker
         store = InstanceStore(self.data_dir, self.workspace_dir)
@@ -895,6 +898,22 @@ class PluginRuntime:
                     plugin_id, instance_id,
                     card_id=f"{plugin_id}~{instance_id}", title=title,
                     version=version, pilot=pilot, cause=exc.message))
+                continue
+            except (WorkbookUnreadable, OSError) as exc:
+                # The workbook itself failed to open (a lock held by another
+                # program is PermissionError) or to parse. The card says so
+                # in the same words the watcher uses; the dashboard stays up.
+                if isinstance(exc, PermissionError):
+                    cause = ("Can't refresh: the workbook is open in Excel "
+                             "right now. Changes will appear once the file "
+                             "is free.")
+                else:
+                    cause = (f"Can't read the workbook: {exc}. "
+                             "Check it is a valid .xlsx.")
+                cards.append(attention_card(
+                    plugin_id, instance_id,
+                    card_id=f"{plugin_id}~{instance_id}", title=title,
+                    version=version, pilot=pilot, cause=cause))
                 continue
             cards.append(tracker_card(plugin_id, instance_id, title=title,
                                       version=version, pilot=pilot,

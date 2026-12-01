@@ -18,6 +18,7 @@ These tests read the rendered HTML through the real HTTP seam and the
 served stylesheet, the way a browser would.
 """
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -205,18 +206,24 @@ def test_every_rail_link_keeps_its_accessible_name(booted):
     page = _sample_inbox_page(booted)
     rail = page.split('<nav class="rail"')[1].split("</nav>")[0]
     anchors = re.findall(r'<a href="([^"]+)"', rail)
-    # Dashboard, inbox, assistant, memory, mail, marketplace, settings:
-    # the daily surfaces. Activity and capabilities live under
-    # Settings and no longer carry a rail entry.
-    assert len(anchors) >= 7, anchors
+    # Dashboard, inbox, calendar, assistant, agents, memory, mail,
+    # marketplace, settings: the nine surfaces the shared rail carries.
+    assert anchors == [
+        "/", "/inbox", "/calendar", "/assistant", "/agents", "/memory",
+        "/mail", "/marketplace", "/settings",
+    ], anchors
     # Collapse hides the visible labels, so each anchor must name
     # itself; the Inbox link also names its waiting count.
     for href in anchors:
         anchor = re.search(rf'<a href="{re.escape(href)}"[^>]*>', rail).group(0)
         assert 'aria-label="' in anchor, (href, anchor)
-    # The sample desk's three waiting cards plus the Harborlight deadline
-    # and meeting prep cards (spec 016 #195 and #197).
-    assert 'aria-label="Inbox, 6 waiting"' in rail, "the inbox link lost its count name"
+    # The count is the dashboard's own, so the rail cannot drift from it.
+    status, _headers, body = booted.request("GET", "/api/dashboard",
+                                            booted.exchange())
+    assert status == 200
+    waiting = json.loads(body)["inbox"]["waiting"]
+    assert f'aria-label="Inbox, {waiting} waiting"' in rail, (
+        "the inbox link lost its count name")
 
 
 def test_the_collapse_state_persists_through_the_app_script(booted):
