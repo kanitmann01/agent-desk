@@ -346,6 +346,7 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
           onRefetch={onRefetch}
           onExpired={onExpired}
           count={data.ledger?.count}
+          week={data.week}
         />
         <footer className="page-foot">
           <p>

@@ -117,14 +117,23 @@ def test_dashboard_api_requires_a_session(booted):
 def test_first_run_payload_has_every_section_in_the_honest_states(booted, auth):
     payload = get_dashboard(booted, auth)
     # The whole contract: nothing missing, nothing extra. The decks
-    # projection (035-4) and the digest freshness plus ledger count
-    # (035-16) are additive keys beside the original sections.
+    # projection (035-4), the digest freshness plus ledger count
+    # (035-16) and the week line (ticket 05) are additive keys beside
+    # the original sections.
     assert sorted(payload) == [
         "agentLoop", "commitments", "decks", "deskCheck", "deskNetwork",
         "digest", "flags", "inbox", "layout", "learned", "ledger", "plugins",
         "recommendations", "research", "sales", "sample", "setup",
-        "skills", "sources", "update", "version",
+        "skills", "sources", "update", "version", "week",
     ]
+    # A fresh desk has no activity in the window: the line says nothing
+    # happened rather than inventing a count.
+    assert payload["week"]["empty"] is True
+    assert payload["week"]["counts"] == {
+        "accepted": 0, "dismissed": 0, "decks": 0,
+        "reads": 0, "asks": 0, "undos": 0,
+    }
+    assert payload["week"]["text"].startswith("Nothing happened this week.")
     # The marketplace's fact, reported on the dashboard too: production
     # builds the runner without a transport.
     assert payload["deskNetwork"] is False

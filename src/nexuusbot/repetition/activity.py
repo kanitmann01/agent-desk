@@ -120,6 +120,21 @@ class ActivityLog:
         return int(row[0]) if row else 0
 
     @_serialized
+    def count_kinds_between(self, kinds: tuple[str, ...], since: float,
+                            until: float) -> int:
+        """How many rows of these kinds in [since, until), the week window
+        the dashboard's ask count reads."""
+        if not kinds:
+            return 0
+        placeholders = ", ".join("?" for _ in kinds)
+        row = self.conn.execute(
+            f"SELECT COUNT(*) FROM activity WHERE kind IN ({placeholders})"
+            " AND ts >= ? AND ts < ?",
+            (*kinds, since, until),
+        ).fetchone()
+        return int(row[0]) if row else 0
+
+    @_serialized
     def entries(self, limit: int = 200,
                 kinds: tuple[str, ...] | None = None) -> list[dict]:
         """The newest `limit` entries, oldest first, each with its row id.
