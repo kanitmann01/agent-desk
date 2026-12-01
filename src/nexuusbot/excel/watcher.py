@@ -77,6 +77,17 @@ def _grid_cell(value):
     return str(value).strip()
 
 
+def _cell_number(value):
+    """One projected cell as a number, or None when it holds nothing numeric."""
+    if isinstance(value, bool) or value is None or str(value).strip() == "":
+        return None
+    text = str(value).replace(",", "").replace("$", "").strip()
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
 def _project_rows(rows: list, mapping: dict) -> list:
     """Read parsed rows through a saved mapping.
 
@@ -616,6 +627,27 @@ class ExcelWatch:
             "sheet": (self._mapping or {}).get("sheet", "") if isinstance(self._mapping, dict) else "",
         }
 
+    def _amount_total(self) -> float | None:
+        """The mapped amount column's sum over every data row, or None.
+
+        Only a validated, applied mapping gives this number: without one the
+        watch reads positionally and the third column has no promised meaning,
+        so there is no total to quote. The status grid is capped at 50 rows;
+        this sums the whole sheet, which is what a tracker and a deck need.
+        """
+        if not isinstance(self._mapping, dict) or self._mapping_state:
+            return None
+        total = 0.0
+        seen = False
+        for row in self._last_data_rows:
+            if len(row) <= 3:
+                continue
+            number = _cell_number(row[3])
+            if number is not None:
+                total += number
+                seen = True
+        return total if seen else None
+
     def _status_locked(self) -> dict:
         """The status payload with the lock held, staleness included.
 
@@ -638,6 +670,8 @@ class ExcelWatch:
                 "mapping": self._mapping,
                 "mapping_state": self._mapping_state,
                 "mapping_cause": self._mapping_cause,
+                "total": None,
+                "total_column": "",
                 "last_ok_ts": None,
                 "reference_ts": None,
             }
@@ -650,6 +684,8 @@ class ExcelWatch:
                     "No newer reading has arrived, so this is the last good one. "
                     "Use Refresh from workbook to read it again."
                 )
+        total = self._amount_total()
+        columns = (self._mapping or {}).get("columns") if isinstance(self._mapping, dict) else None
         return {
             "configured": True,
             "path": self._path,
@@ -663,6 +699,9 @@ class ExcelWatch:
             "mapping": self._mapping,
             "mapping_state": self._mapping_state,
             "mapping_cause": self._mapping_cause,
+            "total": total,
+            "total_column": (str((columns or {}).get("amount") or "")
+                             if isinstance(columns, dict) and total is not None else ""),
             "sheets": list(self._last_sheets),
             "last_ok_ts": self._last_ok_ts,
             "reference_ts": self._last_reference_ts,

@@ -847,7 +847,7 @@ export default function Brief({
                       {delta ? formatSigned(net) : '-'}
                     </div>
                   </div>
-                  <p className="brief-label">{firstBaseline ? 'Net pipeline, new workbook baseline' : delta ? 'Net pipeline, since the last read' : 'Net pipeline'}</p>
+                  <p className="brief-label">{firstBaseline ? 'Net change in pipeline, new workbook baseline' : delta ? 'Net change in pipeline, since the last read' : 'Net change in pipeline'}</p>
                   {delta ? (
                     <p className="pipeline-sentence">
                       {pipelineChangeSentence(net, changedCount, addedCount, removedCount)}
@@ -904,7 +904,7 @@ export default function Brief({
               <div className="hero-grid">
                 <div className="hero-figure">
                   <div className="kpi"><div className="value flat ghost">-</div></div>
-                  <p className="brief-label">Net pipeline, last 24 hours</p>
+                  <p className="brief-label">Net change in pipeline, last 24 hours</p>
                   <p className="brief-quiet">No sales workbook is connected, so there is no pipeline figure yet.</p>
                   {!showSetup ? workbookButton('pipeline', 'Connect a workbook') : null}
                 </div>

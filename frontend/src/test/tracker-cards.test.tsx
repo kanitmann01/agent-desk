@@ -247,6 +247,29 @@ describe('the tracker tile owns its face', () => {
     expect(details?.textContent).toContain("Used the defaults; read only this card's rows.");
   });
 
+  it('names its total, the sheet it read and the read clock', () => {
+    // #04: the tracker card states the total (not a delta), the sheet it
+    // read, and the clock time of that read.
+    const card: PluginCard = {
+      ...CLASSIC_CARD,
+      payload: {
+        ...CLASSIC_CARD.payload!,
+        tracker: {
+          ...CLASSIC_TRACKER,
+          sheet: 'Declared first',
+          readAt: 1_700_086_400,
+        },
+      },
+    };
+    render(<TrackerCard card={card} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
+
+    expect(screen.getByText('Total')).toBeInTheDocument();
+    const foot = document.querySelector('.cell-foot') as HTMLElement;
+    expect(foot).toHaveTextContent('Declared first');
+    expect(foot).toHaveTextContent(/read/);
+    expect(foot.querySelector('time[datetime="2023-11-15T22:13:20.000Z"]')).not.toBeNull();
+  });
+
   it('leaves an excel-report wizard face untouched in the tracker card', () => {
     const card: PluginCard = {
       ...CLASSIC_CARD,

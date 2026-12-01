@@ -6560,7 +6560,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         server = self.server  # type: ignore[attr-defined]
         plugins = server.plugins
         spent = plugins.record_dashboard_view() if plugins is not None else 0
-        cards = plugins.widget_cards() if plugins is not None else []
+        # The same watch status the dashboard build hands its cards, so a
+        # tracker on the watched workbook shares the snapshot here too.
+        watch = server.excel.status() if server.excel is not None else None
+        cards = plugins.widget_cards(watch) if plugins is not None else []
         with_insight(server, cards)
         SnapshotStore(default_data_dir()).record(cards)
         self._send_json(200, {"spent": spent})

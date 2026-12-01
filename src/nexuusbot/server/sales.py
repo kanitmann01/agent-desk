@@ -119,6 +119,21 @@ def _window_label(status: dict) -> "tuple[str, str, str]":
     )
 
 
+def _total_line(status: dict) -> str:
+    """The mapped sheet's own total as one escaped line, or empty.
+
+    Only a mapped watch reports a total: without one the watch reads the
+    first sheet positionally, so no column has a promised meaning and there
+    is no honest figure to quote. The same total rides the dashboard payload
+    and the tracker card (ticket 04).
+    """
+    total = status.get("total")
+    if not isinstance(total, (int, float)) or isinstance(total, bool):
+        return ""
+    column = html.escape(str(status.get("total_column") or "amount"))
+    return f'<p class="empty">Total {column} {_fmt(float(total))}.</p>'
+
+
 def _healthy_body(status: dict) -> str:
     """Body HTML for a healthy poll: the row-change count and examples.
 
@@ -139,6 +154,9 @@ def _healthy_body(status: dict) -> str:
     ]
     if changed == 0:
         parts.append(f'<p class="empty">{html.escape(empty_line)}</p>')
+        total = _total_line(status)
+        if total:
+            parts.append(total)
         return "".join(parts)
     examples = [
         f'<span class="delta up">+</span> {_row_line(r)}' for r in added[:MAX_EXAMPLE_ROWS]
@@ -151,6 +169,9 @@ def _healthy_body(status: dict) -> str:
         "<div class='table-scroll'><table class='rows'><tbody>"
         f"{rows_html}</tbody></table></div>"
     )
+    total = _total_line(status)
+    if total:
+        parts.append(total)
     return "".join(parts)
 
 
@@ -164,6 +185,7 @@ def _first_snapshot_body(status: dict) -> str:
         f'<div class="value">{added}</div>'
         '<div class="sub">No previous workbook was compared</div></div></div>'
         f'<p class="empty">First snapshot taken. No change. Added {added}, removed {removed}.</p>'
+        f'{_total_line(status)}'
     )
 
 
