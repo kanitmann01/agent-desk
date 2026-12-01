@@ -18,6 +18,7 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
+from ..ledger import undo_answer
 from ..plugins.render import PluginRenderError, render_sample
 from ..plugins.runtime import PILOT_VIEWS, PluginError
 from ..registry.install import tree_digest
@@ -455,6 +456,13 @@ class _API:
             "shared": shared,
             "enabled": record.get("state") == "enabled",
             "dataDirSize": self._dir_size(record.get("data_dir")),
+            # The two ask-first actions this record offers state the
+            # ledger's own undo answer; the confirms and their results
+            # both read these.
+            "undo": {
+                "uninstall": undo_answer("plugin.uninstall"),
+                "purge": undo_answer("data.delete"),
+            },
             # The made-by line rides only for a plugin the desk authored
             # (spec 034): a manager-made record has no maker key and
             # carries no line.
@@ -628,6 +636,13 @@ class _API:
             "deskNetwork": self._desk_network(),
             "plugin": plugin_payload,
             "installed": self._installed_summary(record) if record else None,
+            # The detail page's three ask-first confirmations read the
+            # ledger's answer from here, before anything is recorded.
+            "undo": {
+                "install": undo_answer("plugin.install"),
+                "uninstall": undo_answer("plugin.uninstall"),
+                "purge": undo_answer("data.delete"),
+            },
             "versions": versions,
             "alternatives": alternatives,
             "sample": sample,
@@ -1373,7 +1388,8 @@ class _API:
         scopes = list((entry.get("capabilities") or {}).get("permissions") or [])
         self.audit("install", plugin_id, "ok", result.get("version", ""))
         self.send(200, {"id": plugin_id, "version": result.get("version", ""),
-                        "scopes": scopes, "widening": [], "status": "installed"})
+                        "scopes": scopes, "widening": [], "status": "installed",
+                        "undo": undo_answer("plugin.install")})
 
     # -- packs and studio validation -------------------------------------
 
@@ -1815,6 +1831,10 @@ class _API:
         self.audit(action.replace("_", "-"), plugin_id, "ok")
         payload = dict(result)
         payload["ok"] = True
+        # The result repeats the ask-first answer the confirm showed.
+        if action in {"uninstall", "purge_data"}:
+            payload["undo"] = undo_answer(
+                "plugin.uninstall" if action == "uninstall" else "data.delete")
         self.send(200, payload)
 
     def post_uninstall(self, body: dict) -> None:

@@ -19,6 +19,23 @@ ASK_FIRST = frozenset({"mail.send", "data.delete", "plugin.uninstall", "plugin.i
 # an undoable ledger entry, the same exception skill.create has. Do not
 # "fix" it into this set without revisiting that spec.
 
+# The reverse each ask-first class has in the ledger's undo registry, or
+# "none". An install's reverse is the registered plugin-install undo (it
+# uninstalls the plugin); accepting mail, deleting data and uninstalling
+# have no ledger reverse, so Undo cannot act on them.
+ASK_FIRST_UNDO = {
+    "mail.send": "none",
+    "data.delete": "none",
+    "plugin.uninstall": "none",
+    "plugin.install": "plugin-install",
+}
+
+# The plain sentence a confirm and its result show for an undoable class
+# with no clock. A class with a real window gets the window sentence.
+_UNDO_SENTENCES = {
+    "plugin.install": "You can undo this: uninstalling the plugin removes it.",
+}
+
 
 def may_act(settings: SettingsStore, action: str) -> bool:
     """Whether the desk may take this action by itself, without asking.
@@ -29,10 +46,51 @@ def may_act(settings: SettingsStore, action: str) -> bool:
     return action not in ASK_FIRST and settings.get("autonomy") is True
 
 
+def undo_answer(
+    action: str,
+    *,
+    window_s: float | None = None,
+    expires_ts: float | None = None,
+) -> dict:
+    """Whether an action can be undone, and until when, in the ledger's terms.
+
+    canUndo is the ledger's own Entry.undoable answer for the action's
+    reverse, so a class with no reverse says no. A window is passed only by
+    a caller that really holds one (the memory removal buffer); without it
+    the ledger's no-clock answer stands and none is invented. The sentence
+    travels with the answer so a confirm and its result cannot disagree.
+    """
+    probe = Entry(
+        id="",
+        ts=0.0,
+        actor="",
+        action=action,
+        subject="",
+        why="",
+        undo_kind=ASK_FIRST_UNDO.get(action, "none"),
+    )
+    window = window_s if window_s is not None and window_s > 0 else None
+    can_undo = probe.undoable or window is not None
+    if not can_undo:
+        sentence = "This cannot be undone."
+    elif window is not None:
+        sentence = f"You can undo this for the next {window:g} seconds."
+    else:
+        sentence = _UNDO_SENTENCES[action]
+    return {
+        "canUndo": can_undo,
+        "sentence": sentence,
+        "windowS": window,
+        "expiresTs": expires_ts if window is not None else None,
+    }
+
+
 __all__ = [
     "ASK_FIRST",
+    "ASK_FIRST_UNDO",
     "Entry",
     "Ledger",
     "LedgerError",
     "may_act",
+    "undo_answer",
 ]

@@ -20,6 +20,7 @@ import nexuusbot
 
 from nexuusbot.assistant import audit as audit_store
 from nexuusbot.inbox.core import KIND_MEMORY_DRAFT, KIND_MEMORY_REFLECTION
+from nexuusbot.ledger import undo_answer
 from nexuusbot.ledger.store import LedgerError
 from nexuusbot.memory import loop as memory_loop
 from nexuusbot.memory.core import UnknownEntity, UnknownFact, normalize_fact_text
@@ -336,7 +337,12 @@ class MemoryApiMixin:
                 return
             # A fetch client asks in place: the confirmation is the
             # answer, and the action happens only on the confirmed post.
-            self._send_json(200, {"confirm": True})
+            # The ask carries the ledger's answer beside it, so the
+            # client states undoability before the owner confirms.
+            self._send_json(200, {
+                "confirm": True,
+                "undo": undo_answer("data.delete"),
+            })
             return
         # The excerpts go with the facts, so the review cards still
         # waiting on them are rejected first, exactly as removing one
@@ -379,11 +385,13 @@ class MemoryApiMixin:
             "forgot": len(result.fact_ids),
             "excerpts": len(result.sources_removed),
             "cards": rejected,
+            "undo": undo_answer("data.delete"),
         }
         if self._is_form_submit():
             self._send_redirect(
                 "/memory?notice=" + quote(
-                    f"Forgot {memory_loop.counted(len(result.fact_ids), 'fact')}."))
+                    f"Forgot {memory_loop.counted(len(result.fact_ids), 'fact')}."
+                    f" {undo_answer('data.delete')['sentence']}"))
             return
         self._send_json(200, payload)
 
@@ -1000,7 +1008,14 @@ class MemoryApiMixin:
             ), "")
         if preview:
             server.memory_previews.put(plan)
-            self._send_json(200, {"status": "ok", "plan": plan.to_json(memory)})
+            # The confirm states the same real window the result will
+            # carry; the buffer is the only clock this removal has.
+            self._send_json(200, {
+                "status": "ok",
+                "plan": plan.to_json(memory),
+                "undo": undo_answer(
+                    "data.delete", window_s=server.memory_undo.window_s),
+            })
             return
         self._configure_memory_embeddings()
         planned = server.memory_previews.take(kind, target_id)
@@ -1016,7 +1031,14 @@ class MemoryApiMixin:
         self._send_json(200, {
             "status": "ok",
             "removed": result.to_json(),
-            "undo": {"token": token, "expiresTs": expires, "windowS": server.memory_undo.window_s},
+            "undo": {
+                **undo_answer(
+                    "data.delete",
+                    window_s=server.memory_undo.window_s,
+                    expires_ts=expires,
+                ),
+                "token": token,
+            },
         })
 
     def _memory_undo(self) -> None:

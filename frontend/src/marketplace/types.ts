@@ -2,6 +2,7 @@
 // and api.py exactly. Field names keep the server's spelling.
 
 import type { DeckRun, PluginElement } from '../types';
+import type { UndoAnswer } from '../undo';
 
 export interface IneligibleReason {
   code: string;
@@ -92,6 +93,12 @@ export interface InstalledSummary {
   // True when the plugin's manifest declares settings the desk can edit, so
   // the page offers Configure only where it leads somewhere.
   configBacked: boolean;
+  // The ledger's own answer for the two ask-first actions this record
+  // offers; the confirm and its result both render these words.
+  undo: {
+    uninstall: UndoAnswer;
+    purge: UndoAnswer;
+  };
   /** Present only on a plugin the desk authored (spec 034). */
   madeBy?: 'desk';
 }
@@ -131,6 +138,13 @@ export interface MarketSample {
 export interface DetailResponse {
   plugin: MarketDetail;
   installed: InstalledSummary | null;
+  // The three ask-first answers the detail page's confirmations read,
+  // before any action is recorded.
+  undo: {
+    install: UndoAnswer;
+    uninstall: UndoAnswer;
+    purge: UndoAnswer;
+  };
   versions: MarketVersion[];
   alternatives: MarketCard[];
   sample: MarketSample | null;

@@ -143,7 +143,7 @@ from nexuusbot.feeder.platform import (
     default_reminder_collectors,
 )
 from nexuusbot.feeder.runner import OutlookFeeder
-from nexuusbot.ledger import Ledger, LedgerError, may_act
+from nexuusbot.ledger import Ledger, LedgerError, may_act, undo_answer
 from nexuusbot.ledger import undo as ledger_undo
 from nexuusbot.ledger.undo import _capture_current, _payload
 from nexuusbot.engine import (
@@ -7027,6 +7027,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if self._is_form_submit():
             if decision == "accept":
                 notice = "The card was accepted."
+                # A proposed send is the ask-first mail.send action: the
+                # result repeats the ledger's answer the card stated.
+                if isinstance(card.meta.get("mailDraft"), dict):
+                    notice = f"{notice} {undo_answer('mail.send')['sentence']}"
             else:
                 notice = ("The card moved to Dismissed at the bottom of the "
                           "inbox. Restore it there for 30 days.")

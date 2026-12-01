@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent a
 import { getJson, postJson } from '../../api';
 import { AGENT_NAME } from '../../face/name';
 import { useFaceWait } from '../../face/useFaceWait';
+import type { UndoAnswer } from '../../undo';
 import { SkeletonLine, WaitButton, WaitLine, useBusy, useWaitPhase } from '../feedback';
 import {
   CHANNEL_HINT, channelList, count, LIST_CAP, methodLabel, observationWriter, removeLabel, removedSummary, stamp, TARGET_NOUN,
@@ -42,6 +43,7 @@ interface Undo {
   token: string;
   expiresTs: number;
   windowS: number;
+  sentence: string;
   summary: string;
 }
 
@@ -80,6 +82,7 @@ export default function MemoryLoop({ endpoint = '/api/memory/loop', pollMs = 800
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [plan, setPlan] = useState<RemovalPlan | null>(null);
+  const [planUndo, setPlanUndo] = useState<UndoAnswer | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
@@ -160,7 +163,9 @@ export default function MemoryLoop({ endpoint = '/api/memory/loop', pollMs = 800
       setPreviewError(outcome.message);
       return { ok: false, message: outcome.message };
     }
-    setPlan((outcome.data as { plan: RemovalPlan }).plan);
+    const answer = outcome.data as { plan: RemovalPlan; undo?: UndoAnswer };
+    setPlan(answer.plan);
+    setPlanUndo(answer.undo ?? null);
     return { ok: true };
   }, [actOutcome]);
 
@@ -169,11 +174,15 @@ export default function MemoryLoop({ endpoint = '/api/memory/loop', pollMs = 800
     const outcome = await actOutcome('/api/memory/remove', { target: { type: plan.target.type, id: plan.target.id } }, 'Nothing was removed.');
     if (!outcome.ok) return { ok: false, message: outcome.message };
     setPlan(null);
-    const answer = outcome.data as { removed: RemovalDone; undo: { token: string; expiresTs: number } };
-    const ready = loadRef.current;
+    setPlanUndo(null);
+    const answer = outcome.data as {
+      removed: RemovalDone;
+      undo: { token: string; expiresTs: number; windowS: number; sentence: string };
+    };
     setUndo({
       token: answer.undo.token, expiresTs: answer.undo.expiresTs,
-      windowS: ready.state === 'ready' ? ready.data.undoWindowS : 30, summary: removedSummary(answer.removed),
+      windowS: answer.undo.windowS, sentence: answer.undo.sentence,
+      summary: removedSummary(answer.removed),
     });
     setRemovedCount((n) => n + (answer.removed.facts.length || 1));
     await refresh();
@@ -252,9 +261,9 @@ export default function MemoryLoop({ endpoint = '/api/memory/loop', pollMs = 800
           }}
         />
       </div>
-      <ForgetEverything facts={data.counts.standing} />
+      <ForgetEverything facts={data.counts.standing} undo={data.forgetUndo} />
       {previewing && <RemovePreviewSkeleton failed={previewError ?? false} />}
-      {plan && <RemoveDialog plan={plan} onCancel={closePlan} onConfirm={confirmRemoval} />}
+      {plan && <RemoveDialog plan={plan} undo={planUndo} onCancel={closePlan} onConfirm={confirmRemoval} />}
       {undo && <UndoBar undo={undo} onUndo={runUndo} onExpire={dropUndo} />}
     </div>
   );
@@ -1008,7 +1017,7 @@ function Empty({ filter, noun }: { filter: string; noun: string }) {
  * forget, and no empty line is printed: the stored knowledge list already
  * says the bank is empty.
  */
-function ForgetEverything({ facts }: { facts: number }) {
+function ForgetEverything({ facts, undo }: { facts: number; undo: UndoAnswer }) {
   const [confirming, setConfirming] = useState(false);
   if (facts === 0) return null;
   return (
@@ -1019,7 +1028,7 @@ function ForgetEverything({ facts }: { facts: number }) {
         className="ml-maint-row"
         data-wait={confirming ? '#forget-wait' : undefined}
         data-wait-shape={confirming ? 'panel' : undefined}
-        data-wait-label={confirming ? 'Forgetting every fact. This cannot be undone.' : undefined}
+        data-wait-label={confirming ? `Forgetting every fact. ${undo.sentence}` : undefined}
         data-busy={confirming ? 'Forgetting...' : undefined}
       >
         {confirming ? <input type="hidden" name="confirm" value="yes" /> : null}
@@ -1027,7 +1036,7 @@ function ForgetEverything({ facts }: { facts: number }) {
           <b id="forget-everything-h">{confirming ? 'Forget every fact?' : 'Forget everything'}</b>
           <p>
             {confirming
-              ? `This removes ${count(facts, 'fact')} and everything the desk made from them. It cannot be undone.`
+              ? `This removes ${count(facts, 'fact')} and everything the desk made from them. ${undo.sentence}`
               : 'Removes every fact memory has learned. You will be asked first, and your settings are kept.'}
           </p>
         </div>
@@ -1355,7 +1364,12 @@ function RemovePreviewSkeleton({ failed }: { failed: string | boolean }) {
  * inside the dialog, and focus returns to whatever held it when it opened.
  * A failed removal keeps the dialog and the plan on screen with the reason.
  */
-function RemoveDialog({ plan, onCancel, onConfirm }: { plan: RemovalPlan; onCancel: () => void; onConfirm: () => Promise<Ack> }) {
+function RemoveDialog({ plan, undo, onCancel, onConfirm }: {
+  plan: RemovalPlan;
+  undo: UndoAnswer | null;
+  onCancel: () => void;
+  onConfirm: () => Promise<Ack>;
+}) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const [working, setWorking] = useState(false);
@@ -1411,6 +1425,7 @@ function RemoveDialog({ plan, onCancel, onConfirm }: { plan: RemovalPlan; onCanc
           <p className="ml-note">{count(plan.sourcesRemoved.length, 'excerpt')} of the original conversation will be deleted too.</p>
         )}
         {nothingElse && plan.target.type !== 'observation' && <p className="ml-note">Nothing else changes.</p>}
+        {undo && <p className="ml-note">{undo.sentence}</p>}
         {working && (
           <WaitLine active working={`Removing ${noun}…`}
             slow="Still removing… This is taking longer than usual. You can leave this page."
@@ -1464,7 +1479,7 @@ function UndoBar({ undo, onUndo, onExpire }: { undo: Undo; onUndo: () => Promise
   };
   return (
     <div className="ml-undo">
-      <span role="status">{undo.summary}. You have {undo.windowS} seconds to undo.</span>
+      <span role="status">{undo.summary}. {undo.sentence}</span>
       <WaitButton className="ml-btn ml-btn-primary" active={active} idle="Undo" working="Undoing..."
         onClick={() => void run()} failed={error ?? false} />
       <span className="ml-mono ml-undo-left" aria-hidden="true">{left}s</span>
