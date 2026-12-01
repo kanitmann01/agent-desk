@@ -129,6 +129,14 @@ export default function SetupStrip({ setup, onDismiss, onRefetch, onExpired, wor
           </li>
         ))}
       </ol>
+      {setup.askFirst?.length ? (
+        <>
+          <p className="gs-foot">The desk never does these without asking:</p>
+          <ul className="empty" aria-label="Never without asking">
+            {setup.askFirst.map((line) => <li key={line}>{line}</li>)}
+          </ul>
+        </>
+      ) : null}
       {setup.sample || setup.sampleOffer ? (
         <p className="gs-foot">
           {setup.sample ? 'You are looking at sample data. ' : 'Nothing is connected yet. '}

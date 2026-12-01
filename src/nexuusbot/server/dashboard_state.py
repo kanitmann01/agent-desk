@@ -21,6 +21,7 @@ import nexuusbot
 from nexuusbot.assistant import audit as audit_store
 from nexuusbot.calendar.watcher import STATE_EMPTY
 from nexuusbot.layout import resolved_layout
+from nexuusbot.ledger import ask_first_lines
 from nexuusbot.plugins.cards import card_to_api
 from nexuusbot.server import demo_data
 from nexuusbot.server.outlook_view import outlook_status
@@ -86,6 +87,7 @@ def setup_payload(ai_connected: bool, sample: bool, excel, calendar,
         "sample": bool(sample),
         "sampleOffer": not (workbook_done or calendar_done),
         "outlook": outlook,
+        "askFirst": ask_first_lines(),
     }
 
 
