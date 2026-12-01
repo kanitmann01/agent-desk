@@ -230,9 +230,18 @@ export interface LedgerRow {
   action: string;
   subject: string;
   why: string;
+  /** The change's recorded detail: a self-heal's finding, or an update's diff. */
+  detail?: Record<string, unknown>;
   undoable: boolean;
   undoneBy: string | null;
   undoneWhen: number | null;
+}
+
+/** The last seven days of model calls, when the provider reported usage. */
+export interface UsageSummary {
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
 }
 
 export interface KindChip {
@@ -259,4 +268,6 @@ export interface ActivityDocument {
   showAll?: boolean;
   ledger: LedgerRow[];
   asks: AskRow[];
+  /** The week's model calls and tokens; absent when no call reported usage. */
+  usage?: UsageSummary | null;
 }

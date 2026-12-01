@@ -10,6 +10,7 @@ the new vocabulary and the plugin lifecycle rows.
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,8 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
 import server_harness
 from nexuusbot.assistant import audit as audit_store
 from nexuusbot.assistant.audit import VOCABULARY
+from nexuusbot.llm import chat_client, chat_stream
+from test_llm_chat import StreamingEndpoint, ScriptedEndpoint
 
 
 @pytest.fixture()
@@ -396,3 +399,111 @@ def test_the_trail_has_one_scroller(env, auth):
     # The page is the scroller; the tables do not carry their own.
     assert "<div class='table-scroll'>" not in page
     assert "<table class='rows'>" in page
+
+
+# -- 08: the week's model usage on the audit record -------------------------
+
+
+def _activity_json(env, auth, path="/settings/activity"):
+    headers = dict(auth)
+    headers["Accept"] = "application/json"
+    return json.loads(env.request("GET", path, headers)[2])
+
+
+def test_an_audit_row_keeps_the_token_counts_the_provider_reported(env):
+    """The existing audit record carries the usage beside the endpoint and
+    result; a call that reports none keeps NULL, never a zero."""
+    audit_store.record(env.server.audit_conn, "llm.assistant",
+                       target="https://llm.example",
+                       usage={"input_tokens": 11, "output_tokens": 5})
+    audit_store.record(env.server.audit_conn, "llm.research",
+                       target="https://llm.example")
+    without, with_usage = audit_store.entries(env.server.audit_conn, 2)
+    assert (with_usage["input_tokens"], with_usage["output_tokens"]) == (11, 5)
+    assert (without["input_tokens"], without["output_tokens"]) == (None, None)
+
+
+def test_the_week_summary_counts_model_calls_and_the_tokens_reported(env, auth):
+    """Seven days, this desk's own model-call rows: calls counted, tokens
+    summed where the provider reported them, older rows left out and other
+    kinds never counted."""
+    now = time.time()
+    audit_store.record(env.server.audit_conn, "llm.assistant", target="e",
+                       usage={"input_tokens": 11, "output_tokens": 5},
+                       clock=lambda: now - 86_400)
+    audit_store.record(env.server.audit_conn, "llm.research", target="e",
+                       usage={"input_tokens": 7, "output_tokens": None},
+                       clock=lambda: now - 2 * 86_400)
+    audit_store.record(env.server.audit_conn, "llm.assistant", target="e",
+                       clock=lambda: now - 86_400)
+    audit_store.record(env.server.audit_conn, "llm.assistant", target="e",
+                       usage={"input_tokens": 900, "output_tokens": 900},
+                       clock=lambda: now - 8 * 86_400)
+    audit_store.record(env.server.audit_conn, "excel.poll",
+                       clock=lambda: now - 3_600)
+
+    doc = _activity_json(env, auth)
+    assert doc["usage"] == {"calls": 3, "inputTokens": 18, "outputTokens": 5}
+
+
+def test_a_week_with_no_reported_usage_draws_no_summary(env, auth):
+    """A provider that sends no usage is no line, not a row of zeros."""
+    audit_store.record(env.server.audit_conn, "llm.assistant", target="e")
+    doc = _activity_json(env, auth)
+    assert doc["usage"] is None
+
+
+def test_the_ask_call_site_records_the_usage_the_provider_sent(env, auth):
+    """The non-stream assistant call keeps the provider's counts on the
+    same llm.assistant row Activity already shows."""
+    body = json.dumps({
+        "choices": [{"message": {"content": "pong"}}],
+        "usage": {"prompt_tokens": 12, "completion_tokens": 4},
+    }).encode("utf-8")
+    stub = ScriptedEndpoint(body=body)
+    try:
+        env.server.llm = chat_client(stub.base_url + "/v1", "k", "m")
+        status, _h, _b = env.post_json("/assistant/ask", {"question": "hi"}, auth)
+        assert status == 200
+    finally:
+        stub.close()
+    rows = [row for row in audit_store.entries(env.server.audit_conn, 50)
+            if row["action"] == "llm.assistant"]
+    assert rows and rows[0]["input_tokens"] == 12
+    assert rows[0]["output_tokens"] == 4
+
+
+def test_the_streamed_call_site_records_the_usage_the_provider_sent(env, auth):
+    """The streamed assistant call keeps the terminal usage chunk's counts
+    on its llm.assistant row, exactly like the blocking call."""
+    stub = StreamingEndpoint(
+        ["pong"], usage={"prompt_tokens": 9, "completion_tokens": 2})
+    try:
+        env.server.llm_stream = (
+            lambda prompt, timeout=None: chat_stream(
+                stub.base_url, "k", "m", prompt, timeout=timeout or 30))
+        status, _h, _b = env.post_json(
+            "/assistant/ask", {"question": "hi", "stream": True}, auth)
+        assert status == 200
+    finally:
+        stub.close()
+    rows = [row for row in audit_store.entries(env.server.audit_conn, 50)
+            if row["action"] == "llm.assistant"]
+    assert rows and rows[0]["input_tokens"] == 9
+    assert rows[0]["output_tokens"] == 2
+
+
+def test_the_activity_ledger_carries_a_self_heal_detail_and_diff(env, auth):
+    """The self-heal row's detail, with its diff, reaches the SPA from the
+    payload Activity already serves."""
+    env.server.ledger.record(
+        actor="agent", action="deskcheck.fixed", subject="inbox-unreadable-rows",
+        why="Set aside 1 inbox row(s) this version cannot read.",
+        undo_kind="inbox-rows", before=b"[]",
+        detail={"finding": "inbox-unreadable-rows", "count": 1,
+                "diff": {"changed": ["app/report.py"], "changedCount": 1}})
+    doc = _activity_json(env, auth)
+    [row] = [row for row in doc["ledger"] if row["action"] == "deskcheck.fixed"]
+    assert row["detail"]["finding"] == "inbox-unreadable-rows"
+    assert row["detail"]["diff"] == {"changed": ["app/report.py"],
+                                     "changedCount": 1}

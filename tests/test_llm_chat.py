@@ -124,8 +124,10 @@ class StreamingEndpoint:
     """
 
     def __init__(self, deltas, delay=0.0, pad=0, status=200,
-                 content_type="text/event-stream", initial_delay=0.0) -> None:
+                 content_type="text/event-stream", initial_delay=0.0,
+                 usage=None) -> None:
         self.deltas = list(deltas)
+        self.usage = usage
         self.delay = delay
         self.pad = pad
         self.status = status
@@ -183,6 +185,11 @@ class StreamingEndpoint:
                 self.sent += 1
                 if self.delay:
                     time.sleep(self.delay)
+            if self.usage is not None:
+                conn.sendall(
+                    b"data: " + json.dumps(
+                        {"choices": [], "usage": self.usage}).encode("utf-8")
+                    + b"\n\n")
             conn.sendall(b"data: [DONE]\n\n")
         except OSError:
             self.broken.set()
@@ -226,6 +233,35 @@ def test_a_valid_answer_returns_the_message_content():
     try:
         assert chat(stub.base_url, "k", "m", "ping") == "pong"
         assert stub.requests[0]["path"] == "/chat/completions"
+    finally:
+        stub.close()
+
+
+def test_a_reply_carries_the_usage_the_provider_sent():
+    """A provider that reports usage puts the counts beside the text, under
+    the desk's own names, and the text itself is unchanged."""
+    body = json.dumps({
+        "choices": [{"message": {"content": "pong"}}],
+        "usage": {"prompt_tokens": 11, "completion_tokens": 7,
+                  "total_tokens": 18},
+    }).encode("utf-8")
+    stub = ScriptedEndpoint(body=body)
+    try:
+        reply = chat(stub.base_url, "k", "m", "ping")
+        assert reply == "pong"
+        assert reply.usage == {"input_tokens": 11, "output_tokens": 7}
+    finally:
+        stub.close()
+
+
+def test_a_reply_without_usage_carries_none():
+    """A gateway that sends no usage is not an error and not a zero: the
+    reply is still the text, with nothing to count."""
+    stub = ScriptedEndpoint(body=valid_body("pong"))
+    try:
+        reply = chat(stub.base_url, "k", "m", "ping")
+        assert reply == "pong"
+        assert reply.usage is None
     finally:
         stub.close()
 
@@ -274,6 +310,33 @@ def test_a_stream_reads_a_provider_that_ignores_stream():
     stub = ScriptedEndpoint(body=valid_body("pong"))
     try:
         assert list(chat_stream(stub.base_url, "k", "m", "ping")) == ["pong"]
+    finally:
+        stub.close()
+
+
+def test_a_stream_asks_for_usage_and_carries_the_final_counts():
+    """The stream asks for usage (a provider only sends the terminal chunk
+    when asked) and the counts ride beside the deltas once it ends."""
+    stub = StreamingEndpoint(
+        ["One ", "Two"], usage={"prompt_tokens": 3, "completion_tokens": 2})
+    try:
+        deltas = chat_stream(stub.base_url, "k", "m", "ping")
+        assert "".join(deltas) == "One Two"
+        assert deltas.usage == {"input_tokens": 3, "output_tokens": 2}
+        sent = json.loads(stub.requests[0].split("\r\n\r\n", 1)[1])
+        assert sent["stream_options"] == {"include_usage": True}
+    finally:
+        stub.close()
+
+
+def test_a_stream_without_usage_carries_none():
+    """A provider that answers without a usage chunk leaves the stream with
+    no counts, and the words are still all there."""
+    stub = StreamingEndpoint(["One ", "Two"])
+    try:
+        deltas = chat_stream(stub.base_url, "k", "m", "ping")
+        assert "".join(deltas) == "One Two"
+        assert deltas.usage is None
     finally:
         stub.close()
 
