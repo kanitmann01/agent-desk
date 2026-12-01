@@ -14,8 +14,19 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from nexuusbot.excel import shadow as shadow_mod
-from nexuusbot.excel import store, xlsx
+from nexuusbot.excel.shadow import copy_to_shadow, remove_shadow
+from nexuusbot.excel.store import (
+    SALES_MAPPING_KEY,
+    WORKBOOK_PATH_KEY,
+    clear_meta,
+    clear_source,
+    ensure_schema,
+    get_meta,
+    load_reference,
+    save_snapshot,
+    set_meta,
+)
+from nexuusbot.excel.xlsx import parse_workbook_file, sheet_names_file
 from nexuusbot.excel.core import (
     STATE_FIRST_SNAPSHOT,
     STATE_HEALTHY,
@@ -112,10 +123,10 @@ class Adapters:
 def default_adapters() -> Adapters:
     """The adapter bundle a real watch uses: shadow copy, parser, clock, tabs."""
     return Adapters(
-        copy_shadow=lambda path: shadow_mod.copy_to_shadow(path),
-        parse_workbook=xlsx.parse_workbook_file,
+        copy_shadow=copy_to_shadow,
+        parse_workbook=parse_workbook_file,
         clock=time.time,
-        sheet_names=xlsx.sheet_names_file,
+        sheet_names=sheet_names_file,
     )
 
 
@@ -166,7 +177,7 @@ class ExcelWatch:
         # threads: every use is serialized. An RLock because register,
         # retest and resume end up inside poll while holding it.
         self._lock = threading.RLock()
-        store.ensure_schema(conn)
+        ensure_schema(conn)
         self._mapping = self._load_mapping()
 
     @property
@@ -186,7 +197,7 @@ class ExcelWatch:
 
     def _load_mapping(self) -> dict | None:
         """The mapping the store kept for a restart, or None."""
-        raw = store.get_meta(self.conn, store.SALES_MAPPING_KEY)
+        raw = get_meta(self.conn, SALES_MAPPING_KEY)
         if not raw:
             return None
         try:
@@ -205,13 +216,13 @@ class ExcelWatch:
         if mapping == self._mapping:
             return
         if mapping is None:
-            store.clear_meta(self.conn, store.SALES_MAPPING_KEY)
+            clear_meta(self.conn, SALES_MAPPING_KEY)
         else:
-            store.set_meta(
-                self.conn, store.SALES_MAPPING_KEY,
+            set_meta(
+                self.conn, SALES_MAPPING_KEY,
                 json.dumps(mapping, ensure_ascii=False))
         self._mapping = mapping
-        store.clear_source(self.conn, self._source)
+        clear_source(self.conn, self._source)
         self._last_result = None
         self._last_reference_ts = None
         self._last_data_rows = []
@@ -253,7 +264,7 @@ class ExcelWatch:
         except (WorkbookLocked, WorkbookUnreadable) as exc:
             return f"could not read the workbook: {exc}"
         finally:
-            shadow_mod.remove_shadow(shadow_path)
+            remove_shadow(shadow_path)
         header = [_grid_cell(cell) for cell in rows[0]] if rows else []
         for role in ROLE_COLUMNS:
             name = columns[role]
@@ -278,7 +289,7 @@ class ExcelWatch:
                 if sheet else self.adapters.parse_workbook(shadow_path)
             )
         finally:
-            shadow_mod.remove_shadow(shadow_path)
+            remove_shadow(shadow_path)
         columns = [_grid_cell(cell) for cell in (rows[0] if rows else [])[:GRID_MAX_COLUMNS]]
         body = [
             [_grid_cell(cell) for cell in row[:GRID_MAX_COLUMNS]]
@@ -330,8 +341,8 @@ class ExcelWatch:
             self._last_reference_ts = None
             self._last_sheets = []
             self.set_mapping(None)
-            store.clear_source(self.conn, self._source)
-            store.clear_meta(self.conn, store.WORKBOOK_PATH_KEY)
+            clear_source(self.conn, self._source)
+            clear_meta(self.conn, WORKBOOK_PATH_KEY)
 
     def register(self, path: str) -> PollResult:
         """Point the watch at a workbook (the file picker's outcome)."""
@@ -356,10 +367,10 @@ class ExcelWatch:
         self._last_ok_ts = None
         self._last_reference_ts = None
         self._last_sheets = []
-        store.clear_source(self.conn, self._source)
+        clear_source(self.conn, self._source)
         # Persisted before the poll so a restart resumes this workbook
         # even when the first poll finds the file locked or unreadable.
-        store.set_meta(self.conn, store.WORKBOOK_PATH_KEY, path)
+        set_meta(self.conn, WORKBOOK_PATH_KEY, path)
         self._audit("excel.register", "ok")
         return self.poll()
 
@@ -445,7 +456,7 @@ class ExcelWatch:
             # from 24 hours ago. A Refresh from the workbook therefore
             # always reports what moved since the previous read, instead of
             # showing zero until a day of history exists.
-            reference = store.load_reference(
+            reference = load_reference(
                 self.conn, self._source, ts, window_s=0.0)
             if reference is None:
                 self._last_reference_ts = None
@@ -461,14 +472,14 @@ class ExcelWatch:
                     delta=compute_delta(reference_rows, rows),
                     rows_seen=len(rows),
                 )
-            store.save_snapshot(self.conn, self._source, ts, rows, row_hash)
+            save_snapshot(self.conn, self._source, ts, rows, row_hash)
             self._last_ok_ts = ts
             self._last_rows = rows_raw
             self._last_data_rows = rows
             self._audit("excel.poll", "ok")
         finally:
             if shadow_path is not None:
-                shadow_mod.remove_shadow(shadow_path)
+                remove_shadow(shadow_path)
         self._last_result = result
         return result
 
@@ -568,7 +579,7 @@ class ExcelWatch:
         """
         with self._lock:
             if self._path is None:
-                self._path = store.get_meta(self.conn, store.WORKBOOK_PATH_KEY)
+                self._path = get_meta(self.conn, WORKBOOK_PATH_KEY)
             if self._path is None:
                 return False
         # The threads start outside the lock: a poll must never wait for
