@@ -8,8 +8,10 @@ spend a pilot view, the explicit view report does.
 """
 
 import json
+import os
 import sqlite3
 import sys
+from contextlib import contextmanager
 from datetime import datetime
 from html.parser import HTMLParser
 from pathlib import Path
@@ -25,9 +27,12 @@ import server_harness
 from nexuusbot.assistant import audit as audit_store
 from nexuusbot.calendar.watcher import Adapters as CalendarAdapters
 from nexuusbot.calendar.watcher import CalendarBridge
+from nexuusbot.excel.core import WorkbookLocked, WorkbookUnreadable
 from nexuusbot.excel.watcher import Adapters as ExcelAdapters
 from nexuusbot.excel.watcher import ExcelWatch
 from nexuusbot.excel.xlsx import parse_workbook_bytes
+from nexuusbot.plugins.config import InstanceStore
+from nexuusbot.plugins.runtime import PluginRuntime
 from nexuusbot.server import dashboard_state
 from excel_fixtures import base_workbook, make_xlsx
 from plugins_fixtures import valid_zip
@@ -282,6 +287,158 @@ def test_sales_live_mode_agrees_with_rendered_card(tmp_path):
     finally:
         watch.stop_polling()
         booted.close()
+
+
+# The base fixture's one sheet and three headers, mapped as a valid save.
+SALES_MAPPING = {
+    "sheet": "Data",
+    "columns": {
+        "deal": "Product line", "region": "Units", "stage": "Units",
+        "amount": "Revenue", "close": "Product line",
+    },
+}
+
+
+def test_every_non_live_sales_state_carries_a_cause_and_the_last_good_read(tmp_path):
+    """#03: the payload's sales status is one contract. Each non-live state
+    names what is wrong in plain words and keeps the last good read's clock;
+    the live state always carries that clock too."""
+    workbook = tmp_path / "Q4-sales.xlsx"
+    workbook.write_bytes(base_workbook())
+    clock = FixedClock()
+    failure = {"kind": ""}
+
+    def copy_shadow(path):
+        if failure["kind"] == "locked":
+            raise WorkbookLocked("open in Excel")
+        if failure["kind"] == "unreadable":
+            raise WorkbookUnreadable("not a workbook")
+        return Path(path)
+
+    adapters = ExcelAdapters(
+        copy_shadow=copy_shadow,
+        parse_workbook=lambda p, sheet=None: parse_workbook_bytes(Path(p).read_bytes(), sheet),
+        clock=clock,
+    )
+    watch = ExcelWatch(sqlite3.connect(":memory:", check_same_thread=False), adapters)
+    booted = server_harness.Booted(excel=watch)
+    try:
+        auth = booted.exchange()
+        assert booted.post_json(
+            "/sources/excel-watch", {"path": str(workbook)}, auth)[0] == 200
+
+        live = get_payload(booted, auth)["sales"]["status"]
+        assert live["state"] == "first"
+        assert live["last_ok_ts"] is not None
+        good = live["last_ok_ts"]
+
+        # Locked and unreadable keep the good read's clock and name the cause.
+        failure["kind"] = "locked"
+        assert booted.post_json("/sources/excel-watch/retest", {}, auth)[0] == 200
+        locked = get_payload(booted, auth)["sales"]["status"]
+        assert locked["state"] == "locked"
+        assert "Excel" in locked["cause"]
+        assert locked["last_ok_ts"] == good
+
+        failure["kind"] = "unreadable"
+        assert booted.post_json("/sources/excel-watch/retest", {}, auth)[0] == 200
+        unreadable = get_payload(booted, auth)["sales"]["status"]
+        assert unreadable["state"] == "unreadable"
+        assert "not a workbook" in unreadable["cause"]
+        assert unreadable["last_ok_ts"] == good
+
+        # A stale read says why, not just "stale".
+        failure["kind"] = ""
+        assert booted.post_json("/sources/excel-watch/retest", {}, auth)[0] == 200
+        good = get_payload(booted, auth)["sales"]["status"]["last_ok_ts"]
+        clock.advance(watch.stale_after_s + 1)
+        stale = get_payload(booted, auth)["sales"]["status"]
+        assert stale["state"] == "stale"
+        assert stale["cause"]
+        assert stale["last_ok_ts"] == good
+
+        # A saved mapping the next workbook cannot honour is needs-confirming.
+        assert booted.post_json(
+            "/sources/excel-watch/mapping", {"mapping": SALES_MAPPING}, auth)[0] == 200
+        other = tmp_path / "other.xlsx"
+        other.write_bytes(make_xlsx([["Name", "Count"], ["Acme", "many"]]))
+        assert booted.post_json(
+            "/sources/excel-watch", {"path": str(other)}, auth)[0] == 200
+        confirming = get_payload(booted, auth)["sales"]["status"]
+        assert confirming["state"] == "needs-confirming"
+        assert 'no column named "Product line"' in confirming["cause"]
+        assert confirming["mapping_state"] == "needs-confirming"
+        assert "last_ok_ts" in confirming
+    finally:
+        watch.stop_polling()
+        booted.close()
+
+
+@contextmanager
+def _booted_tracker(tmp_path):
+    """A desk with excel-report installed and one confirmed workbook tracker."""
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    book = workspace / "q4.xlsx"
+    book.write_bytes(make_xlsx([["Region", "Booked"], ["East", 10], ["West", 5]]))
+    runtime = PluginRuntime(
+        plugins_dir=tmp_path / "plugins",
+        data_dir=tmp_path / "plugin-data",
+        workspace_dir=workspace,
+    )
+    runtime.install(ROOT / "registry" / "plugins" / "excel-report", source="dir")
+    store = InstanceStore(runtime.data_dir, runtime.workspace_dir)
+    store.create("excel-report", "main", "Workbook tracker")
+    store.stage_file("excel-report", "main", book)
+    store.confirm("excel-report", "main", {
+        "labelColumn": "Region", "valueColumn": "Booked", "aggregate": "sum"})
+    booted = server_harness.Booted(plugins=runtime)
+    try:
+        yield booted, book
+    finally:
+        booted.close()
+
+
+def _tracker_card(payload: dict) -> dict:
+    """The dashboard payload's workbook tracker card."""
+    return next(card for card in payload["plugins"]["cards"]
+                if card["id"].startswith("excel-report"))
+
+
+def test_a_corrupt_workbook_is_a_tile_state_not_a_failed_dashboard(tmp_path):
+    """#03: a workbook that is not a workbook becomes an attention tile with
+    its cause; GET /api/dashboard answers 200 instead of failing the page."""
+    with _booted_tracker(tmp_path) as (booted, book):
+        auth = booted.exchange()
+        assert get_payload(booted, auth)["plugins"]["cards"]
+        book.write_bytes(b"this is not a zip archive")
+
+        payload = get_payload(booted, auth)
+        card = _tracker_card(payload)
+        assert card["freshness"] == "attention"
+        assert "not a .xlsx workbook" in card["cause"]
+        assert card["payload"] is None
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows byte-range locks are the locked-workbook case")
+def test_a_locked_workbook_is_a_tile_state_not_a_failed_dashboard(tmp_path):
+    """#03: a workbook open in another program becomes an attention tile;
+    the dashboard request still succeeds."""
+    import msvcrt
+
+    with _booted_tracker(tmp_path) as (booted, book):
+        auth = booted.exchange()
+        size = book.stat().st_size
+        with open(book, "rb") as handle:
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, size)
+            try:
+                payload = get_payload(booted, auth)
+            finally:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, size)
+
+        card = _tracker_card(payload)
+        assert card["freshness"] == "attention"
+        assert "open in another program" in card["cause"]
 
 
 def test_commitments_modes_agree_between_payload_and_rendered_page(booted, auth):

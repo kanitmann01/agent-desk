@@ -646,6 +646,36 @@ def test_payload_carries_the_source_envelope_and_maps_states(tmp_path):
     assert stale["status"] == "fresh"
     assert stale["source"]["state"] == "stale"
     assert stale["source"]["value"] == 10
+    # #03: a stale tile carries the reader's own sentence, not an empty cause.
+    assert stale["cause"] == stale["source"]["human"]
+    assert stale["cause"]
+
+
+def test_a_coarse_payload_carries_the_readers_plain_cause(tmp_path):
+    """#03: a declared fallback is a non-live state; the tile says which
+    source supplied the number instead of carrying no cause at all."""
+    runner = PluginWidgetRunner(tmp_path / "workspace")
+    manifest, version = _csv_plugin(tmp_path)
+    source = manifest["contributes"]["widgets"][0]["dataSource"]
+    csv_path = write_csv(tmp_path / "workspace" / "fallback.csv",
+                         "Region,Sales\nNorth,8\n")
+    os.utime(csv_path, None)
+    source.clear()
+    source.update({
+        "type": "excel-watch",
+        "file": "${workspace}/reports/*.xlsx",
+        "fallback": {
+            "type": "csv-watch", "file": str(csv_path),
+            "keyColumn": "Region", "valueColumn": "Sales",
+        },
+    })
+
+    runner.attach("p", manifest, version, tmp_path / "data")
+    payload = runner.payload("p")
+
+    assert payload["source"]["state"] == "coarse"
+    assert payload["cause"] == payload["source"]["human"]
+    assert "fallback" in payload["cause"].lower()
 
 
 def test_blank_payload_attention_cause_is_the_human_line(tmp_path):

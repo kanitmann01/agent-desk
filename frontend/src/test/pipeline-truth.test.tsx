@@ -110,6 +110,46 @@ describe('pipeline baseline truth', () => {
   });
 });
 
+describe('no silent pipeline states', () => {
+  // #03: every non-live state names its cause and the last good read's clock;
+  // a live state still names when it was read.
+  const READ_AT = '2023-11-15T22:13:20.000Z';
+
+  it.each([
+    ['stale', 'No newer reading has arrived, so this is the last good one.'],
+    ['locked', "Can't refresh: the workbook is open in Excel right now."],
+    ['unreadable', "Can't read the workbook: that file is not a .xlsx workbook."],
+    ['needs-confirming', 'the mapped deal column ("Deal") is not on the sheet'],
+    ['coarse', 'Using the declared CSV fallback at C:/books/fallback.csv because the workbook matching C:/books/sales.xlsx is missing.'],
+    ['attention', 'The workbook read did not finish.'],
+  ])('renders the cause and the last good read for %s', (state, cause) => {
+    render(<Brief data={dataWith({ ...STATUS, state, cause, delta: null })} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
+    const note = document.querySelector('.pipeline-note') as HTMLElement;
+    expect(note).not.toBeNull();
+    expect(note).toHaveTextContent(cause);
+    expect(note).toHaveTextContent(/Last good read/);
+    expect(note.querySelector(`time[datetime="${READ_AT}"]`)).not.toBeNull();
+  });
+
+  it('names the read time of a live state', () => {
+    render(<Brief data={dataWith(STATUS)} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
+    const note = document.querySelector('.pipeline-note') as HTMLElement;
+    expect(note).toHaveTextContent(/^Last read/);
+    expect(note.querySelector(`time[datetime="${READ_AT}"]`)).not.toBeNull();
+  });
+
+  it('marks a sample workbook as sample and still names its read time', () => {
+    const status: SalesStatus = {
+      ...STATUS,
+      path: 'C:/desk-data/sample/sample-sales.xlsx',
+    };
+    render(<Brief data={{ ...dataWith(status), sample: true }} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
+    const note = document.querySelector('.pipeline-note') as HTMLElement;
+    expect(note).toHaveTextContent('This is the sample workbook, not your own.');
+    expect(note.querySelector(`time[datetime="${READ_AT}"]`)).not.toBeNull();
+  });
+});
+
 describe('pipeline reading and move filters', () => {
   it('states the net change and exact counts as a plain sentence', () => {
     render(<Brief data={dataWith(STATUS)} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);

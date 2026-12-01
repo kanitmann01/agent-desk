@@ -22,6 +22,7 @@ from datetime import datetime
 from glob import glob
 from pathlib import Path
 
+from nexuusbot.excel.core import WorkbookUnreadable
 from nexuusbot.plugins.cards import (
     attention_card,
     setup_card,
@@ -888,13 +889,25 @@ class PluginRuntime:
                 continue
             try:
                 reading = read_tracker(store, plugin_id, instance_id)
+                cause = ""
             except ConfigError as exc:
+                cause = exc.message
+            except WorkbookUnreadable as exc:
+                # A corrupt or unreadable workbook is a tile state with its
+                # cause, never a 500 on the whole dashboard (ticket 03).
+                cause = f"Can't read the workbook: {exc}. Check it is a valid .xlsx."
+            except OSError:
+                # A locked workbook (open in Excel, or not readable) is the
+                # same tile state; the request still answers.
+                cause = ("Can't read the workbook: it is open in another program "
+                         "or not readable. Close it and try again.")
+            if cause:
                 # A reading that cannot be produced becomes an attention
                 # card carrying the reason instead of a stale value.
                 cards.append(attention_card(
                     plugin_id, instance_id,
                     card_id=f"{plugin_id}~{instance_id}", title=title,
-                    version=version, pilot=pilot, cause=exc.message))
+                    version=version, pilot=pilot, cause=cause))
                 continue
             cards.append(tracker_card(plugin_id, instance_id, title=title,
                                       version=version, pilot=pilot,

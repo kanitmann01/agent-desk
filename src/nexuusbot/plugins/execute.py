@@ -946,14 +946,16 @@ class PluginWidgetRunner:
 
         Blank is the only state that becomes ``attention``: stale, coarse and partial
         reads are still shown, with their state kept in ``state`` so the card can say
-        what is wrong with them. ``checked_at`` falls back to now when the read
+        what is wrong with them. Every state that is not an ok read carries the
+        reader's own plain sentence as ``cause``, so a stale or fallback tile is
+        never silent (ticket 03). ``checked_at`` falls back to now when the read
         recorded no time, and ``file`` is the first matched file's name rather than
         its path, because the status is what a card displays.
         """
         status = "attention" if result.state == "blank" else "fresh"
         out = {
             "status": status,
-            "cause": result.human if status == "attention" else "",
+            "cause": result.human if result.state != "ok" else "",
             "checked_at": result.as_of or _iso(None),
             "state": result.state,
             "reason": result.reason,

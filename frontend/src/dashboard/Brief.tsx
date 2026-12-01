@@ -119,6 +119,46 @@ function fromIso(value: string | null | undefined): string {
   return Number.isNaN(at.getTime()) ? '-' : clock(at);
 }
 
+// The sentence a non-live state falls back to when the payload names the state
+// but carries no cause. The payload's own cause wins; this only keeps a state
+// from ever rendering as a bare figure (ticket 03).
+const NON_LIVE_CAUSE: Record<string, string> = {
+  stale: 'No newer reading has arrived, so this is the last good one.',
+  locked: "Can't refresh: the workbook is open in Excel right now.",
+  unreadable: 'The workbook could not be read.',
+  'needs-confirming': 'The saved column mapping no longer matches this workbook.',
+  coarse: 'A declared fallback supplied this figure, not the workbook.',
+  attention: 'The workbook read did not finish.',
+  not_configured: 'No sales workbook is connected yet.',
+};
+
+/**
+ * The plain why and the last good read for the pipeline tile.
+ *
+ * A live read says when it was read; every other state says what is wrong and
+ * when the figure was last true, so the tile never shows a number it cannot
+ * stand behind without saying so (ticket 03).
+ */
+function salesNote(status: SalesStatus | null | undefined, sampleRead: boolean): {
+  cause: string;
+  at: number | null;
+  live: boolean;
+} | null {
+  if (!status) return null;
+  const at = status.last_ok_ts ?? null;
+  const live = status.state === 'healthy' || status.state === 'first';
+  const cause = (status.cause || status.mapping_cause || '').trim();
+  if (sampleRead) {
+    return { cause: 'This is the sample workbook, not your own.', at, live };
+  }
+  if (live) return { cause: '', at, live };
+  return {
+    cause: cause || NON_LIVE_CAUSE[status.state] || 'The workbook read did not finish.',
+    at,
+    live,
+  };
+}
+
 /** One deal's projected workbook row before and after the compared snapshots. */
 function MoveDetail({ mover, status, onClose }: {
   mover: Mover;
@@ -281,6 +321,7 @@ export default function Brief({
   const status = sales.status;
   const configured = sales.mode === 'live' && Boolean(status?.configured);
   const salesIsSample = configured && SAMPLE_FILE.test(status?.path ?? '');
+  const note = salesNote(status, salesIsSample);
   // A stale read keeps its last good delta on the wire; showing it as the
   // current pipeline move presents old numbers as today's. The card
   // already says it is stale, so drop the delta until the next good read.
@@ -818,6 +859,19 @@ export default function Brief({
                   )}
                   {firstBaseline ? (
                     <p className="brief-quiet">First snapshot taken. No change. This new baseline added {addedCount} {addedCount === 1 ? 'deal' : 'deals'}.</p>
+                  ) : null}
+                  {note && (note.cause || note.at != null) ? (
+                    <p className="brief-quiet pipeline-note">
+                      {note.cause ? `${note.cause} ` : ''}
+                      {note.at != null ? (
+                        <>
+                          {note.live ? 'Last read ' : 'Last good read '}
+                          <time dateTime={new Date(note.at * 1000).toISOString()}>
+                            {fromEpoch(note.at)}
+                          </time>.
+                        </>
+                      ) : null}
+                    </p>
                   ) : null}
                 </div>
                 {stages.length > 0 ? (
