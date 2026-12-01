@@ -102,11 +102,63 @@ describe('pipeline baseline truth', () => {
     expect(headline).not.toHaveTextContent('101');
     expect(screen.getByText('The workbook has no current reading, so there is no pipeline figure yet.')).toBeInTheDocument();
     // The empty figure makes no window claim: "-" is not "last 24 hours".
-    expect(screen.queryByText('Net pipeline, last 24 hours')).toBeNull();
-    expect(screen.getByText('Net pipeline')).toBeInTheDocument();
+    expect(screen.queryByText('Net change in pipeline, last 24 hours')).toBeNull();
+    expect(screen.getByText('Net change in pipeline')).toBeInTheDocument();
     // The row count is still reported where it belongs: the health row.
     const health = document.querySelector('.cell-health') as HTMLElement;
     expect(within(health).getByText('101')).toBeInTheDocument();
+  });
+});
+
+describe('no silent pipeline states', () => {
+  // #03: every non-live state names its cause and the last good read's clock;
+  // a live state still names when it was read.
+  const READ_AT = '2023-11-15T22:13:20.000Z';
+
+  it.each([
+    ['stale', '', 'No newer reading has arrived, so this is the last good one.'],
+    ['locked', "Can't refresh: the workbook is open in Excel right now.", "Can't refresh: the workbook is open in Excel right now."],
+    ['unreadable', "Can't read the workbook: that file is not a .xlsx workbook.", "Can't read the workbook: that file is not a .xlsx workbook."],
+    ['needs-confirming', 'the mapped deal column ("Deal") is not on the sheet', 'the mapped deal column ("Deal") is not on the sheet'],
+    ['coarse', 'Using the declared CSV fallback at C:/books/fallback.csv because the workbook matching C:/books/sales.xlsx is missing.', 'Using the declared CSV fallback at C:/books/fallback.csv because the workbook matching C:/books/sales.xlsx is missing.'],
+    ['attention', '', 'The workbook read did not finish.'],
+  ])('renders the cause and the last good read for %s', (state, cause, shown) => {
+    render(<Brief data={dataWith({ ...STATUS, state, cause, delta: null })} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
+    const note = document.querySelector('.pipeline-note') as HTMLElement;
+    expect(note).not.toBeNull();
+    expect(note).toHaveTextContent(shown);
+    expect(note).toHaveTextContent(/Last good read/);
+    expect(note.querySelector(`time[datetime="${READ_AT}"]`)).not.toBeNull();
+  });
+
+  it('names the read time of a live state', () => {
+    render(<Brief data={dataWith(STATUS)} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
+    const note = document.querySelector('.pipeline-note') as HTMLElement;
+    expect(note).toHaveTextContent(/^Last read/);
+    expect(note.querySelector(`time[datetime="${READ_AT}"]`)).not.toBeNull();
+  });
+
+  it('marks a sample workbook as sample and still names its read time', () => {
+    const status: SalesStatus = {
+      ...STATUS,
+      path: 'C:/desk-data/sample/sample-sales.xlsx',
+    };
+    render(<Brief data={{ ...dataWith(status), sample: true }} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
+    const note = document.querySelector('.pipeline-note') as HTMLElement;
+    expect(note).toHaveTextContent('This is the sample workbook, not your own.');
+    expect(note.querySelector(`time[datetime="${READ_AT}"]`)).not.toBeNull();
+  });
+
+  it('names its figure as the net change since the last read, with that read clock', () => {
+    // #04: the hero is a delta, never a total, and it says which read it is since.
+    render(<Brief data={dataWith(STATUS)} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
+    expect(screen.getByText('Net change in pipeline, since the last read')).toBeInTheDocument();
+    // STATUS adds 120 + 50 and removes 100: the figure is that net, not 170
+    // (the added total) and not the workbook's own total.
+    expect(document.querySelector('.hero-figure .value')).toHaveTextContent('+70');
+    const note = document.querySelector('.pipeline-note') as HTMLElement;
+    expect(note).toHaveTextContent(/^Last read/);
+    expect(note.querySelector(`time[datetime="${READ_AT}"]`)).not.toBeNull();
   });
 });
 
