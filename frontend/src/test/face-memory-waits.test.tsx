@@ -26,6 +26,7 @@ function state(overrides: Partial<LoopState> = {}): LoopState {
     extractor: { mode: 'rules', detail: 'No AI is saved, so facts are found by the built-in rules.' },
     lastCapture: null,
     undoWindowS: 30,
+    forgetUndo: { canUndo: false, sentence: 'This cannot be undone.', windowS: null, expiresTs: null },
     counts: { waiting: 1, facts: 0, standing: 0, replaced: 0, entities: 1, observations: 0, flagged: 0, sources: 0 },
     candidates: [{
       cardId: 'c1', type: 'fact', text: 'Acme moved the renewal to March 3.', title: 'Memory fact',

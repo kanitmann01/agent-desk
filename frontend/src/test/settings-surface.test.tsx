@@ -632,4 +632,35 @@ describe('settings deep links and the shell', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be read');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
+
+  it('states the ledger no-undo answer on the forget confirm and in its result', async () => {
+    const noUndo = {
+      canUndo: false,
+      sentence: 'This cannot be undone.',
+      windowS: null,
+      expiresTs: null,
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/memory/forget-all') {
+        return requestBody(init).confirm === 'yes'
+          ? response({ status: 'ok', forgot: 3, undo: noUndo })
+          : response({ confirm: true, undo: noUndo });
+      }
+      if (url.startsWith('/settings/activity')) return response(activityDocument());
+      return response(settingsDocument());
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    render(<SettingsApp />);
+
+    await screen.findByRole('heading', { level: 1, name: 'Settings' });
+    await user.click(screen.getByRole('button', { name: 'Forget everything' }));
+    expect(await screen.findByText(
+      /Forget everything on this computer\? This cannot be undone\./)).toBeInTheDocument();
+
+    await user.click(within(screen.getByRole('alert'))
+      .getByRole('button', { name: 'Forget everything' }));
+    expect(await screen.findByText('Forgot 3 facts. This cannot be undone.')).toBeInTheDocument();
+  });
 });
