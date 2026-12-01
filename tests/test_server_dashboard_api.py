@@ -118,13 +118,13 @@ def test_dashboard_api_requires_a_session(booted):
 def test_first_run_payload_has_every_section_in_the_honest_states(booted, auth):
     payload = get_dashboard(booted, auth)
     # The whole contract: nothing missing, nothing extra. The decks
-    # projection (035-4) and the digest freshness plus ledger count
-    # (035-16) are additive keys beside the original sections.
+    # projection (035-4), the digest freshness plus ledger count (035-16)
+    # and the week line (A6) are additive keys beside the original sections.
     assert sorted(payload) == [
         "agentLoop", "commitments", "decks", "deskCheck", "deskNetwork",
         "digest", "flags", "inbox", "layout", "learned", "ledger", "plugins",
         "recommendations", "research", "sales", "sample", "setup",
-        "skills", "sources", "update", "version",
+        "skills", "sources", "update", "version", "week",
     ]
     # The marketplace's fact, reported on the dashboard too: production
     # builds the runner without a transport.

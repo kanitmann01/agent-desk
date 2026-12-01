@@ -89,21 +89,25 @@ def test_purging_sample_wiring_cannot_resurrect_its_baseline(tmp_path):
     assert result.rows_seen == 12
 
 
-def test_changing_workbook_drops_the_previous_mapping(tmp_path):
+def test_changing_workbook_keeps_the_previous_mapping(tmp_path):
     sample = tmp_path / "sample.xlsx"
     real = tmp_path / "real.xlsx"
     watch, _clock = make_watch({str(sample): SAMPLE_ROWS, str(real): REAL_ROWS})
     watch.register(str(sample))
-    watch.set_mapping({
+    mapping = {
         "sheet": "Sheet1",
         "columns": {"deal": "Deal", "region": "Region", "stage": "Stage",
                     "amount": "Amount", "close": "Close date"},
-    })
+    }
+    watch.set_mapping(mapping)
 
     watch.register(str(real))
 
-    assert watch.mapping is None
-    assert watch.status()["mapping"] is None
+    # A2: a path change keeps the owner's mapping rather than dropping it
+    # silently. The next read checks it against the new workbook and names
+    # any sheet or column that no longer fits (test_excel_mapping.py).
+    assert watch.mapping == mapping
+    assert watch.status()["mapping"] == mapping
 
 
 def test_stage_summary_uses_real_stages_and_skips_blank_cells(tmp_path):
