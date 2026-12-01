@@ -185,8 +185,8 @@ def test_a_corrupt_workbook_is_unreadable_not_a_mapping_mismatch(tmp_path):
     book.write_bytes(b"this is not an xlsx archive")
     result = watch.poll()
     assert result.state == "unreadable"
+    assert "Can't read the workbook" in result.cause
     assert "saved sales mapping" not in result.cause
-    assert "sales.xlsx" in result.cause
     assert "valid .xlsx" in result.cause
     assert watch.status()["last_ok_ts"] == last_ok
 

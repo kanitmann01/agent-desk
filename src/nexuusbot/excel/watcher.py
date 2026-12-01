@@ -477,10 +477,9 @@ class ExcelWatch:
             self._audit("excel.poll", "blocked")
         except WorkbookUnreadable as exc:
             self._last_reference_ts = None
-            name = str(self._path or "").replace("\\", "/").rsplit("/", 1)[-1]
             result = PollResult(
                 STATE_UNREADABLE,
-                cause=f"Can't read {name}: {exc}. Check it is a valid .xlsx.",
+                cause=f"Can't read the workbook: {exc}. Check it is a valid .xlsx.",
             )
             self._audit("excel.poll", "error")
         else:
