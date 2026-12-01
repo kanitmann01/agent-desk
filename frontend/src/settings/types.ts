@@ -211,6 +211,9 @@ export interface SettingsDocument {
   preferenceNotice: string;
   learned: LearnedDocument | null;
   deskCheck: DeskCheckDocument;
+  /** The ledger gate's ask-first classes in plain words; absent on
+   *  older servers. */
+  askFirst?: string[];
   agentLoop: AgentLoopDocument | null;
   update: UpdateDocument;
   registryStatus: RegistryStatus;

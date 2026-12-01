@@ -20,7 +20,15 @@ for _path in (str(ROOT / "src"), str(ROOT / "tests")):
 
 import pytest
 
-from nexuusbot.ledger import ASK_FIRST, Entry, Ledger, LedgerError, may_act
+from nexuusbot.ledger import (
+    ASK_FIRST,
+    ASK_FIRST_WORDS,
+    Entry,
+    Ledger,
+    LedgerError,
+    ask_first_lines,
+    may_act,
+)
 from nexuusbot.ledger.undo import undo
 from nexuusbot.settings import SettingsStore
 
@@ -270,3 +278,14 @@ def test_ask_first_never_allowed() -> None:
         assert may_act(settings, "deskcheck.fix") is False
     finally:
         settings.conn.close()
+
+
+def test_the_plain_words_name_exactly_the_gate_actions() -> None:
+    """A fifth ask-first class cannot ship without the words a person reads."""
+    assert set(ASK_FIRST_WORDS) == ASK_FIRST
+    assert ask_first_lines() == [
+        "Send email or messages",
+        "Delete your data",
+        "Uninstall a plugin",
+        "Install a plugin",
+    ]

@@ -171,8 +171,12 @@ function AgentCard({ doc, reload, toggle }: SectionProps) {
         : null}
       <p className="empty">On by default: the desk acts on its own, and every change it
         makes by itself is recorded on <a href="/settings/activity">Activity</a> with
-        an Undo button. It still asks first before sending email or messages,
-        deleting your data, uninstalling a plugin, or installing a new plugin.</p>
+        an Undo button. It never does these without asking:</p>
+      {doc.askFirst?.length ? (
+        <ul className="empty" aria-label="Never without asking">
+          {doc.askFirst.map((line) => <li key={line}>{line}</li>)}
+        </ul>
+      ) : null}
     </SectionCard>
   );
 }
