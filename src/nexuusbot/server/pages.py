@@ -1214,7 +1214,11 @@ function inboxDecision(btn, url, message) {
           showNote(causeOf(res));
           return;
         }
-        location.assign('/inbox?notice=' + encodeURIComponent(message));
+        // An accept names its own outcome (the outbox file for a mail
+        // draft); dismiss keeps the sentence the caller passed.
+        var said = typeof res.data.notice === 'string' && res.data.notice
+          ? res.data.notice : message;
+        location.assign('/inbox?notice=' + encodeURIComponent(said));
       })
       .catch(function () {
         setButtonBusy(btn, false);

@@ -155,6 +155,8 @@ export interface TrackerView {
   deltaLabel?: string;
   seriesNote?: string;
   file: string;
+  /** The sheet the reading came from, named beside the file. */
+  sheet?: string;
   rowsSeen?: number;
   /** Epoch seconds of the reading behind this card. */
   readAt?: number;
@@ -365,6 +367,26 @@ export interface LedgerSummary {
   latestTs: number | null;
 }
 
+// The week line (ticket 05, additive): the last seven days counted by
+// kind, with the plain sentence the What changed card shows and copies.
+export interface WeekSummary {
+  days: number;
+  since: number;
+  until: number;
+  counts: {
+    accepted: number;
+    dismissed: number;
+    decks: number;
+    reads: number;
+    asks: number;
+    undos: number;
+  };
+  /** True when no counted activity landed in the window. */
+  empty: boolean;
+  /** The paste-ready line, written the way the owner would send it. */
+  text: string;
+}
+
 // The update summary (spec 016 #201): the staged-version banner, whether a
 // share is set, and whether installs are on. banner is null unless a version
 // is waiting for a restart or the last one rolled back.
@@ -476,6 +498,8 @@ export interface DashboardData {
   digest?: DigestFreshness;
   /** The action ledger's change count. Absent on servers older than the key. */
   ledger?: LedgerSummary;
+  /** The paste-ready week line. Absent on servers older than the key. */
+  week?: WeekSummary;
   update?: UpdateSummary;
   skills: { id: number; name: string; description: string }[];
   layout: { cards: LayoutCard[] };
