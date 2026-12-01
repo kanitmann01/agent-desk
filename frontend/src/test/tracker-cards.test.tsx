@@ -217,7 +217,10 @@ describe('the tracker tile owns its face', () => {
 
     expect(document.querySelectorAll('.figure')).toHaveLength(1);
     expect(document.querySelector('.figure')).toHaveTextContent('9,270,950');
-    expect(screen.queryByText('Value')).toBeNull();
+    // The metric element that restates the tile is skipped; the figure's own
+    // label is the only "Value" the card draws.
+    expect(document.querySelector('.w-element[data-element-kind="metric"]')).toBeNull();
+    expect(screen.getByText('Value')).toHaveClass('figure-unit');
     expect(screen.queryByText('Change')).toBeNull();
     expect(screen.queryByText('Workbook')).toBeNull();
     expect(screen.queryByText('Pace')).toBeNull();
@@ -233,6 +236,18 @@ describe('the tracker tile owns its face', () => {
     const chip = document.querySelector('.delta-chip');
     expect(chip).toHaveAttribute('title', 'Change: +18,850');
     expect(chip).toHaveAttribute('tabindex', '0');
+  });
+
+  it('names the sheet beside the file and calls a sum Total', () => {
+    const tracker = { ...CLASSIC_TRACKER, sheet: 'Archive first', aggregate: 'sum' };
+    const card = {
+      ...CLASSIC_CARD,
+      payload: { ...CLASSIC_CARD.payload!, tracker },
+    } as PluginCard;
+    render(<TrackerCard card={card} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
+
+    expect(screen.getByText('Total')).toBeInTheDocument();
+    expect(screen.getByText(/reports\/q4-bookings\.xlsx · Archive first/)).toBeInTheDocument();
   });
 
   it('draws the reading once, as one separate block with a native disclosure', () => {

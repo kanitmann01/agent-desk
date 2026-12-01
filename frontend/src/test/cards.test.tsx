@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import PluginCardView from '../dashboard/PluginCardView';
 import SkillsCard from '../dashboard/SkillsCard';
 import { CellHead, DigestList, HealthMatrix, StageChart, TrackerFigure } from '../dashboard/cells';
+import type { TrackerView } from '../types';
 
 const NOOP_REFETCH = async () => {};
 const NOOP_EXPIRED = () => {};
@@ -262,6 +263,24 @@ describe('the cell text-fit markup', () => {
     }} />);
     expect(screen.getByText(/sales\.xlsx · 1 row$/)).toBeInTheDocument();
     expect(screen.queryByText(/1 rows/)).toBeNull();
+  });
+
+  it('names the sheet beside the file and labels a sum as Total', () => {
+    render(<TrackerFigure view={{
+      name: 'Pipeline', value: '30', unit: '', delta: 'First reading', direction: 'flat',
+      points: [], file: 'owner.xlsx', sheet: 'Archive first', aggregate: 'sum', rowsSeen: 2,
+    } as TrackerView} />);
+    expect(screen.getByText('Total')).toBeInTheDocument();
+    expect(screen.getByText(/owner\.xlsx · Archive first · 2 rows/)).toBeInTheDocument();
+  });
+
+  it('labels a reading that is not a sum as Value', () => {
+    render(<TrackerFigure view={{
+      name: 'Pipeline', value: '30', unit: '', delta: 'First reading', direction: 'flat',
+      points: [], file: 'owner.xlsx', sheet: 'Archive first', aggregate: 'latest', rowsSeen: 2,
+    } as TrackerView} />);
+    expect(screen.getByText('Value')).toBeInTheDocument();
+    expect(screen.queryByText('Total')).toBeNull();
   });
 
   it('titles stage labels and their deal counts', () => {
