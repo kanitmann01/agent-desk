@@ -202,6 +202,35 @@ def test_an_unreadable_upload_keeps_the_connected_workbook(env, auth, tmp_path, 
     assert list((data_dir / "workbooks").iterdir()) == [stored]
 
 
+def test_an_unreadable_upload_unlinks_the_staged_file_before_answering(env, auth, tmp_path, monkeypatch):
+    """The 400 is the client's signal, so the staged temp file must be gone
+    when it is sent; the finally stays as the backstop for an exception."""
+    data_dir = tmp_path / "data"
+    monkeypatch.setattr(server_app, "default_data_dir", lambda: data_dir)
+    at_answer = []
+    original = server_app.DashboardHandler._send_json
+
+    def watching(handler, status, payload):
+        if status == 400:
+            at_answer.append(sorted(p.name for p in (data_dir / "workbooks").iterdir()))
+        return original(handler, status, payload)
+
+    monkeypatch.setattr(server_app.DashboardHandler, "_send_json", watching)
+    raw = b"this is not a workbook at all"
+    headers = {
+        **auth,
+        "Content-Type": "application/octet-stream",
+        "Content-Length": str(len(raw)),
+        "X-Workbook-Name": "Q4-sales.xlsx",
+    }
+
+    status, _h, _body = env.request(
+        "POST", "/sources/excel-watch/upload", headers, raw)
+
+    assert status == 400
+    assert at_answer == [[]], "the staged file is unlinked before the 400 is sent"
+
+
 def test_upload_over_the_cap_is_413_and_leaves_the_watch_unchanged(env, auth, tmp_path, monkeypatch):
     monkeypatch.setattr(server_app, "default_data_dir", lambda: tmp_path / "data")
     raw = b"x" * (server_app.MAX_UPLOAD_BYTES + 1)

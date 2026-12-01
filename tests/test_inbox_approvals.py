@@ -7,6 +7,7 @@ behavior runs on a frozen clock; the routes run over the real HTTP seam.
 import json
 import sqlite3
 import sys
+import urllib.parse
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -531,3 +532,72 @@ def test_accepting_a_proposed_send_stages_it_once_and_dismissing_stages_nothing(
     finally:
         booted.close()
 
+
+# -- accepting a mail draft says exactly what happened (ticket #06) --------
+
+
+def _mail_draft_card(booted):
+    """One waiting reply card whose acceptance writes an .eml to the outbox."""
+    return booted.server.inbox.add(
+        "suggestion",
+        "Your reply draft for this thread. Accepting writes the .eml to the "
+        "local outbox folder; sending it stays yours.",
+        "Reply draft: Re: Board deck",
+        body="To: priya@example.com",
+        action_label="Write to outbox",
+        draft="The deck is ready for Monday.",
+        meta={"mailDraft": {
+            "messageId": "<original@example.com>",
+            "to": "priya@example.com",
+            "subject": "Re: Board deck",
+            "thread": "<original@example.com>",
+        }},
+    )
+
+
+@pytest.mark.parametrize("shape", ["form", "json"])
+def test_accepting_a_mail_draft_says_outbox_and_nothing_was_sent(shape):
+    """Ticket #06: the confirmation names the outbox and says nothing was sent."""
+    booted = server_harness.Booted()
+    try:
+        auth = booted.exchange()
+        card = _mail_draft_card(booted)
+        outbox = booted.server.outbox_dir
+        if shape == "form":
+            body = urllib.parse.urlencode({}).encode("utf-8")
+            headers = {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Content-Length": str(len(body)),
+            }
+            headers.update(auth)
+            status, response, _body = booted.request(
+                "POST", f"/inbox/cards/{card.id}/accept", headers, body)
+            assert status == 303
+            notice = urllib.parse.parse_qs(
+                response["Location"].partition("?")[2]).get("notice", [""])[0]
+            # The confirmation as the owner sees it on the inbox page.
+            status, _headers, page = booted.request(
+                "GET", response["Location"], auth)
+            assert status == 200
+            markup = page.decode("utf-8")
+            assert 'role="status" data-outcome="success"' in markup
+            assert "Nothing was sent." in markup
+            assert str(outbox) in markup
+        else:
+            status, _headers, body = booted.post_json(
+                f"/inbox/cards/{card.id}/accept", {}, auth)
+            assert status == 200
+            notice = json.loads(body)["notice"]
+
+        files = list(outbox.glob("*.eml"))
+        assert len(files) == 1, "accepting writes one draft file and sends nothing"
+        assert "outbox" in notice
+        assert str(outbox) in notice
+        assert files[0].name in notice
+        assert "Nothing was sent." in notice
+        # The draft file is the whole effect, and it stays in the outbox.
+        assert files[0].read_bytes().decode("utf-8").split(
+            "\r\n\r\n", 1)[1].startswith("The deck is ready for Monday.")
+        assert booted.server.inbox.get(card.id).status != "waiting"
+    finally:
+        booted.close()

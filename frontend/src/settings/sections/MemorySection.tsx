@@ -57,7 +57,7 @@ function MemoryCard() {
       }
       setConfirming(false);
       setNotice(data.status === 'ok' && data.forgot
-        ? `Forgot ${data.forgot} ${data.forgot === 1 ? 'fact' : 'facts'}.`
+        ? `Forgot ${data.forgot} ${data.forgot === 1 ? 'fact' : 'facts'}. This cannot be undone.`
         : 'Nothing was left to forget.');
     } catch {
       setError('The desk could not be reached just now. Nothing was forgotten; try again.');
