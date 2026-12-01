@@ -101,7 +101,7 @@ def test_the_dashboard_html_delegates_to_the_one_renderer():
 
 
 def test_the_spa_imports_the_generated_vocabulary():
-    view = (ROOT / "frontend" / "src" / "dashboard" / "PluginCardView.tsx").read_text(encoding="utf-8")
+    view = (ROOT / "frontend" / "src" / "dashboard" / "trackerParts.tsx").read_text(encoding="utf-8")
     assert "from '../plugins/vocabulary'" in view
     assert "DRAWN_KINDS" not in view
     generated = (ROOT / "frontend" / "src" / "plugins" / "vocabulary.generated.ts").read_text(encoding="utf-8")
