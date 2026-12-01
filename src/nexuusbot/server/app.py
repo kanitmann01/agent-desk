@@ -6980,6 +6980,15 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 "card": current.to_json(inbox.now_ts()),
             }, 409)
             return
+        # A skill proposal's effect lands before the acceptance is
+        # recorded: if the skill cannot be created, the card stays
+        # waiting and the answer says why, rather than an accepted card
+        # with no skill behind it.
+        if decision == "accept" and current.kind == "skill_proposal":
+            refusal = self._on_skill_proposal_decided(current, decision)
+            if refusal is not None:
+                self._respond_form_or_json("/inbox", {"error": refusal}, 409)
+                return
         # The mail draft's effect lands before the acceptance is
         # recorded: if the outbox write fails, the card stays waiting
         # and the user can retry, rather than an accepted card having
@@ -7014,7 +7023,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             except Exception:  # noqa: BLE001 - the decision itself already stands
                 LOG.exception("the %s decision on card %s was not recorded",
                               decision, card.id)
-        if card.kind == "skill_proposal":
+        if card.kind == "skill_proposal" and decision == "dismiss":
             self._on_skill_proposal_decided(card, decision)
         if card.kind == KIND_UPDATE_CONSENT:
             self._on_update_consent_decided(card, decision, body)
@@ -8069,12 +8078,17 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             audit_store.record(self.server.audit_conn, action,
                                target=target, status=status, detail=detail)
 
-    def _on_skill_proposal_decided(self, card, decision: str) -> None:
-        """Accepting activates the skill; dismissing cools the pattern down."""
+    def _on_skill_proposal_decided(self, card, decision: str) -> str | None:
+        """Accepting activates the skill; dismissing cools the pattern down.
+
+        Returns the plain reason when accepting cannot create the skill,
+        so the caller keeps the card waiting and shows it for a retry.
+        """
         server = self.server  # type: ignore[attr-defined]
-        if server.skills is None or server.consolidator is None:
-            return
         if decision == "accept":
+            if server.skills is None:
+                return ("The skill was not created because the skills store is "
+                        "not available. The card is still waiting; try again.")
             try:
                 server.skills.activate(
                     name=card.meta.get("skillName", card.title),
@@ -8082,11 +8096,13 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                     prompt=card.meta.get("prompt", card.title),
                 )
             except SkillError as exc:
-                LOG.warning("skill activation failed: %s", exc)
-        else:
-            pattern = card.meta.get("patternHash")
-            if pattern:
-                server.consolidator.dismiss_cooldown(pattern)
+                return (f"The skill was not created: {exc} "
+                        "The card is still waiting; try again.")
+            return None
+        pattern = card.meta.get("patternHash")
+        if pattern and server.consolidator is not None:
+            server.consolidator.dismiss_cooldown(pattern)
+        return None
 
     def _inbox_restore(self, card_id: str) -> None:
         """Put a dismissed card back in the waiting list.
