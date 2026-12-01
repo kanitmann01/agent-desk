@@ -38,6 +38,17 @@ const MAPPED_STATUS: SalesStatus = {
   },
 };
 
+// Six columns, so a manual click can keep all five roles assigned: the
+// confirmation must still be the owner's, not a side effect of a click.
+const SIX_COLUMN_STATUS: SalesStatus = {
+  ...GRID_STATUS,
+  grid: {
+    sheet: 'Sales rows',
+    columns: ['Stage', 'Deal', 'Amount', 'Region', 'Close date', 'Notes'],
+    rows: [['Negotiate', 'Acme', 41000, 'West', '2027-01-15', 'keep']],
+  },
+};
+
 const BASE: DashboardData = {
   version: '0.0.0-test',
   flags: { excelEnabled: true, calendarEnabled: true, endpointEnabled: true },
@@ -148,6 +159,9 @@ describe('the sales mapping sheet', () => {
     await user.click(screen.getByRole('radio', { name: 'Stage' }));
     await user.click(headerOf('Deal'));
     expect(chip('stage')).toContain('Deal');
+    // The prefill was a suggestion: the owner confirms it before Save.
+    expect(screen.getByRole('button', { name: 'Save and re-test' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Confirm these columns' }));
     // Nothing was posted yet: only a save talks to the server.
     expect(calls).toEqual([]);
     await user.click(screen.getByRole('button', { name: 'Save and re-test' }));
@@ -207,6 +221,52 @@ describe('the sales mapping sheet', () => {
     // assignments drop; Deal survives by name.
     expect(chip('deal')).toContain('Deal');
     expect(chip('amount')).not.toContain('Amount');
+  });
+
+  it('shows the positional prefill as a suggestion that Save cannot skip', async () => {
+    const user = userEvent.setup();
+    const calls = stubApi();
+    render(<SalesMappingSheet status={SIX_COLUMN_STATUS} onClose={NOOP} onSaved={NOOP_REFETCH} onExpired={NOOP} />);
+    expect(screen.getByText(/suggestion from the first five columns/i)).toBeInTheDocument();
+    expect(chip('amount')).toContain('suggested');
+    const save = screen.getByRole('button', { name: 'Save and re-test' });
+    expect(save).toBeDisabled();
+    // Checking one column by hand does not confirm the four others.
+    await user.click(headerOf('Notes'));
+    expect(screen.getByRole('button', { name: 'Save and re-test' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Confirm these columns' }));
+    expect(screen.getByRole('button', { name: 'Save and re-test' })).toBeEnabled();
+    expect(calls).toEqual([]);
+  });
+
+  it('shows a refused amount reason next to the offending column', async () => {
+    const user = userEvent.setup();
+    const reason = 'no numeric value in the amount column "Stage" on sheet "Sales rows"; choose the column that holds deal amounts';
+    const fetchMock = vi.fn(async () => Response.json({ error: reason, column: 'Stage' }, { status: 400 }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<SalesMappingSheet status={MAPPED_STATUS} onClose={NOOP} onSaved={NOOP_REFETCH} onExpired={NOOP} />);
+    await user.click(screen.getByRole('button', { name: 'Save and re-test' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('no numeric value');
+    await vi.waitFor(() => {
+      expect(document.querySelector('[data-column-error="Stage"]')?.textContent).toBe(reason);
+    });
+    const header = screen.getByRole('columnheader', { name: /Stage/ });
+    expect(header).toContainElement(document.querySelector('[data-column-error="Stage"]'));
+  });
+
+  it('shows why a saved mapping needs confirming before it is used', () => {
+    const needsConfirming: SalesStatus = {
+      ...MAPPED_STATUS,
+      state: 'needs-confirming',
+      cause: 'no column named "Region" on sheet "Sales rows"',
+      mapping_state: 'needs-confirming',
+      mapping_cause: 'no column named "Region" on sheet "Sales rows"',
+    };
+    render(<SalesMappingSheet status={needsConfirming} onClose={NOOP} onSaved={NOOP_REFETCH} onExpired={NOOP} />);
+    expect(screen.getByText(/does not match this workbook/i)).toHaveTextContent('Region');
+    // The saved mapping is not the positional guess: its Save stays available
+    // so the owner can correct and confirm it.
+    expect(screen.getByRole('button', { name: 'Save and re-test' })).toBeEnabled();
   });
 
   it('opens from the configured Pipeline tile as Change data', async () => {

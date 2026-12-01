@@ -70,10 +70,16 @@ export default function SalesMappingSheet({ status, onClose, onSaved, onExpired 
   const [grid, setGrid] = useState<SalesGrid>(status.grid ?? { columns: [], rows: [] });
   const [assignments, setAssignments] = useState<Assignments>(
     status.mapping ? { ...status.mapping.columns } : positionalAssignments(status.grid ?? { columns: [], rows: [] }));
+  // A positional prefill is a guess, never a confirmed mapping: ticket 02
+  // keeps Save closed until the owner explicitly confirms it.
+  const [suggestion, setSuggestion] = useState(
+    !status.mapping && Object.keys(positionalAssignments(status.grid ?? { columns: [], rows: [] })).length > 0);
   // The role the next header click assigns (Deal first, in reading order).
   const [activeRole, setActiveRole] = useState<RoleKey>('deal');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // The column the refused save named, so its header carries the reason.
+  const [columnError, setColumnError] = useState<{ column: string; reason: string } | null>(null);
   // The shared 100 ms gate, so a fast request never flashes a busy label.
   const busyShown = useBusy(busy, 100, { quiet: true });
 
@@ -98,6 +104,7 @@ export default function SalesMappingSheet({ status, onClose, onSaved, onExpired 
   async function chooseSheet(name: string) {
     if (name === sheetName) return;
     setError('');
+    setColumnError(null);
     setBusy(true);
     try {
       const res = await getJson(`/sources/excel-watch/mapping?sheet=${encodeURIComponent(name)}`);
@@ -109,10 +116,12 @@ export default function SalesMappingSheet({ status, onClose, onSaved, onExpired 
       const payload = res.data as { grid?: SalesGrid };
       const nextGrid = payload.grid ?? { columns: [], rows: [] };
       const knownHeaders = nextGrid.columns.map(cellText);
+      const currentEmpty = Object.keys(assignments).length === 0;
+      if (currentEmpty) setSuggestion(true);
       setSheetName(name);
       setGrid(nextGrid);
-      setAssignments((current) => keepKnown(
-        Object.keys(current).length ? current : positionalAssignments(nextGrid),
+      setAssignments(keepKnown(
+        currentEmpty ? positionalAssignments(nextGrid) : assignments,
         knownHeaders,
       ));
     } catch {
@@ -128,6 +137,7 @@ export default function SalesMappingSheet({ status, onClose, onSaved, onExpired 
    * held moves to the active role (one column, one role).
    */
   function assign(header: string) {
+    setColumnError(null);
     setAssignments((current) => {
       const next: Assignments = {};
       for (const role of ROLES) {
@@ -141,9 +151,10 @@ export default function SalesMappingSheet({ status, onClose, onSaved, onExpired 
 
   /** Save the mapping; the route validates, re-tests and answers the status. */
   async function save() {
-    if (!complete) return;
+    if (!complete || suggestion) return;
     setBusy(true);
     setError('');
+    setColumnError(null);
     try {
       const mapping: SalesMapping = {
         sheet: sheetName,
@@ -158,7 +169,12 @@ export default function SalesMappingSheet({ status, onClose, onSaved, onExpired 
       const res = await postJson('/sources/excel-watch/mapping', { mapping });
       if (res.status === 401) { onExpired(); return; }
       if (!res.ok) {
-        setError((res.data as { error?: string }).error || 'The mapping was not saved. Try again.');
+        const refusal = res.data as { error?: string; column?: string };
+        const reason = refusal.error || 'The mapping was not saved. Try again.';
+        setError(reason);
+        // The route names the column it refused: show the same sentence
+        // beside that header, where the wrong choice was made.
+        setColumnError(refusal.column ? { column: refusal.column, reason } : null);
         return;
       }
       announce('The sales mapping was saved and the workbook was re-tested.');
@@ -178,6 +194,18 @@ export default function SalesMappingSheet({ status, onClose, onSaved, onExpired 
           Pick the sheet and the columns that feed the pipeline figure and the moves.
           Without a saved mapping the first sheet and the first columns are read as always.
         </p>
+        {status.mapping_state === 'needs-confirming' && status.mapping_cause ? (
+          <p className="cell-foot" role="status" data-mapping-cause>
+            The saved mapping does not match this workbook: {status.mapping_cause}.
+            Choose the columns again and save to confirm them.
+          </p>
+        ) : null}
+        {suggestion ? (
+          <p className="cell-foot" role="status" data-suggested>
+            The columns below are a suggestion from the first five columns of the sheet.
+            Check each one, then confirm them before saving.
+          </p>
+        ) : null}
         <div className="sales-mapping-fields">
           <label className="sales-mapping-sheet-label">
             Sheet
@@ -216,6 +244,7 @@ export default function SalesMappingSheet({ status, onClose, onSaved, onExpired 
             <span className="pick-chip" key={role.key} data-role-chip={role.key}>
               <span className="pick-k">{role.mark}</span>
               {assignments[role.key] || 'not chosen'}
+              {suggestion && assignments[role.key] ? ' (suggested)' : null}
             </span>
           ))}
         </p>
@@ -235,6 +264,9 @@ export default function SalesMappingSheet({ status, onClose, onSaved, onExpired 
                             <span className="sales-map-mark" key={role.key} data-role-mark={role.key} aria-hidden="true">{role.mark}</span>
                           ))}
                         </button>
+                        {columnError?.column === header ? (
+                          <span className="cell-foot" data-column-error={header}>{columnError.reason}</span>
+                        ) : null}
                       </th>
                     );
                   })}
@@ -256,10 +288,15 @@ export default function SalesMappingSheet({ status, onClose, onSaved, onExpired 
         )}
         <div className="sales-mapping-foot">
           <Button tone="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
+          {suggestion ? (
+            <Button tone="secondary" onClick={() => setSuggestion(false)} disabled={busy}>
+              Confirm these columns
+            </Button>
+          ) : null}
           <Button
             tone="primary"
             onClick={() => void save()}
-            disabled={busy || !complete}
+            disabled={busy || !complete || suggestion}
             pending={busyShown && busy}
             pendingLabel="Testing..." quiet
           >

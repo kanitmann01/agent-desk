@@ -272,6 +272,85 @@ def test_validate_mapping_refuses_an_unknown_column_and_sheet():
     assert watch.validate_mapping({**MAPPING, "columns": {"deal": "Deal"}}) is not None
 
 
+# ---- ticket 02: the loaded mapping is re-checked, never applied blind ----
+
+
+def _stored_watch(conn, adapters):
+    """A watch over a store that already holds a mapping and a path."""
+    store.ensure_schema(conn)
+    store.set_meta(conn, store.SALES_MAPPING_KEY, json.dumps(MAPPING))
+    store.set_meta(conn, store.WORKBOOK_PATH_KEY, "Q4-sales.xlsx")
+    return ExcelWatch(conn, adapters)
+
+
+def test_a_saved_mapping_that_no_longer_matches_is_needs_confirming_on_start():
+    """A mapping saved before the workbook changed is re-checked on start:
+    the mismatch is a needs-confirming state with a plain cause, and the
+    watch neither applies the mapping nor reads the first sheet instead."""
+    conn = sqlite3.connect(":memory:")
+    changed = [["Notes", "kept here"], ["not pipeline data", 1.0]]
+    adapters = Adapters(
+        copy_shadow=lambda p: Path(p), parse_workbook=lambda p, sheet=None: changed,
+        clock=FakeClock(), sheet_names=lambda p: [SHEET_MAIN, SHEET_OTHER],
+    )
+    watch = _stored_watch(conn, adapters)
+    try:
+        assert watch.resume() is True
+        watch.stop_polling()
+        result = watch.poll()
+        assert result.state == "needs-confirming"
+        assert 'no column named "Deal"' in result.cause
+        status = watch.status()
+        assert status["state"] == "needs-confirming"
+        assert status["cause"] == result.cause
+        assert status["mapping"] == MAPPING
+        assert status["mapping_state"] == "needs-confirming"
+        assert status["mapping_cause"] == result.cause
+        # Nothing was applied: no snapshot was written.
+        assert store.snapshot_count(conn, "excel-watch") == 0
+    finally:
+        watch.stop_polling()
+
+
+def test_a_saved_mapping_that_still_matches_is_applied_on_start():
+    """The re-check is not a refusal of every restart: a mapping the workbook
+    still honours reads exactly as a fresh save would."""
+    conn = sqlite3.connect(":memory:")
+    adapters = Adapters(
+        copy_shadow=lambda p: Path(p), parse_workbook=lambda p, sheet=None: SHEET_B_ROWS,
+        clock=FakeClock(), sheet_names=lambda p: [SHEET_MAIN, SHEET_OTHER],
+    )
+    watch = _stored_watch(conn, adapters)
+    try:
+        watch.resume()
+        watch.stop_polling()
+        result = watch.poll()
+        assert result.state == STATE_FIRST_SNAPSHOT
+        status = watch.status()
+        assert status["mapping_state"] is None
+        assert status["mapping_cause"] == ""
+        assert store.snapshot_count(conn, "excel-watch") == 1
+    finally:
+        watch.stop_polling()
+
+
+def test_validate_mapping_refuses_an_amount_column_with_no_numbers():
+    """A text or wrong amount column would read as a plausible 0. The save
+    validator refuses it with the column's name in the plain cause."""
+    watch, _clock, _calls = make_watch(
+        lambda sheet: [["Deal", "Amount", "Region"], ["Acme", "not a number", "West"]])
+    watch.register("Q4-sales.xlsx")
+    mapping = {
+        "sheet": SHEET_MAIN,
+        "columns": {"deal": "Deal", "region": "Region", "stage": "Deal",
+                    "amount": "Amount", "close": "Deal"},
+    }
+    problem = watch.validate_mapping(mapping)
+    assert problem is not None
+    assert "Amount" in problem
+    assert "numeric" in problem
+
+
 # ---- the route seam ---------------------------------------------------
 
 @pytest.fixture()
@@ -377,6 +456,52 @@ def test_an_incomplete_mapping_is_refused(env, auth):
         "/sources/excel-watch/mapping",
         {"mapping": {"sheet": SHEET_MAIN, "columns": {"deal": "Deal"}}}, auth)
     assert status == 400
+
+
+def test_saving_refuses_an_amount_column_with_no_numbers(env, auth):
+    _register(env, auth)
+    # The archive sheet's only text column holds no amounts at all.
+    bad = {
+        "sheet": SHEET_OTHER,
+        "columns": {"deal": "Notes", "region": "Notes", "stage": "Notes",
+                    "amount": "Notes", "close": "Notes"},
+    }
+    status, _h, body = env.post_json("/sources/excel-watch/mapping", {"mapping": bad}, auth)
+    assert status == 400
+    payload = json.loads(body)
+    assert "numeric" in payload["error"]
+    # The reason names the offending column, so the sheet can put it beside
+    # that header instead of only at the top of the modal.
+    assert payload["column"] == "Notes"
+    assert env.watch.mapping is None
+
+
+def test_a_refused_amount_column_keeps_the_previous_mapping(env, auth):
+    _register(env, auth)
+    status, _h, _b = env.post_json("/sources/excel-watch/mapping", {"mapping": MAPPING}, auth)
+    assert status == 200
+    bad = {**MAPPING, "columns": {**MAPPING["columns"], "amount": "Stage"}}
+    status, _h, _b = env.post_json("/sources/excel-watch/mapping", {"mapping": bad}, auth)
+    assert status == 400
+    assert env.watch.mapping == MAPPING
+
+
+def test_reading_the_mapping_reports_a_mapping_the_new_workbook_cannot_honour(env, auth):
+    """A workbook change keeps the saved mapping and reports why it is not
+    being applied, rather than clearing it or showing a positional read."""
+    _register(env, auth)
+    env.post_json("/sources/excel-watch/mapping", {"mapping": MAPPING}, auth)
+    other = env.workbook.parent / "other.xlsx"
+    other.write_bytes(make_xlsx([["Name", "Count"], ["Acme", "many"]]))
+    status, _h, body = env.post_json("/sources/excel-watch", {"path": str(other)}, auth)
+    assert status == 200
+    assert json.loads(body)["state"] == "needs-confirming"
+    status, _h, body = env.request("GET", "/sources/excel-watch/mapping", auth)
+    payload = json.loads(body)
+    assert status == 200
+    assert payload["mapping"] == MAPPING
+    assert payload["mapping_state"] == "needs-confirming"
+    assert 'no sheet named "Sales rows"' in payload["mapping_cause"]
 
 
 def test_clearing_the_mapping_restores_the_first_sheet(env, auth):

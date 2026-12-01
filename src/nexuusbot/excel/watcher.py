@@ -31,6 +31,7 @@ from nexuusbot.excel.core import (
     STATE_FIRST_SNAPSHOT,
     STATE_HEALTHY,
     STATE_LOCKED,
+    STATE_NEEDS_CONFIRMING,
     STATE_UNREADABLE,
     Delta,
     PollResult,
@@ -55,6 +56,12 @@ GRID_MAX_COLUMNS = 12
 # contract, written down so the mapping UI, the validation and the
 # projection all spell it once.
 ROLE_COLUMNS = ("deal", "region", "stage", "amount", "close")
+
+# A saved mapping is checked against the workbook it will read (ticket 02):
+# needs-validating right after a load or a workbook change, needs-confirming
+# when the check failed. None means the saved mapping already passed.
+MAPPING_NEEDS_VALIDATING = "needs-validating"
+MAPPING_NEEDS_CONFIRMING = "needs-confirming"
 
 
 def _grid_cell(value):
@@ -164,6 +171,11 @@ class ExcelWatch:
         # existed. Loaded from the store meta below (after the schema
         # exists), so a restart keeps its mapping.
         self._mapping: dict | None = None
+        # Whether that mapping has been checked against the current workbook
+        # (see MAPPING_NEEDS_VALIDATING) and the plain cause when it has not
+        # passed (ticket 02). Nothing is read through a mapping that failed.
+        self._mapping_state: str | None = None
+        self._mapping_cause: str = ""
         # The workbook's declared sheet names, from the last good poll.
         self._last_sheets: list = []
         self.audit_hook = audit_hook
@@ -179,6 +191,11 @@ class ExcelWatch:
         self._lock = threading.RLock()
         ensure_schema(conn)
         self._mapping = self._load_mapping()
+        # A mapping loaded from the store is re-checked against the workbook
+        # before its first read (ticket 02): a save before the workbook
+        # changed must not be applied blind.
+        if self._mapping is not None:
+            self._mapping_state = MAPPING_NEEDS_VALIDATING
 
     @property
     def registered_path(self) -> str | None:
@@ -212,8 +229,12 @@ class ExcelWatch:
         The projected columns are the delta's identity. Comparing rows read
         through a new mapping with rows read through the old one would invent
         moves, so the next poll starts a fresh baseline for this workbook.
+        The caller has validated the mapping (the save route does); a mapping
+        set here is therefore already confirmed, not one awaiting a check.
         """
         if mapping == self._mapping:
+            self._mapping_state = None
+            self._mapping_cause = ""
             return
         if mapping is None:
             clear_meta(self.conn, SALES_MAPPING_KEY)
@@ -222,6 +243,8 @@ class ExcelWatch:
                 self.conn, SALES_MAPPING_KEY,
                 json.dumps(mapping, ensure_ascii=False))
         self._mapping = mapping
+        self._mapping_state = None
+        self._mapping_cause = ""
         clear_source(self.conn, self._source)
         self._last_result = None
         self._last_reference_ts = None
@@ -230,8 +253,9 @@ class ExcelWatch:
     def validate_mapping(self, mapping) -> str | None:
         """A mapping's own shape, then its names against the live workbook.
 
-        The sheet must be one the workbook declares, and every column name
-        must sit on that sheet's header row. None when the mapping would
+        The sheet must be one the workbook declares, every column name must
+        sit on that sheet's header row, and the amount role must hold at
+        least one number in the bounded preview. None when the mapping would
         read; otherwise the plain-language reason the save is refused.
         """
         if not isinstance(mapping, dict):
@@ -261,16 +285,43 @@ class ExcelWatch:
                 self.adapters.parse_workbook(shadow_path, sheet)
                 if sheet else self.adapters.parse_workbook(shadow_path)
             )
-        except (WorkbookLocked, WorkbookUnreadable) as exc:
+        except WorkbookUnreadable as exc:
+            # A named sheet the workbook does not carry is the mapping's
+            # problem, not a broken file: it must ask for confirmation.
+            if str(exc).startswith("no sheet named"):
+                return str(exc)
+            return f"could not read the workbook: {exc}"
+        except WorkbookLocked as exc:
             return f"could not read the workbook: {exc}"
         finally:
             remove_shadow(shadow_path)
+        return self._mapping_problem(mapping, rows)
+
+    def _mapping_problem(self, mapping: dict, rows: list) -> str | None:
+        """The mapping's refusal against one sheet's parsed rows, or None.
+
+        Every role must name a header on the first row, and the amount role
+        must hold at least one number inside the bounded preview. Without
+        that number a text or wrong column would later read as a plausible
+        zero, which is the silent wrong figure ticket 02 exists to stop.
+        """
+        sheet = mapping["sheet"]
+        columns = mapping["columns"]
         header = [_grid_cell(cell) for cell in rows[0]] if rows else []
         for role in ROLE_COLUMNS:
             name = columns[role]
             if _grid_cell(name) not in header:
                 return f'no column named "{name}" on sheet "{sheet}"'
-        return None
+        amount = _grid_cell(columns["amount"])
+        index = header.index(amount)
+        for row in rows[1:GRID_MAX_ROWS + 1]:
+            if index >= len(row):
+                continue
+            value = row[index]
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                return None
+        return (f'no numeric value in the amount column "{amount}" on sheet '
+                f'"{sheet}"; choose the column that holds deal amounts')
 
     def probe_sheet(self, sheet: str | None) -> dict:
         """A bounded grid read from the workbook right now, for one sheet.
@@ -298,12 +349,19 @@ class ExcelWatch:
         return {"columns": columns, "rows": body, "sheet": sheet or ""}
 
     def mapping_status(self) -> dict:
-        """The mapping sheet's payload: the saved mapping, sheets, the grid."""
+        """The mapping sheet's payload: the saved mapping, sheets, the grid.
+
+        mapping_state and mapping_cause carry the load re-check (ticket 02):
+        a saved mapping the workbook no longer honours reports needs-confirming
+        with its plain cause, so the sheet can show why it is not in force.
+        """
         with self._lock:
             return {
                 "configured": self._path is not None,
                 "path": self._path,
                 "mapping": self._mapping,
+                "mapping_state": self._mapping_state,
+                "mapping_cause": self._mapping_cause,
                 "sheets": list(self._last_sheets),
                 "grid": self._grid_locked(),
             }
@@ -352,14 +410,18 @@ class ExcelWatch:
     def _register_locked(self, path: str) -> PollResult:
         """Point the watch at a path, persist it, and poll once.
 
-        Registering is an explicit source change. Its baseline starts empty,
-        and a different workbook drops the previous workbook's mapping. The
-        path is stored before the first poll so a restart resumes a workbook
-        whose first read fails; the caller already holds the lock.
+        Registering is an explicit source change. Its baseline starts empty.
+        A different workbook keeps the saved mapping instead of dropping it
+        silently: the mapping is marked needs-validating and the poll below
+        checks it against the new file, reporting a mismatch as
+        needs-confirming with the reason (ticket 02). The path is stored
+        before the first poll so a restart resumes a workbook whose first
+        read fails; the caller already holds the lock.
         """
         previous = self._path
-        if previous is not None and previous != path:
-            self.set_mapping(None)
+        if previous is not None and previous != path and self._mapping is not None:
+            self._mapping_state = MAPPING_NEEDS_VALIDATING
+            self._mapping_cause = ""
         self._path = path
         self._last_result = None
         self._last_rows = []
@@ -415,6 +477,31 @@ class ExcelWatch:
             raise RuntimeError("no workbook registered")
         ts = self.adapters.clock()
         mapping = self._mapping
+        # A mapping loaded from the store, or kept across a workbook change,
+        # is checked before it is used (ticket 02). A mismatch is not applied
+        # and does not fall back to a positional read: the state names the
+        # cause. A transient read failure leaves the check pending and lets
+        # the poll's own copy report locked or unreadable.
+        if (isinstance(mapping, dict)
+                and self._mapping_state in (MAPPING_NEEDS_VALIDATING, MAPPING_NEEDS_CONFIRMING)):
+            problem = self.validate_mapping(mapping)
+            if problem is not None and not problem.startswith("could not read the workbook"):
+                self._mapping_state = MAPPING_NEEDS_CONFIRMING
+                self._mapping_cause = problem
+                # The sheet picker still needs the new workbook's tabs, or
+                # the owner has no way to choose a sheet and confirm.
+                if self.adapters.sheet_names is not None:
+                    try:
+                        self._last_sheets = list(self.adapters.sheet_names(self._path))
+                    except Exception:  # noqa: BLE001 - the cause matters more than the tabs
+                        LOG.exception("sheet name read failed")
+                result = PollResult(STATE_NEEDS_CONFIRMING, cause=problem)
+                self._audit("excel.poll", "blocked")
+                self._last_result = result
+                return result
+            if problem is None:
+                self._mapping_state = None
+                self._mapping_cause = ""
         shadow_path = None
         try:
             shadow_path = self.adapters.copy_shadow(self._path)
@@ -546,6 +633,9 @@ class ExcelWatch:
                 "delta": None,
                 "rowsSeen": 0,
                 "stages": [],
+                "mapping": self._mapping,
+                "mapping_state": self._mapping_state,
+                "mapping_cause": self._mapping_cause,
                 "last_ok_ts": None,
                 "reference_ts": None,
             }
@@ -564,6 +654,8 @@ class ExcelWatch:
             "examples": [list(r[:4]) for r in self._last_rows[:3]],
             "grid": self._grid_locked(),
             "mapping": self._mapping,
+            "mapping_state": self._mapping_state,
+            "mapping_cause": self._mapping_cause,
             "sheets": list(self._last_sheets),
             "last_ok_ts": self._last_ok_ts,
             "reference_ts": self._last_reference_ts,

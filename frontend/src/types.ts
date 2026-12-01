@@ -37,7 +37,7 @@ export interface SalesGrid {
 
 export interface SalesStatus {
   configured: boolean;
-  state: string; // not_configured | first | healthy | stale | locked | unreadable
+  state: string; // not_configured | first | healthy | stale | locked | unreadable | needs-confirming
   cause?: string;
   path?: string;
   delta?: DeltaPayload | null;
@@ -45,6 +45,14 @@ export interface SalesStatus {
   examples?: unknown[][];
   /** The saved mapping, absent or null on an unmapped desk. */
   mapping?: SalesMapping | null;
+  /**
+   * Ticket 02's load re-check: needs-validating after a load or a workbook
+   * change, needs-confirming when the workbook no longer honours the saved
+   * mapping, absent once it has passed.
+   */
+  mapping_state?: string | null;
+  /** The plain cause when mapping_state is needs-confirming. */
+  mapping_cause?: string;
   /** The workbook's declared sheet names, from the last good read. */
   sheets?: string[];
   grid?: SalesGrid;

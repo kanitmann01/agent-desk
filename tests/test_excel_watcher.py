@@ -264,6 +264,61 @@ def test_status_grid_keeps_numbers_as_numbers_and_blanks_as_text(tmp_path):
     assert grid["rows"] == [["Acme", 12, ""], ["Beta", 7, "true"]]
 
 
+# ---- ticket 02: a saved mapping is checked, never dropped silently ----
+
+MAPPING_FOR_BASE = {
+    "sheet": "Data",
+    "columns": {
+        "deal": "Product",
+        "region": "Product",
+        "stage": "Product",
+        "amount": "Units",
+        "close": "Product",
+    },
+}
+
+
+def test_a_workbook_change_keeps_the_mapping_and_marks_it_needs_confirming(tmp_path):
+    """Registering another workbook (the one-workbook adoption) keeps the
+    saved mapping instead of wiping it, and the new file's missing columns
+    are reported as needs-confirming rather than read as a positional guess."""
+    watch, _clock = make_watch(tmp_path, [BASE])
+    watch.register("old.xlsx")
+    watch.set_mapping(MAPPING_FOR_BASE)
+    watch.adapters.parse_workbook = lambda path, sheet=None: [["Product", "Label"], ["Atlas", "big"]]
+
+    result = watch.register("new.xlsx")
+
+    assert watch.mapping == MAPPING_FOR_BASE
+    assert store.get_meta(watch.conn, store.SALES_MAPPING_KEY) is not None
+    assert result.state == "needs-confirming"
+    assert "Units" in result.cause
+    status = watch.status()
+    assert status["mapping"] == MAPPING_FOR_BASE
+    assert status["mapping_state"] == "needs-confirming"
+    assert status["mapping_cause"] == result.cause
+    # Neither the old mapping nor a positional fallback was applied.
+    assert store.snapshot_count(watch.conn, "excel-watch") == 0
+
+
+def test_a_workbook_change_reapplies_a_mapping_the_new_file_can_honour(tmp_path):
+    """The kept mapping is applied again when the new workbook has its
+    columns; a path change is not a reason to stop using a valid mapping."""
+    watch, _clock = make_watch(tmp_path, [BASE])
+    watch.register("old.xlsx")
+    watch.set_mapping(MAPPING_FOR_BASE)
+    watch.adapters.parse_workbook = lambda path, sheet=None: BASE
+
+    result = watch.register("new.xlsx")
+
+    assert result.state == "first"
+    assert watch.mapping == MAPPING_FOR_BASE
+    status = watch.status()
+    assert status["mapping_state"] is None
+    assert status["mapping_cause"] == ""
+    assert store.snapshot_count(watch.conn, "excel-watch") == 1
+
+
 def test_a_poll_with_changed_rows_calls_the_change_hook_with_the_header(tmp_path):
     watch, clock = make_watch(tmp_path, [BASE, CHANGED, CHANGED])
     seen = []

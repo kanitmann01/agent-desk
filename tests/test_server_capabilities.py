@@ -456,6 +456,7 @@ def test_watch_words_are_built_from_the_constants_the_watches_export():
     )
     assert capabilities_view._EXCEL_ERROR == (
         excel_core.STATE_LOCKED, excel_core.STATE_UNREADABLE, excel_core.STATE_STALE,
+        excel_core.STATE_NEEDS_CONFIRMING,
     )
     assert capabilities_view._CALENDAR_WATCHING == (
         calendar_watcher.STATE_HEALTHY, calendar_watcher.STATE_CLEAR,
