@@ -588,6 +588,52 @@ describe('the activity sub-tab', () => {
     expect(window.location.pathname + window.location.search).toBe('/settings/activity');
     expect(await screen.findByText('3 ASKED')).toBeInTheDocument();
   });
+
+  it('shows the last seven days of model calls and tokens', async () => {
+    window.history.replaceState({}, '', '/settings/activity');
+    vi.stubGlobal('fetch', vi.fn(async () => response(activityDocument({
+      usage: { calls: 12, inputTokens: 4321, outputTokens: 1234 },
+    }))));
+    render(<SettingsApp />);
+    expect(await screen.findByText(
+      'Last 7 days: 12 model calls, 4321 input tokens, 1234 output tokens.',
+    )).toBeInTheDocument();
+  });
+
+  it('draws no usage line when no call reported usage', async () => {
+    window.history.replaceState({}, '', '/settings/activity');
+    vi.stubGlobal('fetch', vi.fn(async () => response(activityDocument())));
+    render(<SettingsApp />);
+    expect(await screen.findByText('1 UNDOABLE')).toBeInTheDocument();
+    expect(screen.queryByText(/Last 7 days:/)).toBeNull();
+  });
+
+  it('renders the self-heal entry\'s detail and diff', async () => {
+    window.history.replaceState({}, '', '/settings/activity');
+    const ledger = [{
+      id: 'lg-1', ts: 1_700_000_100, actor: 'agent', action: 'deskcheck.fixed',
+      subject: 'inbox-unreadable-rows',
+      why: 'Set aside 1 inbox row(s) this version cannot read.',
+      detail: {
+        finding: 'inbox-unreadable-rows',
+        count: 1,
+        diff: { changed: ['app/report.py'], changedCount: 1 },
+      },
+      undoable: true, undoneBy: null, undoneWhen: null,
+    }];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => (
+      String(input).startsWith('/settings/activity')
+        ? response(activityDocument({ ledger }))
+        : response(settingsDocument())
+    )));
+    render(<SettingsApp />);
+    expect(await screen.findByText(
+      'Set aside 1 inbox row(s) this version cannot read.',
+    )).toBeInTheDocument();
+    expect(screen.getByText(
+      'finding: inbox-unreadable-rows · count: 1 · Changed app/report.py.',
+    )).toBeInTheDocument();
+  });
 });
 
 describe('settings deep links and the shell', () => {

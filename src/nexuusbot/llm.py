@@ -265,10 +265,52 @@ def transport_cause(exc: BaseException, host: str = "",
     return f"the AI provider did not answer: {exc}"
 
 
-def _reply_text(raw: str, content_type: str) -> str:
+class _Reply(str):
+    """A reply's text, carrying the provider's token counts when it sent them.
+
+    The text stays a str, so every existing caller and equality check reads
+    it unchanged; usage rides beside it for the audit row.
+    """
+
+    def __new__(cls, text: str, usage: dict | None = None):
+        """Build the reply with its usage attached (None when unsent)."""
+        reply = super().__new__(cls, text)
+        reply.usage = usage
+        return reply
+
+
+def _usage_of(body) -> dict | None:
+    """The token counts one reply body reports, or None when it reports none.
+
+    Both common spellings are read (OpenAI's prompt/completion tokens and
+    the input/output names some compatible gateways use). A missing count
+    is None inside a usage dict that carries the other, and no count at
+    all means no usage: the desk never invents a zero.
+    """
+    usage = body.get("usage") if isinstance(body, dict) else None
+    if not isinstance(usage, dict):
+        return None
+
+    def count(*names: str) -> int | None:
+        """The first named count that is a real integer, or None."""
+        for name in names:
+            value = usage.get(name)
+            if isinstance(value, int) and not isinstance(value, bool):
+                return value
+        return None
+
+    input_tokens = count("prompt_tokens", "input_tokens")
+    output_tokens = count("completion_tokens", "output_tokens")
+    if input_tokens is None and output_tokens is None:
+        return None
+    return {"input_tokens": input_tokens, "output_tokens": output_tokens}
+
+
+def _reply_text(raw: str, content_type: str) -> _Reply:
     """The assistant message from one endpoint reply, or the named
     cause it is not one: an HTML page is a portal answer, and anything
-    that is not an OpenAI chat object is a wrong-shape answer."""
+    that is not an OpenAI chat object is a wrong-shape answer. The
+    reply's usage rides on the returned text."""
     if "html" in content_type.lower() or raw.lstrip().lower().startswith("<"):
         raise LlmUnavailable(WEB_PAGE_CAUSE)
     try:
@@ -284,7 +326,7 @@ def _reply_text(raw: str, content_type: str) -> str:
     content = message.get("content") if isinstance(message, dict) else None
     if not isinstance(content, str):
         raise LlmUnavailable(BAD_SHAPE_CAUSE)
-    return content
+    return _Reply(content, _usage_of(body))
 
 
 def chat(
@@ -348,6 +390,56 @@ def chat(
         raise LlmUnavailable(transport_cause(exc, host=host, timeout=timeout)) from exc
 
 
+class _Stream:
+    """One completion in progress: its deltas, and the provider's usage.
+
+    Iterating yields the text as it arrives; close() ends the provider call
+    the way Stop does; usage is filled in when the provider sends a usage
+    chunk, and stays None when it does not. `done` runs once when the
+    stream ends, fails or is closed, whichever comes first.
+    """
+
+    def __init__(self, done=None) -> None:
+        """Start with no deltas; chat_stream hands over the real generator."""
+        self._deltas = iter(())
+        self.usage: dict | None = None
+        self._done = done
+        self._finished = False
+
+    def __iter__(self):
+        """The deltas themselves, one next() at a time."""
+        return self
+
+    def __next__(self) -> str:
+        """The next delta from the provider."""
+        try:
+            return next(self._deltas)
+        except StopIteration:
+            self._finish()
+            raise
+        except BaseException:
+            # A failed stream still ends: whatever the caller hung off
+            # `done` (a connection stamp) must run once.
+            self._finish()
+            raise
+
+    def close(self) -> None:
+        """End the provider call before its last delta."""
+        try:
+            close = getattr(self._deltas, "close", None)
+            if callable(close):
+                close()
+        finally:
+            self._finish()
+
+    def _finish(self) -> None:
+        """Run the stream's one done callback, the first time only."""
+        if not self._finished:
+            self._finished = True
+            if self._done is not None:
+                self._done()
+
+
 def chat_stream(
     base_url: str,
     api_key: str,
@@ -356,16 +448,40 @@ def chat_stream(
     timeout: float = REQUEST_TIMEOUT_S,
     max_tokens: int | None = None,
     extra_headers: dict | None = None,
-):
+    done=None,
+) -> _Stream:
     """One completion, yielding content deltas as the provider sends them.
 
-    The same request `chat` makes, with ``stream: true`` and the same
-    headers, causes and timeout. Closing the generator closes the
-    provider connection, which is how Stop ends the call: the provider's
-    next write fails instead of producing text nobody reads. A provider
-    that ignores the stream flag (one plain JSON reply) still answers
-    once, through the same tolerant parse.
+    The same request `chat` makes, with ``stream: true``, the same
+    headers, causes and timeout, and ``stream_options.include_usage`` so a
+    provider sends its token counts in the terminal chunk. The returned
+    stream carries those counts as `.usage` once it ends (None when the
+    provider sent none), and runs `done` once when it ends or is closed.
+    Closing it closes the provider connection, which is how Stop ends the
+    call: the provider's next write fails instead of producing text nobody
+    reads. A provider that ignores the stream flag (one plain JSON reply)
+    still answers once, through the same tolerant parse.
     """
+    stream = _Stream(done)
+    stream._deltas = _stream_deltas(
+        base_url, api_key, model, prompt, timeout=timeout,
+        max_tokens=max_tokens, extra_headers=extra_headers, stream=stream)
+    return stream
+
+
+def _stream_deltas(
+    base_url: str,
+    api_key: str,
+    model: str,
+    prompt: str,
+    *,
+    timeout: float,
+    max_tokens: int | None,
+    extra_headers: dict | None,
+    stream: _Stream,
+):
+    """The stream's deltas, filling in `stream.usage` when the provider
+    sends its counts (a terminal usage chunk, or a whole JSON reply)."""
     if not base_url:
         raise LlmUnavailable(NO_ENDPOINT_CAUSE)
     problem = base_url_problem(base_url)
@@ -376,6 +492,7 @@ def chat_stream(
         "temperature": 0,
         "messages": [{"role": "user", "content": prompt}],
         "stream": True,
+        "stream_options": {"include_usage": True},
     }
     if max_tokens is not None:
         payload["max_tokens"] = max_tokens
@@ -403,7 +520,9 @@ def chat_stream(
             raise LlmUnavailable(WEB_PAGE_CAUSE)
         if "application/json" in content_type.lower():
             raw = response.read().decode("utf-8", "replace")
-            yield _reply_text(raw, content_type)
+            reply = _reply_text(raw, content_type)
+            stream.usage = reply.usage
+            yield reply
             return
         while True:
             line = response.readline()
@@ -415,7 +534,9 @@ def chat_stream(
             if not text.startswith("data:"):
                 # The endpoint ignored the stream flag: one whole JSON body.
                 rest = response.read().decode("utf-8", "replace")
-                yield _reply_text(text + "\n" + rest, content_type)
+                reply = _reply_text(text + "\n" + rest, content_type)
+                stream.usage = reply.usage
+                yield reply
                 return
             data = text[5:].strip()
             if data == "[DONE]":
@@ -426,6 +547,9 @@ def chat_stream(
                 body = json.loads(data)
             except ValueError:
                 raise LlmUnavailable(BAD_SHAPE_CAUSE) from None
+            usage = _usage_of(body)
+            if usage:
+                stream.usage = usage
             choices = body.get("choices") if isinstance(body, dict) else None
             choice = (
                 choices[0]
@@ -474,10 +598,11 @@ def chat_client(base_url: str, api_key: str, model: str,
 def chat_stream_client(base_url: str, api_key: str, model: str,
                        extra_headers: dict | None = None):
     """A prompt-to-deltas callable bound to one endpoint config."""
-    def stream(prompt: str, timeout: float = REQUEST_TIMEOUT_S):
-        """Yield one completion's deltas against this client's endpoint."""
-        yield from chat_stream(base_url, api_key, model, prompt,
-                               timeout=timeout, extra_headers=extra_headers)
+    def stream(prompt: str, timeout: float = REQUEST_TIMEOUT_S) -> _Stream:
+        """One completion's deltas against this client's endpoint, carrying
+        the provider's usage once the stream ends."""
+        return chat_stream(base_url, api_key, model, prompt,
+                           timeout=timeout, extra_headers=extra_headers)
 
     return stream
 

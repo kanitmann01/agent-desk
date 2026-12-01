@@ -166,7 +166,8 @@ def compose_send(
     if audit_conn is not None:
         audit.record(audit_conn, "llm.assistant", target=endpoint,
                      status="ok", model=model,
-                     request_bytes=request_bytes, sent=prompt, clock=now)
+                     request_bytes=request_bytes, sent=prompt,
+                     usage=getattr(text, "usage", None), clock=now)
     return text.strip()
 
 
@@ -218,7 +219,7 @@ def _ask(prompt: str, *, kind: str, llm, audit_conn, endpoint: str, model: str, 
     if audit_conn is not None:
         audit.record(audit_conn, f"llm.{kind}", target=endpoint, status="ok",
                      model=model, request_bytes=request_bytes, sent=prompt,
-                     clock=now)
+                     usage=getattr(text, "usage", None), clock=now)
     if summary_mode:
         parsed = _parse_summary(text)
         return Answer(status=STATUS_OK, summary=parsed["summary"], sources=parsed["sources"])

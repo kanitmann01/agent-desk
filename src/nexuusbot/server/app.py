@@ -3510,6 +3510,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         endpoint = model = ""
         prompt = ""
         request_bytes = 0
+        usage = None
         try:
             if not self._source_allowed("endpoint_enabled"):
                 status = "degraded"
@@ -3541,10 +3542,12 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                     close = getattr(deltas, "close", None)
                     if callable(close):
                         close()
+                    usage = getattr(deltas, "usage", None)
                 if store is not None:
                     audit_store.record(
                         store, "llm.assistant", target=endpoint, status="ok",
-                        model=model, request_bytes=request_bytes, sent=prompt)
+                        model=model, request_bytes=request_bytes, sent=prompt,
+                        usage=usage)
                 if sources or source_facts:
                     self._stream_event({"type": "sources",
                                         "sources": sources,
@@ -3565,7 +3568,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 audit_store.record(
                     store, "llm.assistant", target=endpoint, status="error",
                     model=model, request_bytes=request_bytes,
-                    detail=cause[:200], sent=prompt)
+                    detail=cause[:200], sent=prompt, usage=usage)
             if not reply:
                 stored = f"{UNANSWERED_MARKER} {cause}"
                 sources = []
@@ -7349,6 +7352,12 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 for label, count in audit_view.kind_chips(base)
             ]
             stamps = {entry.id: entry.ts for entry in ledger_entries}
+            usage = (
+                audit_store.usage_summary(
+                    self.server.audit_conn,  # type: ignore[attr-defined]
+                    time.time() - audit_store.USAGE_WINDOW_S)
+                if self.server.audit_conn is not None else None  # type: ignore[attr-defined]
+            )
             self._send_json(200, {
                 "version": nexuusbot.__version__,
                 "notice": notice,
@@ -7362,6 +7371,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 "quietCount": hidden,
                 "quietNote": audit_view.quiet_note(quiet),
                 "showAll": show == "all",
+                "usage": usage,
                 "ledger": [
                     {
                         "id": entry.id,
@@ -11182,17 +11192,16 @@ def _stamp_connection_use(server, connection) -> None:
 
 def _connection_stream_client(server, connection: Connection, api_key: str,
                               model: str):
-    """One connection's prompt-to-deltas client, stamped like its
-    blocking twin once the stream ends, whichever way it ends."""
+    """One connection's prompt-to-deltas client, carrying the provider's
+    usage and stamped like its blocking twin once the stream ends,
+    whichever way it ends."""
     def stream(prompt: str, timeout: float = REQUEST_TIMEOUT_S):
-        """Yield one completion's deltas on the resolved connection."""
-        try:
-            yield from chat_stream(
-                connection.base_url, api_key, model, prompt,
-                timeout=timeout,
-                extra_headers=connection.headers or None)
-        finally:
-            _stamp_connection_use(server, connection)
+        """One completion's deltas on the resolved connection."""
+        return chat_stream(
+            connection.base_url, api_key, model, prompt,
+            timeout=timeout,
+            extra_headers=connection.headers or None,
+            done=lambda: _stamp_connection_use(server, connection))
 
     return stream
 

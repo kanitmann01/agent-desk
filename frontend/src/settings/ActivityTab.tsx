@@ -33,6 +33,44 @@ function kindAddress(label: string | null, doc: ActivityDocument): string {
   return `/settings/activity${query ? `?${query}` : ''}`;
 }
 
+/** The plain sentence for an update's file diff, mirroring the server page. */
+function diffText(diff: Record<string, unknown>): string {
+  const parts: string[] = [];
+  const columns: Array<[string, string, string]> = [
+    ['changed', 'Changed', 'changedCount'],
+    ['added', 'Added', 'addedCount'],
+    ['removed', 'Removed', 'removedCount'],
+  ];
+  for (const [key, verb, countKey] of columns) {
+    const names = Array.isArray(diff[key]) ? (diff[key] as unknown[]).map(String) : [];
+    const raw = diff[countKey];
+    const total = typeof raw === 'number' ? raw : names.length;
+    if (total <= 0) continue;
+    let text = names.length ? `${verb} ${names.join(', ')}` : verb;
+    const hidden = total - names.length;
+    if (hidden > 0) text += ` and ${hidden} more`;
+    parts.push(text);
+  }
+  return parts.length ? `${parts.join('. ')}.` : 'No files changed.';
+}
+
+/** One row's recorded detail in plain words: its fields and its diff. */
+function detailText(detail: Record<string, unknown> | undefined): string {
+  if (!detail) return '';
+  const parts: string[] = [];
+  for (const [key, value] of Object.entries(detail)) {
+    if (key === 'diff') continue;
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+      parts.push(`${key}: ${String(value)}`);
+    }
+  }
+  const diff = detail.diff;
+  if (diff && typeof diff === 'object' && !Array.isArray(diff)) {
+    parts.push(diffText(diff as Record<string, unknown>));
+  }
+  return parts.join(' · ');
+}
+
 /** The desk's own changes, newest first, each undoable row with its Undo button. */
 function ChangesCard({ doc, reload }: ActivityProps) {
   const [pendingId, setPendingId] = useState('');
@@ -63,23 +101,30 @@ function ChangesCard({ doc, reload }: ActivityProps) {
     }
   }
 
-  const rows = ledger.map((entry) => [
-    <span className="mono">{whenText(entry.ts)}</span>,
-    <>{entry.why}<br /><span className="empty mono">{entry.subject} · {entry.action}</span></>,
-    entry.undoable
-      ? <Button
-        tone="secondary"
-        pending={pendingId === entry.id}
-        failed={Boolean(error)}
-        pendingLabel="Undoing..."
-        onClick={() => void undo(entry)}
-      >
-        Undo
-      </Button>
-      : entry.undoneBy
-        ? <>Undone{entry.undoneWhen ? ` ${whenText(entry.undoneWhen)}` : ''}</>
-        : <span className="empty">-</span>,
-  ]);
+  const rows = ledger.map((entry) => {
+    const detail = detailText(entry.detail);
+    return [
+      <span className="mono">{whenText(entry.ts)}</span>,
+      <>
+        {entry.why}<br />
+        <span className="empty mono">{entry.subject} · {entry.action}</span>
+        {detail ? <><br /><span className="empty">{detail}</span></> : null}
+      </>,
+      entry.undoable
+        ? <Button
+          tone="secondary"
+          pending={pendingId === entry.id}
+          failed={Boolean(error)}
+          pendingLabel="Undoing..."
+          onClick={() => void undo(entry)}
+        >
+          Undo
+        </Button>
+        : entry.undoneBy
+          ? <>Undone{entry.undoneWhen ? ` ${whenText(entry.undoneWhen)}` : ''}</>
+          : <span className="empty">-</span>,
+    ];
+  });
 
   return (
     <SectionCard id="changes" title="Changes the desk made by itself" stamp={stamp}>
@@ -206,6 +251,14 @@ function TrailCard({ doc, navigate }: ActivityProps) {
         ))}
       </div>
       <p className="empty">{summaryLine}</p>
+      {doc.usage
+        ? (
+          <p className="empty">
+            Last 7 days: {doc.usage.calls} model calls, {doc.usage.inputTokens} input
+            {' '}tokens, {doc.usage.outputTokens} output tokens.
+          </p>
+        )
+        : null}
       {doc.quietCount
         ? (
           <p className="empty">

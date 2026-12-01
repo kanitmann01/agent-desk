@@ -27,7 +27,9 @@ CREATE TABLE IF NOT EXISTS audit (
   model TEXT NOT NULL DEFAULT '',
   request_bytes INTEGER NOT NULL DEFAULT 0,
   detail TEXT NOT NULL DEFAULT '',
-  sent TEXT NOT NULL DEFAULT ''
+  sent TEXT NOT NULL DEFAULT '',
+  input_tokens INTEGER,
+  output_tokens INTEGER
 );
 CREATE TABLE IF NOT EXISTS assistant_log (
   id INTEGER PRIMARY KEY,
@@ -197,6 +199,9 @@ VOCABULARY: list[tuple[str, str, str]] = [
 
 ACTOR = "agent-desk"
 
+# The window Activity's usage line covers (ticket #08): the last seven days.
+USAGE_WINDOW_S = 7 * 24 * 60 * 60.0
+
 # The most sent text one audit row keeps. The same order as the action
 # ledger's blob cap; a prompt beyond it is not stored at all, so a row
 # never shows a silently shortened copy of what the model received.
@@ -238,6 +243,13 @@ def ensure_schema(conn: sqlite3.Connection,
         conn.execute("ALTER TABLE audit ADD COLUMN sent TEXT NOT NULL DEFAULT ''")
     except sqlite3.OperationalError:
         pass  # column already there
+    # The provider's token counts (ticket #08): nullable, because a
+    # gateway that sends no usage leaves no count rather than a zero.
+    for column in ("input_tokens", "output_tokens"):
+        try:
+            conn.execute(f"ALTER TABLE audit ADD COLUMN {column} INTEGER")
+        except sqlite3.OperationalError:
+            pass  # column already there
     try:
         conn.execute(
             "ALTER TABLE assistant_log ADD COLUMN source_facts TEXT NOT NULL DEFAULT '[]'")
@@ -293,6 +305,7 @@ def record(
     model: str = "",
     request_bytes: int = 0,
     sent: str = "",
+    usage: dict | None = None,
     clock: Callable[[], float] = time.time,
 ) -> None:
     """Append one audited call, committed before the function returns.
@@ -301,24 +314,30 @@ def record(
     ACTOR: the store describes calls made by this app, never by anyone else.
     detail is stored verbatim, so the caller decides how much to keep. sent
     is the text the call sent, kept only when it fits the store's cap; the
-    CSV export never includes it.
+    CSV export never includes it. usage is the provider's token counts
+    (input_tokens, output_tokens), stored when it reported them and left
+    NULL when it did not: the desk never guesses a count or a price.
     """
     sent = str(sent or "")
     if len(sent.encode("utf-8")) > SENT_TEXT_CAP:
         sent = ""
+    usage = usage if isinstance(usage, dict) else {}
     # One connection is shared by the server threads; their transactions must not interleave.
     with _WRITE_LOCK, conn:
         conn.execute(
             "INSERT INTO audit (ts, actor, action, target, status, model, request_bytes,"
-            " detail, sent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (clock(), ACTOR, action, target, status, model, request_bytes, detail, sent),
+            " detail, sent, input_tokens, output_tokens)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (clock(), ACTOR, action, target, status, model, request_bytes, detail,
+             sent, usage.get("input_tokens"), usage.get("output_tokens")),
         )
 
 
 _SELECT = ("SELECT ts, actor, action, target, status, model, request_bytes,"
-           " detail FROM audit")
+           " detail, input_tokens, output_tokens FROM audit")
 _SELECT_WITH_SENT = ("SELECT ts, actor, action, target, status, model,"
-                     " request_bytes, detail, sent FROM audit")
+                     " request_bytes, detail, sent, input_tokens, output_tokens"
+                     " FROM audit")
 
 
 def _as_entries(rows, with_sent: bool = False) -> list[dict]:
@@ -339,6 +358,8 @@ def _as_entries(rows, with_sent: bool = False) -> list[dict]:
             "model": r[5],
             "request_bytes": r[6],
             "detail": r[7],
+            "input_tokens": r[9] if with_sent else r[8],
+            "output_tokens": r[10] if with_sent else r[9],
         }
         if with_sent:
             entry["sent"] = r[8]
@@ -366,6 +387,29 @@ def count(conn: sqlite3.Connection) -> int:
     """Every row in the store, not just the newest page's window."""
     row = conn.execute("SELECT COUNT(*) FROM audit").fetchone()
     return int(row[0]) if row else 0
+
+
+def usage_summary(conn: sqlite3.Connection, since_ts: float) -> dict | None:
+    """The model calls and token counts recorded since one timestamp.
+
+    Calls are this desk's model-call rows (the llm. family); tokens are
+    summed only where a provider reported them. None when no call in the
+    window reported a count, so Activity draws no line instead of a row of
+    invented zeros.
+    """
+    row = conn.execute(
+        "SELECT COUNT(*), SUM(input_tokens), SUM(output_tokens) FROM audit"
+        " WHERE ts >= ? AND action LIKE 'llm.%'",
+        (since_ts,),
+    ).fetchone()
+    calls, input_tokens, output_tokens = row if row else (0, None, None)
+    if not calls or (input_tokens is None and output_tokens is None):
+        return None
+    return {
+        "calls": int(calls),
+        "inputTokens": int(input_tokens or 0),
+        "outputTokens": int(output_tokens or 0),
+    }
 
 
 def decision_entries(conn: sqlite3.Connection, actions, limit: int = 100) -> list[dict]:
