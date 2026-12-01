@@ -210,6 +210,7 @@ def _tracker_payload(title: str, reading: dict) -> dict:
             "deltaLabel": reading.get("deltaLabel") or "",
             "seriesNote": reading.get("seriesNote") or "",
             "file": reading["file"],
+            "sheet": reading.get("sheet") or "",
             "rowsSeen": reading.get("rowsSeen", 0),
             "labelColumn": reading.get("labelColumn") or "",
             "valueColumn": reading.get("valueColumn") or "",
