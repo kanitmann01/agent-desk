@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import time
+from pathlib import Path
 
 from nexuusbot.plugins.config import ConfigError, InstanceStore
 from nexuusbot.plugins.preview import preview_table
@@ -26,7 +27,8 @@ def pace_line(spent: float, elapsed: float, plan: float, period: float) -> str:
     return f"{spent / elapsed:.2f} per day against {plan / period:.2f} per day"
 
 
-def read_tracker(store: InstanceStore, plugin_id: str, instance_id: str) -> dict:
+def read_tracker(store: InstanceStore, plugin_id: str, instance_id: str,
+                 watch: dict | None = None) -> dict:
     """Read a confirmed tracker's file and return its value, history and provenance.
 
     Only the granted file is opened. The preview is the sheet the instance chose
@@ -40,6 +42,12 @@ def read_tracker(store: InstanceStore, plugin_id: str, instance_id: str) -> dict
     ``history.json`` when it differs from the previous reading. ``sample`` is true when the file sits
     under a ``sample`` folder, which is the shipped demo fixture rather than a file
     the user connected.
+
+    ``watch`` is the already-made excel-watch status for this dashboard build.
+    When it read this same file and this same mapped sheet, and this tracker
+    follows the mapped amount column as a sum, the reading is taken from that
+    snapshot: the tile, the tracker and the deck then quote one total at one
+    read time instead of opening the workbook a second time (ticket 04).
     """
     document = store.read(plugin_id, instance_id)
     path = store.granted_file(plugin_id, instance_id)
@@ -50,6 +58,10 @@ def read_tracker(store: InstanceStore, plugin_id: str, instance_id: str) -> dict
         chart = "line"
     date_name = str(tracking.get("dateColumn") or "").strip()
     saved_sheet = source.get("sheet")
+    snapshot = _watch_snapshot(store, plugin_id, instance_id, watch, path,
+                               saved_sheet, tracking, chart, date_name)
+    if snapshot is not None:
+        return snapshot
     preview = preview_table(
         path,
         sheet=saved_sheet,
@@ -152,6 +164,87 @@ def read_tracker(store: InstanceStore, plugin_id: str, instance_id: str) -> dict
         "readAt": time.time(),
         "sample": any(part.lower() == "sample" for part in path.parent.parts),
     }
+
+
+def _watch_snapshot(store: InstanceStore, plugin_id: str, instance_id: str,
+                    watch: dict | None, path, saved_sheet, tracking: dict,
+                    chart: str, date_name: str) -> dict | None:
+    """This tracker's reading from the dashboard's watch snapshot, or None.
+
+    None means the instance must read its own file: the watch read a
+    different file or tab, its mapping has not passed its check, the tracker
+    follows a different column or aggregate, or it needs the rows of a time
+    series the snapshot does not carry. The watch's amount total is the only
+    column figure it computes over the whole sheet, so a tracker on that same
+    mapped amount column is the one reading that can share it.
+    """
+    if not isinstance(watch, dict) or not watch.get("configured"):
+        return None
+    mapping = watch.get("mapping")
+    if not isinstance(mapping, dict) or watch.get("mapping_state"):
+        return None
+    sheet = str(mapping.get("sheet") or "").strip()
+    if not sheet or str(saved_sheet or "").strip() != sheet:
+        return None
+    total = watch.get("total")
+    read_at = watch.get("last_ok_ts")
+    if total is None or read_at is None:
+        return None
+    if date_name or isinstance(tracking.get("rows"), list):
+        return None
+    if str(tracking.get("aggregate") or "sum").lower() != "sum":
+        return None
+    columns = mapping.get("columns") if isinstance(mapping.get("columns"), dict) else {}
+    if str(tracking.get("valueColumn") or "").strip().lower() \
+            != str(columns.get("amount") or "").strip().lower():
+        return None
+    if str(columns.get("amount") or "").strip() == "":
+        return None
+    if not _same_file(watch.get("path"), path):
+        return None
+    value = float(total)
+    history = _remember(store, plugin_id, instance_id, value)
+    delta, direction = _delta(history)
+    pace = tracking.get("pace")
+    goal = tracking.get("goal") if isinstance(tracking.get("goal"), dict) else None
+    grid = watch.get("grid") if isinstance(watch.get("grid"), dict) else {}
+    return {
+        "value": value,
+        "delta": delta,
+        "direction": direction,
+        "points": history[-30:],
+        "chart": chart,
+        "axis": "reading",
+        "labels": [],
+        "deltaLabel": "" if len(history) < 2 else "since the last reading",
+        "seriesNote": "",
+        "file": path.name,
+        "sheet": sheet,
+        "unit": str(tracking.get("unit") or ""),
+        "paceNote": (pace_line(value, pace["elapsedDays"], pace["plan"], pace["periodDays"])
+                     if isinstance(pace, dict) else ""),
+        "goal": goal,
+        "labelColumn": tracking.get("labelColumn"),
+        "valueColumn": tracking.get("valueColumn"),
+        "rowsSeen": int(watch.get("rowsSeen") or 0),
+        "table": {
+            "headers": [str(cell) for cell in (grid.get("columns") or [])[:10]],
+            "rows": [[str(cell) for cell in row[:10]]
+                     for row in (grid.get("rows") or [])[:60]],
+        },
+        "readAt": float(read_at),
+        "sample": any(part.lower() == "sample" for part in path.parent.parts),
+    }
+
+
+def _same_file(left, right) -> bool:
+    """True when the watch's registered path is the tracker's granted file."""
+    if not left:
+        return False
+    try:
+        return Path(str(left)).expanduser().resolve() == Path(right).resolve()
+    except (OSError, RuntimeError):
+        return False
 
 
 def _buckets(headers, body, date_name: str, value_at, mode: str):

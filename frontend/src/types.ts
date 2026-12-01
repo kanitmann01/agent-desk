@@ -58,6 +58,10 @@ export interface SalesStatus {
   grid?: SalesGrid;
   /** Current workbook stages and deal counts, with blank stages omitted. */
   stages?: { stage: string; deals: number }[];
+  /** The mapped amount column's sum over every row (ticket 04). */
+  total?: number | null;
+  /** The mapped amount column's own name, when a total is reported. */
+  total_column?: string;
   reference_ts?: number | null;
   last_ok_ts?: number | null;
 }

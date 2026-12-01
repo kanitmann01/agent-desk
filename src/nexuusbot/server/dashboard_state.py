@@ -435,7 +435,7 @@ def build_dashboard_state(server, now: dt.datetime | None = None) -> DashboardSt
 
     skills = server.skills.active() if server.skills is not None else []
     plugin_cards = (
-        dashboard_plugin_cards(server.plugins.widget_cards())
+        dashboard_plugin_cards(server.plugins.widget_cards(sales_status))
         if server.plugins is not None else []
     )
     with_insight(server, plugin_cards)

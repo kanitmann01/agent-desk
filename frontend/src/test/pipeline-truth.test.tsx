@@ -102,8 +102,8 @@ describe('pipeline baseline truth', () => {
     expect(headline).not.toHaveTextContent('101');
     expect(screen.getByText('The workbook has no current reading, so there is no pipeline figure yet.')).toBeInTheDocument();
     // The empty figure makes no window claim: "-" is not "last 24 hours".
-    expect(screen.queryByText('Net pipeline, last 24 hours')).toBeNull();
-    expect(screen.getByText('Net pipeline')).toBeInTheDocument();
+    expect(screen.queryByText('Net change in pipeline, last 24 hours')).toBeNull();
+    expect(screen.getByText('Net change in pipeline')).toBeInTheDocument();
     // The row count is still reported where it belongs: the health row.
     const health = document.querySelector('.cell-health') as HTMLElement;
     expect(within(health).getByText('101')).toBeInTheDocument();
@@ -133,6 +133,15 @@ describe('no silent pipeline states', () => {
 
   it('names the read time of a live state', () => {
     render(<Brief data={dataWith(STATUS)} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
+    const note = document.querySelector('.pipeline-note') as HTMLElement;
+    expect(note).toHaveTextContent(/^Last read/);
+    expect(note.querySelector(`time[datetime="${READ_AT}"]`)).not.toBeNull();
+  });
+
+  it('names its figure as the net change since the last read, with that read clock', () => {
+    // #04: the hero is a delta, never a total, and it says which read it is since.
+    render(<Brief data={dataWith(STATUS)} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
+    expect(screen.getByText('Net change in pipeline, since the last read')).toBeInTheDocument();
     const note = document.querySelector('.pipeline-note') as HTMLElement;
     expect(note).toHaveTextContent(/^Last read/);
     expect(note.querySelector(`time[datetime="${READ_AT}"]`)).not.toBeNull();
