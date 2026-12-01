@@ -30,6 +30,7 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
         sys.path.insert(0, _p)
 
 import server_harness
+from nexuusbot.server import pages
 
 SHELL_PAGES = [
     ("/inbox", "Inbox"),
@@ -201,6 +202,20 @@ def test_the_rail_carries_a_collapse_control(booted):
     assert "aria-label" in toggle, toggle[:200]
 
 
+def _assert_rail_names_its_waiting_count(page: str, rail: str) -> None:
+    """The Inbox link's accessible name states the count the page renders.
+
+    The sample desk grows cards with the calendar, so the count is read
+    from the same render rather than pinned to today's set.
+    """
+    line = re.search(r"data-inbox-count[^>]*>(\d+) waiting", page)
+    assert line, "the inbox page lost its waiting count line"
+    count = int(line.group(1))
+    anchor = re.search(r'<a href="/inbox"[^>]*>', rail).group(0)
+    expected = f'aria-label="Inbox, {count} waiting"' if count else 'aria-label="Inbox"'
+    assert expected in anchor, "the inbox link lost its count name"
+
+
 def test_every_rail_link_keeps_its_accessible_name(booted):
     page = _sample_inbox_page(booted)
     rail = page.split('<nav class="rail"')[1].split("</nav>")[0]
@@ -214,9 +229,15 @@ def test_every_rail_link_keeps_its_accessible_name(booted):
     for href in anchors:
         anchor = re.search(rf'<a href="{re.escape(href)}"[^>]*>', rail).group(0)
         assert 'aria-label="' in anchor, (href, anchor)
-    # The sample desk's three waiting cards plus the Harborlight deadline
-    # and meeting prep cards (spec 016 #195 and #197).
-    assert 'aria-label="Inbox, 6 waiting"' in rail, "the inbox link lost its count name"
+    _assert_rail_names_its_waiting_count(page, rail)
+
+
+@pytest.mark.parametrize("count", [0, 1, 6, 12])
+def test_the_rail_name_check_holds_at_any_waiting_count(count):
+    """The same check with a different waiting count still passes, so it
+    is not pinned to the number the sample desk renders today."""
+    page = f"<p data-inbox-count role='status'>{count} waiting cards</p>"
+    _assert_rail_names_its_waiting_count(page, pages._rail("/inbox", count))
 
 
 def test_the_collapse_state_persists_through_the_app_script(booted):
