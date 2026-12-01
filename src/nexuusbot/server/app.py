@@ -2980,7 +2980,17 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 if form:
                     self._send_notice_redirect(target, problem, "alert")
                     return
-                self._send_json(400, {"error": problem})
+                # Name the refused column when the reason quotes one, so the
+                # mapping sheet can show the cause beside that header.
+                column = ""
+                columns = mapping.get("columns") if isinstance(mapping, dict) else None
+                if isinstance(columns, dict):
+                    column = next(
+                        (name for name in columns.values()
+                         if isinstance(name, str) and name and f'"{name}"' in problem),
+                        "",
+                    )
+                self._send_json(400, {"error": problem, "column": column})
                 return
         excel.set_mapping(mapping)
         excel.retest()

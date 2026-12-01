@@ -15,6 +15,7 @@ STATE_FIRST_SNAPSHOT = "first"       # baseline taken; deltas start next poll
 STATE_STALE = "stale"                # data too old to show as current
 STATE_LOCKED = "locked"              # workbook open in Excel: amber, re-test
 STATE_UNREADABLE = "unreadable"      # not a workbook we can parse: amber
+STATE_NEEDS_CONFIRMING = "needs-confirming"  # saved mapping no longer matches
 
 POLL_STATES = (
     STATE_HEALTHY,
@@ -22,6 +23,7 @@ POLL_STATES = (
     STATE_STALE,
     STATE_LOCKED,
     STATE_UNREADABLE,
+    STATE_NEEDS_CONFIRMING,
 )
 
 

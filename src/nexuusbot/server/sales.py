@@ -12,6 +12,7 @@ from nexuusbot.excel.core import (
     STATE_FIRST_SNAPSHOT,
     STATE_HEALTHY,
     STATE_LOCKED,
+    STATE_NEEDS_CONFIRMING,
     STATE_UNREADABLE,
 )
 from nexuusbot.excel.store import WINDOW_24H
@@ -85,7 +86,7 @@ def freshness_for(state: str, last_ok_ts: float | None) -> Freshness:
     updated = when.strftime("%Y-%m-%dT%H:%M:%S")
     if state == "stale":
         return Freshness(ATTENTION, f"Stale since {hhmm}", updated)
-    if state in (STATE_LOCKED, STATE_UNREADABLE):
+    if state in (STATE_LOCKED, STATE_UNREADABLE, STATE_NEEDS_CONFIRMING):
         return Freshness(ATTENTION, f"Blocked, {hhmm}", updated)
     if state == STATE_FIRST_SNAPSHOT:
         return Freshness(FRESH, f"Snapshot {hhmm}", updated)
@@ -198,7 +199,7 @@ def render_sales_widget(status: dict) -> Widget:
             "Re-test to refresh it now.",
             with_retest=True,
         )
-    else:  # locked, unreadable
+    else:  # locked, unreadable, or a mapping waiting for confirmation
         body = _amber_body(status["cause"], with_retest=True)
     name = html.escape((status.get("path") or "workbook").rsplit("\\", 1)[-1].rsplit("/", 1)[-1])
     return Widget(
@@ -208,5 +209,6 @@ def render_sales_widget(status: dict) -> Widget:
         freshness=fresh,
         body_html=body,
         foot_html=f"Watches {name}, hourly, read-only. The file is copied before parsing, never opened in place.",
-        extra_classes="amber" if state in ("stale", STATE_LOCKED, STATE_UNREADABLE) else "",
+        extra_classes=("amber" if state in (
+            "stale", STATE_LOCKED, STATE_UNREADABLE, STATE_NEEDS_CONFIRMING) else ""),
     )

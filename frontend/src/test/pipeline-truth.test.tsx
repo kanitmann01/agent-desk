@@ -197,10 +197,15 @@ describe('pipeline drill-down', () => {
 });
 
 describe('sales mapping truth', () => {
-  it('prefills the positional default so Save is enabled', () => {
+  it('prefills the positional default as a suggestion the owner confirms', async () => {
+    const user = userEvent.setup();
     render(<SalesMappingSheet status={STATUS} onClose={NOOP} onSaved={REFETCH} onExpired={NOOP} />);
     expect(document.querySelector('[data-role-chip="deal"]')).toHaveTextContent('Deal');
-    expect(screen.getByRole('button', { name: 'Save and re-test' })).toBeEnabled();
+    // Ticket 02: a positional guess is not a confirmed mapping.
+    const save = screen.getByRole('button', { name: 'Save and re-test' });
+    expect(save).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Confirm these columns' }));
+    expect(save).toBeEnabled();
   });
 
   it('reassigns Deal away from Close date without disabling Save', async () => {

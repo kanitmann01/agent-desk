@@ -25,6 +25,7 @@ from nexuusbot.excel.core import (
     STATE_FIRST_SNAPSHOT,
     STATE_HEALTHY as EXCEL_HEALTHY,
     STATE_LOCKED,
+    STATE_NEEDS_CONFIRMING,
     STATE_STALE as EXCEL_STALE,
     STATE_UNREADABLE,
 )
@@ -43,7 +44,7 @@ from nexuusbot.server.core import (
 # watches export, never re-spelled literals (a copy already drifted once).
 # Anything else degrades to watching rather than a guess.
 _EXCEL_WATCHING = (EXCEL_HEALTHY, STATE_FIRST_SNAPSHOT)
-_EXCEL_ERROR = (STATE_LOCKED, STATE_UNREADABLE, EXCEL_STALE)
+_EXCEL_ERROR = (STATE_LOCKED, STATE_UNREADABLE, EXCEL_STALE, STATE_NEEDS_CONFIRMING)
 _CALENDAR_WATCHING = (CALENDAR_HEALTHY, CALENDAR_CLEAR)
 _CALENDAR_ERROR = (CALENDAR_STALE, CALENDAR_UNREADABLE)
 
