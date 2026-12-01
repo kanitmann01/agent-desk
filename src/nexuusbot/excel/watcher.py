@@ -620,8 +620,10 @@ class ExcelWatch:
         """The status payload with the lock held, staleness included.
 
         A healthy last poll older than stale_after_s reports stale rather than
-        healthy; the wording on screen is the server's job. No poll yet reports
-        not_configured.
+        healthy. Every state carries a plain cause (a stale read says no newer
+        reading arrived; an unconfigured one that no workbook is connected)
+        and the clock of the last good read, so a tile never has to guess why
+        its figure is not live (ticket 03).
         """
         now = self.adapters.clock()
         result = self._last_result
@@ -629,7 +631,7 @@ class ExcelWatch:
             return {
                 "configured": False,
                 "state": "not_configured",
-                "cause": "",
+                "cause": "No sales workbook is connected yet.",
                 "delta": None,
                 "rowsSeen": 0,
                 "stages": [],
@@ -640,14 +642,19 @@ class ExcelWatch:
                 "reference_ts": None,
             }
         state = result.state
+        cause = result.cause
         if state in (STATE_HEALTHY, STATE_FIRST_SNAPSHOT) and self._last_ok_ts is not None:
             if now - self._last_ok_ts > self.stale_after_s:
                 state = "stale"
+                cause = (
+                    "No newer reading has arrived, so this is the last good one. "
+                    "Use Refresh from workbook to read it again."
+                )
         return {
             "configured": True,
             "path": self._path,
             "state": state,
-            "cause": result.cause,
+            "cause": cause,
             "delta": result.delta.to_json() if result.delta is not None else None,
             "rowsSeen": result.rows_seen,
             "stages": _stage_counts(self._last_data_rows),
@@ -689,11 +696,26 @@ class ExcelWatch:
         self._timer.start()
 
     def _poll_quietly(self) -> None:
-        """One poll that swallows failures: background threads must not crash."""
+        """One poll that swallows failures: background threads must not crash.
+
+        The failure is still recorded: the next status read names it instead of
+        repeating the previous answer as if nothing happened (ticket 03). The
+        last good reading and its clock stay on the wire, so the figure is
+        honest about being the last one that worked.
+        """
         try:
             self.poll()
         except Exception:  # noqa: BLE001 - the loop must survive any poll
             LOG.exception("excel poll failed")
+            with self._lock:
+                self._last_reference_ts = None
+                self._last_result = PollResult(
+                    STATE_UNREADABLE,
+                    cause=(
+                        "The last background refresh failed, so this is the last "
+                        "good reading. Use Refresh from workbook to try again."
+                    ),
+                )
 
     def _poll_loop(self) -> None:
         """Poll once, then rearm the timer unless stop_polling() has been called.

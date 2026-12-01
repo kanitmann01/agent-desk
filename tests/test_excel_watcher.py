@@ -156,6 +156,53 @@ def test_stale_data_is_marked_stale_not_current(tmp_path):
     assert watch.status()["state"] == "stale"
 
 
+def test_a_stale_status_names_its_cause_and_the_last_good_read(tmp_path):
+    """#03: a stale tile is never silent. It says why it is stale and when
+    the last good read ran, so the figure is not mistaken for a current one."""
+    watch, clock = make_watch(tmp_path, [BASE])
+    watch.register("Q4-sales.xlsx")
+    good = watch.status()["last_ok_ts"]
+    assert good is not None
+    clock.advance(watch.stale_after_s + 1)
+    status = watch.status()
+    assert status["state"] == "stale"
+    assert "last good" in status["cause"].lower()
+    assert status["last_ok_ts"] == good
+
+
+def test_an_unconfigured_status_names_its_cause(tmp_path):
+    """#03: the contract covers the unconfigured state too: a state with no
+    workbook behind it says so instead of carrying an empty cause."""
+    clock = FakeClock()
+    watch = ExcelWatch(
+        sqlite3.connect(":memory:"),
+        Adapters(copy_shadow=lambda p: Path(p), parse_workbook=lambda p: [], clock=clock),
+    )
+    status = watch.status()
+    assert status["state"] == "not_configured"
+    assert "workbook" in status["cause"].lower()
+
+
+def test_a_swallowed_poll_failure_is_named_on_the_next_status_read(tmp_path):
+    """#03: a background poll that raises leaves the next status naming the
+    failure, while the last good reading and its clock stay on the wire."""
+    watch, _clock = make_watch(tmp_path, [BASE])
+    watch.register("Q4-sales.xlsx")
+    good = watch.status()["last_ok_ts"]
+    assert good is not None
+
+    def broke(_path):
+        raise ValueError("the shadow copy exploded")
+
+    watch.adapters.copy_shadow = broke
+    # The background thread's own entry point swallows the exception.
+    watch._poll_quietly()
+    status = watch.status()
+    assert status["state"] == "unreadable"
+    assert "refresh failed" in status["cause"].lower()
+    assert status["last_ok_ts"] == good
+
+
 def test_poll_without_registration_is_a_programming_error(tmp_path):
     clock = FakeClock()
     watch = ExcelWatch(
