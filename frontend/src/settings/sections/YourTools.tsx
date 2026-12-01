@@ -2,13 +2,13 @@
 // calendar, mail) with their editors, and the two feeder blocks. Every
 // action posts an existing endpoint and answers in place; a refusal
 // keeps the typed value and names the next step.
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { postFile, postJson } from '../../api';
 import Button from '../../components/Button';
 import Notice from '../../components/Notice';
 import SectionCard from '../../components/SectionCard';
 import ToggleRow from '../../components/ToggleRow';
-import type { CalendarStatus, ExcelStatus, FetchStatus } from '../types';
+import type { CalendarStatus, ExcelStatus, FetchStatus, MailStatus } from '../types';
 import { clockText } from '../vocabulary';
 import type { SectionProps } from './YourAI';
 
@@ -25,27 +25,53 @@ const ROLE_FIELDS: Array<[string, string]> = [
   ['amount', 'Amount'], ['close', 'Close date'],
 ];
 
-/** The mail folder card: the exported .eml folder the desk reads. */
+/** Status sentence after saving or picking a mail folder. */
+function mailSavedNotice(value: string, mailStatus?: MailStatus | null): string {
+  if (!value) return 'The mail folder choice is cleared.';
+  if (mailStatus?.state === 'watching') {
+    const count = mailStatus.messageCount;
+    const msgWord = count === 1 ? 'message' : 'messages';
+    const skipped = mailStatus.unparsedFiles;
+    if (skipped > 0) {
+      return `The mail folder is saved. ${count} ${msgWord} read, ${skipped} skipped as unreadable.`;
+    }
+    return `The mail folder is saved. ${count} ${msgWord} read.`;
+  }
+  return 'The mail folder is saved.';
+}
+
+/** The mail folder card: the exported .eml/.emlx folder the desk reads. */
 function MailFolderCard({ doc, patch }: SectionProps) {
   const [folder, setFolder] = useState(doc.mailFolder);
   const [pending, setPending] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const mailStatus = doc.mailStatus ?? null;
+
+  useEffect(() => {
+    setFolder(doc.mailFolder);
+  }, [doc.mailFolder]);
 
   /** Save the folder; an empty value clears the choice. */
   async function save(event: FormEvent) {
     event.preventDefault();
     setPending(true);
     setError('');
+    setNotice('');
     try {
       const result = await postJson('/settings/mail/folder', { folder });
       if (!result.ok) {
         setError((result.data as { error?: string }).error || 'The folder was not saved. Check the path and try again.');
         return;
       }
-      const saved = result.data as { key: string; value: string };
-      patch({ mailFolder: saved.value });
-      setNotice(saved.value ? 'The mail folder is saved.' : 'The mail folder choice is cleared.');
+      const saved = result.data as { key: string; value: string; mailStatus?: MailStatus | null };
+      setFolder(saved.value);
+      patch({
+        mailFolder: saved.value,
+        ...(saved.mailStatus !== undefined ? { mailStatus: saved.mailStatus } : {}),
+      });
+      setNotice(mailSavedNotice(saved.value, saved.mailStatus));
     } catch {
       setError('The desk could not be reached just now. Your typing is kept; try again.');
     } finally {
@@ -53,10 +79,42 @@ function MailFolderCard({ doc, patch }: SectionProps) {
     }
   }
 
+  /** Open the native folder dialog and save the chosen folder. */
+  async function pick() {
+    setPicking(true);
+    setError('');
+    setNotice('');
+    try {
+      const result = await postJson('/settings/mail/pick', {});
+      if (!result.ok) {
+        setError((result.data as { error?: string }).error || 'The folder dialog could not open on this computer. Paste the folder path instead.');
+        return;
+      }
+      const data = result.data as { cancelled?: boolean; key?: string; value?: string; mailStatus?: MailStatus | null };
+      if (data.cancelled) return;
+      const value = typeof data.value === 'string' ? data.value : '';
+      setFolder(value);
+      patch({
+        mailFolder: value,
+        ...(data.mailStatus !== undefined ? { mailStatus: data.mailStatus } : {}),
+      });
+      setNotice(mailSavedNotice(value, data.mailStatus));
+    } catch {
+      setError('The desk could not be reached just now. Your typing is kept; try again.');
+    } finally {
+      setPicking(false);
+    }
+  }
+
+  const stamp = mailStatus?.state === 'error'
+    ? 'NEEDS ATTENTION'
+    : (doc.mailFolder ? 'FOLDER SET' : 'CHOOSE A FOLDER');
+
   return (
-    <SectionCard id="mail-folder-card" title="Mail folder" stamp={doc.mailFolder ? 'FOLDER SET' : 'CHOOSE A FOLDER'}>
-      <p>Choose the folder of exported .eml files the desk reads. Only
-        headers are read; message bodies are discarded.</p>
+    <SectionCard id="mail-folder-card" title="Mail folder" stamp={stamp}>
+      <p>Choose the folder of exported .eml or .emlx files (subfolders
+        included) the desk reads. Only headers are read; message bodies are
+        discarded.</p>
       <form className="cardform" onSubmit={save}>
         <label className="field-label" htmlFor="mail-folder">Mail folder</label>
         <input
@@ -64,16 +122,56 @@ function MailFolderCard({ doc, patch }: SectionProps) {
           type="text"
           name="folder"
           value={folder}
-          placeholder="C:/Users/you/mail-exports"
+          placeholder="/Users/you/mail-exports or ~/mail-exports"
           autoComplete="off"
           onChange={(event) => setFolder(event.target.value)}
         />
         <Notice kind="alert" text={error} />
-        <Button type="submit" tone="secondary" pending={pending} failed={Boolean(error)} pendingLabel="Saving the mail folder...">
-          Save folder
-        </Button>
+        <div className="cardrow">
+          <Button
+            type="button"
+            tone="secondary"
+            pending={picking}
+            disabled={pending}
+            failed={Boolean(error)}
+            pendingLabel="Opening folder dialog..."
+            onClick={() => void pick()}
+          >
+            Choose folder
+          </Button>
+          <Button
+            type="submit"
+            tone="secondary"
+            pending={pending}
+            disabled={picking}
+            failed={Boolean(error)}
+            pendingLabel="Saving the mail folder..."
+          >
+            Save folder
+          </Button>
+        </div>
       </form>
       <Notice kind="status" text={notice} />
+      {mailStatus?.overriddenByMicrosoft ? (
+        <p className="empty">
+          A connected Microsoft account is currently supplying mail instead of this folder.
+        </p>
+      ) : null}
+      {!error && mailStatus?.state === 'error' && mailStatus.cause ? (
+        <Notice kind="alert" text={mailStatus.cause} />
+      ) : null}
+      {mailStatus?.state === 'watching' ? (
+        <p className="empty">
+          {mailStatus.messageCount} {mailStatus.messageCount === 1 ? 'message' : 'messages'} read
+          {mailStatus.unparsedFiles > 0 ? `, ${mailStatus.unparsedFiles} skipped as unreadable` : ''}.{' '}
+          <a href="/mail">Open the mail page</a>
+        </p>
+      ) : null}
+      {doc.mailFolder && mailStatus?.state === 'off' ? (
+        <p className="empty">
+          Mail is off. Turn on Mail below to read this folder.
+        </p>
+      ) : null}
     </SectionCard>
   );
 }

@@ -146,6 +146,7 @@ EXPECTED_POST_ROUTES = (
     ("POST", "/api/dashboard/view", "_dashboard_view_report", False, "none", ""),
     ("POST", "/settings/endpoint/save", "_endpoint_save", False, "none", ""),
     ("POST", "/settings/mail/folder", "_mail_folder_save", False, "none", ""),
+    ("POST", "/settings/mail/pick", "_mail_folder_pick", False, "none", ""),
     ("POST", "/settings/mail/address", "_mail_address_save", False, "none", ""),
     ("POST", "/settings/mail/fetch-now", "_mail_fetch_now", False, "none", ""),
     ("POST", "/settings/calendar/fetch-now", "_calendar_feeder_fetch_now", False, "none", ""),
@@ -182,6 +183,7 @@ SKIPPED_POST_ROUTES = {
     "/sources/excel-watch/mapping": "the save's re-test raises on the inert "
                                     "watch, answering 500 like retest",
     "/sources/calendar-bridge/pick": "opens a native Tk file dialog",
+    "/settings/mail/pick": "opens a native folder dialog",
 }
 
 # Statuses recorded from the hand-written chains at the commit the table

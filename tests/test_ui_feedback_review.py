@@ -663,9 +663,12 @@ def test_the_capabilities_redirect_names_the_outcome(booted):
     assert _notice(headers["Location"]).startswith("Gate re-tested: ")
 
 
-def test_the_mail_folder_redirect_names_the_outcome(booted):
+def test_the_mail_folder_redirect_names_the_outcome(booted, tmp_path):
+    """Saving a valid mail folder via form redirects with the confirmation notice."""
+    mail_dir = tmp_path / "mail-fixtures"
+    mail_dir.mkdir()
     status, headers, _body = _post_form(
-        booted, "/settings/mail/folder", {"folder": "C:/mail-fixtures"})
+        booted, "/settings/mail/folder", {"folder": str(mail_dir)})
     assert status == 303
     assert _notice(headers["Location"]) == "The mail folder is saved."
 

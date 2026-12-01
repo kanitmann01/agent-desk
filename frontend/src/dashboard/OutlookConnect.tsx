@@ -21,7 +21,10 @@ export default function OutlookConnect({ status }: { status: OutlookStatus }) {
     return (
       <span className="outlook-connect">
         <Button tone="secondary" className="btn-sm" disabled>Connect Outlook</Button>
-        <span className="gs-why">Not configured: this desk needs the app&apos;s client ID.</span>
+        <span className="gs-why">
+          Not configured: this desk needs the app&apos;s client ID.{' '}
+          <a href="/settings#mail-folder-card">Use a local .eml folder</a>
+        </span>
       </span>
     );
   }
