@@ -185,6 +185,16 @@ export interface CalendarStatus {
   [key: string]: unknown;
 }
 
+export interface MailStatus {
+  state: string;
+  cause: string;
+  folder: string | null;
+  messageCount: number;
+  unparsedFiles: number;
+  enabled: boolean;
+  overriddenByMicrosoft: boolean;
+}
+
 /** Everything /settings renders, read as one document. */
 export interface SettingsDocument {
   version: string;
@@ -200,6 +210,7 @@ export interface SettingsDocument {
   editingConnection: ConnectionRow | null;
   bindings: BindingRow[] | null;
   mailFolder: string;
+  mailStatus?: MailStatus | null;
   mailSelfAddress: string;
   mailFetch: FetchStatus | null;
   calendarFetch: FetchStatus | null;

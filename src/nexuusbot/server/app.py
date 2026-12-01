@@ -155,12 +155,18 @@ from nexuusbot.engine import (
     run_turn as engine_run_turn,
     tool_by_name as engine_tool_by_name,
 )
-from nexuusbot.mail.core import reply_recipients, reply_subject, write_reply
+from nexuusbot.mail.core import (
+    folder_error_message,
+    reply_recipients,
+    reply_subject,
+    write_reply,
+)
 from nexuusbot.mail.store import MailStore
 from nexuusbot.mail.watcher import (
     STATE_ERROR,
     STATE_UNCONFIGURED,
     MailWatch,
+    normalize_folder_path,
 )
 from nexuusbot.locking import store_lock
 from nexuusbot.llm import (
@@ -634,12 +640,51 @@ _PICKER_UNAVAILABLE = (
     "Upload the file instead."
 )
 
-def _picker_outcome(stdout: str) -> str | None:
+_FOLDER_PICKER_SNIPPET_TEMPLATE = """\
+import json
+
+try:
+    import tkinter as tk
+    from tkinter import filedialog
+
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)  # keep the dialog in front on Windows
+    root.lift()                        # out from behind the browser window
+    root.focus_force()
+    chosen = filedialog.askdirectory(
+        parent=root,
+        title={title!r},
+        mustexist=True,
+    )
+    answer = {{"status": "picked", "path": chosen}} if chosen else {{"status": "cancelled"}}
+except Exception as exc:
+    answer = {{"status": "unavailable", "reason": type(exc).__name__}}
+print(json.dumps(answer))
+try:
+    root.destroy()
+except Exception:
+    pass
+"""
+
+MAIL_FOLDER_PICK_SNIPPET = _FOLDER_PICKER_SNIPPET_TEMPLATE.format(
+    title="Choose the mail folder",
+)
+
+_FOLDER_PICKER_UNAVAILABLE = (
+    "The folder dialog could not open on this computer. "
+    "Paste the folder path instead."
+)
+
+
+def _picker_outcome(
+    stdout: str, unavailable_message: str = _PICKER_UNAVAILABLE,
+) -> str | None:
     """Which of the picker child's three answers arrived on stdout.
 
     A picked path is returned, a cancelled dialog answers None, and
-    anything else - the unavailable document, a traceback, an unknown
-    status, no output at all - raises config:picker-unavailable. Only a
+    anything else (the unavailable document, a traceback, an unknown
+    status, or no output at all) raises config:picker-unavailable. Only a
     document the child actually printed as cancelled can mean the user
     closed the dialog; a child that died before it could report must not
     be answered as that person's own decision.
@@ -648,13 +693,13 @@ def _picker_outcome(stdout: str) -> str | None:
 
     lines = [line.strip() for line in (stdout or "").splitlines() if line.strip()]
     if not lines:
-        raise ConfigError("config:picker-unavailable", _PICKER_UNAVAILABLE)
+        raise ConfigError("config:picker-unavailable", unavailable_message)
     try:
         document = json.loads(lines[-1])
     except ValueError:
-        raise ConfigError("config:picker-unavailable", _PICKER_UNAVAILABLE) from None
+        raise ConfigError("config:picker-unavailable", unavailable_message) from None
     if not isinstance(document, dict):
-        raise ConfigError("config:picker-unavailable", _PICKER_UNAVAILABLE)
+        raise ConfigError("config:picker-unavailable", unavailable_message)
     status = document.get("status")
     if status == "picked":
         chosen = document.get("path")
@@ -662,9 +707,12 @@ def _picker_outcome(stdout: str) -> str | None:
             return chosen
     elif status == "cancelled":
         return None
-    raise ConfigError("config:picker-unavailable", _PICKER_UNAVAILABLE)
+    raise ConfigError("config:picker-unavailable", unavailable_message)
 
-def _tk_pick_file(snippet: str) -> str | None:
+
+def _tk_pick_file(
+    snippet: str, unavailable_message: str = _PICKER_UNAVAILABLE,
+) -> str | None:
     """One child process per dialog call; the parent never imports Tk.
 
     A picked path is returned and a cancelled dialog answers None. A
@@ -683,8 +731,49 @@ def _tk_pick_file(snippet: str) -> str | None:
         )
     except Exception:  # noqa: BLE001 - a broken dialog must not break the app
         LOG.exception("file picker failed")
-        raise ConfigError("config:picker-unavailable", _PICKER_UNAVAILABLE) from None
-    return _picker_outcome(completed.stdout or "")
+        raise ConfigError("config:picker-unavailable", unavailable_message) from None
+    return _picker_outcome(completed.stdout or "", unavailable_message=unavailable_message)
+
+
+def pick_mail_folder() -> str | None:
+    """Open a native folder picker for the mail folder; cancel returns None.
+
+    Uses osascript on macOS so native dialogs work both from source Python
+    and from packaged .app bundles where tkinter may be absent. On Windows
+    and Linux, runs an isolated tkinter askdirectory subprocess.
+    """
+    from ..plugins.config import ConfigError
+
+    if sys.platform == "darwin":
+        try:
+            completed = subprocess.run(
+                [
+                    "osascript",
+                    "-e",
+                    'POSIX path of (choose folder with prompt "Choose the mail folder")',
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except Exception:  # noqa: BLE001 - a broken dialog must not break the app
+            LOG.exception("macOS folder picker failed")
+            raise ConfigError(
+                "config:picker-unavailable", _FOLDER_PICKER_UNAVAILABLE,
+            ) from None
+        if completed.returncode == 0:
+            chosen = (completed.stdout or "").strip()
+            if chosen:
+                return chosen
+        else:
+            stderr = completed.stderr or ""
+            if "-128" in stderr or "user canceled" in stderr.lower():
+                return None
+        raise ConfigError("config:picker-unavailable", _FOLDER_PICKER_UNAVAILABLE)
+    return _tk_pick_file(
+        MAIL_FOLDER_PICK_SNIPPET,
+        unavailable_message=_FOLDER_PICKER_UNAVAILABLE,
+    )
 
 def tk_pick_workbook() -> str | None:
     """The native workbook dialog; a broken dialog raises, a cancel is None."""
@@ -1000,6 +1089,7 @@ class NexuusBotServer(ThreadingHTTPServer):
         settings_store: SettingsStore | None = None,
         plugins: PluginRuntime | None = None,
         pick_calendar=None,
+        mail_picker=None,
         wizard_store: WizardStore | None = None,
         consents: ConsentStore | None = None,
         memory_store: MemoryStore | None = None,
@@ -1049,6 +1139,7 @@ class NexuusBotServer(ThreadingHTTPServer):
             pick_plugin_file if pick_plugin_file is not None else pick_workbook
         )
         self.pick_calendar = pick_calendar
+        self.mail_picker = mail_picker
         self.calendar = calendar
         self.llm = llm if llm is not None else env_chat()
         # Whether llm is the env-default client rather than an injected
@@ -5671,6 +5762,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 "bindings": bindings,
                 "mailFolder": (server.settings.get("mail_folder")
                                if server.settings is not None else ""),
+                "mailStatus": self._mail_status_for_settings(),
                 "mailSelfAddress": (server.settings.get("mail_self_address")
                                     if server.settings is not None else ""),
                 "mailFetch": (server.mail.status().get("fetch")
@@ -7825,6 +7917,52 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if isinstance(thread, str) and thread:
             mail_store.mark_handled(thread)
 
+    def _mail_status_for_settings(self) -> dict | None:
+        """The mail watcher's status for Settings: state, counts, and overrides."""
+        server = self.server  # type: ignore[attr-defined]
+        enabled = (
+            bool(server.settings.get("mail_enabled"))
+            if server.settings is not None else True
+        )
+        overridden = bool(
+            server.microsoft is not None and server.microsoft.connected()
+        )
+        saved_folder = (
+            (server.settings.get("mail_folder") or None)
+            if server.settings is not None else None
+        )
+        if server.mail is None:
+            return {
+                "state": "off" if not enabled else "unconfigured",
+                "cause": "",
+                "folder": saved_folder,
+                "messageCount": 0,
+                "unparsedFiles": 0,
+                "enabled": enabled,
+                "overriddenByMicrosoft": overridden,
+            }
+        raw = server.mail.status()
+        state = str(raw.get("state") or "unconfigured")
+        if not enabled:
+            return {
+                "state": "off",
+                "cause": "",
+                "folder": raw.get("folder") or saved_folder,
+                "messageCount": 0,
+                "unparsedFiles": 0,
+                "enabled": False,
+                "overriddenByMicrosoft": overridden,
+            }
+        return {
+            "state": state,
+            "cause": str(raw.get("cause") or ""),
+            "folder": raw.get("folder"),
+            "messageCount": int(raw.get("messageCount") or 0),
+            "unparsedFiles": int(raw.get("unparsedFiles") or 0),
+            "enabled": enabled,
+            "overriddenByMicrosoft": overridden,
+        }
+
     def _mail_setting_error(self, message: str) -> None:
         """A mail setting refusal in the same format the caller used."""
         if self._is_form_submit():
@@ -7832,9 +7970,49 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         self._send_json(400, {"error": message})
 
+    def _apply_mail_folder(self, folder: str) -> None:
+        """Validate, normalize, save and report a mail folder choice."""
+        server = self.server  # type: ignore[attr-defined]
+        settings = self._require_store(server.settings, "settings store")
+        if settings is None:
+            return
+        folder = folder.strip()
+        if folder:
+            try:
+                resolved = normalize_folder_path(folder)
+            except OSError as exc:
+                self._mail_setting_error(folder_error_message(exc))
+                return
+            if resolved is None:
+                value = ""
+            else:
+                try:
+                    os.listdir(resolved)
+                except OSError as exc:
+                    self._mail_setting_error(folder_error_message(exc))
+                    return
+                value = str(resolved)
+        else:
+            value = ""
+        settings.set("mail_folder", value)
+        mail_enabled = bool(settings.get("mail_enabled"))
+        if server.mail is not None and mail_enabled:
+            server.mail.retest()
+        notice = (
+            "The mail folder is saved." if value else "The mail folder choice is cleared."
+        )
+        if self._is_form_submit():
+            self._send_notice_redirect("/settings#tools", notice)
+            return
+        self._send_json(200, {
+            "key": "mail_folder",
+            "value": value,
+            "mailStatus": self._mail_status_for_settings(),
+        })
+
     def _mail_folder_save(self) -> None:
         """The settings page's mail folder field. An empty value clears
-        the choice; the watcher re-reads the folder right away."""
+        the choice; the watcher re-reads the folder right away when enabled."""
         server = self.server  # type: ignore[attr-defined]
         settings = self._require_store(server.settings, "settings store")
         if settings is None:
@@ -7844,17 +8022,29 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if not isinstance(folder, str):
             self._mail_setting_error("Choose a mail folder.")
             return
-        folder = folder.strip()
-        settings.set("mail_folder", folder)
-        if server.mail is not None:
-            server.mail.retest()
-        notice = (
-            "The mail folder is saved." if folder else "The mail folder choice is cleared."
-        )
-        if self._is_form_submit():
-            self._send_notice_redirect("/settings#tools", notice)
+        self._apply_mail_folder(folder)
+
+    def _mail_folder_pick(self) -> None:
+        """Open the native mail folder dialog, then validate and save the choice."""
+        from ..plugins.config import ConfigError
+
+        server = self.server  # type: ignore[attr-defined]
+        settings = self._require_store(server.settings, "settings store")
+        if settings is None:
             return
-        self._send_json(200, {"key": "mail_folder", "value": folder})
+        picker = server.mail_picker if server.mail_picker is not None else pick_mail_folder
+        try:
+            chosen = picker()
+        except ConfigError as exc:
+            self._mail_setting_error(str(exc))
+            return
+        if chosen is None:
+            if self._is_form_submit():
+                self._send_notice_redirect("/settings#tools", "No mail folder was chosen.")
+                return
+            self._send_json(200, {"cancelled": True})
+            return
+        self._apply_mail_folder(chosen)
 
     def _mail_fetch_now(self) -> None:
         """Run one Outlook alert pass now, the Settings card's button.
@@ -9845,6 +10035,7 @@ def create_server(
     settings_store: SettingsStore | None = None,
     plugins: PluginRuntime | None = None,
     pick_calendar=None,
+    mail_picker=None,
     wizard_store: WizardStore | None = None,
     consents: ConsentStore | None = None,
     memory_store: MemoryStore | None = None,
@@ -10006,6 +10197,7 @@ def create_server(
             settings_store=settings_store,
             plugins=plugins,
             pick_calendar=pick_calendar,
+            mail_picker=mail_picker,
             wizard_store=wizard_store,
             consents=consents,
             memory_store=memory_store,
