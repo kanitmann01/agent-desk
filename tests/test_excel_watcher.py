@@ -153,7 +153,22 @@ def test_stale_data_is_marked_stale_not_current(tmp_path):
     watch.register("Q4-sales.xlsx")
     assert watch.status()["state"] == "first"
     clock.advance(watch.stale_after_s + 1)
-    assert watch.status()["state"] == "stale"
+    status = watch.status()
+    assert status["state"] == "stale"
+    # Stale is a state the card explains: an empty cause would leave the
+    # tile saying "stale" with no reason.
+    assert "out of date" in status["cause"]
+
+
+def test_a_swallowed_poll_failure_leaves_its_cause_for_the_status(tmp_path):
+    watch, _clock = make_watch(tmp_path, [BASE, RuntimeError("the disk went away")])
+    watch.register("Q4-sales.xlsx")
+    # The background loop calls exactly this; an unexpected failure must
+    # reach the next status read instead of vanishing into the log.
+    watch._poll_quietly()
+    status = watch.status()
+    assert status["state"] == "unreadable"
+    assert "the disk went away" in status["cause"]
 
 
 def test_poll_without_registration_is_a_programming_error(tmp_path):
