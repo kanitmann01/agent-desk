@@ -9,6 +9,7 @@ endpoints the surface calls answer a JSON client in place (data, not a
 """
 
 import json
+import re
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -22,7 +23,10 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
 
 import server_harness
 from nexuusbot.assistant import audit as audit_store
+from nexuusbot.ledger import ASK_FIRST, ASK_FIRST_WORDS, ask_first_lines
 from nexuusbot.server import app as server_app
+from nexuusbot.server import settings_view
+from nexuusbot.server.dashboard_state import setup_payload
 
 # What Vite emits for the shell: one external module script, one external
 # stylesheet, nothing inline (the same synthetic shell the SPA tests use).
@@ -408,3 +412,36 @@ def test_mail_folder_json_and_form_answers_stay(booted):
     assert status == 303
     assert resp_headers["Location"].startswith("/settings?notice=")
     assert resp_headers["Location"].endswith("#tools")
+
+
+# -- the ask-first list, one source ---------------------------------------
+
+
+def test_ask_first_words_and_lines_cover_the_gate():
+    assert set(ASK_FIRST_WORDS) == set(ASK_FIRST)
+    assert ask_first_lines() == [
+        ASK_FIRST_WORDS[action] for action in (
+            "mail.send", "data.delete", "plugin.uninstall", "plugin.install")
+    ]
+
+
+def test_the_setup_payload_carries_the_plain_lines():
+    setup = setup_payload(ai_connected=False, sample=False, excel=None, calendar=None)
+    assert setup["askFirst"] == ask_first_lines()
+    assert len(setup["askFirst"]) == len(ASK_FIRST) == 4
+
+
+def test_the_server_settings_page_lists_each_ask_first_line():
+    page = settings_view._agent_section({}, None)
+    assert "It still asks first before:" in page
+    for line in ask_first_lines():
+        assert f"<li>{line}</li>" in page
+    assert "sending email or messages" not in page
+
+
+def test_the_spa_settings_list_matches_the_gate():
+    source = (ROOT / "frontend" / "src" / "settings" / "sections" / "Advanced.tsx").read_text(
+        encoding="utf-8")
+    block = re.search(r"const ASK_FIRST_LINES = \[(.*?)\];", source, re.S)
+    assert block is not None, "Advanced.tsx must declare ASK_FIRST_LINES"
+    assert re.findall(r"'([^']+)'", block.group(1)) == ask_first_lines()

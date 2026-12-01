@@ -54,6 +54,9 @@ export default function SetupStrip({ setup, onDismiss, onRefetch, onExpired, wor
   const steps = setup.steps;
   const doneCount = steps.filter((step) => step.done).length;
   const firstOpen = steps.find((step) => !step.done)?.id;
+  // The four ask-first classes ride the setup payload (ticket 09);
+  // an older server that sends none simply shows no list.
+  const askFirst = (setup as SetupData & { askFirst?: string[] }).askFirst ?? [];
   // Nothing shows under 100 ms; the control that started each wait says
   // so on itself, and the strip names the phase in one line.
   // The strip's phase lines carry the face, so the gates stay quiet and
@@ -129,6 +132,14 @@ export default function SetupStrip({ setup, onDismiss, onRefetch, onExpired, wor
           </li>
         ))}
       </ol>
+      {askFirst.length ? (
+        <div className="gs-ask-first">
+          <p className="gs-why">It asks first before:</p>
+          <ul aria-label="Asks first before">
+            {askFirst.map((line) => <li key={line}>{line}</li>)}
+          </ul>
+        </div>
+      ) : null}
       {setup.sample || setup.sampleOffer ? (
         <p className="gs-foot">
           {setup.sample ? 'You are looking at sample data. ' : 'Nothing is connected yet. '}
