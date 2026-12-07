@@ -9,6 +9,7 @@ import Dashboard from './dashboard/Dashboard';
 import DashboardSkeleton from './dashboard/DashboardSkeleton';
 import MarketplaceApp from './marketplace/MarketplaceApp';
 import AssistantApp from './assistant/AssistantApp';
+import AgentsApp, { isAgentsPath } from './agents/AgentsApp';
 import SettingsApp from './settings/SettingsApp';
 import { isSettingsPath } from './settings/router';
 import Button from './components/Button';
@@ -243,6 +244,7 @@ export default function App() {
   // shared chunk, so the app root mounts bare and every root on the page
   // shares one registry.
   if (isAssistantPath(pathname)) return <AssistantApp />;
+  if (isAgentsPath(pathname)) return <AgentsApp />;
   if (isSettingsPath(pathname)) return <SettingsApp />;
   return isMarketplacePath(pathname) ? <MarketplaceApp /> : <DashboardApp />;
 }
