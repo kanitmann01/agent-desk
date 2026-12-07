@@ -238,6 +238,73 @@ describe('pipeline reading and move filters', () => {
   });
 });
 
+describe('the tracker metric in Pipeline', () => {
+  const TRACKER_CARD: PluginCard = {
+    id: 'excel-report~q4',
+    title: 'Q4 bookings',
+    version: '0.1.0',
+    pilot: false,
+    state: 'enabled',
+    freshness: 'fresh',
+    cause: '',
+    pluginId: 'excel-report',
+    instanceId: 'q4',
+    payload: {
+      elements: [],
+      tracker: {
+        name: 'Q4 bookings',
+        value: '120',
+        unit: 'USD',
+        delta: '+10',
+        direction: 'up',
+        points: [],
+        file: 'C:/books/real.xlsx',
+      },
+    },
+  };
+
+  /** The Pipeline payload with one tracker reading, at the given metric value. */
+  function withTracker(value: string): DashboardData {
+    return {
+      ...dataWith(STATUS),
+      layout: { cards: [...BASE.layout.cards, { key: TRACKER_CARD.id, title: null }] },
+      plugins: {
+        cards: [{
+          ...TRACKER_CARD,
+          payload: {
+            ...TRACKER_CARD.payload!,
+            tracker: { ...TRACKER_CARD.payload!.tracker!, value },
+          },
+        }],
+      },
+    };
+  }
+
+  it('renders the chosen metric once and leaves no separate tracker card', () => {
+    render(<Brief data={withTracker('120')} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
+    const hero = document.querySelector('.cell-hero') as HTMLElement;
+    expect(within(hero).getByText('Q4 bookings')).toBeInTheDocument();
+    expect(within(hero).getByText('120')).toBeInTheDocument();
+    expect(within(hero).getByText('USD')).toBeInTheDocument();
+    // One workbook card: the tracker reading has no tile of its own.
+    expect(document.querySelector('.cell-tracker')).toBeNull();
+  });
+
+  it('re-renders the changed metric the setup saved', () => {
+    render(<Brief data={withTracker('1500')} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
+    const hero = document.querySelector('.cell-hero') as HTMLElement;
+    expect(within(hero).getByText('1,500')).toBeInTheDocument();
+    expect(within(hero).queryByText('120')).toBeNull();
+  });
+
+  it('opens the tracker setup from the metric Edit', async () => {
+    const user = userEvent.setup();
+    render(<Brief data={withTracker('120')} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('dialog', { name: 'Set up this tracker' })).toBeInTheDocument();
+  });
+});
+
 describe('moves disclosure', () => {
   it('keeps every deal column behind one disclosure under the Pipeline hero', async () => {
     const user = userEvent.setup();

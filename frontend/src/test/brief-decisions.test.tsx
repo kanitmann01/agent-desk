@@ -375,16 +375,16 @@ describe('the brief groups its numbers and its health rows', () => {
 
   it('uses one tag name per kind and a plain PLUGIN for an unknown one', () => {
     show(RICH);
-    expect(document.querySelector('.cell-tracker h2.tag')).toHaveTextContent('TRACKER');
+    // The tracker is no longer a cell of its own: its chosen metric sits in Pipeline.
+    expect(document.querySelector('.workbook-metric')).toHaveTextContent('Q4 bookings');
     expect(document.querySelector('.cell-watch h2.tag')).toHaveTextContent('PAGE WATCH');
     expect(document.querySelector('.cell-plugin h2.tag')).toHaveTextContent('PLUGIN');
   });
 
-  it('gives the tracker the full row and pairs the rest', () => {
+  it('pairs the remaining plugin cells after the tracker joins Pipeline', () => {
     show(RICH);
     expect(document.querySelector('.brief > .cell-health')).toBeNull();
-    const tracker = document.querySelector('.brief > .cell-tracker');
-    expect(tracker).toHaveClass('span-12');
+    expect(document.querySelector('.brief > .cell-tracker')).toBeNull();
     const cells = Array.from(document.querySelectorAll('.brief > .cell-watch, .brief > .cell-plugin'));
     expect(cells).toHaveLength(3);
     expect(cells[0]).toHaveClass('span-6');
