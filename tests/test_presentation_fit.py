@@ -280,8 +280,7 @@ def test_the_run_page_lists_a_continuation_and_the_type_stays_14_pt():
         )[2])
         assert body["status"] == "ok", body
         assert any(item.endswith("(cont.)") for item in body["artifact"]["fit"])
-        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
-        assert "Slides adjusted to fit" in page
+        # The fit line is the SPA's; the artifact carries the same list.
         blob = booted.request("GET", f"/agents/runs/{body['id']}/download", auth)[2]
         titles = [row["texts"][0] for row in slide_texts(blob) if row["texts"]]
         assert any(title.endswith("(cont.)") for title in titles)

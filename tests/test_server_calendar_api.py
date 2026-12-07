@@ -434,16 +434,19 @@ def test_ics_upload_connects_the_calendar_without_onedrive(
     assert payload["state"] == "healthy"
     assert payload["keyEvent"]["subject"] == "Q4 pipeline review"
 
-    page = env.request("GET", headers["Location"], auth)[2].decode("utf-8")
-    assert "The calendar file is connected." in page
-    assert 'href="/calendar"' in page
-    assert "Today" in page and "This week" in page
-    assert "Q4 pipeline review" in page
-    assert "Budget sign-off" in page
-    assert "Vendor call" in page
-    assert "Overlaps another meeting" in page  # the two 14:00 meetings
-    assert "Prep" in page
-    assert "Confirm with Marco Rossi" in page
+    status, _h, body = env.request(
+        "GET", headers["Location"], {**auth, "Accept": "application/json"})
+    assert status == 200
+    document = json.loads(body)
+    assert document["notice"]
+    events = document["today"] + [
+        event for day in document["week"] for event in day["events"]]
+    subjects = {event["subject"] for event in events}
+    assert {"Q4 pipeline review", "Budget sign-off", "Vendor call"} <= subjects
+    assert any(event.get("conflict") for event in events)  # the two 14:00 meetings
+    assert any(event.get("prep") for event in events)
+    assert any("Confirm with Marco Rossi" in (event.get("prep") or [])
+               for event in events)
 
 
 def test_a_bad_ics_upload_answers_one_plain_sentence(env, auth, tmp_path, monkeypatch):

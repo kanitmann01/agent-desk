@@ -68,9 +68,7 @@ def test_a_fake_renderer_shows_a_preview_and_names_itself():
         payload = json.loads(body)
         assert payload["status"] == "ok"
         assert payload["artifact"]["renderer"] == "libreoffice"
-        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
-        assert "Download PDF" in page
-        assert "slide1.png" in page
+        # The preview links are the SPA's; the artifact names the renderer.
         run_id = payload["id"]
         status, headers, png = booted.request(
             "GET", f"/agents/runs/{run_id}/download?part=slide1.png", auth
@@ -100,8 +98,7 @@ def test_a_missing_renderer_keeps_the_deck_and_says_so():
         assert payload["status"] == "ok"
         assert payload["artifact"]["renderer"] == "none"
         assert payload["artifact"]["file"].endswith("deck.pptx")
-        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
-        assert "Previews are unavailable." in page
+        # The preview copy is the SPA's; the artifact names the renderer.
         rows = [row for row in audit_store.entries(booted.server.audit_conn)
                 if row["action"] == "agents.run"]
         assert "renderer none" in rows[-1]["detail"]

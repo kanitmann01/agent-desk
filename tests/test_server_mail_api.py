@@ -43,6 +43,14 @@ SAMPLE_NOW = datetime(2026, 11, 11, 12, 0, tzinfo=timezone.utc).timestamp()
 DRAFT_BODY = "Sounds good, let us lock the numbers tomorrow."
 
 
+def _mail_json(env, auth):
+    """GET /mail as the SPA reads it (the server page was deleted, 037-16)."""
+    status, _h, body = env.request(
+        "GET", "/mail", {**auth, "Accept": "application/json"})
+    assert status == 200
+    return json.loads(body)
+
+
 def eml_bytes(message_id: str, subject: str, sender: str, to: str, date: str) -> bytes:
     """One .eml as bytes, the fixtures' shape."""
     lines = [
@@ -148,19 +156,10 @@ def test_mail_endpoints_require_a_session(env):
 def test_mail_off_by_default_and_the_page_says_so_honestly(env, auth):
     assert env.server.settings.get("mail_enabled") is False
     assert env.server.inbox.waiting() == []  # no mail cards while off
-    status, _h, body = env.request("GET", "/mail", auth)
-    page = body.decode("utf-8")
-    assert status == 200
-    assert "off" in page.lower()
-    assert "/settings" in page  # the honest enable pointer
-    assert "message-{0}" not in page  # no per-message draft forms while off
-    # The off state says how to point it at a real folder, in one sentence.
-    assert (
-        "To use your own mail, export messages from your mail app as .eml "
-        "files into one folder, then choose that folder in settings."
-    ) in page
-    # And it names the sample folder as the no-export way to try it.
-    assert "sample mail folder" in page
+    document = _mail_json(env, auth)
+    assert document["off"] is True
+    assert "off" in document["offReason"].lower()
+    assert document["messages"] == []
 
 
 def test_sample_data_then_mail_on_files_the_sample_digest_in_one_click(env, auth):
@@ -182,11 +181,9 @@ def test_sample_data_then_mail_on_files_the_sample_digest_in_one_click(env, auth
     digests = [c for c in _mail_cards(env) if c.kind == "mail_digest"]
     assert len(digests) == 1
     assert all("Sample" in thread for thread in digests[0].meta["threads"])
-    status, _h, body = env.request("GET", "/mail", auth)
-    page = body.decode("utf-8")
-    assert status == 200
-    assert "Sample: Q4 plan" in page
-    assert str(sample_mail) in page
+    document = _mail_json(env, auth)
+    assert "Sample: Q4 plan" in [row["thread"] for row in document["digest"]]
+    assert document["folder"] == str(sample_mail)
 
 
 def test_mail_on_then_sample_data_files_the_sample_digest_in_one_click(env, auth):
@@ -224,8 +221,7 @@ def test_off_means_no_watcher_and_no_cards(env, auth):
     assert json.loads(body)["value"] is False
     status, _h, _b = env.post_json("/mail/retest", {}, auth)
     assert status == 409
-    status, _h, page = env.request("GET", "/mail", auth)
-    assert "off" in page.decode("utf-8").lower()
+    assert _mail_json(env, auth)["off"] is True
 
 
 # -- toggling on end to end ------------------------------------------------
@@ -252,13 +248,11 @@ def test_toggle_on_polls_the_folder_and_files_cards(env, auth):
 def test_the_mail_page_shows_the_digest_and_follow_ups(env, auth):
     _enable_mail(env, auth, folder=FIXTURES)
     env.post_json("/mail/retest", {}, auth)
-    status, _h, body = env.request("GET", "/mail", auth)
-    page = body.decode("utf-8")
-    assert status == 200
-    assert "Budget notes" in page
-    assert "West renewal" in page
-    assert "/mail/retest" in page
-    assert "Draft reply" in page
+    document = _mail_json(env, auth)
+    assert "Budget notes" in [row["thread"] for row in document["digest"]]
+    assert any(
+        "West renewal" in str(message.get("thread") or message.get("subject"))
+        for message in document["messages"])
 
 
 def test_a_malformed_file_does_not_break_the_mail_page(env, auth, tmp_path):
@@ -277,9 +271,9 @@ def test_a_malformed_file_does_not_break_the_mail_page(env, auth, tmp_path):
     _enable_mail(env, auth, folder=mailbox)
     status, _h, _b = env.post_json("/mail/retest", {}, auth)
     assert status == 200
-    page_status, _h, body = env.request("GET", "/mail", auth)
-    assert page_status == 200
-    assert "Patch review" in body.decode("utf-8")
+    document = _mail_json(env, auth)
+    assert any(message["subject"] == "Patch review"
+               for message in document["messages"])
     assert [c.kind for c in _mail_cards(env)] == ["mail_digest"]
 
 
@@ -471,11 +465,11 @@ def test_form_replay_redirects_instead_of_erroring(env, auth):
 def test_inbox_page_labels_mail_cards(env, auth):
     _enable_mail(env, auth, folder=FIXTURES)
     env.post_json("/mail/retest", {}, auth)
-    status, _h, body = env.request("GET", "/inbox", auth)
-    page = body.decode("utf-8")
+    status, _h, body = env.request(
+        "GET", "/inbox", {**auth, "Accept": "application/json"})
     assert status == 200
-    assert "Mail digest" in page
-    assert "Needs a reply" in page
+    kinds = {card["kind"] for card in json.loads(body)["waiting"]}
+    assert {"mail_digest", "mail_follow_up"} <= kinds
 
 
 def test_deciding_a_follow_up_marks_the_thread_handled(env, auth):
@@ -488,9 +482,8 @@ def test_deciding_a_follow_up_marks_the_thread_handled(env, auth):
     # A later poll does not re-mint the handled thread's card.
     env.post_json("/mail/retest", {}, auth)
     assert thread not in [c.title for c in _mail_cards(env) if c.kind == "mail_follow_up"]
-    # The page shows the handled state.
-    status, _h, page = env.request("GET", "/mail", auth)
-    assert "handled" in page.decode("utf-8").lower()
+    # The document shows the handled state.
+    assert thread in _mail_json(env, auth)["handled"]
 
 
 def test_a_snoozed_card_is_still_decidable(env, auth):
@@ -681,10 +674,9 @@ def test_saving_an_empty_mail_folder_clears_the_choice_and_the_watch(
     assert env.server.settings.get("mail_folder") == ""
     assert env.server.mail.status()["state"] == "unconfigured"
     assert env.server.mail.status()["configured"] is False
-    page = env.request("GET", "/mail", auth)[2].decode("utf-8")
-    assert "No mail folder is chosen" in page
-    assert "Choose folder" in page
-    assert "href='/settings#mail-folder'" in page
+    document = _mail_json(env, auth)
+    assert document["folder"] is None
+    assert document["state"] == "unconfigured"
 
 
 def test_missing_folder_gets_recovery_actions_and_the_last_successful_read(env, auth, tmp_path):
@@ -705,16 +697,13 @@ def test_missing_folder_gets_recovery_actions_and_the_last_successful_read(env, 
     _path, notice, kind = _redirect_notice(headers)
     assert kind == "alert"
     assert notice == payload["cause"]
-    page = env.request("GET", "/mail", auth)[2].decode("utf-8")
-    assert "Nexuus can't find your mail folder" in page
-    assert "Choose folder" in page
-    assert "href='/settings#mail-folder'" in page
-    assert "Retry" in page
-    assert "Last successful read" in page
-    assert datetime.fromtimestamp(SAMPLE_NOW).astimezone().strftime("%Y-%m-%d %H:%M") in page
-    assert str(missing) in page
-    assert "WinError" not in page
-    assert "Budget notes" not in page  # stale mail is not presented as a current read
+    document = _mail_json(env, auth)
+    assert document["cause"].startswith("Nexuus can't find your mail folder")
+    assert document["folder"] == str(missing)
+    assert document["lastSuccessfulReadTs"] == SAMPLE_NOW
+    assert document["lastSuccessfulFolder"] == str(FIXTURES)
+    assert "WinError" not in json.dumps(document)
+    assert "Budget notes" not in document["digest"]  # stale mail is not a current read
 
 
 def _audit_entries(env):
@@ -753,8 +742,7 @@ def test_without_an_address_follow_ups_stay_off_and_the_mail_page_says_so(env, a
     payload = json.loads(body)
     assert payload["selfDetection"] is False
     assert [c.kind for c in _mail_cards(env)] == ["mail_digest"]
-    _status, _h, page = env.request("GET", "/mail", auth)
-    assert "self-detection is off" in page.decode("utf-8")
+    assert _mail_json(env, auth)["selfDetection"] is False
 
 
 def test_saving_the_address_turns_self_detection_on_for_the_watch(env, auth):

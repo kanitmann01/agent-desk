@@ -3,6 +3,7 @@ the system's green links, in the warm-paper language. These tests read
 the rendered HTML through the real HTTP seam, the way a browser would.
 """
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -130,7 +131,12 @@ def test_settings_has_one_display_heading_and_h2_sections(booted):
 
 
 def test_inbox_empty_state_keeps_its_header_contract(booted):
+    headers = booted.exchange()
+    status, _h, body = booted.request(
+        "GET", "/inbox", {**headers, "Accept": "application/json"})
+    assert status == 200
+    document = json.loads(body)
+    assert document["waiting"] == [] and document["dismissed"] == []
     page = _get(booted, "/inbox")
-    # No ad-hoc inline sizing in the empty state: classes carry the look.
+    # No ad-hoc inline sizing in the plain fallback: classes carry the look.
     assert "<h2 style=" not in page and "<h1 style=" not in page
-    assert "Nothing needs your attention" in page

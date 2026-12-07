@@ -148,12 +148,13 @@ def test_the_picker_lists_the_installed_pack(tmp_path, monkeypatch):
     try:
         auth = booted.exchange()
         booted.server.settings.set("llm_base", "http://127.0.0.1:9/v1")
-        status, _h, body = booted.request("GET", "/agents", auth)
-        page = body.decode("utf-8")
+        status, _h, body = booted.request(
+            "GET", "/agents", {**auth, "Accept": "application/json"})
+        rows = {row["id"]: row for row in json.loads(body)["packs"]}
         assert status == 200
-        assert "Local shell" in page
-        assert 'value="local-shell"' in page
-        assert "Generic briefing" in page and "QBR" in page and "Competitor brief" in page
+        assert rows["local-shell"]["name"] == "Local shell"
+        assert {"Generic briefing", "QBR", "Competitor brief"} <= set(
+            rows["local-shell"]["recipeLabels"].values())
     finally:
         booted.close()
 

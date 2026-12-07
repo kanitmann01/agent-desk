@@ -123,15 +123,13 @@ def test_the_inbox_card_kind_scrolls_instead_of_widening_the_header():
     assert "overflow-x:auto" in rule(".origin-line.nowrap")
 
 
-def test_the_inbox_card_kind_keeps_one_line(booted):
-    headers = booted.exchange()
-    status, _headers, _body = booted.post_json(
-        "/settings/toggle", {"key": "sample_data"}, headers
-    )
-    assert status == 200
-    status, _headers, body = booted.request("GET", "/inbox", headers)
-    assert status == 200
-    assert "<span class='origin-line nowrap'>" in body.decode("utf-8")
+def test_the_inbox_card_kind_keeps_one_line():
+    """The card is the SPA's now (037-16); the fit contract lives in its
+    own stylesheet and component."""
+    css = (ROOT / "frontend/src/inbox/inbox.css").read_text(encoding="utf-8")
+    assert ".origin-line.nowrap{overflow-x:auto}" in css
+    card = (ROOT / "frontend/src/inbox/InboxCard.tsx").read_text(encoding="utf-8")
+    assert 'className="origin-line nowrap"' in card
 
 
 def test_the_content_column_can_shrink():

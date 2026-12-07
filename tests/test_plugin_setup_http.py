@@ -229,9 +229,12 @@ def test_a_workbook_change_after_a_tracker_connect_lands_one_card(tmp_path):
         assert book.name in card.title
         assert book.name in card.origin
         assert "1 row added" in card.body
-        page = server.request("GET", "/inbox", auth)[2].decode("utf-8")
-        assert card.title in page
-        assert f"data-dismiss='{card.id}'" in page
+        status, _h, body = server.request(
+            "GET", "/inbox", {**auth, "Accept": "application/json"})
+        assert status == 200
+        rows = json.loads(body)["waiting"]
+        assert [row["id"] for row in rows] == [card.id]
+        assert rows[0]["title"] == card.title
 
 
 def test_a_broken_endpoint_still_answers_with_offline_readings(tmp_path):

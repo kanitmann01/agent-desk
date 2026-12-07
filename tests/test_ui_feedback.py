@@ -135,10 +135,22 @@ def test_every_page_opens_with_a_skip_link_to_main(booted, path):
     assert 'id="main"' in page, path
 
 
-@pytest.mark.parametrize("path", PAGES)
-def test_every_page_serves_the_one_page_script(booted, path):
+# The migrated addresses answer the plain fallback when no build exists
+# (037-16): it deliberately mounts no page script and no rail island.
+NO_PAGE_SCRIPT = {"/inbox", "/calendar", "/agents", "/mail"}
+
+
+@pytest.mark.parametrize("path", [p for p in PAGES if p not in NO_PAGE_SCRIPT])
+def test_every_server_page_serves_the_one_page_script(booted, path):
     page = _get(booted, path)
     assert '<script src="/static/app.js"></script>' in page, path
+
+
+@pytest.mark.parametrize("path", sorted(NO_PAGE_SCRIPT))
+def test_a_migrated_address_serves_the_plain_fallback_without_a_script(booted, path):
+    page = _get(booted, path)
+    assert '<script src="/static/app.js"></script>' not in page, path
+    assert "server-shell-root" not in page, path
 
 
 def test_the_script_has_one_delegated_capture_listener_and_a_back_restore():
@@ -225,36 +237,17 @@ def test_the_assistant_ask_form_names_the_thread_region(booted):
     assert _attr(page, "id", "assistant-thread")
 
 
-def test_the_agents_forms_wait_on_the_run_history(booted):
-    page = _get(booted, "/agents")
-    forms = re.findall(
-        r"<form[^>]*action=[\"']/agents/run[\"'][^>]*>.*?</form>", page, flags=re.S)
-    assert forms
-    for form in forms:
-        assert _attr(form, "data-wait", "#agents-history")
-        assert "data-wait-label=" in form
-    assert _attr(page, "id", "agents-history")
-    presentation = next(f for f in forms if 'value="presentation"' in f)
-    assert _attr(presentation, "data-wait-shape", "card")
-    assert "This takes about a minute" in presentation
-
-
-def test_the_deck_form_carries_the_ideas_disclosure(booted):
-    page = _get(booted, "/agents")
-    forms = re.findall(
-        r"<form[^>]*action=[\"']/agents/run[\"'][^>]*>.*?</form>", page, flags=re.S)
-    presentation = next(f for f in forms if 'value="presentation"' in f)
-    details = re.search(r"<details[^>]*>.*?</details>", presentation, flags=re.S)
-    assert details is not None, "the deck form has an expandable ideas disclosure"
-    block = details.group(0)
-    assert 'class="deck-tools"' in block
-    assert "direction" in block.lower()
-    assert _attr(block, "for", "ideas-presentation")
-    textarea = re.search(r"<textarea[^>]*>", block)
-    assert textarea is not None
-    assert _attr(textarea.group(0), "name", "ideas")
-    assert _attr(textarea.group(0), "rows", "4")
-    assert "placeholder=" in textarea.group(0)
+def test_the_agents_document_carries_the_deck_form_state(booted):
+    """The waits and the ideas disclosure are the SPA's (037-16); the
+    document carries the template, recipe, variant and ideas it restores."""
+    headers = booted.exchange()
+    status, _h, body = booted.request(
+        "GET", "/agents", {**headers, "Accept": "application/json"})
+    assert status == 200
+    document = json.loads(body)
+    assert set(document["deck"]) == {
+        "topic", "ideas", "template", "recipe", "variant"}
+    assert document["packs"]
 
 
 def test_the_memory_model_forms_wait_where_their_results_land(booted):
@@ -298,7 +291,7 @@ def test_the_settings_model_forms_wait_on_their_cards(booted):
     assert _attr(page, "id", "updates")
 
 
-@pytest.mark.parametrize("path", ("/memory", "/inbox", "/settings"))
+@pytest.mark.parametrize("path", ("/memory", "/settings"))
 def test_every_declared_wait_on_memory_inbox_and_settings_names_a_result_region(
         booted, path):
     booted.server.memory.add("Priya owns the Acme renewal.", source="page")
@@ -458,8 +451,8 @@ def test_a_blank_agent_brief_re_renders_the_form_with_the_typed_agent(booted):
     assert status == 200, status
     page = body.decode("utf-8")
     assert "Type a brief first" in page
-    assert 'value="worksheet-brief"' in page
     assert not page.lstrip().startswith("{")
+    assert booted.server.agents.recent() == []
 
 
 def test_an_invalid_timeout_keeps_the_typed_value_and_names_the_cause(booted):
@@ -500,10 +493,8 @@ def test_every_settings_toggle_is_its_own_form(booted):
         assert key in keys, key
     for form in forms:
         assert 'type="submit"' in form or 'type=\'submit\'' in form
-    # The inbox empty state's offer is the same route and stays a form.
-    inbox = _get(booted, "/inbox")
-    assert _attr(inbox, "action", "/settings/toggle")
-    assert _attr(inbox, "value", "sample_data")
+    # The inbox empty state's offer is the SPA's now (037-16); the
+    # sample-data toggle above still proves the route is a form.
 
 
 def test_the_toggle_form_posts_back_to_its_section_without_script(booted):
@@ -550,13 +541,11 @@ def _seed_card(booted, kind="suggestion", meta=None):
 
 def test_an_inbox_accept_works_without_script(booted):
     card = _seed_card(booted)
-    page = _get(booted, "/inbox")
-    _form(page, f"/inbox/cards/{card.id}/accept")
     status, headers, _body = _post_form(
         booted, f"/inbox/cards/{card.id}/accept", {})
     assert status == 303, status
     page = _get(booted, headers["Location"])
-    assert '<p class="page-status" role="status" data-outcome="success">The card was accepted.</p>' in page
+    assert "The card was accepted." in page
     assert booted.server.inbox.get(card.id).status != STATUS_WAITING
 
 
@@ -571,16 +560,12 @@ def test_the_script_repeats_the_servers_accept_notice():
 
 def test_an_inbox_dismiss_works_without_script(booted):
     card = _seed_card(booted)
-    page = _get(booted, "/inbox")
-    _form(page, f"/inbox/cards/{card.id}/dismiss")
     status, headers, _body = _post_form(
         booted, f"/inbox/cards/{card.id}/dismiss", {})
     assert status == 303, status
     page = _get(booted, headers["Location"])
     assert "The card moved to Dismissed" in page
     assert booted.server.inbox.get(card.id).status == STATUS_DISMISSED
-    # The recovery shelf holds the dismissed card.
-    assert "Prep the Q3 review" in page
 
 
 def test_a_dismissed_card_restores_without_script(booted):
@@ -588,14 +573,11 @@ def test_a_dismissed_card_restores_without_script(booted):
     status, _headers, _body = _post_form(
         booted, f"/inbox/cards/{card.id}/dismiss", {})
     assert status == 303, status
-    page = _get(booted, "/inbox")
-    _form(page, f"/inbox/dismissed/{card.id}/restore")
     status, headers, _body = _post_form(
         booted, f"/inbox/dismissed/{card.id}/restore", {})
     assert status == 303, status
     page = _get(booted, headers["Location"])
-    assert ('<p class="page-status" role="status" data-outcome="success">'
-            "The card is back in your inbox.</p>") in page
+    assert "The card is back in your inbox." in page
     assert booted.server.inbox.get(card.id).status == STATUS_WAITING
 
 
@@ -603,21 +585,11 @@ def test_an_update_consent_accept_keeps_its_form_and_records_the_allow(booted):
     card = _seed_card(booted, kind="update_consent",
                       meta={"pluginId": "ar-aging",
                             "scope": "filesystem.read: ${workspace}/sales/**"})
-    page = _get(booted, "/inbox")
-    # The card's own wide form carries the allow-this-plugin choice; the
-    # plain accept form around the primary button is not the consent form.
-    consent_form = next(
-        f for f in re.findall(
-            r"<form[^>]*action=[\"']/inbox/cards/[^\"']+"
-            r"/accept[\"'][^>]*>.*?</form>",
-            page, flags=re.S)
-        if "for_plugin" in f)
-    assert 'name="for_plugin"' in consent_form or "name='for_plugin'" in consent_form
     status, headers, _body = _post_form(
         booted, f"/inbox/cards/{card.id}/accept", {"for_plugin": "1"})
     assert status == 303, status
     page = _get(booted, headers["Location"])
-    assert '<p class="page-status" role="status" data-outcome="success">The card was accepted.</p>' in page
+    assert "The card was accepted." in page
     assert booted.server.inbox.get(card.id).status != STATUS_WAITING
     assert booted.server.consents.allowed(
         "ar-aging", "filesystem.read: ${workspace}/sales/**")
@@ -675,11 +647,14 @@ def test_more_info_with_text_confirms_and_shows_it_on_the_card_without_script(bo
         booted, f"/inbox/cards/{card.id}/more-info", {"instruction": instruction})
     assert status == 303, status
     page = _get(booted, headers["Location"])
-    assert ('<p class="page-status" role="status" data-outcome="success">'
-            "The card now asks for more info; your instruction is on the "
-            "card.</p>") in page
-    assert "Asked for more info:" in page
-    assert instruction in page
+    assert "The card now asks for more info" in page
+    # The instruction lives on the card document, not on the fallback page.
+    headers = booted.exchange()
+    status, _h, body = booted.request(
+        "GET", "/inbox", {**headers, "Accept": "application/json"})
+    assert status == 200
+    row = next(c for c in json.loads(body)["waiting"] if c["id"] == card.id)
+    assert row["meta"]["instruction"] == instruction
 
 
 def test_drafting_a_reply_without_an_ai_key_names_the_key_and_links_it(booted):

@@ -7,7 +7,6 @@ list cannot be chosen, and a denylisted fingerprint fails the scan.
 import hashlib
 import io
 import json
-import re
 import shutil
 import struct
 import sys
@@ -31,7 +30,7 @@ from nexuusbot.presentations.ooxml import (
     working_recipe,
 )
 from nexuusbot.presentations.packs import load_packs
-from nexuusbot.server.agents_view import _presentation_card
+from nexuusbot.server.agents_view import pack_rows
 from nexuusbot.presentations.thumbs import thumbnail_from_render, variant_thumb
 from nexuusbot.presentations.tools import inspect_file, run_tool
 from nexuusbot.registry.install import install_from_registry, rollback, tree_digest
@@ -287,12 +286,12 @@ def test_an_installed_template_pack_reaches_the_loader_and_the_picker(
     booted = server_harness.Booted()
     try:
         auth = booted.exchange()
-        status, _headers, body = booted.request("GET", "/agents", auth)
-        page = body.decode("utf-8")
+        status, _headers, body = booted.request(
+            "GET", "/agents", {**auth, "Accept": "application/json"})
+        rows = {row["id"]: row for row in json.loads(body)["packs"]}
         assert status == 200
-        assert 'value="deck-kit"' in page
-        assert "Deck kit" in page
-        assert 'value="competitor-watch"' not in page
+        assert rows["deck-kit"]["name"] == "Deck kit"
+        assert "competitor-watch" not in rows
     finally:
         booted.close()
 
@@ -563,16 +562,17 @@ def test_the_picker_is_disabled_until_the_endpoint_is_configured():
     booted = server_harness.Booted()
     try:
         auth = booted.exchange()
-        status, _h, body = booted.request("GET", "/agents", auth)
-        page = body.decode("utf-8")
+        status, _h, body = booted.request(
+            "GET", "/agents", {**auth, "Accept": "application/json"})
+        document = json.loads(body)
         assert status == 200
-        assert "Starter" in page
-        assert 'value="starter"' in page
-        assert "Generic briefing" in page and "QBR" in page and "Competitor brief" in page
-        assert 'name="variant"' in page
-        assert "/agents/templates/starter/dark.png" in page
-        assert NO_ENDPOINT_CAUSE in page
-        assert "disabled" in page
+        starter = next(pack for pack in document["packs"] if pack["id"] == "starter")
+        assert starter["name"] == "Starter"
+        assert starter["variants"]
+        assert "Generic briefing" in starter["recipeLabels"].values()
+        assert "QBR" in starter["recipeLabels"].values()
+        assert document["endpointReady"] is False
+        assert document["endpointSentence"] == NO_ENDPOINT_CAUSE
         status, headers, png = booted.request("GET", "/agents/templates/starter/dark.png", auth)
         assert status == 200
         assert png.startswith(b"\x89PNG")
@@ -585,25 +585,25 @@ def test_the_picker_is_disabled_until_the_endpoint_is_configured():
         booted.close()
 
 
-def test_the_picker_lists_five_named_tiles_with_two_thumbs_each():
+def test_the_picker_lists_five_named_templates_with_two_thumbs_each():
     booted = server_harness.Booted()
     try:
         auth = booted.exchange()
         _ready(booted)
-        status, _headers, body = booted.request("GET", "/agents", auth)
-        page = body.decode("utf-8")
+        status, _headers, body = booted.request(
+            "GET", "/agents", {**auth, "Accept": "application/json"})
+        document = json.loads(body)
         assert status == 200
-        tiles = re.findall(r'<label class="template-tile">(.*?)</label>', page, re.S)
-        assert len(tiles) == 5
+        rows = {row["id"]: row for row in document["packs"]}
+        assert [row["id"] for row in document["packs"]] == TEMPLATE_ORDER
         names = ["Starter", "Executive review", "Working session", "Minimal",
                  "Deck Kit"]
-        for template_id, name, tile in zip(TEMPLATE_ORDER, names, tiles):
-            assert f'name="template" value="{template_id}"' in tile
-            assert f'aria-label="{name}"' in tile
-            assert tile.count("<img ") == 2
+        for template_id, name in zip(TEMPLATE_ORDER, names):
+            row = rows[template_id]
+            assert row["name"] == name
+            assert row["thumbs"] == ["dark", "light"]
             for variant in ("dark", "light"):
                 url = f"/agents/templates/{template_id}/{variant}.png"
-                assert url in tile
                 thumb_status, headers, png = booted.request("GET", url, auth)
                 assert thumb_status == 200
                 assert headers["Content-Type"].startswith("image/png")
@@ -617,10 +617,9 @@ def test_a_configured_run_records_the_template_variant_and_recipe():
     try:
         auth = booted.exchange()
         _ready(booted)
-        status, _h, body = booted.request("GET", "/agents", auth)
-        page = body.decode("utf-8")
-        assert 'class="template-tiles">' in page
-        assert 'class="template-tiles" disabled' not in page
+        status, _h, body = booted.request(
+            "GET", "/agents", {**auth, "Accept": "application/json"})
+        assert json.loads(body)["endpointReady"] is True
         status, _h, body = booted.post_json(
             "/agents/run",
             {"agent": "presentation", "brief": "the Q3 review",
@@ -637,9 +636,14 @@ def test_a_configured_run_records_the_template_variant_and_recipe():
         assert artifact["digest"] == tree_digest(PACK)
         assert artifact["phase"] == "written"
         assert artifact["file"].endswith("/deck.pptx")
-        status, _h, page = booted.request("GET", "/agents", auth)
-        assert b"outline qbr" in page
-        assert b"Download .pptx" in page
+        status, _h, body = booted.request(
+            "GET", "/agents", {**auth, "Accept": "application/json"})
+        document = json.loads(body)
+        assert document["deck"] == {
+            "topic": "the Q3 review", "ideas": "", "template": "starter",
+            "recipe": "qbr", "variant": "light",
+        }
+        assert document["runs"][0]["artifact"]["file"].endswith("/deck.pptx")
     finally:
         booted.close()
 
@@ -650,11 +654,12 @@ def test_the_endpoint_switch_off_disables_the_tiles_with_the_pinned_sentence():
         auth = booted.exchange()
         _ready(booted)
         booted.server.settings.set("endpoint_enabled", False)
-        status, _h, body = booted.request("GET", "/agents", auth)
-        page = body.decode("utf-8")
+        status, _h, body = booted.request(
+            "GET", "/agents", {**auth, "Accept": "application/json"})
+        document = json.loads(body)
         assert status == 200
-        assert "turned off in settings" in page
-        assert "disabled" in page
+        assert document["endpointReady"] is False
+        assert "turned off in settings" in document["endpointSentence"]
         status, _h, body = booted.post_json(
             "/agents/run",
             {"agent": "presentation", "brief": "the Q3 review",
@@ -669,21 +674,19 @@ def test_the_endpoint_switch_off_disables_the_tiles_with_the_pinned_sentence():
         booted.close()
 
 
-def _offered_defaults(html: str, packs) -> dict:
-    """The recipe each template's picker preselects, and only its own."""
+def _offered_defaults(packs) -> dict:
+    """The recipe and variants each template's picker offers, from the one
+    document the SPA reads (the rendered picker is deleted, 037-16)."""
+    rows = {row["id"]: row for row in pack_rows(packs)}
+    assert set(rows) == {pack.id for pack in packs}
     offered = {}
     for pack in packs:
-        match = re.search(
-            rf'<select name="recipe-{re.escape(pack.id)}"[^>]*>(.*?)</select>',
-            html, re.S)
-        assert match, pack.id
-        options = re.findall(r'<option value="([^"]+)"([^>]*)>', match.group(1))
-        assert options, pack.id
+        row = rows[pack.id]
         ids = {path.rsplit("/", 1)[-1].removesuffix(".json") for path in pack.recipes}
-        values = [value for value, _attrs in options]
-        assert set(values) == ids, pack.id
-        selected = [value for value, attrs in options if "selected" in attrs]
-        offered[pack.id] = (selected or values)[0]
+        assert set(row["recipes"]) == ids, pack.id
+        assert row["recipes"], pack.id
+        assert set(row["variants"]) <= {"dark", "light"}, pack.id
+        offered[pack.id] = (row["recipes"][0], row["variants"])
     return offered
 
 
@@ -721,11 +724,11 @@ def test_each_offered_recipe_runs_for_dark_and_light():
         _ready(booted)
         booted.server.llm = _picker_llm()
         packs = load_packs()
-        html = _presentation_card(packs, True, "")
-        offered = _offered_defaults(html, packs)
-        assert set(offered) == {pack.id for pack in packs}
-        for template_id, default in offered.items():
-            for variant in ("dark", "light"):
+        offered = _offered_defaults(packs)
+        for template_id, (default, variants) in offered.items():
+            assert default
+            assert variants, template_id
+            for variant in variants:
                 fields = {
                     "agent": "presentation",
                     "brief": "the Q3 review",
@@ -734,7 +737,7 @@ def test_each_offered_recipe_runs_for_dark_and_light():
                     "sources_form": "1",
                 }
                 fields.update({f"recipe-{tid}": recipe
-                               for tid, recipe in offered.items()})
+                               for tid, (recipe, _variants) in offered.items()})
                 status, headers, body = _post_form(booted, auth, fields)
                 text = body.decode("utf-8", "replace")
                 if status in (301, 302, 303, 307, 308):

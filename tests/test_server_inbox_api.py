@@ -25,7 +25,7 @@ from nexuusbot.inbox.budget import decide_budget
 from nexuusbot.inbox.core import UnknownCard
 from nexuusbot.inbox.service import evaluate
 from nexuusbot.inbox.store import InboxStore
-from nexuusbot.server.inbox_view import CLEAR_DISMISSED_ID
+from nexuusbot.server.app import CLEAR_DISMISSED_ID
 
 MORNING = datetime(2026, 11, 11, 9, 0, 0).astimezone()      # outside quiet hours
 EVENING = datetime(2026, 11, 11, 20, 0, 0).astimezone()     # inside quiet hours
@@ -307,9 +307,14 @@ def test_time_bound_cards_carry_their_window_and_expire_visibly(env, auth):
     env.clock.advance(3 * 3600)
     payload = json.loads(env.request("GET", "/widgets/inbox", auth)[2])
     assert payload["waiting"] == 1  # still there: nothing expires silently
-    page = env.request("GET", "/inbox", auth)[2].decode("utf-8")
-    assert "window passed" in page
-    assert "Time window: 2h" in page
+    # The page's "window passed" line is the SPA's copy now (037-16); the
+    # document is the contract: the card survives, expired, with its window.
+    status, _h, body = env.request(
+        "GET", "/inbox", {**auth, "Accept": "application/json"})
+    assert status == 200
+    card = json.loads(body)["waiting"][0]
+    assert card["expired"] is True
+    assert card["windowHours"] == 2
 
 
 def test_a_string_window_hours_is_refused_at_the_boundary(env, auth):
@@ -363,13 +368,21 @@ def test_clear_all_dismissed_is_permanent_and_leaves_waiting_cards(env, auth):
     ).fetchall()
 
 
-def test_empty_inbox_renders_the_good_empty_state(env, auth):
+def test_empty_inbox_answers_the_good_empty_state(env, auth):
+    """The empty-state copy is the SPA's (037-16); the document says empty
+    and the no-bundle page keeps the activity link."""
+    status, _h, body = env.request(
+        "GET", "/inbox", {**auth, "Accept": "application/json"})
+    assert status == 200
+    document = json.loads(body)
+    assert document["waiting"] == []
+    assert document["dismissed"] == []
+    assert document["counts"]["waiting"] == 0
     status, _h, body = env.request("GET", "/inbox", auth)
     page = body.decode("utf-8")
     assert status == 200
-    assert "Nothing needs your attention" in page
-    assert "/what-this-touches" in page  # the link to recent activity
-    assert "recoverable here for 30 days" in page
+    assert "<h1>Inbox</h1>" in page
+    assert "/what-this-touches" in page
 
 
 def test_rail_carries_the_inbox_count(env, auth):

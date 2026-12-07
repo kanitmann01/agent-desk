@@ -1,13 +1,17 @@
 """A running deck row on the Agents page is a skeleton, not a result."""
 
+import json
+
 import server_harness
 from nexuusbot.server import pages
 
 
 def _history(booted, auth):
-    status, _h, body = booted.request("GET", "/agents", auth)
+    """The agents document: the SPA draws the skeleton from these rows."""
+    status, _h, body = booted.request(
+        "GET", "/agents", {**auth, "Accept": "application/json"})
     assert status == 200
-    return body.decode("utf-8").split('id="agents-history"', 1)[1]
+    return json.loads(body)
 
 
 def test_a_running_row_renders_a_skeleton_not_a_failure_or_an_ok():
@@ -20,11 +24,11 @@ def test_a_running_row_renders_a_skeleton_not_a_failure_or_an_ok():
                       "variant": "dark", "recipe": "briefing"},
         )
         history = _history(booted, auth)
-        assert 'data-run-state="running"' in history
-        assert "Building your deck" in history
-        assert 'class="wait-ph card"' in history
-        assert "did not finish" not in history
-        assert "Brief: the Q3 review" in history
+        run = history["runs"][0]
+        assert run["status"] == "running"
+        assert run["artifact"]["phase"] == "planning"
+        assert run["brief"] == "the Q3 review"
+        assert history["live"] is True
     finally:
         booted.close()
 
@@ -36,8 +40,10 @@ def test_a_finished_row_is_not_a_skeleton():
         booted.server.agents.record(
             "presentation", "the Q3 review", "degraded", cause="the endpoint is off")
         history = _history(booted, auth)
-        assert 'data-run-state="running"' not in history
-        assert "did not finish: the endpoint is off" in history
+        run = history["runs"][0]
+        assert run["status"] == "degraded"
+        assert run["cause"] == "the endpoint is off"
+        assert history["live"] is False
     finally:
         booted.close()
 

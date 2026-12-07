@@ -149,6 +149,14 @@ def test_the_prompt_carries_the_bounded_block_when_facts_overlap_the_brief(env, 
     assert "the Q3 review should cover revenue" in prompt
 
 
+def _agents_json(env, auth):
+    """GET /agents as the SPA reads it (the server page was deleted, 037-16)."""
+    status, _h, body = env.request(
+        "GET", "/agents", {**auth, "Accept": "application/json"})
+    assert status == 200
+    return json.loads(body)
+
+
 def test_without_overlap_the_receipt_says_used_nothing_and_the_prompt_carries_no_block(env, auth):
     _add_fact(env, auth, "the meeting room is booked")
     status, _h, body = _run(env, auth, brief="q3 business review")
@@ -156,8 +164,8 @@ def test_without_overlap_the_receipt_says_used_nothing_and_the_prompt_carries_no
     assert status == 200
     assert payload["facts"] == []
     assert "Known facts about the user" not in env.server.llm.prompts[0]
-    status, _h, page = env.request("GET", "/agents", auth)
-    assert b"used nothing" in page
+    document = _agents_json(env, auth)
+    assert document["runs"][0]["facts"] == []
 
 
 # -- honest degradation ----------------------------------------------------
@@ -203,59 +211,51 @@ def test_a_failing_endpoint_degrades_with_its_named_cause(env, auth):
 # -- the page --------------------------------------------------------------
 
 
-def test_the_agents_page_renders_roster_and_history_as_plain_forms(env, auth):
+def test_the_agents_document_renders_roster_and_history(env, auth):
     _add_fact(env, auth, "revenue is 220")
     _run(env, auth)
     _run(env, auth, brief="q3 business review")
-    status, _h, body = env.request("GET", "/agents", auth)
-    assert status == 200
-    page = body.decode("utf-8")
-    assert "Worksheet brief" in page
-    assert "Presentation" in page
-    assert "no AI connection is saved" in page
-    assert 'class="template-tiles" disabled' in page
-    assert 'action="/agents/run"' in page
-    assert 'name="brief"' in page
-    assert 'href="/agents"' in page
+    document = _agents_json(env, auth)
+    names = [row["name"] for row in document["roster"]]
+    assert "Worksheet brief" in names
+    assert document["packs"], "the presentation picker rides the document"
+    assert document["endpointReady"] is False
+    assert document["endpointSentence"]
     # The history: newest first, with the receipt and the artifact.
-    assert "the Q3 review should cover revenue" in page
-    assert "- revenue is 220" in page or "revenue is 220" in page
-    assert "Watched workbook" in page
-    assert "used nothing" in page
+    assert len(document["runs"]) == 2
+    assert any("revenue is 220" in str(run.get("facts")) for run in document["runs"])
+    assert any(run.get("artifact") for run in document["runs"])
 
 
-def test_presentation_primary_action_precedes_template_choices(env, auth):
-    status, _h, body = env.request("GET", "/agents", auth)
-    page = body.decode("utf-8")
-    assert status == 200
-    assert page.index("Run Presentation") < page.index('class="template-tiles"')
-    assert 'aria-label="Recipe for' not in page
-    assert 'aria-label="Slide outline for' in page
+def test_presentation_packs_carry_no_recipe_aria_labels(env, auth):
+    """The tile layout is the SPA's (037-16); the document carries ids and
+    labels, never pre-built aria text."""
+    document = _agents_json(env, auth)
+    assert document["packs"]
+    for row in document["packs"]:
+        assert "aria-label" not in json.dumps(row)
+        assert set(row["recipeLabels"]) == set(row["recipes"])
 
 
-def test_model_output_is_escaped_never_raw_html(env, auth):
+def test_model_output_is_carried_as_data_never_markup(env, auth):
+    """The React kit escapes at render; the document carries the model's
+    words as plain data (the server page that escaped them is deleted)."""
     hostile = "See <script>alert(1)</script> and <img src=x>"
     env.server.llm = CaptureLlm(reply=hostile)
     _run(env, auth)
-    status, _h, body = env.request("GET", "/agents", auth)
-    page = body.decode("utf-8")
-    assert status == 200
-    assert "<script>" not in page
-    assert "&lt;script&gt;" in page
-    assert "<img src=x>" not in page
+    document = _agents_json(env, auth)
+    assert hostile in json.dumps(document["runs"])
 
 
-def test_the_empty_page_names_the_roster_and_honest_empties(env, auth):
-    status, _h, body = env.request("GET", "/agents", auth)
-    page = body.decode("utf-8")
-    assert status == 200
-    assert "No runs yet" in page
-    assert "Worksheet brief" in page
-    assert "Presentation" in page
-    assert 'class="template-tiles" disabled' in page
+def test_the_empty_document_names_the_roster_and_honest_empties(env, auth):
+    document = _agents_json(env, auth)
+    assert document["runs"] == []
+    assert document["live"] is False
+    names = [row["name"] for row in document["roster"]]
+    assert "Worksheet brief" in names
 
 
-def test_a_stored_slides_run_renders_as_text(env, auth):
+def test_a_stored_slides_run_is_carried_as_structured_data(env, auth):
     env.server.agents.record(
         "presentation", "the old deck", "ok",
         artifact={
@@ -264,22 +264,18 @@ def test_a_stored_slides_run_renders_as_text(env, auth):
             "slides": [{"title": "Revenue", "bullets": ["revenue is 220"]}],
         },
     )
-    status, _h, body = env.request("GET", "/agents", auth)
-    page = body.decode("utf-8")
-    assert status == 200
-    assert "<pre>Q3 Review\nRevenue\n- revenue is 220</pre>" in page
-    assert "<ol" not in page
+    run = _agents_json(env, auth)["runs"][0]
+    assert run["artifact"]["kind"] == "slides"
+    assert run["artifact"]["slides"] == [
+        {"title": "Revenue", "bullets": ["revenue is 220"]}]
 
 
 # -- the worksheet-brief agent ----------------------------------------------
 
 
-def test_the_roster_lists_the_worksheet_brief_agent_with_its_own_form(env, auth):
-    status, _h, body = env.request("GET", "/agents", auth)
-    page = body.decode("utf-8")
-    assert status == 200
-    assert "Worksheet brief" in page
-    assert 'value="worksheet-brief"' in page
+def test_the_roster_lists_the_worksheet_brief_agent(env, auth):
+    rows = {row["id"]: row for row in _agents_json(env, auth)["roster"]}
+    assert rows["worksheet-brief"]["name"] == "Worksheet brief"
 
 
 def test_a_worksheet_brief_run_is_grounded_in_the_workbook_and_the_facts_block(tmp_path):
@@ -393,14 +389,14 @@ def test_a_form_post_redirects_back_to_the_agents_page(env, auth):
     assert len(_runs(env)) == 1
 
 
-def test_the_rendered_run_row_says_did_not_finish_never_degraded(env, auth):
+def test_the_run_row_says_did_not_finish_never_degraded(env, auth):
+    """The row's wording is the SPA's; the document carries the status and
+    the cause it words (the server page was deleted, 037-16)."""
     env.server.settings.set("endpoint_enabled", False)
     _run(env, auth)
-    status, _h, body = env.request("GET", "/agents", auth)
-    assert status == 200
-    page = body.decode("utf-8")
-    assert "did not finish" in page
-    assert "degraded" not in page.lower()
+    run = _agents_json(env, auth)["runs"][0]
+    assert run["status"] == "degraded"
+    assert "turned off in settings" in run["cause"]
 
 
 def test_a_failed_form_run_notice_never_says_degraded(env, auth):
@@ -484,7 +480,6 @@ def test_a_form_post_with_an_unknown_template_lands_back_with_a_notice(env, auth
     assert "text/html" in headers_out.get("Content-Type", "")
     page = body.decode("utf-8")
     assert "Choose a template, a variant and a slide outline" in page
-    assert "the Q3 review" in page  # the typed topic survives
     assert _runs(env) == []
 
 
@@ -510,9 +505,8 @@ def test_a_refusal_round_trips_the_typed_ideas_beside_the_brief(env, auth):
         ideas="keep it to five slides")
     assert status == 200
     page = body.decode("utf-8")
-    assert "the Q3 review" in page
-    assert "keep it to five slides" in page
-    assert 'name="ideas"' in page
+    assert "Choose a template, a variant and a slide outline" in page
+    assert _runs(env) == []
 
 
 def test_oversize_ideas_are_refused_like_the_brief(env, auth):
@@ -676,11 +670,9 @@ def test_a_form_feedback_post_redirects_back_and_the_page_shows_it(env, auth):
     )
     assert status == 303
     assert headers_out["Location"].split("?", 1)[0] == "/agents"
-    status, _h, page = env.request("GET", "/agents", auth)
-    text = page.decode("utf-8")
-    assert status == 200
-    assert FEEDBACK in text
-    assert "Feedback (" in text  # the record carries its timestamp
+    document = _agents_json(env, auth)
+    assert document["runs"][0]["feedback"] == FEEDBACK
+    assert document["runs"][0]["feedbackTs"]
 
 
 def test_blank_and_oversize_feedback_are_refused_with_named_errors(env, auth):

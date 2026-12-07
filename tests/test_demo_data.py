@@ -211,11 +211,14 @@ def test_sample_data_points_mail_at_the_sample_folder_and_off_clears_it(env, aut
     assert env.server.settings.get("mail_folder") == ""
 
 
-def test_the_sample_cards_render_with_a_sample_tag_and_origin(env, auth):
+def test_the_sample_cards_carry_their_sample_ids(env, auth):
+    """The Sample tag is the SPA's; it decides it from the id prefix."""
     _toggle(env, auth)
-    page = env.request("GET", "/inbox", auth)[2].decode("utf-8")
-    assert page.count("tag-sample") >= len(SAMPLE_CARD_IDS)
-    assert "Sample data:" in page
+    status, _h, body = env.request(
+        "GET", "/inbox", {**auth, "Accept": "application/json"})
+    assert status == 200
+    ids = {card["id"] for card in json.loads(body)["waiting"]}
+    assert set(SAMPLE_CARD_IDS) <= ids
 
 
 def test_the_dismissed_shelf_labels_sample_cards_too(env, auth):
@@ -226,9 +229,11 @@ def test_the_dismissed_shelf_labels_sample_cards_too(env, auth):
     _toggle(env, auth)
     for card_id in SAMPLE_CARD_IDS:
         assert env.post_json(f"/inbox/cards/{card_id}/dismiss", {}, auth)[0] == 200
-    page = env.request("GET", "/inbox", auth)[2].decode("utf-8")
-    assert "Nothing needs your attention" in page  # the waiting set is empty
-    assert page.count("tag-sample") >= len(SAMPLE_CARD_IDS)  # the shelf rows
+    status, _h, body = env.request(
+        "GET", "/inbox", {**auth, "Accept": "application/json"})
+    document = json.loads(body)
+    assert document["waiting"] == []  # the waiting set is empty
+    assert set(SAMPLE_CARD_IDS) <= {card["id"] for card in document["dismissed"]}
 
 
 def test_seeding_twice_keeps_one_of_each_sample_card(env, auth):
@@ -305,20 +310,26 @@ def test_clear_on_a_fresh_desk_is_a_no_op(tmp_path):
 
 # -- the empty state ---------------------------------------------------------
 
-def test_an_empty_inbox_offers_the_sample_switch_as_a_plain_form(env, auth):
-    page = env.request("GET", "/inbox", auth)[2].decode("utf-8")
-    assert "Show me what this looks like with sample data" in page
-    assert "action='/settings/toggle'" in page
-    assert "name='key'" in page
-    assert "value='sample_data'" in page
+def test_an_empty_inbox_offers_the_sample_switch(env, auth):
+    """The offer is the SPA's now (037-16); its post is proven below and the
+    document names the empty set it appears for."""
+    status, _h, body = env.request(
+        "GET", "/inbox", {**auth, "Accept": "application/json"})
+    document = json.loads(body)
+    assert status == 200
+    assert document["waiting"] == []
+    assert document["sampleData"] is False
 
 
 def test_the_offer_is_gone_once_sample_data_is_on(env, auth):
+    """The offer is the SPA's; the flag it reads is the document's."""
     _toggle(env, auth)
     for card_id in SAMPLE_CARD_IDS:
         assert env.post_json(f"/inbox/cards/{card_id}/dismiss", {}, auth)[0] == 200
-    page = env.request("GET", "/inbox", auth)[2].decode("utf-8")
-    assert "Show me what this looks like with sample data" not in page
+    status, _h, body = env.request(
+        "GET", "/inbox", {**auth, "Accept": "application/json"})
+    assert status == 200
+    assert json.loads(body)["sampleData"] is True
 
 
 def test_the_empty_state_form_post_seeds_and_redirects_back(env, auth):

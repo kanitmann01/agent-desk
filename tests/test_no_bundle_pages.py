@@ -30,21 +30,27 @@ def booted():
 
 
 # Every address the SPA owns in the rail: the dashboard and settings were
-# already SPA-owned, the rest migrated in this wave (spec 037).
-MIGRATED_ADDRESSES = [
-    "/",
-    "/assistant",
-    "/agents",
-    "/calendar",
-    "/inbox",
-    "/mail",
-    "/memory",
-    "/settings",
-]
+# already SPA-owned, the rest migrated in this wave (spec 037). Each marker
+# is that address's own content, so a handler that returned the dashboard
+# for every path would fail once per address, not pass.
+MIGRATED_ADDRESSES = {
+    "/": 'aria-label="Dashboard"',
+    "/assistant": "<h1>Assistant</h1>",
+    "/agents": "<h1>Agents</h1>",
+    "/calendar": "<h1>Calendar</h1>",
+    "/inbox": "<h1>Inbox</h1>",
+    "/mail": "<h1>Mail</h1>",
+    "/memory": "<h1>Memory</h1>",
+    "/settings": "<h1>Settings</h1>",
+}
+
+# The addresses whose server view was deleted in 037-16: no bundle means the
+# one plain page, not a second full UI.
+PLAIN_FALLBACK_ADDRESSES = ["/agents", "/calendar", "/inbox", "/mail"]
 
 
-@pytest.mark.parametrize("address", MIGRATED_ADDRESSES)
-def test_without_a_bundle_the_address_answers_one_clear_page(booted, address):
+@pytest.mark.parametrize("address, marker", MIGRATED_ADDRESSES.items())
+def test_without_a_bundle_the_address_answers_one_clear_page(booted, address, marker):
     """No bundle: a full document with the rail, a main region and a heading.
 
     The posture is the suite default (conftest points SPA_DIR nowhere), so
@@ -62,5 +68,20 @@ def test_without_a_bundle_the_address_answers_one_clear_page(booted, address):
     heading = re.search(r"<h1>(.*?)</h1>", page, re.S)
     assert heading and heading.group(1).strip(), address
     # One page, not a shell with a hidden duplicate inside it.
+    assert marker in page, address
     assert '<div id="root">' not in page, address
     assert "<noscript>" not in page, address
+
+
+@pytest.mark.parametrize("address", PLAIN_FALLBACK_ADDRESSES)
+def test_a_migrated_address_without_a_bundle_is_the_plain_fallback(booted, address):
+    """The migrated surface's server view is gone: with no build the address
+    answers the shared plain page, which names the address and mounts nothing
+    (spec 036, ticket 037-16)."""
+    headers = booted.exchange()
+    status, _response_headers, body = booted.request("GET", address, headers)
+    assert status == 200, address
+    page = body.decode("utf-8")
+    assert "The interface files are not built in this checkout" in page, address
+    assert "server-shell-root" not in page, address
+    assert "/static/app.js" not in page, address

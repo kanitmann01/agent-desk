@@ -11,7 +11,6 @@ research readiness flags with their sentences.
 """
 
 import json
-import re
 import sys
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -78,14 +77,16 @@ def test_agents_surface_serves_the_spa_shell(booted, spa_build):
         spa=spa_build, server_marker="<h1>Agents</h1>")
 
 
-def test_agents_surface_answers_the_server_page_without_a_build(booted):
+def test_agents_surface_answers_the_plain_fallback_without_a_build(booted):
+    """The server view is gone (037-16): no build means the shared plain page,
+    and the JSON document is the surface's contract."""
     status, headers, body = _get(booted, "/agents")
     assert status == 200
     assert headers["Content-Type"].startswith("text/html")
     page = body.decode("utf-8")
     assert "<h1>Agents</h1>" in page
-    assert 'id="agents-history"' in page
-    assert "The roster" in page
+    assert "The interface files are not built in this checkout" in page
+    assert 'id="agents-history"' not in page
 
     document = _document(booted)
     for key in DOCUMENT_KEYS:
@@ -142,17 +143,12 @@ def test_packs_carry_what_the_picker_reads():
     booted = server_harness.Booted(registry_root=str(ROOT / "registry"))
     try:
         packs = _document(booted)["packs"]
-        status, headers, body = _get(booted, "/agents")
     finally:
         booted.close()
-    assert status == 200
-    assert headers["Content-Type"].startswith("text/html")
-    # The picker's order, not the loader's alphabetical one, and the same
-    # order in the rendered page and the document: one source, no drift.
+    # The picker's order, not the loader's alphabetical one: the SPA reads
+    # this document, so the document is where the order is asserted.
     assert [pack["id"] for pack in packs] == [
         "starter", "executive", "working", "minimal", "deck-kit"]
-    assert re.findall(r'name="template" value="([^"]+)"', body.decode("utf-8")) == [
-        pack["id"] for pack in packs]
     by_id = {pack["id"]: pack for pack in packs}
     starter = by_id["starter"]
     assert starter["name"] == "Starter"
