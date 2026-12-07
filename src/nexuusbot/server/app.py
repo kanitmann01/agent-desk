@@ -251,6 +251,7 @@ from nexuusbot.server.agents_view import (
     deck_form_state,
     pack_rows,
     render_agents_page,
+    run_is_live,
 )
 from nexuusbot.server import pages
 from nexuusbot.server import routes
@@ -4377,9 +4378,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                              else "Web research needs a provider URL in settings.")
         packs = self._presentation_packs()
         history_available = server.agents is not None
-        live = any(
-            run.get("status") in ("running", STATUS_BUILDING) for run in runs
-        )
+        live = any(run_is_live(run) for run in runs)
         accept = self.headers.get("Accept", "")
         if "application/json" in accept.lower():
             # The SPA renders the same page from this one document: the

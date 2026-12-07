@@ -13,6 +13,7 @@ unchanged server page.
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -131,15 +132,32 @@ def test_history_unavailable_is_honest(booted):
 def test_packs_carry_what_the_picker_reads():
     booted = server_harness.Booted(registry_root=str(ROOT / "registry"))
     try:
-        packs = {pack["id"]: pack for pack in _document(booted)["packs"]}
+        packs = _document(booted)["packs"]
+        status, headers, body = _get(booted, "/agents")
     finally:
         booted.close()
-    assert "starter" in packs
-    starter = packs["starter"]
-    assert starter["name"]
-    assert starter["variants"]
+    assert status == 200
+    assert headers["Content-Type"].startswith("text/html")
+    # The picker's order, not the loader's alphabetical one, and the same
+    # order in the rendered page and the document: one source, no drift.
+    assert [pack["id"] for pack in packs] == [
+        "starter", "executive", "working", "minimal"]
+    assert re.findall(r'name="template" value="([^"]+)"', body.decode("utf-8")) == [
+        pack["id"] for pack in packs]
+    by_id = {pack["id"]: pack for pack in packs}
+    starter = by_id["starter"]
+    assert starter["name"] == "Starter"
+    # The shipped starter really has both preview images on disk.
+    assert starter["variants"] == ["dark", "light"]
+    assert starter["thumbs"] == ["dark", "light"]
+    # Recipe ids are ids, never file names, and each carries its label.
     assert starter["recipes"]
-    assert set(starter["thumbs"]) <= set(starter["variants"])
+    assert all(not recipe.endswith(".json") for recipe in starter["recipes"])
+    assert set(starter["recipeLabels"]) == set(starter["recipes"])
+    assert starter["recipeLabels"]["qbr"] == "QBR"
+    for pack in packs:
+        assert set(pack["variants"]) <= {"dark", "light"}
+        assert set(pack["thumbs"]) <= set(pack["variants"])
 
 
 def test_readiness_flags_carry_their_sentences(booted):
