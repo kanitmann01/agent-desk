@@ -17,6 +17,10 @@ from nexuusbot.llm import LlmUnavailable
 from nexuusbot.presentations.artifact import PHASE_FILLING, PHASE_WRITING
 
 DEFAULT_TIMEOUT_S = 120.0
+# One fill gets its first ask and at most two repairs. The repair loop is
+# bounded so a model that never answers in shape costs a fixed number of
+# calls, then becomes the existing failure record and redo.
+FILL_MAX_ATTEMPTS = 3
 # Read only while no presentation timeout has been saved (a saved row wins).
 PRESENTATION_TIMEOUT_ENV = "AGENTDESK_PRESENTATION_TIMEOUT_S"
 _DIGITS = re.compile(r"\d(?:[\d,]*\d)?(?:\.\d+)?")
@@ -37,7 +41,8 @@ _ROLE_CATALOGUE = (
     "labelled values for one measure; timeline: three to six milestones with a date and "
     "a line; matrix: three to six items on two named axes; pillars: three or four pillars, "
     "each with a heading and two or three lines; steps: three to six steps in order; "
-    "quote: a quote and attribution; closing: a closing line and up to three asks."
+    "quote: a quote and attribution; closing: a closing line and up to three asks; "
+    "content: the prose alias of bullets, one to five points."
 )
 _WRITING_RULES = (
     "Use one idea per slide. Write every title as a conclusion, not a topic label. "
@@ -694,24 +699,21 @@ def outline_from_fill(brief: str, recipe: dict, planned: list[dict],
 
 def _fill_one(planned_slide: dict, sources: list[dict], brief: str, recipe: dict,
               llm, timeout: float) -> tuple[dict | None, str]:
-    """Fill one planned slide, retrying once with the refusal reason.
+    """Fill one planned slide, repairing a refused shape up to the bound.
 
-    The retry asks the same role with the validation reason quoted, so
-    a shape the model can fix is asked for, not repeated. A reply that is
-    still refused comes back as None plus its reason; nothing is invented
-    for it.
+    Each repair asks the same role with the exact validation reason
+    quoted, so a shape the model can fix is asked for, not repeated. The
+    loop stops at FILL_MAX_ATTEMPTS: a reply still refused comes back as
+    None plus its reason, and nothing is invented for it.
     """
-    prompt = fill_prompt(planned_slide, sources, brief)
-    slide = _first_fill(call_model(llm, prompt, timeout), planned_slide)
-    ok, reason = _valid_fill(slide, planned_slide["role"], recipe)
-    if ok:
-        return slide, ""
-    retry_prompt = fill_prompt(planned_slide, sources, brief, refused=reason)
-    retried = _first_fill(call_model(llm, retry_prompt, timeout), planned_slide)
-    ok, retry_reason = _valid_fill(retried, planned_slide["role"], recipe)
-    if ok:
-        return retried, ""
-    return None, retry_reason or reason
+    reason = ""
+    for _attempt in range(FILL_MAX_ATTEMPTS):
+        prompt = fill_prompt(planned_slide, sources, brief, refused=reason)
+        slide = _first_fill(call_model(llm, prompt, timeout), planned_slide)
+        ok, reason = _valid_fill(slide, planned_slide["role"], recipe)
+        if ok:
+            return slide, ""
+    return None, reason
 
 
 def _first_fill(reply: str, planned_slide: dict) -> dict | None:

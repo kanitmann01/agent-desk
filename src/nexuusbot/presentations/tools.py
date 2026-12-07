@@ -39,13 +39,40 @@ MAX_TITLE = 120
 MAX_BULLETS = 8
 MAX_BULLET = 300
 MAX_NOTES = 4000
-# The slide roles the outline can carry: the twelve the templates share,
-# the per-template extras, and the starter's prose role, kept so the
-# starter's recipes keep working.
-ROLES = {
-    "title", "agenda", "section", "bullets", "columns", "comparison", "table",
-    "metrics", "bignum", "bars", "timeline", "matrix", "steps", "pillars", "quote",
-    "closing", "content",
+# The one role schema: every role and the body field(s) it carries. ROLES
+# is its key set, the body dispatcher reads its non-empty values, and the
+# fill prompt's catalogue and examples are checked against it, so the four
+# statements of the role contract cannot drift apart.
+ROLE_BODY_FIELDS = {
+    "title": ("subtitle",),
+    "agenda": ("bullets",),
+    "section": (),
+    "bullets": ("bullets",),
+    "content": ("bullets",),
+    "columns": ("columns",),
+    "comparison": ("comparison", "takeaway"),
+    "table": ("table", "takeaway"),
+    "metrics": ("metrics",),
+    "bignum": ("bignum",),
+    "bars": ("bars",),
+    "timeline": ("timeline",),
+    "matrix": ("matrix",),
+    "pillars": ("pillars",),
+    "steps": ("steps",),
+    "quote": ("quote",),
+    "closing": ("asks",),
+}
+ROLES = set(ROLE_BODY_FIELDS)
+# Every body field any role may carry, in schema order.
+BODY_FIELDS = tuple(dict.fromkeys(
+    field for fields in ROLE_BODY_FIELDS.values() for field in fields))
+# The roles whose body is not optional: every role with a body except the
+# two whose body is furniture (a title's subtitle, a closing's asks). The
+# first schema field is the one the validator holds the role to.
+ROLE_REQUIRED_BODY = {
+    role: fields[0]
+    for role, fields in ROLE_BODY_FIELDS.items()
+    if fields and role not in ("title", "closing")
 }
 # A table slide carries three to six data rows of two to five cells; the
 # header row obeys the same cell cap (spec 031's caps for the role).
@@ -54,7 +81,7 @@ TABLE_MAX_ROWS = 6
 TABLE_MIN_CELLS = 2
 TABLE_MAX_CELLS = 5
 
-_WORDS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 8: "eight"}
+_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 8: "eight"}
 
 
 class ToolError(Exception):
@@ -516,9 +543,7 @@ def _clean_table_body(index: int, row: dict, slide: dict) -> dict:
 
 
 # The roles whose bodies the dispatcher below cleans, caps included.
-_BODY_ROLES = ("title", "agenda", "bullets", "columns", "comparison", "metrics",
-               "bignum", "bars", "timeline", "matrix", "steps", "pillars", "quote",
-               "closing")
+_BODY_ROLES = tuple(role for role, fields in ROLE_BODY_FIELDS.items() if fields)
 
 
 def _clean_role_body(index: int, row: dict, slide: dict) -> dict:
@@ -528,8 +553,18 @@ def _clean_role_body(index: int, row: dict, slide: dict) -> dict:
     shape or over a cap is a 422 the caller can fix and send again.
     """
     role = slide["role"]
-    if role in ("agenda", "bullets"):
-        lo, hi, noun = (3, 8, "items") if role == "agenda" else (2, 5, "points")
+    required = ROLE_REQUIRED_BODY.get(role)
+    if required and _empty_body(row.get(required)):
+        raise ToolError(422, (
+            f"Slide {index}: role {role} needs at least one {required} entry."
+        ))
+    if role in ("agenda", "bullets", "content"):
+        if role == "agenda":
+            lo, hi, noun = 3, 8, "items"
+        elif role == "content":
+            lo, hi, noun = 1, 5, "points"
+        else:
+            lo, hi, noun = 2, 5, "points"
         count = len([item for item in row.get("bullets") or [] if str(item).strip()])
         _cap_error(index, role, count, lo, hi, noun)
         return slide
@@ -732,6 +767,17 @@ def _clean_role_body(index: int, row: dict, slide: dict) -> dict:
         slide["pillars"] = cleaned
         return slide
     return slide
+
+
+def _empty_body(value) -> bool:
+    """A body that carries nothing: absent, a blank string, or an empty list."""
+    if value is None:
+        return True
+    if isinstance(value, str):
+        return not value.strip()
+    if isinstance(value, (list, dict)):
+        return not value
+    return False
 
 
 def _cap_error(index: int, role: str, count: int, lo: int, hi: int, noun: str) -> None:
