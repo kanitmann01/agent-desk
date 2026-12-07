@@ -55,7 +55,7 @@ const connection = {
 export function settingsDocument(overrides: Partial<SettingsDocument> = {}): SettingsDocument {
   return {
     version: 'test',
-    sections: ['ai', 'tools', 'memory', 'preferences', 'activity', 'advanced'],
+    sections: ['ai', 'tools', 'memory', 'preferences', 'activity', 'advanced', 'diagnostics'],
     notice: '',
     noticeKind: 'status',
     ai: { connected: true, label: 'Desk AI', model: 'gpt-4o-mini', lastCallFailed: false },
@@ -74,8 +74,24 @@ export function settingsDocument(overrides: Partial<SettingsDocument> = {}): Set
     mailSelfAddress: '',
     mailFetch: { lastResult: 'ok', lastRunTs: 1_700_000_000, collector: 'windows', written: 2 },
     calendarFetch: null,
-    excelStatus: { path: 'D:/sales.xlsx', rowsSeen: 41, sheets: ['Sales'], mapping: { sheet: 'Sales', columns: { deal: 'A' } }, grid: { columns: ['A', 'B'] } },
-    calendarStatus: { state: 'ok', path: 'D:/calendar.json' },
+    excelStatus: { path: 'D:/sales.xlsx', rowsSeen: 41, configured: true, state: 'healthy', last_ok_ts: 1_700_000_000, sheets: ['Sales'], mapping: { sheet: 'Sales', columns: { deal: 'A' } }, grid: { columns: ['A', 'B'] } },
+    calendarStatus: { state: 'ok', path: 'D:/calendar.json', generatedAt: '2026-11-24T15:05:00', keyEvent: { id: 'evt-1', subject: 'Pipeline review', start: '2026-11-24T16:00:00', end: '2026-11-24T17:00:00', location: 'Room A', attendees: 3 } },
+    sources: {
+      connected: 2,
+      total: 3,
+      items: [
+        { id: 'excel-watch', status: 'connected', detail: '' },
+        { id: 'calendar-bridge', status: 'connected', detail: '' },
+        { id: 'research-endpoint', status: 'not_connected', detail: '' },
+      ],
+    },
+    research: { enabled: true, lastAnsweredTs: 1_700_000_500 },
+    plugins: {
+      cards: [
+        { id: 'p1', title: 'Invoice tracker', version: '1.2.0', pilot: false, state: 'active', freshness: 'attention', cause: 'data source has not run', payload: { elements: [] } },
+        { id: 'p2', title: 'Competitor Watch', version: '1.0.0', pilot: false, state: 'active', freshness: 'fresh', cause: '', checkedAt: '2026-11-24T15:05:00', payload: { elements: [{ kind: 'text', text: 'one' }], source: { state: 'stale' } } },
+      ],
+    },
     settings: {
       excel_enabled: true, calendar_enabled: true, endpoint_enabled: true,
       quiet_hours: false, daily_cap: 3, mail_enabled: false, mail_feeder: false,
@@ -222,6 +238,36 @@ describe('settings sections', () => {
     for (const mark of marks) {
       expect(mark.getAttribute('aria-hidden')).toBe('true');
     }
+  });
+
+  it('draws the desk-health matrix in Diagnostics and re-tests from there', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/sources/excel-watch/retest' && init?.method === 'POST') return response({});
+      if (url === '/api/marketplace/retest' && init?.method === 'POST') return response({ ok: true });
+      return response(settingsDocument());
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    render(<SettingsApp />);
+
+    expect(await screen.findByText('2 of 3 sources live')).toBeInTheDocument();
+    const section = document.getElementById('diagnostics') as HTMLElement;
+    const box = within(section);
+    expect(box.getByRole('heading', { name: 'Desk health' })).toBeInTheDocument();
+    expect(box.getByRole('rowheader', { name: 'Workbook' })).toBeInTheDocument();
+    expect(box.getByText('Plugins that feed a tile')).toBeInTheDocument();
+    expect(box.getByText('0 of 2 live')).toBeInTheDocument();
+    expect(box.getByText('Desk check: No mail folder · Open')).toBeInTheDocument();
+
+    await user.click(box.getByRole('button', { name: 'Re-test workbook' }));
+    expect(await box.findByText('Re-tested the workbook just now.')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => String(url) === '/sources/excel-watch/retest')).toBe(true);
+
+    await user.click(box.getByRole('button', { name: 'Re-test Invoice tracker' }));
+    expect(await box.findByText('Re-tested the plugin just now.')).toBeInTheDocument();
+    const retest = fetchMock.mock.calls.find(([url]) => String(url) === '/api/marketplace/retest');
+    expect(retest?.[1]?.body).toBe(JSON.stringify({ id: 'p1' }));
   });
 
   it('posts a toggle, flips optimistically, names the work, and rolls back on a refusal', async () => {

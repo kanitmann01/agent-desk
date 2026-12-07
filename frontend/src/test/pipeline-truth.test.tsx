@@ -104,9 +104,8 @@ describe('pipeline baseline truth', () => {
     // The empty figure makes no window claim: "-" is not "last 24 hours".
     expect(screen.queryByText('Net change in pipeline, last 24 hours')).toBeNull();
     expect(screen.getByText('Net change in pipeline')).toBeInTheDocument();
-    // The row count is still reported where it belongs: the health row.
-    const health = document.querySelector('.cell-health') as HTMLElement;
-    expect(within(health).getByText('101')).toBeInTheDocument();
+    // The row count moved to Settings > Diagnostics with the health matrix.
+    expect(document.querySelector('.cell-health')).toBeNull();
   });
 });
 

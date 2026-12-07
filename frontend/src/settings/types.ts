@@ -2,6 +2,7 @@
 // the server's JSON: connection rows carry masked hints only, settings
 // values arrive with the key rows already masked, and every block is
 // optional exactly as the stores behind it are.
+import type { KeyEvent, PluginCard } from '../types';
 
 export interface ConnectionRow {
   id: string;
@@ -173,6 +174,7 @@ export interface ExcelStatus {
   rowsSeen?: number | null;
   configured?: boolean;
   state?: string;
+  last_ok_ts?: number | null;
   sheets?: string[] | null;
   mapping?: { sheet?: string; columns?: Record<string, string> } | null;
   grid?: { columns?: Array<string | null> } | null;
@@ -182,6 +184,8 @@ export interface ExcelStatus {
 export interface CalendarStatus {
   path?: string;
   state?: string;
+  generatedAt?: string | null;
+  keyEvent?: KeyEvent | null;
   [key: string]: unknown;
 }
 
@@ -205,6 +209,14 @@ export interface SettingsDocument {
   calendarFetch: FetchStatus | null;
   excelStatus: ExcelStatus | null;
   calendarStatus: CalendarStatus | null;
+  /** The same source table Home reads, for the Diagnostics matrix. */
+  sources: {
+    connected: number;
+    total: number;
+    items: { id: string; status: string; detail: string }[];
+  };
+  research: { enabled: boolean; lastAnsweredTs: number | null };
+  plugins: { cards: PluginCard[] };
   settings: Record<string, boolean | number | string>;
   endpointStatus: EndpointStatus;
   preferences: PreferenceDocument;

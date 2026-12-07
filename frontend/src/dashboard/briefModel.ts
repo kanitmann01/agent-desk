@@ -4,7 +4,7 @@
 // sample workbook's row index, not a name, so it is never shown. Some CRM
 // exports spell the dash as an em dash, so the regex strips both; the
 // escape keeps that character out of this tree.
-import type { AgentLoopSummary, DashboardData, DeltaPayload, DeskCheckSummary } from '../types';
+import type { AgentLoopSummary, DashboardData, DeltaPayload } from '../types';
 import { hhmmFromTs } from '../fmt';
 
 const ROW_INDEX = /(?:\u2014|-)\s*\d+$/;
@@ -43,11 +43,11 @@ export interface DeskCheckAlert {
 
 /** The health cell's desk-check foot line, or null when nothing wants attention. */
 export function deskCheckAlert(
-  deskCheck: DeskCheckSummary | null | undefined,
+  deskCheck: { attention?: number; top?: { title?: string } | null } | null | undefined,
 ): DeskCheckAlert | null {
-  if (!deskCheck || deskCheck.attention <= 0 || !deskCheck.top) return null;
+  if (!deskCheck || !deskCheck.attention || deskCheck.attention <= 0 || !deskCheck.top) return null;
   return {
-    label: `Desk check: ${deskCheck.top.title} · Open`,
+    label: `Desk check: ${deskCheck.top.title ?? ''} · Open`,
     href: '/settings#desk-check',
   };
 }
@@ -60,7 +60,7 @@ export function deskCheckAlert(
  * Off, because there is no next check for it to reassure anyone about.
  */
 export function agentCheckedLine(
-  agentLoop: AgentLoopSummary | null | undefined,
+  agentLoop: { enabled?: boolean; lastRunTs?: number | null; [key: string]: unknown } | null | undefined,
 ): string | null {
   if (!agentLoop || agentLoop.enabled === false) return null;
   if (!agentLoop.lastRunTs || !Number.isFinite(agentLoop.lastRunTs)) return null;

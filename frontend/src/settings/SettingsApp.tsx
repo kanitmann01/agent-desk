@@ -6,6 +6,7 @@ import Shell from '../shell/Shell';
 import ActivityTab from './ActivityTab';
 import { ACTIVITY_PATH, settingsAddress, useSettingsRouter } from './router';
 import Advanced from './sections/Advanced';
+import Diagnostics from './sections/Diagnostics';
 import MemorySection from './sections/MemorySection';
 import Preferences from './sections/Preferences';
 import YourAI, { type SectionProps } from './sections/YourAI';
@@ -24,6 +25,7 @@ const BAR_SECTIONS: Array<[string, string]> = [
   ['Preferences', '#preferences'],
   ['Activity', '/settings/activity'],
   ['Advanced', '#advanced'],
+  ['Diagnostics', '#diagnostics'],
 ];
 
 /** The in-page section bar. Activity moves through history to the
@@ -242,6 +244,7 @@ export default function SettingsApp() {
           <MemorySection {...sectionProps} />
           <Preferences {...sectionProps} />
           <Advanced {...sectionProps} />
+          <Diagnostics {...sectionProps} />
         </div>
       </main>
     </div>

@@ -344,11 +344,15 @@ export function WatchDiff({ view }: { view: WatchView }) {
 }
 
 export interface HealthRow {
+  /** The row's stable key (a source id or plugin id), when it has one. */
+  id?: string;
   name: string;
   live: boolean;
   status: string;
   lastRun: string;
   items: string;
+  /** A small control kept beside the status word (a Re-test), if any. */
+  action?: ReactNode;
 }
 
 /**
@@ -364,11 +368,12 @@ export function HealthMatrix({ sources, plugins = [] }: {
 }) {
   /** One source row of the matrix, as display text throughout. */
   const row = (item: HealthRow) => (
-    <tr key={item.name}>
+    <tr key={item.id ?? item.name}>
       <th scope="row" title={item.name}>{item.name}</th>
       <td>
         <span className={item.live ? 'sq on' : 'sq'} aria-hidden="true" />
         {item.status}
+        {item.action ? <span className="matrix-row-action">{item.action}</span> : null}
       </td>
       <td className="num mono">{item.lastRun}</td>
       <td className="num mono">{item.items}</td>

@@ -257,23 +257,8 @@ describe('the Brief workbook status', () => {
 });
 
 describe('the desk action line (spec 023)', () => {
-  const view = (lastRunTs: number | null) =>
-    render(<Brief data={{ ...BASE, agentLoop: { lastRunTs, nextRunTs: null, enabled: true } }} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
-
-  it('names the desk action when a poll brings a stamp the page has not shown', () => {
-    const brief = view(null);
-    // No pass had run when the page opened: nothing to name yet.
-    expect(screen.queryByText('The desk checked your sources.')).toBeNull();
-    // The poll lands the first pass: the stamp moves and the line says so.
-    brief.rerender(<Brief data={{ ...BASE, agentLoop: { lastRunTs: 1_700_000_000, nextRunTs: null, enabled: true } }} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
-    expect(screen.getByRole('status')).toHaveTextContent('The desk checked your sources.');
-    // An unrelated re-render on the same payload keeps the line up.
-    brief.rerender(<Brief data={{ ...BASE, agentLoop: { lastRunTs: 1_700_000_000, nextRunTs: null, enabled: true } }} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
-    expect(screen.getByRole('status')).toHaveTextContent('The desk checked your sources.');
-  });
-
-  it('never names the pass the page opened with', () => {
-    view(1_700_000_000);
+  it('no longer renders on Home: the health cell moved to Settings', () => {
+    render(<Brief data={{ ...BASE, agentLoop: { lastRunTs: null, nextRunTs: null, enabled: true } }} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} />);
     expect(screen.queryByText('The desk checked your sources.')).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
   });
@@ -374,27 +359,18 @@ describe('the brief groups its numbers and its health rows', () => {
     );
   });
 
-  it('counts the three desk sources and labels the plugin rows separately', () => {
-    show(RICH);
-    const health = document.querySelector('.cell-health') as HTMLElement;
-    expect(within(health).getByText('1 of 3 sources live')).toBeInTheDocument();
-    expect(within(health).getByText('Plugins that feed a tile')).toBeInTheDocument();
-    expect(within(health).getByText('3 of 4 live')).toBeInTheDocument();
-    // A plugin that never ran says never, not the clock.
-    expect(within(health).getAllByText('never')).toHaveLength(1);
-  });
-
-  it('does not count a stale plugin source as live', () => {
-    const stale = pluginCard('manual-one', 'Manual metric');
-    stale.payload = { elements: [], source: { state: 'stale' } };
+  it('keeps only the one-line source count on Home', () => {
     show({
       ...RICH,
-      layout: { cards: [{ key: 'manual-one', title: null }] },
-      plugins: { cards: [stale] },
+      deskCheck: {
+        attention: 1,
+        top: { id: 'folder', title: 'No mail folder', cause: 'Pick the folder.', severity: 'attention', confident: true, fix: 'auto', fixLabel: 'Fix it', href: '', detail: {} },
+      },
     });
-    const health = document.querySelector('.cell-health') as HTMLElement;
-    expect(within(health).getByText('0 of 1 live')).toBeInTheDocument();
-    expect(within(health).getByText('stale')).toBeInTheDocument();
+    expect(document.querySelector('.cell-health')).toBeNull();
+    expect(document.querySelector('.matrix')).toBeNull();
+    expect(screen.queryByText(/^Desk check:/)).toBeNull();
+    expect(screen.getByText('1 of 3 sources live')).toBeInTheDocument();
   });
 
   it('uses one tag name per kind and a plain PLUGIN for an unknown one', () => {
@@ -404,11 +380,10 @@ describe('the brief groups its numbers and its health rows', () => {
     expect(document.querySelector('.cell-plugin h2.tag')).toHaveTextContent('PLUGIN');
   });
 
-  it('gives the health row and the tracker the full row, and pairs the rest', () => {
+  it('gives the tracker the full row and pairs the rest', () => {
     show(RICH);
-    const health = document.querySelector('.brief > .cell-health');
+    expect(document.querySelector('.brief > .cell-health')).toBeNull();
     const tracker = document.querySelector('.brief > .cell-tracker');
-    expect(health).toHaveClass('span-12');
     expect(tracker).toHaveClass('span-12');
     const cells = Array.from(document.querySelectorAll('.brief > .cell-watch, .brief > .cell-plugin'));
     expect(cells).toHaveLength(3);
@@ -514,8 +489,8 @@ describe('the sample world tells one time and its real state', () => {
 
   it('counts sample sources as sample instead of zero live', () => {
     show(sampleData(true));
-    const health = document.querySelector('.cell-health') as HTMLElement;
-    expect(within(health).queryByText('0 of 3 sources live')).toBeNull();
-    expect(within(health).getByText('2 of 3 sources showing sample')).toBeInTheDocument();
+    expect(document.querySelector('.cell-health')).toBeNull();
+    expect(screen.queryByText('0 of 3 sources live')).toBeNull();
+    expect(screen.getByText('2 of 3 sources showing sample')).toBeInTheDocument();
   });
 });

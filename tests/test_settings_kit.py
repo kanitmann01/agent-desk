@@ -62,9 +62,10 @@ def test_the_bar_marks_only_the_active_entry_and_works_without_script():
     # name that document, or the other tabs never leave this one.
     assert re.findall(r"<a href='([^']+)'>", bar) == [
         "/settings#ai", "/settings#tools", "/settings#memory",
-        "/settings#preferences", "/settings#advanced"]
+        "/settings#preferences", "/settings#advanced", "/settings#diagnostics"]
     assert [href for _key, _title, href in SETTINGS_SECTIONS] == [
-        "#ai", "#tools", "#memory", "#preferences", "/settings/activity", "#advanced"]
+        "#ai", "#tools", "#memory", "#preferences", "/settings/activity", "#advanced",
+        "#diagnostics"]
 
 
 def test_the_settings_page_bar_names_no_current_entry():
@@ -75,7 +76,7 @@ def test_the_settings_page_bar_names_no_current_entry():
     assert re.findall(r"<a href='([^']+)'>([^<]+)</a>", bar) == [
         ("#ai", "Your AI"), ("#tools", "Your tools"), ("#memory", "Memory"),
         ("#preferences", "Preferences"), ("/settings/activity", "Activity"),
-        ("#advanced", "Advanced")]
+        ("#advanced", "Advanced"), ("#diagnostics", "Diagnostics")]
 
 
 def test_the_table_is_the_shared_scroller_wrapper():
