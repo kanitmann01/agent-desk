@@ -2059,22 +2059,65 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         The page reads the bridge's own document, so every connected
         shape (the Windows flow's JSON or an uploaded .ics) renders the
         same way, and an empty or broken file keeps its honest state.
+
+        Two clients, like the Memory page (spec 037): a fetch client
+        reading Accept: application/json gets the same view as one JSON
+        document, while a browser keeps this rendered page unchanged.
         """
         calendar = self.server.calendar  # type: ignore[attr-defined]
-        if calendar is not None and not self._source_allowed("calendar_enabled"):
+        reading = (calendar is not None
+                   and self._source_allowed("calendar_enabled"))
+        if calendar is not None and not reading:
             view = {"configured": True, "state": "disabled", "cause": "",
                     "path": None, "today": [], "week": []}
         else:
             view = calendar.calendar_days() if calendar is not None else None
         query = parse_qs(self.path.partition("?")[2])
+        notice = query.get("notice", [""])[0]
+        notice_kind = query.get("notice_kind", ["status"])[0]
+        if "application/json" in (self.headers.get("Accept") or "").lower():
+            self._send_json(200, self._calendar_document(
+                view, offline=not reading, notice=notice,
+                notice_kind=notice_kind))
+            return
         page = pages.render_calendar_page(
             view,
             nexuusbot.__version__,
             inbox_count=self._inbox_waiting_count(),
-            notice=query.get("notice", [""])[0],
-            notice_kind=query.get("notice_kind", ["status"])[0],
+            notice=notice,
+            notice_kind=notice_kind,
         )
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
+
+    def _calendar_document(self, view: dict | None, *, offline: bool,
+                           notice: str, notice_kind: str) -> dict:
+        """GET /calendar for a JSON client: the server page's view itself.
+
+        The document is the same read the page renders, so the SPA needs no
+        new source: the bridge's configured state, cause, generatedAt, today
+        and week (each event with its prep list and conflict mark), plus the
+        page's notice and the offline flag. ``offline`` is true whenever no
+        calendar is being read - there is no bridge on this machine, or
+        reading is turned off in settings - so a client never paints a week
+        as live while the source is not being read; ``state`` says which of
+        the two it is ("off" or "disabled"). Every key is always present, so
+        a client reads one shape whatever the source state.
+        """
+        document = {
+            "configured": False,
+            "state": "off",
+            "cause": "",
+            "path": None,
+            "generatedAt": None,
+            "today": [],
+            "week": [],
+        }
+        if view is not None:
+            document.update(view)
+        document["notice"] = notice
+        document["noticeKind"] = notice_kind
+        document["offline"] = offline
+        return document
 
     def _send_activity_redirect(self) -> None:
         """Send the old /activity address to its Settings home.
