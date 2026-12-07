@@ -170,6 +170,30 @@ def test_not_now_is_permanent_even_if_row_deleted():
     assert desk.builder.waiting() == []
 
 
+def test_a_dismissal_latch_is_released_by_content_not_by_the_clock():
+    """The documented expiry rule: the latch has no time expiry.
+
+    A week after Not now the same candidate stays gone. Only a change to
+    its grounding (an edited fact) withdraws the stale card, releases the
+    latch and lets the new content make its own card.
+    """
+    desk = Desk()
+    fact = desk.memory.add("Sign the renewal before December 15.")
+    desk.builder.refresh()
+    card = desk.builder.waiting()[0]
+    desk.inbox.dismiss(card.id)
+
+    desk.clock.ts = datetime(2026, 11, 27, 9, 0).timestamp()
+    assert desk.builder.refresh() == {"added": 0, "withdrawn": 0}
+    assert desk.builder.waiting() == []
+
+    desk.memory.edit(fact.id, "Sign the renewal before December 12.")
+    assert desk.builder.refresh() == {"added": 1, "withdrawn": 1}
+    [fresh] = desk.builder.waiting()
+    assert fresh.id != card.id
+    assert "December 12" in fresh.title
+
+
 def test_withdraw_on_delete_and_supersede():
     desk = Desk()
     deleted = desk.memory.add("Renewal one is due December 1.")

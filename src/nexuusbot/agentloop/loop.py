@@ -65,15 +65,18 @@ class Step:
 
 
 # The declared pass order (spec 016 section 6.2): a pass heals, then
-# recommends, ranks, learns topics, reviews the profile, consolidates
-# skills, curates, and only then checks the share, which is the one step
-# that can replace the program. The gaps leave later steps room to slot in
-# without renumbering. A pass sorts by order, stable on registration
-# sequence, so the registration site and the import order stop being
-# load-bearing (spec 016 section 6.2).
+# recommends, ranks, prepares the visible cards' artifacts, learns topics,
+# reviews the profile, consolidates skills, curates, and only then checks the
+# share, which is the one step that can replace the program. The gaps leave
+# later steps room to slot in without renumbering. A pass sorts by order,
+# stable on registration sequence, so the registration site and the import
+# order stop being load-bearing (spec 016 section 6.2).
 STEP_ORDER_DESKCHECK = 100
 STEP_ORDER_RECOMMEND = 200
 STEP_ORDER_RANK = 300
+# Preparing a card's artifact reads the ranked, visible cards: it follows
+# the rank step and fills the gap before the digest.
+STEP_ORDER_PREPARE = 320
 # The digest step (ticket 035-16) slots into the declared gap between
 # rank and the learning steps: a pass heals, recommends, ranks, and then
 # summarizes what all of that found before anything learns from it.

@@ -333,6 +333,7 @@ from nexuusbot.agentloop.loop import (
     STEP_ORDER_ENGINE,
     STEP_ORDER_LEARN_TOPICS,
     STEP_ORDER_PROFILE_REVIEW,
+    STEP_ORDER_PREPARE,
     STEP_ORDER_RANK,
     STEP_ORDER_RECOMMEND,
     STEP_ORDER_SKILLS,
@@ -342,6 +343,7 @@ from nexuusbot.agentloop.loop import (
     _run_skills,
     _skills_enabled,
 )
+from nexuusbot.recommend.prepare import prepare_enabled, prepare_step
 from nexuusbot.recommend.rank import rank_enabled, rank_step
 from nexuusbot.server import demo_data
 from nexuusbot.server.guard import GuardVerdict, check_request
@@ -11955,6 +11957,8 @@ register_step(Step(name="recommend", order=STEP_ORDER_RECOMMEND,
                    enabled=_recommend_enabled, run=_run_recommend))
 register_step(Step(name="rank", order=STEP_ORDER_RANK,
                    enabled=rank_enabled, run=rank_step))
+register_step(Step(name="prepare", order=STEP_ORDER_PREPARE,
+                   enabled=prepare_enabled, run=prepare_step))
 
 
 # -- the digest step (ticket 035-16) -----------------------------------------

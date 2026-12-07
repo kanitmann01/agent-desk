@@ -7,6 +7,13 @@ its Undo already know what to do with them; this module only decides which
 candidates deserve a card. Hermes' add_suggestion supplies the shape kept
 here: a stable dedup key, a pending cap, and no repeat while one waits. The
 latch makes Not now permanent even if the card row is later removed.
+
+The dismissal latch has no time expiry: a Not now is remembered for the life
+of the data folder, not for the 30-day window that only governs recovering
+the dismissed card row. It is released when the recommendation's own
+grounding changes (an edited or superseded fact), because the withdrawal of
+the stale card is a different decision from the one dismissed. That is the
+expiry rule: content, never the clock.
 """
 
 import hashlib
