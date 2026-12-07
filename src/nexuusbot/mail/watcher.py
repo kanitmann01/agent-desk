@@ -11,13 +11,16 @@ spray. There is no model adapter here and no body access anywhere: the
 cards carry header metadata only.
 """
 
+import errno
 import logging
 import os
+import re
 import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 from nexuusbot.inbox.core import KIND_MAIL_DIGEST, KIND_MAIL_FOLLOW_UP
 from nexuusbot.inbox.store import InboxStore
@@ -68,17 +71,74 @@ def default_adapters() -> Adapters:
     return Adapters(read_folder=read_eml_folder_reported, clock=time.time)
 
 
+_WINDOWS_DRIVE_URI = re.compile(r"^/[A-Za-z]:")
+_WINDOWS_NETLOC_DRIVE = re.compile(r"^[A-Za-z]:$")
+
+
+def normalize_folder_path(raw: str) -> Path | None:
+    """Normalize a user-entered folder string into a local Path, or None.
+
+    Strips surrounding whitespace and matching outer quotes, parses
+    file:// URIs (including percent-encoded spaces and Windows drive
+    letters), and expands environment variables and a leading ~. A path
+    containing a NUL byte or an unexpandable ~ raises OSError(EINVAL).
+    """
+    text = (raw or "").strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in ("'", '"'):
+        text = text[1:-1].strip()
+    if not text:
+        return None
+    if "\x00" in text:
+        raise OSError(errno.EINVAL, "invalid mail folder path")
+
+    lower = text.lower()
+    if lower.startswith("file://"):
+        parsed = urlparse(text)
+        uri_path = unquote(parsed.path)
+        if parsed.netloc and parsed.netloc.lower() != "localhost":
+            if _WINDOWS_NETLOC_DRIVE.match(parsed.netloc):
+                uri_path = f"{parsed.netloc}{uri_path}"
+            else:
+                uri_path = f"//{parsed.netloc}{uri_path}"
+        elif os.name == "nt" and _WINDOWS_DRIVE_URI.match(uri_path):
+            uri_path = uri_path[1:]
+        text = uri_path.strip()
+    elif lower.startswith(("file:/", "file:\\")):
+        # Path("file:///...") collapses triple slashes to one separator.
+        rest = text[5:].replace("\\", "/")
+        if not rest.startswith("/"):
+            rest = "/" + rest
+        uri_path = unquote(urlparse("file://" + rest).path)
+        if os.name == "nt" and _WINDOWS_DRIVE_URI.match(uri_path):
+            uri_path = uri_path[1:]
+        text = uri_path.strip()
+
+    if not text:
+        return None
+    if "\x00" in text:
+        raise OSError(errno.EINVAL, "invalid mail folder path")
+
+    had_tilde = text.startswith("~")
+    text = os.path.expandvars(text)
+    if "\x00" in text:
+        raise OSError(errno.EINVAL, "invalid mail folder path")
+    try:
+        path = Path(text).expanduser()
+    except RuntimeError as exc:
+        raise OSError(errno.EINVAL, "could not expand home directory") from exc
+    if had_tilde and str(path).startswith("~"):
+        raise OSError(errno.EINVAL, "unexpanded home directory in mail folder path")
+    return path
+
+
 def resolve_folder(settings_value: str) -> Path | None:
     """The folder a poll reads: the settings choice first, then the
     AGENTDESK_MAIL_FOLDER environment override, else nothing. An empty
     or whitespace-only value counts as unset, in either place."""
-    text = (settings_value or "").strip()
-    if text:
-        return Path(text)
-    env = os.environ.get("AGENTDESK_MAIL_FOLDER", "").strip()
-    if env:
-        return Path(env)
-    return None
+    path = normalize_folder_path(settings_value)
+    if path is not None:
+        return path
+    return normalize_folder_path(os.environ.get("AGENTDESK_MAIL_FOLDER", ""))
 
 
 class MailWatch:
@@ -155,12 +215,30 @@ class MailWatch:
         with self._poll_lock:
             return self._poll_locked()
 
+    def _clear_counts(self) -> None:
+        """Reset current read counts and thread sets without clearing recovery history."""
+        self._message_count = 0
+        self._unparsed = 0
+        self._digest = []
+        self._follow_ups = []
+
     def _poll_locked(self) -> dict:
         """The poll's body; the caller already holds the poll lock."""
-        folder = resolve_folder(self.folder_provider())
+        raw_setting = self.folder_provider()
+        try:
+            folder = resolve_folder(raw_setting)
+        except (OSError, ValueError) as exc:
+            os_exc = exc if isinstance(exc, OSError) else OSError(errno.EINVAL, str(exc))
+            self._folder = (raw_setting or "").strip().replace("\x00", "") or None
+            self._state = STATE_ERROR
+            self._cause = folder_error_message(os_exc)
+            self._clear_counts()
+            self._audit("mail.poll", "error")
+            return self._settled()
         if folder is None:
             self._folder = None
             self._state, self._cause = STATE_UNCONFIGURED, ""
+            self._clear_counts()
             return self._settled()
         # The folder is known before the read: a failed first contact is
         # audited exactly like a successful one (the calendar's rule).
@@ -170,9 +248,11 @@ class MailWatch:
         self.fetch_now()
         try:
             messages, unparsed = self.adapters.read_folder(folder)
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
+            os_exc = exc if isinstance(exc, OSError) else OSError(errno.EINVAL, str(exc))
             self._state = STATE_ERROR
-            self._cause = folder_error_message(exc)
+            self._cause = folder_error_message(os_exc)
+            self._clear_counts()
             self._audit("mail.poll", "error")
             return self._settled()
         self._unparsed = unparsed
@@ -192,6 +272,7 @@ class MailWatch:
         ]
         created = self._file_cards(messages, handled, now)
         self._state = STATE_WATCHING
+        self._cause = ""
         status = self.status()
         status["created"] = created
         return status
@@ -240,7 +321,10 @@ class MailWatch:
             # still lands on the folder the pass would have read.
             target = self._folder
             if target is None:
-                folder = resolve_folder(self.folder_provider())
+                try:
+                    folder = resolve_folder(self.folder_provider())
+                except (OSError, ValueError):
+                    folder = None
                 target = str(folder) if folder is not None else None
             self._audit("mail.fetch", last, target=target)
         return result
@@ -323,7 +407,7 @@ class MailWatch:
     def view(self) -> dict:
         """Everything the mail page shows, from one read-only folder read.
         Files nothing and audits nothing: reading is not polling."""
-        folder = resolve_folder(self.folder_provider())
+        raw_setting = self.folder_provider()
         payload = {
             "state": STATE_UNCONFIGURED,
             "cause": "",
@@ -339,31 +423,66 @@ class MailWatch:
             "lastSuccessfulReadTs": self._last_successful_read_ts,
             "lastSuccessfulFolder": self._last_successful_folder,
         }
+        try:
+            folder = resolve_folder(raw_setting)
+        except (OSError, ValueError) as exc:
+            os_exc = exc if isinstance(exc, OSError) else OSError(errno.EINVAL, str(exc))
+            folder_display = (raw_setting or "").strip().replace("\x00", "") or None
+            cause = folder_error_message(os_exc)
+            self._folder = folder_display
+            self._state = STATE_ERROR
+            self._cause = cause
+            self._clear_counts()
+            payload["folder"] = folder_display
+            payload["state"] = STATE_ERROR
+            payload["cause"] = cause
+            return payload
         if folder is None:
+            self._folder = None
+            self._state = STATE_UNCONFIGURED
+            self._cause = ""
+            self._clear_counts()
             return payload
         payload["folder"] = str(folder)
         try:
             raw_messages, unparsed = self.adapters.read_folder(folder)
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
+            os_exc = exc if isinstance(exc, OSError) else OSError(errno.EINVAL, str(exc))
+            cause = folder_error_message(os_exc)
+            self._folder = str(folder)
+            self._state = STATE_ERROR
+            self._cause = cause
+            self._clear_counts()
             payload["state"] = STATE_ERROR
-            payload["cause"] = folder_error_message(exc)
+            payload["cause"] = cause
             return payload
         messages = with_threads(raw_messages)
         now = self.adapters.clock()
+        handled = self.store.handled()
+        digest = digest_details(messages, now, hours=self.digest_hours)
+        follow_up_list = follow_up_details(
+            messages, handled, now, days=self.follow_up_days,
+            self_address=self.self_address,
+        )
+        self._folder = str(folder)
+        self._state = STATE_WATCHING
+        self._cause = ""
+        self._message_count = len(messages)
+        self._unparsed = unparsed
         self._last_successful_read_ts = now
         self._last_successful_folder = str(folder)
-        handled = self.store.handled()
+        self._digest = [d["thread"] for d in digest]
+        self._follow_ups = [f["thread"] for f in follow_up_list]
         payload.update({
             "state": STATE_WATCHING,
             "folder": str(folder),
             "messages": messages,
             "unparsedFiles": unparsed,
-            "digest": digest_details(messages, now, hours=self.digest_hours),
-            "followUps": follow_up_details(
-                messages, handled, now, days=self.follow_up_days,
-                self_address=self.self_address,
-            ),
+            "digest": digest,
+            "followUps": follow_up_list,
             "handled": sorted(handled),
+            "lastSuccessfulReadTs": now,
+            "lastSuccessfulFolder": str(folder),
         })
         return payload
 

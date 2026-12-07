@@ -359,6 +359,62 @@ describe('settings sections', () => {
     expect(folder).toHaveValue('C:/bad-path');
   });
 
+  it('chooses a mail folder via the native picker and renders live mail status', async () => {
+    let mode: 'picked' | 'cancelled' | 'unavailable' = 'picked';
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/settings/mail/pick' && init?.method === 'POST') {
+        if (mode === 'cancelled') return response({ cancelled: true });
+        if (mode === 'unavailable') {
+          return response({ error: 'The folder dialog could not open on this computer. Paste the folder path instead.' }, 400);
+        }
+        return response({
+          key: 'mail_folder',
+          value: '/Users/kanit/Mail',
+          mailStatus: {
+            state: 'watching',
+            cause: '',
+            folder: '/Users/kanit/Mail',
+            messageCount: 4,
+            unparsedFiles: 1,
+            enabled: true,
+            overriddenByMicrosoft: false,
+          },
+        });
+      }
+      return response(settingsDocument({
+        mailStatus: {
+          state: 'off',
+          cause: '',
+          folder: 'C:/mail',
+          messageCount: 0,
+          unparsedFiles: 0,
+          enabled: false,
+          overriddenByMicrosoft: false,
+        },
+      }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    render(<SettingsApp />);
+    await screen.findByLabelText('Mail folder');
+    const card = within(document.getElementById('mail-folder-card') as HTMLElement);
+    expect(card.getByText(/Mail is off/)).toBeInTheDocument();
+
+    await user.click(card.getByRole('button', { name: 'Choose folder' }));
+    expect(await card.findByText('The mail folder is saved. 4 messages read, 1 skipped as unreadable.')).toBeInTheDocument();
+    expect(card.getByLabelText('Mail folder')).toHaveValue('/Users/kanit/Mail');
+    expect(card.getByText(/^4 messages read, 1 skipped as unreadable\./)).toBeInTheDocument();
+    expect(card.getByRole('link', { name: 'Open the mail page' })).toHaveAttribute('href', '/mail');
+
+    mode = 'cancelled';
+    await user.click(card.getByRole('button', { name: 'Choose folder' }));
+    expect(card.queryByRole('alert')).toBeNull();
+
+    mode = 'unavailable';
+    await user.click(card.getByRole('button', { name: 'Choose folder' }));
+    expect(await card.findByRole('alert')).toHaveTextContent(/folder dialog could not open/i);
+  });
+
   it('saves the connection key form without echoing the secret', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input) === '/api/connections' && init?.method === 'POST') {

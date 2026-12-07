@@ -17,6 +17,7 @@ describe('OutlookConnect', () => {
     render(<OutlookConnect status={{ ...BASE, configured: false }} />);
     expect(screen.getByRole('button', { name: 'Connect Outlook' })).toBeDisabled();
     expect(screen.getByText(/Not configured/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Use a local .eml folder' })).toHaveAttribute('href', '/settings#mail-folder-card');
   });
 
   it('links to the sign-in when configured', () => {

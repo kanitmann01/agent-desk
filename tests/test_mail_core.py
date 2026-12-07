@@ -23,7 +23,10 @@ from nexuusbot.mail.core import (
     DIGEST_HOURS,
     FOLLOW_UP_DAYS,
     Message,
+    _decode_eml_bytes,
+    _strip_emlx_envelope,
     digest_details,
+    folder_error_message,
     follow_ups,
     parse_eml,
     read_eml_folder,
@@ -459,3 +462,185 @@ def test_write_reply_uses_the_configured_address_as_from(tmp_path):
     )
     headers = path.read_bytes().decode("utf-8").split("\r\n\r\n", 1)[0]
     assert "From: priya@corp.com" in headers
+
+
+# -- macOS, encoding, .emlx and subfolder resilience -----------------------
+
+
+def test_decode_eml_bytes_handles_utf8_bom_utf16_and_classic_mac_cr():
+    """UTF-8 BOM, UTF-16 BOM and bare classic-Mac CR line endings all
+    decode cleanly so the first From header is never corrupted."""
+    sample = eml(
+        "<enc-2@example.com>", "North contract", "a@example.com",
+        MAIL_USER, "Tue, 28 Oct 2026 12:00:00 GMT",
+    )
+    for raw in (
+        b"\xef\xbb\xbf" + sample.encode("utf-8"),
+        sample.encode("utf-16"),
+        b"\xfe\xff" + sample.encode("utf-16-be"),
+        sample.replace("\r\n", "\r").encode("utf-8"),
+    ):
+        message = parse_eml(_decode_eml_bytes(raw))
+        assert message.sender == "a@example.com"
+        assert message.subject == "North contract"
+        assert message.id == "<enc-2@example.com>"
+
+
+def test_strip_emlx_envelope_and_read_emlx_files(tmp_path):
+    """Apple Mail .emlx files (byte-count header + RFC 822 + XML plist
+    footer) parse accurately, including multi-byte UTF-8 headers and
+    .partial.emlx files inside .mbox bundles."""
+    rfc822 = (
+        "From: alice@example.com\n"
+        f"To: {MAIL_USER}\n"
+        "Subject: Caf\u00e9 launch\n"
+        "Date: Wed, 11 Nov 2026 09:00:00 GMT\n"
+        "Message-ID: <emlx-1@example.com>\n"
+        "\n"
+        "SECRET-EMLX-BODY\n"
+    ).encode("utf-8")
+    plist = (
+        b'<?xml version="1.0" encoding="UTF-8"?>\n'
+        b'<plist version="1.0"><dict><key>flags</key><integer>1</integer></dict></plist>\n'
+    )
+    emlx_bytes = f"{len(rfc822)}\n".encode("ascii") + rfc822 + plist
+
+    stripped = _strip_emlx_envelope(emlx_bytes.decode("utf-8"))
+    assert "From: alice@example.com" in stripped
+    assert "<plist" not in stripped
+
+    mbox = tmp_path / "INBOX.mbox" / "Messages"
+    mbox.mkdir(parents=True)
+    (mbox / "1001.emlx").write_bytes(emlx_bytes)
+    # Truncated byte count still strips the trailing plist and parses headers.
+    truncated = b"999999\n" + rfc822.replace(b"<emlx-1@example.com>", b"<emlx-2@example.com>") + plist
+    (mbox / "1002.partial.EMLX").write_bytes(truncated)
+
+    messages, unparsed = read_eml_folder_reported(tmp_path)
+    assert unparsed == 0
+    assert [m.id for m in messages] == ["<emlx-1@example.com>", "<emlx-2@example.com>"]
+    assert messages[0].subject == "Caf\u00e9 launch"
+    assert all("SECRET-EMLX-BODY" not in str(dataclasses.asdict(m)) for m in messages)
+    assert all("plist" not in str(dataclasses.asdict(m)) for m in messages)
+
+
+def test_read_folder_walks_subfolders_skips_hidden_appledouble_and_non_files(tmp_path):
+    """Recursive walk finds nested .eml/.EML/.emlx files, prunes hidden
+    subfolders, ignores macOS AppleDouble ._ files and .DS_Store, and
+    skips directories whose names end with .eml."""
+    nested = tmp_path / "2026" / "Q4"
+    nested.mkdir(parents=True)
+    (nested / "nested.EML").write_bytes(eml(
+        "<nested-1@example.com>", "Nested", "a@example.com", MAIL_USER,
+        "Wed, 11 Nov 2026 08:00:00 GMT",
+    ).encode("utf-8"))
+
+    # Hidden folders are pruned, except .mbox bundles.
+    hidden = tmp_path / ".Spotlight-V100"
+    hidden.mkdir()
+    (hidden / "ignored.eml").write_bytes(eml(
+        "<hidden-1@example.com>", "Hidden", "a@example.com", MAIL_USER,
+        "Wed, 11 Nov 2026 09:00:00 GMT",
+    ).encode("utf-8"))
+
+    # macOS resource forks and Finder metadata are skipped silently.
+    (tmp_path / "._nested.eml").write_bytes(b"\x00\x05\x16\x07AppleDouble")
+    (tmp_path / ".DS_Store").write_bytes(b"\x00\x00\x00\x01Bud1")
+
+    # A directory named *.eml must not crash or count as unparsed.
+    (tmp_path / "weird.eml").mkdir()
+
+    messages, unparsed = read_eml_folder_reported(tmp_path)
+    assert unparsed == 0
+    assert [m.id for m in messages] == ["<nested-1@example.com>"]
+
+
+def test_read_folder_rejects_empty_and_binary_eml_files_and_logs_without_pii(tmp_path, caplog):
+    """Empty or binary .eml files are counted as unparsed instead of
+    producing blank Message cards, and warnings log only the filename."""
+    (tmp_path / "empty.eml").write_bytes(b"")
+    (tmp_path / "binary.eml").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+    (tmp_path / "good.eml").write_bytes(eml(
+        "<good-1@example.com>", "Valid", "a@example.com", MAIL_USER,
+        "Wed, 11 Nov 2026 09:00:00 GMT",
+        body="TOP-SECRET-BODY",
+    ).encode("utf-8"))
+
+    with caplog.at_level("WARNING", logger="nexuusbot.mail"):
+        messages, unparsed = read_eml_folder_reported(tmp_path)
+
+    assert unparsed == 2
+    assert [m.id for m in messages] == ["<good-1@example.com>"]
+    log_text = "\n".join(r.getMessage() for r in caplog.records)
+    assert "empty.eml" in log_text
+    assert "binary.eml" in log_text
+    assert "TOP-SECRET-BODY" not in log_text
+
+
+def test_read_folder_synthesizes_deterministic_id_when_message_id_missing(tmp_path):
+    """Valid messages lacking a Message-ID header receive a stable
+    deterministic fallback id so threading and draft URLs never collide."""
+    (tmp_path / "first.eml").write_bytes(
+        b"From: a@example.com\r\nTo: employee@example.com\r\nSubject: First\r\n\r\nbody\r\n"
+    )
+    (tmp_path / "second.eml").write_bytes(
+        b"From: a@example.com\r\nTo: employee@example.com\r\nSubject: Second\r\n\r\nbody\r\n"
+    )
+    first_run, unparsed = read_eml_folder_reported(tmp_path)
+    second_run, _ = read_eml_folder_reported(tmp_path)
+    assert unparsed == 0
+    assert len(first_run) == 2
+    ids_first = [m.id for m in first_run]
+    ids_second = [m.id for m in second_run]
+    assert ids_first == ids_second
+    assert len(set(ids_first)) == 2
+    assert all(mid.startswith("<local-") and mid.endswith("@eml>") for mid in ids_first)
+
+
+def test_follow_ups_and_reply_recipients_normalize_display_name_self_address():
+    """A self_address configured with a display name still matches bare
+    and display-name From/To headers in both follow_ups and reply_recipients."""
+    configured = "Priya Sharma <Priya@Corp.com>"
+    original = parse_eml(eml(
+        "<a-1@example.com>", "North contract", "a@example.com",
+        "priya@corp.com", "Mon, 27 Oct 2026 12:00:00 GMT",
+    ))
+    replied = parse_eml(eml(
+        "<p-2@corp.com>", "Re: North contract", "priya@corp.com",
+        "a@example.com, team@corp.com", "Tue, 28 Oct 2026 12:00:00 GMT",
+        in_reply_to="<a-1@example.com>",
+    ))
+    messages = with_threads([original, replied])
+    now = replied.date_ts + 3 * DAY_S
+    assert follow_ups(messages, set(), now, self_address=configured) == []
+    assert reply_recipients(replied, self_address=configured) == "a@example.com, team@corp.com"
+
+
+def test_follow_ups_skip_empty_thread_names():
+    """A message without a Subject produces an empty thread name and
+    must never file a blank follow-up card."""
+    nameless = parse_eml(eml(
+        "<blank-1@example.com>", "", "a@example.com",
+        MAIL_USER, "Mon, 27 Oct 2026 12:00:00 GMT",
+    ))
+    messages = with_threads([nameless])
+    now = nameless.date_ts + 5 * DAY_S
+    assert follow_ups(messages, set(), now, self_address=MAIL_USER) == []
+
+
+def test_folder_error_message_gives_macos_guidance_on_darwin(monkeypatch):
+    """macOS permission failures point to System Settings privacy panes;
+    other platforms keep the plain permission sentence."""
+    monkeypatch.setattr("nexuusbot.mail.core.sys.platform", "darwin")
+    mac_msg = folder_error_message(PermissionError("denied"))
+    assert "System Settings" in mac_msg
+    assert "Files and Folders" in mac_msg
+    assert "Full Disk Access" in mac_msg
+
+    monkeypatch.setattr("nexuusbot.mail.core.sys.platform", "win32")
+    win_msg = folder_error_message(PermissionError("denied"))
+    assert win_msg == (
+        "Nexuus can't open your mail folder. Check that this app has "
+        "permission to read it."
+    )
+

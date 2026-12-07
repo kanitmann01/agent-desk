@@ -530,7 +530,8 @@ def test_capabilities_card_reflects_off_watching_and_error(env, auth):
 
 
 def test_capabilities_card_shows_error_when_folder_is_missing(env, auth):
-    _enable_mail(env, auth, folder=str(env.server.outbox_dir.parent / "missing-mail"))
+    _enable_mail(env, auth)
+    env.server.settings.set("mail_folder", str(env.server.outbox_dir.parent / "missing-mail"))
     env.post_json("/mail/retest", {}, auth)
     status, _h, body = env.request("GET", "/capabilities", auth)
     page = body.decode("utf-8")
@@ -567,7 +568,9 @@ def _redirect_notice(headers):
 
 
 def test_mail_folder_save_via_form_repoints_the_watch_and_redirects_with_a_notice(env, auth):
-    _enable_mail(env, auth, folder=env.server.outbox_dir.parent / "deleted-sample-mail")
+    _enable_mail(env, auth)
+    env.server.settings.set("mail_folder", str(env.server.outbox_dir.parent / "deleted-sample-mail"))
+    env.server.mail.retest()
     assert env.server.mail.status()["state"] == "error"
     status, resp_headers, response_body = _post_mail_form(
         env, "/settings/mail/folder", {"folder": str(FIXTURES)}, auth)
@@ -602,7 +605,11 @@ def test_mail_setting_json_posts_keep_the_json_contract(env, auth, path, field, 
     _enable_mail(env, auth)
     status, _headers, body = env.post_json(path, {field: value}, auth)
     assert status == 200
-    assert json.loads(body) == {"key": key, "value": value}
+    payload = json.loads(body)
+    assert payload["key"] == key
+    assert payload["value"] == value
+    if key == "mail_folder":
+        assert payload["mailStatus"]["state"] == "watching"
     assert env.server.settings.get(key) == value
 
 
@@ -667,7 +674,10 @@ def test_saving_an_empty_mail_folder_clears_the_choice_and_the_watch(
     else:
         status, _headers, body = env.post_json("/settings/mail/folder", {"folder": ""}, auth)
         assert status == 200
-        assert json.loads(body) == {"key": "mail_folder", "value": ""}
+        payload = json.loads(body)
+        assert payload["key"] == "mail_folder"
+        assert payload["value"] == ""
+        assert payload["mailStatus"]["state"] == "unconfigured"
     assert env.server.settings.get("mail_folder") == ""
     assert env.server.mail.status()["state"] == "unconfigured"
     assert env.server.mail.status()["configured"] is False
@@ -762,3 +772,162 @@ def test_saving_the_address_turns_self_detection_on_for_the_watch(env, auth):
     assert kinds == [
         "mail_digest", "mail_follow_up", "mail_follow_up", "mail_follow_up",
     ]
+
+
+# -- folder validation, normalization, native picker, and settings status ---
+
+
+def test_mail_folder_save_rejects_missing_file_and_nul_without_overwriting(env, auth, tmp_path):
+    """Invalid folder paths return 400 and leave a previously valid folder intact."""
+    _enable_mail(env, auth, folder=FIXTURES)
+    assert env.server.settings.get("mail_folder") == str(FIXTURES)
+
+    missing = tmp_path / "does-not-exist"
+    status, _h, body = env.post_json("/settings/mail/folder", {"folder": str(missing)}, auth)
+    assert status == 400
+    assert "can't find" in json.loads(body)["error"].lower()
+    assert env.server.settings.get("mail_folder") == str(FIXTURES)
+
+    a_file = tmp_path / "single.eml"
+    a_file.write_bytes(b"From: a@example.com\r\nSubject: Hi\r\n\r\nbody")
+    status, _h, body = env.post_json("/settings/mail/folder", {"folder": str(a_file)}, auth)
+    assert status == 400
+    assert "file, not a folder" in json.loads(body)["error"].lower()
+    assert env.server.settings.get("mail_folder") == str(FIXTURES)
+
+    status, _h, body = env.post_json("/settings/mail/folder", {"folder": f"{FIXTURES}\x00bad"}, auth)
+    assert status == 400
+    assert json.loads(body)["error"]
+    assert env.server.settings.get("mail_folder") == str(FIXTURES)
+
+
+def test_mail_folder_save_normalizes_paths_and_returns_mail_status(env, auth, tmp_path, monkeypatch):
+    """Quoted, ~, and file:// folder paths normalize cleanly and report message counts."""
+    home = tmp_path / "fake-home"
+    mailbox = home / "Mail Exports"
+    mailbox.mkdir(parents=True)
+    (mailbox / "ok.eml").write_bytes(eml_bytes(
+        "<m1@example.com>", "Weekly note", "a@example.com",
+        "employee@example.com", "Wed, 11 Nov 2026 09:00:00 GMT"))
+    bad = eml_bytes(
+        "<bad@example.com>", "placeholder", "b@example.com",
+        "employee@example.com", "Wed, 11 Nov 2026 10:00:00 GMT")
+    (mailbox / "broken.eml").write_bytes(bad.replace(
+        b"Subject: placeholder", b"Subject: =?x-unknown?Q?Oops?="))
+
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    _enable_mail(env, auth)
+
+    for raw in (f'"{mailbox}"', "~/Mail Exports", mailbox.as_uri()):
+        status, _h, body = env.post_json("/settings/mail/folder", {"folder": raw}, auth)
+        assert status == 200
+        payload = json.loads(body)
+        assert payload["key"] == "mail_folder"
+        assert payload["value"] == str(mailbox)
+        assert env.server.settings.get("mail_folder") == str(mailbox)
+        mail_status = payload["mailStatus"]
+        assert mail_status["state"] == "watching"
+        assert mail_status["folder"] == str(mailbox)
+        assert mail_status["messageCount"] == 1
+        assert mail_status["unparsedFiles"] == 1
+        assert mail_status["enabled"] is True
+        assert mail_status["overriddenByMicrosoft"] is False
+
+
+def test_mail_folder_save_while_disabled_does_not_poll_or_file_cards(env, auth):
+    """Saving a folder when mail_enabled is false stores it cleanly without filing cards."""
+    assert env.server.settings.get("mail_enabled") is False
+    status, _h, body = env.post_json("/settings/mail/folder", {"folder": str(FIXTURES)}, auth)
+    assert status == 200
+    payload = json.loads(body)
+    assert payload["value"] == str(FIXTURES)
+    assert payload["mailStatus"]["state"] == "off"
+    assert payload["mailStatus"]["enabled"] is False
+    assert _mail_cards(env) == []
+
+
+def test_mail_folder_pick_handles_picked_cancelled_and_unavailable(env, auth):
+    """POST /settings/mail/pick saves picked folders, ignores cancels, and reports errors."""
+    from nexuusbot.plugins.config import ConfigError
+
+    _enable_mail(env, auth)
+
+    env.server.mail_picker = lambda: str(FIXTURES)
+    status, _h, body = env.post_json("/settings/mail/pick", {}, auth)
+    assert status == 200
+    payload = json.loads(body)
+    assert payload["key"] == "mail_folder"
+    assert payload["value"] == str(FIXTURES)
+    assert payload["mailStatus"]["state"] == "watching"
+    assert payload["mailStatus"]["messageCount"] > 0
+    assert env.server.settings.get("mail_folder") == str(FIXTURES)
+
+    env.server.mail_picker = lambda: None
+    status, _h, body = env.post_json("/settings/mail/pick", {}, auth)
+    assert status == 200
+    assert json.loads(body) == {"cancelled": True}
+
+    def broken_picker():
+        raise ConfigError("config:picker-unavailable", server_app._FOLDER_PICKER_UNAVAILABLE)
+
+    env.server.mail_picker = broken_picker
+    status, _h, body = env.post_json("/settings/mail/pick", {}, auth)
+    assert status == 400
+    assert json.loads(body)["error"] == server_app._FOLDER_PICKER_UNAVAILABLE
+
+
+def test_pick_mail_folder_on_macos_uses_osascript(monkeypatch):
+    """On macOS, pick_mail_folder parses osascript output, -128 cancel, and errors."""
+    from nexuusbot.plugins.config import ConfigError
+
+    monkeypatch.setattr(server_app.sys, "platform", "darwin")
+    calls = []
+
+    class FakeCompleted:
+        def __init__(self, returncode, stdout="", stderr=""):
+            self.returncode = returncode
+            self.stdout = stdout
+            self.stderr = stderr
+
+    def fake_run_picked(cmd, **kwargs):
+        calls.append(cmd)
+        return FakeCompleted(0, stdout="/Users/alice/Mail Exports/\n")
+
+    monkeypatch.setattr(server_app.subprocess, "run", fake_run_picked)
+    assert server_app.pick_mail_folder() == "/Users/alice/Mail Exports/"
+    assert calls[0][0] == "osascript"
+    assert "choose folder" in calls[0][2]
+
+    monkeypatch.setattr(
+        server_app.subprocess, "run",
+        lambda cmd, **k: FakeCompleted(1, stderr="execution error: User canceled. (-128)\n"),
+    )
+    assert server_app.pick_mail_folder() is None
+
+    monkeypatch.setattr(
+        server_app.subprocess, "run",
+        lambda cmd, **k: FakeCompleted(1, stderr="osascript: syntax error"),
+    )
+    with pytest.raises(ConfigError) as caught:
+        server_app.pick_mail_folder()
+    assert caught.value.code == "config:picker-unavailable"
+    assert caught.value.message == server_app._FOLDER_PICKER_UNAVAILABLE
+
+
+def test_settings_json_includes_mail_status(env, auth):
+    """GET /settings with Accept: application/json includes the mailStatus block."""
+    _enable_mail(env, auth, folder=FIXTURES)
+    headers = {**auth, "Accept": "application/json"}
+    status, _h, body = env.request("GET", "/settings", headers)
+    assert status == 200
+    doc = json.loads(body)
+    assert doc["mailFolder"] == str(FIXTURES)
+    mail_status = doc["mailStatus"]
+    assert mail_status["state"] == "watching"
+    assert mail_status["folder"] == str(FIXTURES)
+    assert mail_status["messageCount"] > 0
+    assert mail_status["unparsedFiles"] == 0
+    assert mail_status["enabled"] is True
+    assert mail_status["overriddenByMicrosoft"] is False
+

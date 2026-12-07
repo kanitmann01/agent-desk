@@ -17,9 +17,12 @@ mail path.
 """
 
 import errno
+import hashlib
+import logging
 import os
 import re
 import secrets
+import sys
 import time
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -29,6 +32,8 @@ from email.parser import Parser
 from email.utils import formatdate, parsedate_to_datetime
 from pathlib import Path
 from typing import Callable
+
+LOG = logging.getLogger("nexuusbot.mail")
 
 # The user's own address is a settings field (mail_self_address); an
 # empty value means self-detection is off rather than wrong. Reply-all
@@ -41,6 +46,8 @@ DAY_S = 24 * 60 * 60
 _RE_PREFIX = re.compile(r"^re:\s*", re.IGNORECASE)
 _ADDRESS_SPLIT = re.compile(r"[,;]")
 _ADDRESS_IN_ANGLES = re.compile(r"<([^<>]+)>")
+_PLIST_FOOTER_RE = re.compile(r"\n?<\?xml\b.*?</plist>\s*$", re.DOTALL)
+_PLIST_FOOTER_BYTES_RE = re.compile(rb"\r?\n?<\?xml\b.*?</plist>\s*$", re.DOTALL)
 
 
 @dataclass(frozen=True)
@@ -89,6 +96,84 @@ def _decode_value(raw: str) -> str:
     return re.sub(r"\s+", " ", "".join(decoded)).strip()
 
 
+def _normalize_self_address(self_address: str) -> str:
+    """Extract and lowercase the bare address from a configured self value."""
+    return (sender_address(self_address) or (self_address or "").strip()).lower()
+
+
+def _decode_eml_bytes(raw: bytes) -> str:
+    """Decode raw mail bytes to text with normalized LF line endings.
+
+    Handles UTF-16 with BOM, UTF-8 with or without BOM (so a leading BOM
+    never corrupts the first header name), and CRLF or classic-Mac bare
+    CR line endings.
+    """
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        text = raw.decode("utf-16", errors="replace")
+    else:
+        text = raw.decode("utf-8-sig", errors="replace")
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _strip_emlx_bytes(raw: bytes) -> bytes:
+    """Strip the leading byte-count line and Apple plist trailer from .emlx bytes.
+
+    Apple Mail .emlx files store an ASCII decimal byte length on line 1,
+    followed by exactly that many bytes of RFC 822 message, followed by
+    an XML plist footer. Slicing on raw bytes before decoding preserves
+    exact byte offsets for multi-byte UTF-8 headers.
+    """
+    nl = raw.find(b"\n")
+    cr = raw.find(b"\r")
+    if nl == -1 and cr == -1:
+        return raw
+    if nl != -1 and (cr == -1 or nl < cr):
+        head, rest = raw[:nl], raw[nl + 1:]
+    elif cr != -1 and cr + 1 < len(raw) and raw[cr + 1:cr + 2] == b"\n":
+        head, rest = raw[:cr], raw[cr + 2:]
+    else:
+        head, rest = raw[:cr], raw[cr + 1:]
+
+    count_bytes = head.lstrip(b"\xef\xbb\xbf").strip()
+    if count_bytes and count_bytes.isdigit():
+        length = int(count_bytes)
+        if 0 < length <= len(rest):
+            return rest[:length]
+        return _PLIST_FOOTER_BYTES_RE.sub(b"", rest)
+    return _PLIST_FOOTER_BYTES_RE.sub(b"", raw)
+
+
+def _strip_emlx_envelope(text: str) -> str:
+    """Strip an Apple Mail .emlx byte-count header line and trailing XML plist."""
+    normalized = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+    if "\n" not in normalized:
+        return normalized
+    head, rest = normalized.split("\n", 1)
+    count_str = head.strip()
+    if count_str and count_str.isascii() and count_str.isdigit():
+        length = int(count_str)
+        rest_bytes = rest.encode("utf-8")
+        if 0 < length <= len(rest_bytes):
+            return rest_bytes[:length].decode("utf-8", errors="replace")
+        return _PLIST_FOOTER_RE.sub("", rest)
+    return _PLIST_FOOTER_RE.sub("", normalized)
+
+
+def _fallback_message_id(rel_name: str, msg: Message) -> str:
+    """Synthesize a deterministic Message-ID when a mail file omits the header."""
+    seed = "\x1f".join((
+        rel_name,
+        msg.sender,
+        msg.to,
+        msg.cc,
+        msg.subject,
+        repr(msg.date_ts),
+        msg.in_reply_to,
+    ))
+    digest = hashlib.sha256(seed.encode("utf-8")).hexdigest()[:16]
+    return f"<local-{digest}@eml>"
+
+
 def parse_eml(text: str) -> Message:
     """Parse one .eml into its named headers, discarding the body.
 
@@ -103,6 +188,10 @@ def parse_eml(text: str) -> Message:
     stored or returned. A missing or unparseable Date header becomes
     0.0, which sorts oldest and never reads as recent.
     """
+    if text.startswith("\ufeff"):
+        text = text[1:]
+    if "\r" in text:
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
     parsed = Parser(policy=policy.compat32).parsestr(text)
     date_ts = 0.0
     raw_date = parsed.get("Date")
@@ -138,6 +227,12 @@ def folder_error_message(exc: OSError) -> str:
     in the log rather than reaching a page or an API client.
     """
     if isinstance(exc, PermissionError) or exc.errno in (errno.EACCES, errno.EPERM):
+        if sys.platform == "darwin":
+            return (
+                "Nexuus can't open your mail folder. On macOS, check "
+                "System Settings > Privacy & Security > Files and Folders "
+                "(or Full Disk Access if reading ~/Library/Mail), then try again."
+            )
         return (
             "Nexuus can't open your mail folder. Check that this app has "
             "permission to read it.")
@@ -155,27 +250,61 @@ def folder_error_message(exc: OSError) -> str:
 
 
 def read_eml_folder_reported(folder: Path) -> tuple[list[Message], int]:
-    """Every .eml in the folder, parsed to headers only, date ascending,
-    plus the count of files that could not be parsed.
+    """Every .eml and .emlx in the folder (including subfolders), parsed to
+    headers only, date ascending, plus the count of files that could not
+    be parsed.
 
     Per-file isolation: a file that raises while parsing (an unknown
-    encoded-word charset, truncated headers, anything else a malformed
-    export can produce) is skipped and counted, so one bad file cannot
-    kill a whole poll or the mail page. The folder itself missing (or
-    naming a file) still raises OSError, which the watcher reports as
-    its error state; an existing but empty folder is simply no
-    messages.
+    encoded-word charset, truncated headers, binary content, or anything
+    else a malformed export can produce) is skipped and counted, so one
+    bad file cannot kill a whole poll or the mail page. The folder itself
+    missing (or naming a file, or unreadable) still raises OSError, which
+    the watcher reports as its error state; an existing but empty folder
+    is simply no messages.
     """
+    folder = Path(folder)
+    os.listdir(folder)  # raises FileNotFoundError, NotADirectoryError, or PermissionError
     messages: list[Message] = []
     unparsed = 0
-    for name in sorted(os.listdir(folder)):  # FileNotFoundError is an OSError
-        if not name.endswith(".eml"):
-            continue
-        try:
-            raw = (folder / name).read_bytes()
-            messages.append(parse_eml(raw.decode("utf-8", errors="replace")))
-        except Exception:  # noqa: BLE001 - one bad file must not kill the read
-            unparsed += 1
+    for dirpath, dirnames, filenames in os.walk(folder, followlinks=False):
+        dirnames[:] = sorted(
+            d for d in dirnames
+            if not d.startswith(".") or d.lower().endswith(".mbox")
+        )
+        for name in sorted(filenames):
+            if name == ".DS_Store" or name.startswith("._"):
+                continue
+            lower = name.lower()
+            if not (lower.endswith(".eml") or lower.endswith(".emlx")):
+                continue
+            path = Path(dirpath) / name
+            if not path.is_file():
+                continue
+            rel_name = path.relative_to(folder).as_posix()
+            try:
+                raw = path.read_bytes()
+                if lower.endswith(".emlx"):
+                    raw = _strip_emlx_bytes(raw)
+                text = _decode_eml_bytes(raw)
+                msg = parse_eml(text)
+            except Exception as exc:  # noqa: BLE001 - one bad file must not kill the read
+                LOG.warning(
+                    "skipping unreadable mail file %s: %s",
+                    rel_name, type(exc).__name__,
+                )
+                unparsed += 1
+                continue
+            if not (msg.sender or msg.to or msg.subject or msg.id or msg.date_ts):
+                LOG.warning(
+                    "skipping unreadable mail file %s: EmptyHeaders",
+                    rel_name,
+                )
+                unparsed += 1
+                continue
+            if not msg.id:
+                msg = replace(msg, id=_fallback_message_id(rel_name, msg))
+            messages.append(msg)
+    messages.sort(key=lambda m: (m.date_ts, m.id))
     return messages, unparsed
 
 
@@ -266,13 +395,14 @@ def follow_ups(
     an honest empty set beats a wrong nudge.
     """
     cutoff = now - days * DAY_S
-    mine = self_address.strip().lower()
+    mine = _normalize_self_address(self_address)
     if not mine:
         return []
     names = []
     for name, message in latest_by_thread(messages).items():
         if (
-            sender_address(message.sender).lower() != mine
+            name
+            and sender_address(message.sender).lower() != mine
             and message.date_ts < cutoff
             and name not in handled
         ):
@@ -311,7 +441,7 @@ def reply_recipients(message: Message, self_address: str = "") -> str:
     draft), keep the first spelling of every address. Raises when nobody
     else is left, because a reply to no one is not a reply.
     """
-    mine = self_address.strip().lower()
+    mine = _normalize_self_address(self_address)
     seen: set[str] = set()
     kept: list[str] = []
     for raw in _ADDRESS_SPLIT.split(f"{message.sender},{message.to},{message.cc}"):

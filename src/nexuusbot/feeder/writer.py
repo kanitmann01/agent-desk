@@ -12,6 +12,7 @@ rerun produces the same id and the same filename, and distinct messages
 get distinct ids.
 """
 
+import errno
 import hashlib
 import json
 import os
@@ -21,6 +22,7 @@ from email.utils import formatdate
 from pathlib import Path
 
 from nexuusbot.mail.core import Message, parse_eml
+from nexuusbot.mail.watcher import normalize_folder_path
 
 # Feeder-owned files carry this prefix; pruning never touches a file the
 # user saved with Save as, and temp files never end in .eml.
@@ -156,7 +158,13 @@ def write_mail(messages, folder, *, now: float, window_days: int) -> int:
     pruned after the new set is in place. Returns the number of files
     written (duplicate ids count once, since they name one file).
     """
-    folder = Path(folder)
+    raw_folder = os.fspath(folder) if folder is not None else ""
+    resolved = normalize_folder_path(str(raw_folder))
+    if resolved is None:
+        raise ValueError("Mail folder path is empty.")
+    if any(part == "~" for part in resolved.parts):
+        raise OSError(errno.EINVAL, "Unexpanded '~' in mail folder path.")
+    folder = resolved
     folder.mkdir(parents=True, exist_ok=True)
     payloads = {
         folder / _filename(_message_id(message)): render_eml(message)
