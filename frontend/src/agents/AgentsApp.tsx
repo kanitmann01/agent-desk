@@ -31,7 +31,9 @@ export default function AgentsApp() {
   const [loadError, setLoadError] = useState('');
   const [expired, setExpired] = useState(false);
   const [reloadCounter, setReloadCounter] = useState(0);
-  const [pageNotice, setPageNotice] = useState<{ text: string; kind: 'status' | 'alert' } | null>(null);
+  const [pageNotice, setPageNotice] = useState<
+    { text: string; kind: 'status' | 'alert'; following?: boolean } | null
+  >(null);
   const readNumber = useRef(0);
 
   const reload = useCallback(() => setReloadCounter((value) => value + 1), []);
@@ -58,13 +60,22 @@ export default function AgentsApp() {
         const document = result.data as AgentsDocument;
         setDoc(document);
         // The address's own notice (a no-JS form post's landing) shows
-        // until this page has something newer to say.
-        setPageNotice((current) => current ?? (document.notice
-          ? {
-            text: document.notice,
-            kind: document.noticeKind === 'alert' ? 'alert' : 'status',
+        // until this page has something newer to say. A follow notice is
+        // newer: once the document says nothing is live, it stops saying
+        // the run is still being followed.
+        setPageNotice((current) => {
+          if (current?.following) {
+            return document.live
+              ? current
+              : { text: 'The run finished.', kind: 'status' };
           }
-          : null));
+          return current ?? (document.notice
+            ? {
+              text: document.notice,
+              kind: document.noticeKind === 'alert' ? 'alert' : 'status',
+            }
+            : null);
+        });
       } catch {
         if (read === readNumber.current) {
           setLoadError('The desk could not be reached for its agents. Try again.');
@@ -90,6 +101,7 @@ export default function AgentsApp() {
       setPageNotice({
         text: `Started ${agent.name}. Following it until it finishes.`,
         kind: 'status',
+        following: true,
       });
     } else if (run.status === 'ok') {
       setPageNotice({ text: `Ran ${agent.name}.`, kind: 'status' });
@@ -102,7 +114,10 @@ export default function AgentsApp() {
     reload();
   }, [reload]);
 
-  if (loadError) {
+  // A failed re-read keeps the last document on screen: unmounting it
+  // would throw away every typed brief. Only the first read has no
+  // surface to keep, so only it falls back to the failure card.
+  if (loadError && !doc) {
     return (
       <div className="app">
         <Shell active="/agents" />
@@ -138,6 +153,14 @@ export default function AgentsApp() {
       <Shell active="/agents" />
       <main id="agents-main">
         <h1>Agents</h1>
+        {loadError
+          ? (
+            <>
+              <Notice kind="alert" text={loadError} />
+              {!expired && <Button onClick={reload}>Try again</Button>}
+            </>
+          )
+          : null}
         <Notice kind={pageNotice?.kind ?? 'status'} text={pageNotice?.text ?? ''} />
         <p>Task the desk with a brief. Each run recalls what the memory bank
           knows about the topic, sends one prompt through your AI,

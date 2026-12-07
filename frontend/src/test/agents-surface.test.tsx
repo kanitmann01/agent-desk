@@ -153,7 +153,6 @@ describe('running an agent', () => {
     await user.type(within(card).getByRole('textbox', { name: 'Brief' }), 'the Q3 review');
     await user.click(within(card).getByRole('button', { name: 'Run Worksheet brief' }));
 
-    expect(within(card).getByRole('status')).toHaveTextContent('Running Worksheet brief...');
     expect(await within(card).findByRole('button', { name: 'Running Worksheet brief...' }))
       .toHaveAttribute('aria-busy', 'true');
 
@@ -198,6 +197,39 @@ describe('running an agent', () => {
     expect(await screen.findByText(/Following Worksheet brief/)).toBeInTheDocument();
     expect(fetchMock.mock.calls.filter(([url]) => String(url) === '/agents').length)
       .toBeGreaterThanOrEqual(2);
+    // Every read of the agents document asks for JSON, so the server's
+    // no-bundle page never answers a request from the SPA.
+    for (const [url, init] of fetchMock.mock.calls) {
+      if (String(url) !== '/agents') continue;
+      const headers = init?.headers as Record<string, string> | undefined;
+      expect(headers?.Accept).toBe('application/json');
+    }
+  });
+
+  it('keeps the roster and typed briefs when a re-read fails', async () => {
+    const user = userEvent.setup();
+    let runPosted = false;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/agents/run') {
+        runPosted = true;
+        return response(runAnswer);
+      }
+      return runPosted ? response({}, 500) : response(agentsDocument());
+    }));
+    render(<AgentsApp />);
+    await screen.findByRole('heading', { level: 2, name: 'The roster' });
+
+    const other = document.getElementById('agent-deck-outline') as HTMLElement;
+    await user.type(within(other).getByRole('textbox', { name: 'Brief' }), 'keep these words');
+    const card = document.getElementById('agent-worksheet-brief') as HTMLElement;
+    await user.type(within(card).getByRole('textbox', { name: 'Brief' }), 'run this');
+    await user.click(within(card).getByRole('button', { name: 'Run Worksheet brief' }));
+
+    // The failed follow keeps the last document up and says so inline.
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('The agents could not be read. Try again.');
+    expect(screen.getByRole('heading', { level: 2, name: 'The roster' })).toBeInTheDocument();
+    expect(within(other).getByRole('textbox', { name: 'Brief' })).toHaveValue('keep these words');
   });
 
   it('keeps the typed brief when the run is refused', async () => {

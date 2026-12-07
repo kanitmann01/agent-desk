@@ -78,9 +78,6 @@ export default function RosterForm({ agent, initialBrief = '', onRan }: RosterFo
         >
           Run {agent.name}
         </Button>
-        {pending
-          ? <p className="empty" role="status" aria-live="polite">Running {agent.name}...</p>
-          : null}
         <Notice kind="alert" text={error} />
       </form>
     </article>
