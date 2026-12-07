@@ -32,6 +32,8 @@ from nexuusbot.excel.watcher import ExcelWatch
 from nexuusbot.llm import REQUEST_TIMEOUT_S, LlmUnavailable, chat_client
 from nexuusbot.presentations.packs import TemplatePack, load_packs
 from nexuusbot.presentations.pipeline import (
+    FILL_MAX_ATTEMPTS,
+    _fill_one,
     call_model,
     fill_prompt,
     gather,
@@ -812,10 +814,10 @@ def test_a_recorded_bad_fill_names_the_slide_and_writes_no_placeholder(tmp_path)
         runner=lambda _argv, _timeout: SimpleNamespace(returncode=1),
     )
     assert cause == ""
-    assert len(answers) == 3
-    assert all("Role: table" in prompt for prompt in answers[:2])
+    assert len(answers) == FILL_MAX_ATTEMPTS + 1
+    assert all("Role: table" in prompt for prompt in answers[:-1])
     assert '"table": {"header"' in answers[0]
-    assert "role table needs a table body" in answers[1]
+    assert all("role table needs a table body" in prompt for prompt in answers[1:-1])
     assert delivered["failures"] == [{
         "index": 1,
         "role": "table",
@@ -835,6 +837,114 @@ def test_a_recorded_bad_fill_names_the_slide_and_writes_no_placeholder(tmp_path)
     assert "The quarter in one table" not in texts
     assert "One move this week" in texts
     assert "Sources:" in " ".join(row["notes"] for row in rows)
+
+
+GOOD_TABLE_REPLY = json.dumps({
+    "role": "table",
+    "title": "The quarter in one table",
+    "table": {"header": ["Measure", "Reading"],
+             "rows": [["Revenue", "1234.5"], ["Target", "1500"], ["Gap", "265.5"]]},
+    "citations": [1],
+})
+
+
+def test_a_recorded_bad_fill_is_repaired_by_the_next_ask():
+    """The recorded wrong-shape reply is refused, the repair quotes the
+    exact reason, and the repaired reply is the slide that gets written."""
+    recipe = {"id": "form", "slides": [{"role": "table"}]}
+    planned = {"role": "table", "title": "The quarter in one table",
+               "section": "Context"}
+    answers = [BAD_TABLE_REPLY, GOOD_TABLE_REPLY]
+    prompts = []
+
+    def llm(prompt, timeout=30):
+        prompts.append(prompt)
+        return answers[len(prompts) - 1]
+
+    slide, reason = _fill_one(planned, [], "the Q3 review", recipe, llm, 30)
+    assert reason == ""
+    assert slide["role"] == "table"
+    assert slide["table"]["header"] == ["Measure", "Reading"]
+    assert len(prompts) == 2
+    assert ("The last reply was refused: role table needs a table body"
+            in prompts[1])
+
+
+def test_the_fill_repair_loop_is_bounded_then_records_the_exact_reason():
+    """A model that never answers in shape is asked exactly the bound's
+    worth of times, every repair quotes the reason, and the last reason is
+    the one the failure record carries."""
+    recipe = {"id": "form", "slides": [{"role": "table"}]}
+    planned = {"role": "table", "title": "The quarter in one table",
+               "section": "Context"}
+    prompts = []
+
+    def llm(prompt, timeout=30):
+        prompts.append(prompt)
+        return BAD_TABLE_REPLY
+
+    slide, reason = _fill_one(planned, [], "the Q3 review", recipe, llm, 30)
+    assert slide is None
+    assert len(prompts) == FILL_MAX_ATTEMPTS
+    assert "role table needs a table body" in reason
+    for prompt in prompts[1:]:
+        assert f"The last reply was refused: {reason}." in prompt
+
+
+def test_a_fill_may_repair_on_its_last_attempt():
+    """The bound leaves room for more than one repair: two bad replies
+    then a good one still deliver the slide."""
+    recipe = {"id": "form", "slides": [{"role": "table"}]}
+    planned = {"role": "table", "title": "The quarter in one table",
+               "section": "Context"}
+    answers = [BAD_TABLE_REPLY, BAD_TABLE_REPLY, GOOD_TABLE_REPLY]
+    calls = []
+
+    def llm(prompt, timeout=30):
+        calls.append(prompt)
+        return answers[len(calls) - 1]
+
+    slide, reason = _fill_one(planned, [], "the Q3 review", recipe, llm, 30)
+    assert reason == ""
+    assert slide["table"]["rows"][0] == ["Revenue", "1234.5"]
+    assert len(calls) == FILL_MAX_ATTEMPTS
+
+
+def test_an_empty_content_fill_is_refused_not_turned_into_placeholder_text():
+    """A content reply with no bullets is a validation failure with a
+    reason, so it repairs or records; it never becomes generic deck text."""
+    recipe = {"id": "form", "slides": [{"role": "content"}]}
+    planned = {"role": "content", "title": "Context", "section": "Context"}
+
+    def llm(prompt, timeout=30):
+        return json.dumps({"role": "content", "title": "Context",
+                           "bullets": [], "citations": []})
+
+    slide, reason = _fill_one(planned, [], "the Q3 review", recipe, llm, 30)
+    assert slide is None
+    assert "content" in reason and "bullets" in reason
+
+
+def test_the_role_catalogue_and_examples_match_the_tools_role_schema():
+    """The role contract is stated in prose, in examples, in the pipeline's
+    body fields and in tools.py. This fails when any of them drifts."""
+    from nexuusbot.presentations.pipeline import (
+        _BODY_FIELDS,
+        _ROLE_CATALOGUE,
+        _ROLE_EXAMPLES,
+    )
+    from nexuusbot.presentations.tools import BODY_FIELDS, ROLE_BODY_FIELDS, ROLES
+
+    assert set(_ROLE_EXAMPLES) == ROLES
+    for role, example in _ROLE_EXAMPLES.items():
+        assert example["role"] == role
+        carried = set(example) - {"role", "title", "citations", "notes"}
+        assert carried <= set(ROLE_BODY_FIELDS[role]), role
+    named = {part.split(":", 1)[0].strip() for part in
+             _ROLE_CATALOGUE.split("Role catalogue (caps): ", 1)[1].split(";")}
+    assert named == ROLES
+    # bullets is the shared text body, normalized before the role fields.
+    assert set(_BODY_FIELDS) == set(BODY_FIELDS) - {"bullets"}
 
 
 @pytest.mark.parametrize("body", [

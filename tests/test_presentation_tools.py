@@ -18,8 +18,12 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
         sys.path.insert(0, _p)
 
 from nexuusbot.presentations.tools import (
+    ROLE_BODY_FIELDS,
+    ROLE_REQUIRED_BODY,
+    ROLES,
     ToolError,
     build_deck,
+    clean_outline,
     inspect_file,
     render_file,
     resolve_in_root,
@@ -297,6 +301,77 @@ def test_build_deck_refuses_an_unknown_variant(tmp_path):
             pack, "briefing", "neon", tmp_path,
         )
     assert caught.value.status == 400
+
+
+# A value of the wrong type for each required body field: a mapping where
+# the role wants a list, a list where it wants an object.
+_WRONG_TYPE = {
+    "bullets": {"not": "a list"},
+    "columns": "not a list",
+    "comparison": [],
+    "table": [],
+    "metrics": {},
+    "bignum": [],
+    "bars": [],
+    "timeline": {},
+    "matrix": [],
+    "pillars": {},
+    "steps": {},
+    "quote": [],
+}
+
+
+def _example(role: str) -> dict:
+    from nexuusbot.presentations.pipeline import _ROLE_EXAMPLES
+
+    return json.loads(json.dumps(_ROLE_EXAMPLES[role]))
+
+
+def test_the_role_schema_is_the_one_role_list():
+    assert ROLES == set(ROLE_BODY_FIELDS)
+    # Required is derived, not a second list: every role with a body except
+    # the two furniture bodies. A role silently dropped here fails this.
+    assert ROLE_REQUIRED_BODY == {
+        role: fields[0]
+        for role, fields in ROLE_BODY_FIELDS.items()
+        if fields and role not in ("title", "closing")
+    }
+
+
+def test_an_empty_content_body_is_refused_with_a_reason():
+    """A content slide with no bullets used to pass and become generic
+    placeholder text; it is now a named refusal the repair can act on."""
+    with pytest.raises(ToolError) as caught:
+        clean_outline({"title": "Example", "slides": [
+            {"role": "content", "title": "Nothing to say", "bullets": []},
+        ]}, "Example")
+    assert caught.value.status == 422
+    assert "content" in caught.value.message
+    assert "bullets" in caught.value.message
+
+
+@pytest.mark.parametrize("role", sorted(ROLE_BODY_FIELDS))
+def test_every_role_in_the_schema_has_a_valid_example(role):
+    clean_outline({"title": "Example", "slides": [_example(role)]}, "Example")
+
+
+@pytest.mark.parametrize("role, field", sorted(ROLE_REQUIRED_BODY.items()))
+def test_the_role_schema_rejects_a_missing_body(role, field):
+    example = _example(role)
+    example.pop(field)
+    with pytest.raises(ToolError) as caught:
+        clean_outline({"title": "Example", "slides": [example]}, "Example")
+    assert caught.value.status in (400, 422)
+    assert role in caught.value.message
+
+
+@pytest.mark.parametrize("role, field", sorted(ROLE_REQUIRED_BODY.items()))
+def test_the_role_schema_rejects_a_wrong_body_type(role, field):
+    example = _example(role)
+    example[field] = _WRONG_TYPE[field]
+    with pytest.raises(ToolError) as caught:
+        clean_outline({"title": "Example", "slides": [example]}, "Example")
+    assert caught.value.status in (400, 422)
 
 
 def _packs():
