@@ -238,27 +238,60 @@ describe('an installed plugin that cannot run', () => {
     expect(urls.some((url) => url.includes('/api/marketplace/plugin/'))).toBe(true);
   });
 
-  it('shows no blocked state for an eligible plugin when the desk has web access', async () => {
-    const urls = stubInstalled(true);
-    render(<MarketplaceApp />);
+  /** The capability reads made for the installed row. */
+  function pluginReads(urls: string[]): string[] {
+    return urls.filter((url) => url.includes('/api/marketplace/plugin/'));
+  }
 
-    await screen.findByRole('heading', { level: 2, name: 'Competitor Watch' });
+  /**
+   * Settle one eligibility read and hold the rendered page to account.
+   *
+   * The read starts in an effect after the row renders, so the first wait is
+   * for it to be issued. Releasing its answer inside `act` drains the read,
+   * its cache write, `apply()` and the render they cause: the assertions
+   * after it judge the published answer, not a page that is still waiting.
+   * A wrong answer is on screen by then and turns this red. The read count is
+   * checked on both sides of the settle, so a duplicate cannot hide in one
+   * tick.
+   */
+  async function settleEligibilityRead(
+    urls: string[],
+    release: (value: Response) => void,
+    deskNetwork: boolean | undefined,
+  ): Promise<void> {
+    await waitFor(() => { expect(pluginReads(urls)).toHaveLength(1); });
     expect(screen.queryByText('Cannot run on this desk')).not.toBeInTheDocument();
     expect(screen.queryByText('Permanently blocked on this desk.')).not.toBeInTheDocument();
-    expect(urls.filter((url) => url.includes('/api/marketplace/plugin/'))).toHaveLength(1);
+
+    await act(async () => {
+      release(jsonResponse(detailResponse({
+        plugin: detail({
+          id: 'competitor-watch', name: 'Competitor Watch', capabilities: WEB_CAPABILITIES,
+        }),
+        deskNetwork,
+      })));
+    });
+
+    expect(pluginReads(urls)).toHaveLength(1);
+    expect(screen.queryByText('Cannot run on this desk')).not.toBeInTheDocument();
+    expect(screen.queryByText('Permanently blocked on this desk.')).not.toBeInTheDocument();
+  }
+
+  it('shows no blocked state for an eligible plugin when the desk has web access', async () => {
+    const { urls, release } = deferredDetail(true);
+    await renderInstalledRow();
+
+    await settleEligibilityRead(urls, release, true);
   });
 
   it('shows no blocked state for an eligible plugin when the server omits the field', async () => {
-    const urls = stubInstalled(undefined);
-    render(<MarketplaceApp />);
+    const { urls, release } = deferredDetail(undefined);
+    await renderInstalledRow();
 
-    await screen.findByRole('heading', { level: 2, name: 'Competitor Watch' });
-    expect(screen.queryByText('Cannot run on this desk')).not.toBeInTheDocument();
-    expect(screen.queryByText('Permanently blocked on this desk.')).not.toBeInTheDocument();
-    expect(urls.filter((url) => url.includes('/api/marketplace/plugin/'))).toHaveLength(1);
+    await settleEligibilityRead(urls, release, undefined);
   });
 
-  function deferredDetail() {
+  function deferredDetail(deskNetwork: boolean | undefined) {
     let release: (value: Response) => void = () => {};
     const promise = new Promise<Response>((resolve) => { release = resolve; });
     const urls: string[] = [];
@@ -272,7 +305,7 @@ describe('an installed plugin that cannot run', () => {
             name: 'Competitor Watch',
             status: { status: 'attention', cause: '', checked_at: '2026-11-01T09:05:00Z' },
           }),
-        ], false));
+        ], deskNetwork));
       }
       if (url.includes('/api/marketplace/plugin/')) return promise;
       throw new Error('unexpected request: ' + url);
@@ -291,7 +324,7 @@ describe('an installed plugin that cannot run', () => {
   };
 
   it('shows no state when the capability read says the plugin does not ask for the web', async () => {
-    const { urls, release } = deferredDetail();
+    const { urls, release } = deferredDetail(false);
     await renderInstalledRow();
 
     // The answer is not known while the capability read is in flight: the
@@ -316,7 +349,7 @@ describe('an installed plugin that cannot run', () => {
   });
 
   it('shows the state when the capability read says the plugin asks for the web', async () => {
-    const { release } = deferredDetail();
+    const { release } = deferredDetail(false);
     await renderInstalledRow();
 
     release(jsonResponse(detailResponse({
