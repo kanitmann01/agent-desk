@@ -56,7 +56,9 @@ export default function InboxApp() {
   const [reloadCounter, setReloadCounter] = useState(0);
   const [notice, setNotice] = useState<InboxNotice | null>(() => addressNotice());
   const [samplePending, setSamplePending] = useState(false);
+  const [sampleFailed, setSampleFailed] = useState('');
   const [clearPending, setClearPending] = useState(false);
+  const [clearFailed, setClearFailed] = useState('');
   const readNumber = useRef(0);
 
   useInboxTitle();
@@ -101,15 +103,18 @@ export default function InboxApp() {
   async function offerSample() {
     if (samplePending) return;
     setSamplePending(true);
+    setSampleFailed('');
     setNotice(null);
     try {
       const result = await postJson('/settings/toggle', { key: 'sample_data' });
       if (!result.ok) {
+        setSampleFailed('Sample data could not be turned on.');
         setNotice({ text: 'Sample data could not be turned on.', kind: 'alert' });
         return;
       }
       changed({ text: 'Sample data is on, labelled Sample everywhere it appears.', kind: 'status' });
     } catch {
+      setSampleFailed('The page could not reach its own server. Sample data was not turned on.');
       setNotice({
         text: 'The page could not reach its own server. Sample data was not turned on.',
         kind: 'alert',
@@ -123,15 +128,18 @@ export default function InboxApp() {
   async function clearDismissed() {
     if (clearPending) return;
     setClearPending(true);
+    setClearFailed('');
     setNotice(null);
     try {
       const result = await postJson(`/inbox/dismissed/${CLEAR_DISMISSED_ID}/restore`, {});
       if (!result.ok) {
+        setClearFailed('The dismissed cards could not be cleared.');
         setNotice({ text: 'The dismissed cards could not be cleared.', kind: 'alert' });
         return;
       }
       changed({ text: 'Dismissed cards cleared.', kind: 'status' });
     } catch {
+      setClearFailed('The page could not reach its own server. Nothing was cleared.');
       setNotice({
         text: 'The page could not reach its own server. Nothing was cleared.',
         kind: 'alert',
@@ -213,7 +221,12 @@ export default function InboxApp() {
                       className="cardform"
                       onSubmit={(event) => { event.preventDefault(); void offerSample(); }}
                     >
-                      <Button type="submit" pending={samplePending} pendingLabel="Turning on...">
+                      <Button
+                        type="submit"
+                        pending={samplePending}
+                        pendingLabel="Turning on..."
+                        failed={sampleFailed}
+                      >
                         Show me what this looks like with sample data
                       </Button>
                     </form>
@@ -244,6 +257,7 @@ export default function InboxApp() {
                     type="submit"
                     pending={clearPending}
                     pendingLabel="Clearing..."
+                    failed={clearFailed}
                   >
                     Clear all dismissed
                   </Button>

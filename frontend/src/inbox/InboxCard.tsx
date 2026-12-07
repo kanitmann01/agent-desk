@@ -180,6 +180,7 @@ export default function InboxCardView({ card, onChanged }: InboxCardProps) {
                 type="submit"
                 pending={pending === 'accept'}
                 pendingLabel="Accepting..."
+                failed={error?.text ?? false}
               >
                 {card.actionLabel || 'Accept'}
               </Button>
@@ -203,6 +204,7 @@ export default function InboxCardView({ card, onChanged }: InboxCardProps) {
               type="submit"
               pending={pending === 'dismiss'}
               pendingLabel="Dismissing..."
+              failed={error?.text ?? false}
             >
               Dismiss
             </Button>
@@ -222,6 +224,7 @@ export default function InboxCardView({ card, onChanged }: InboxCardProps) {
               type="submit"
               pending={pending === 'snooze'}
               pendingLabel="Snoozing..."
+              failed={error?.text ?? false}
             >
               Snooze
             </Button>
@@ -241,6 +244,7 @@ export default function InboxCardView({ card, onChanged }: InboxCardProps) {
               type="submit"
               pending={pending === 'more-info'}
               pendingLabel="Asking..."
+              failed={error?.text ?? false}
             >
               Ask for more info
             </Button>
@@ -252,6 +256,7 @@ export default function InboxCardView({ card, onChanged }: InboxCardProps) {
                   type="submit"
                   pending={pending === 'draft-reply'}
                   pendingLabel="Drafting..."
+                  failed={error?.text ?? false}
                 >
                   Draft a reply
                 </Button>
@@ -273,6 +278,7 @@ export default function InboxCardView({ card, onChanged }: InboxCardProps) {
                   type="submit"
                   pending={pending === 'edit'}
                   pendingLabel="Saving..."
+                  failed={error?.text ?? false}
                 >
                   Save draft
                 </Button>
@@ -294,6 +300,7 @@ export default function InboxCardView({ card, onChanged }: InboxCardProps) {
                   type="submit"
                   pending={pending === 'accept'}
                   pendingLabel="Accepting..."
+                  failed={error?.text ?? false}
                 >
                   Allow and accept
                 </Button>
@@ -336,7 +343,13 @@ export function DismissedRow({ card, onChanged }: InboxCardProps) {
       <SampleTag card={card} />
       <span className="empty">{dismissedText(card)}</span>
       <form onSubmit={(event) => { event.preventDefault(); void restore(); }}>
-        <Button type="submit" className="btn-start" pending={pending} pendingLabel="Restoring...">
+        <Button
+          type="submit"
+          className="btn-start"
+          pending={pending}
+          pendingLabel="Restoring..."
+          failed={error}
+        >
           Restore
         </Button>
       </form>
