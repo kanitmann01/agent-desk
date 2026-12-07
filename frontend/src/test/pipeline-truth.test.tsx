@@ -172,7 +172,7 @@ describe('pipeline reading and move filters', () => {
     expect(screen.getByRole('button', { name: 'Change data (mapping)' })).toBeInTheDocument();
   });
 
-  it('uses singular grammar for one digest item', () => {
+  it('renders one digest item in Today without a plural count', () => {
     const data = dataWith(STATUS);
     data.commitments = {
       enabled: true,
@@ -187,7 +187,13 @@ describe('pipeline reading and move filters', () => {
       },
     };
     render(<Brief data={data} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
-    expect(screen.getByText('1 item')).toBeInTheDocument();
+    // The old digest cell counted its rows ("1 item"); the merged Today
+    // card carries no count, so what survives to pin is that the single
+    // key event renders exactly one row and never a plural label.
+    const digest = document.querySelector('.digest') as HTMLElement;
+    expect(digest).not.toBeNull();
+    expect(digest.querySelectorAll('li')).toHaveLength(1);
+    expect(within(digest).getByText('Q4 review')).toBeInTheDocument();
     expect(screen.queryByText('1 items')).toBeNull();
   });
 

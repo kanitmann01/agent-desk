@@ -285,8 +285,11 @@ describe('the plugin timeline keeps time in its own column', () => {
 
 describe('fixed tracks scroll inside themselves', () => {
   it('scrolls the digest block and its time and source stamps', () => {
-    expect(decl(css, '.digest', 'overflow-x')).toBe('auto');
-    expect(decl(css, '.digest', 'max-width')).toBe('100%');
+    // .cell-today .digest carries a margin override earlier in the sheet;
+    // the first-match helper reads that compound rule, so ask for the
+    // digest rule itself by taking the last matching block.
+    expect(lastDecl(css, '.digest', 'overflow-x')).toBe('auto');
+    expect(lastDecl(css, '.digest', 'max-width')).toBe('100%');
     expect(decl(css, '.digest-time', 'white-space')).toBe('nowrap');
     expect(decl(css, '.digest-time', 'overflow-x')).toBe('auto');
     expect(decl(css, '.digest-src', 'white-space')).toBe('nowrap');
