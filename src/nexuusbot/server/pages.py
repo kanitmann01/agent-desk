@@ -1765,6 +1765,11 @@ document.querySelectorAll('[data-check]').forEach(function (el) {
     }).then(function (html) {
       if (id !== requestId) return;
       var parsed = new DOMParser().parseFromString(html, 'text/html');
+      // An SPA document mounts at #root; it has no main region to adopt.
+      if (parsed.getElementById('root')) {
+        fullLoad(url);
+        return;
+      }
       var nextMain = parsed.getElementById('main');
       var nextRail = parsed.getElementById('main-rail')
         || parsed.getElementById('main-rail-fallback');

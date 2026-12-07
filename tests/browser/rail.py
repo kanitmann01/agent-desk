@@ -211,6 +211,21 @@ def _real_spa_memory(page, desk, artifacts: list[str], assertions: list[str]) ->
     artifacts.append(_shot(page, "12-real-spa-back-memory-island"))
     print("[pass] Back mounts the real-SPA Memory island", flush=True)
 
+    loads = _state(page)["loads"]
+    page.locator("#main-rail a[href='/assistant']").click()
+    page.wait_for_function(
+        "() => location.pathname === '/assistant'"
+        " && document.querySelector('#root')"
+        " && document.querySelector('#root').children.length > 0",
+        timeout=30000,
+    )
+    _check(assertions, _state(page)["loads"] == loads + 1,
+           "Assistant from Inbox is the SPA shell and takes a full document load")
+    _check(assertions, page.locator("#main").count() == 0,
+           "Assistant from Inbox does not adopt the noscript legacy main")
+    artifacts.append(_shot(page, "15-assistant-spa-full-load"))
+    print("[pass] Assistant from Inbox full-loads the SPA", flush=True)
+
 
 def _run(page, desk, artifacts: list[str], assertions: list[str], spa_dir: Path) -> None:
     page.goto(desk.base + "/settings", wait_until="domcontentloaded")

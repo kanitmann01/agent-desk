@@ -165,6 +165,15 @@ def test_fallback_toggle_flips_its_arrow_toward_the_next_action():
     assert "collapsed ? 'Expand navigation' : 'Collapse navigation'" in pages.APP_JS
 
 
+def test_rail_swap_full_loads_an_spa_document_instead_of_adopting_its_noscript_main():
+    # /assistant is the SPA shell with the legacy page in noscript; DOMParser
+    # still sees that legacy #main, so the rail must not adopt it (ticket 037-1).
+    source = pages.APP_JS
+    guard = "if (parsed.getElementById('root')) {"
+    assert guard in source
+    assert source.index(guard) < source.index("var nextMain = parsed.getElementById('main');")
+
+
 def test_fixed_name_assets_exist_and_are_served(booted, monkeypatch):
     from nexuusbot.server import app as server_app
 
