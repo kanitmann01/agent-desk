@@ -152,8 +152,6 @@ describe('the home is five blocks', () => {
     expect(blockCounts()).toEqual({
       ask: 1, today: 1, pipeline: 1, changed: 1, setup: 1,
     });
-    // Three cells: Pipeline, Today and the transient strip. What changed
-    // is its own block beside them.
     // Three block cells outside What changed: Pipeline, Today and the
     // transient strip. What changed's own card is a cell too, so it is
     // excluded here rather than counted as a fourth home block.

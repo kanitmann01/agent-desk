@@ -6,7 +6,10 @@ real GET /api/dashboard payload and pins that shape, so a plugin tile
 cannot sneak back as a sixth block.
 
 The block order follows the saved layout (Pipeline before Today on the
-default layout); the set of blocks is what is pinned here.
+default layout, while spec #597 lists Today first); the set of blocks is
+what is pinned here. The SPA's composition is proven in
+frontend/src/test/home-blocks.test.tsx; this test pins the server contract
+that composition reads.
 """
 
 from __future__ import annotations
@@ -23,55 +26,37 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
         sys.path.insert(0, _p)
 
 import server_harness
+from nexuusbot.layout import BUILTIN_KEYS
 
-# The four builtin layout keys and the one block each feeds. The ask bar
-# is one block fed by two keys (the question bar and the saved asks).
-BUILTIN_HOSTS = {
+# The block each builtin layout key feeds. Ask is one block fed by two keys
+# (the question bar and the saved asks). Only a key the production layout
+# calls a builtin can be a block, so a plugin id in the layout is never one.
+BUILTIN_BLOCKS = {
     "sales": "pipeline",
     "commitments": "today",
     "research": "ask",
     "skills": "ask",
 }
 
-# The three host blocks a plugin output may land in. A plugin never owns
-# a block of its own.
-PLUGIN_HOSTS = {"today", "pipeline", "what-changed"}
 
-# The plugin families the host cards own: the tracker belongs to Pipeline,
-# the mail digest to Today, and every other output to What changed. This is
-# the merge map from spec 038 (#597), written once.
-TRACKER_IDS = {"excel-report"}
-MAIL_DIGEST_IDS = {"outlook-digest", "waiting-on-you"}
+def home_blocks(payload: dict) -> set[str]:
+    """The home blocks this payload renders, as a set.
 
-
-def plugin_host(card: dict) -> str:
-    """The one host block that draws a plugin card's output."""
-    base = card["id"].split("~")[0]
-    if base in TRACKER_IDS:
-        return "pipeline"
-    if base in MAIL_DIGEST_IDS:
-        return "today"
-    return "what-changed"
-
-
-def home_blocks(payload: dict) -> list[str]:
-    """The home blocks this payload renders, in order.
-
-    Ask bar first; the two Brief cells in the saved layout's order; What
-    changed; and Get started only while a setup step is open.
+    Membership comes from the production block key set (BUILTIN_KEYS), not
+    a copy of it: a layout key that is not a builtin is a plugin card and
+    adds no block, and a new block key fails here until this test names the
+    block it feeds. The order is the saved layout's, so it is not pinned
+    (spec #597 lists Today before Pipeline; the default layout yields
+    Pipeline first). Get started is transient.
     """
-    blocks = ["ask"]
-    keys = [card["key"] for card in payload["layout"]["cards"]]
-    brief = []
-    if "sales" in keys or any(plugin_host(card) == "pipeline"
-                              for card in payload["plugins"]["cards"]):
-        brief.append(("pipeline", keys.index("sales") if "sales" in keys else len(keys)))
-    if "commitments" in keys:
-        brief.append(("today", keys.index("commitments")))
-    blocks.extend(name for name, _index in sorted(brief, key=lambda pair: pair[1]))
-    blocks.append("what-changed")
+    blocks = {"ask", "what-changed"}
+    for entry in payload["layout"]["cards"]:
+        key = entry["key"]
+        if key in BUILTIN_KEYS:
+            assert key in BUILTIN_BLOCKS, f"{key!r} is a block with no known block"
+            blocks.add(BUILTIN_BLOCKS[key])
     if any(not step["done"] for step in payload["setup"]["steps"]):
-        blocks.append("get-started")
+        blocks.add("get-started")
     return blocks
 
 
@@ -158,11 +143,10 @@ def test_a_fresh_home_is_the_five_blocks(tmp_path, monkeypatch):
     try:
         auth = booted.exchange()
         payload = get_dashboard(booted, auth)
-        assert home_blocks(payload) == [
-            "ask", "pipeline", "today", "what-changed", "get-started"]
+        assert home_blocks(payload) == {
+            "ask", "pipeline", "today", "what-changed", "get-started"}
         # The layout is the four builtins: no plugin key exists yet.
-        assert [card["key"] for card in payload["layout"]["cards"]] == [
-            "sales", "commitments", "research", "skills"]
+        assert [card["key"] for card in payload["layout"]["cards"]] == list(BUILTIN_KEYS)
     finally:
         booted.close()
 
@@ -190,12 +174,15 @@ def test_many_plugin_cards_still_make_five_blocks(tmp_path, monkeypatch):
         # from it) but they add no block.
         layout_keys = [card["key"] for card in payload["layout"]["cards"]]
         assert [card["id"] for card in cards][0] in layout_keys
-        assert home_blocks(payload) == [
-            "ask", "pipeline", "today", "what-changed", "get-started"]
+        assert home_blocks(payload) == {
+            "ask", "pipeline", "today", "what-changed", "get-started"}
 
-        # Every plugin output lands in one of the three host blocks.
-        for card in payload["plugins"]["cards"]:
-            assert plugin_host(card) in PLUGIN_HOSTS
+        # The layout is the builtins plus exactly the plugin cards: a plugin
+        # is a card, never a block key. The host mapping (tracker ->
+        # Pipeline, mail -> Today, the rest -> What changed) is the SPA's
+        # composition and is proven by frontend/src/test/home-blocks.test.tsx.
+        plugin_ids = {card["id"] for card in payload["plugins"]["cards"]}
+        assert {key for key in layout_keys if key not in BUILTIN_KEYS} == plugin_ids
 
         # A plugin card is data, never a tile document.
         for card in payload["plugins"]["cards"]:
@@ -245,6 +232,6 @@ def test_get_started_is_transient(tmp_path, monkeypatch):
         done = copy.deepcopy(payload)
         for step in done["setup"]["steps"]:
             step["done"] = True
-        assert home_blocks(done) == ["ask", "pipeline", "today", "what-changed"]
+        assert home_blocks(done) == {"ask", "pipeline", "today", "what-changed"}
     finally:
         booted.close()
