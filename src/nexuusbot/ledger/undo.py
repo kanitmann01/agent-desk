@@ -229,6 +229,11 @@ def _undo_card_prepared(server: "NexuusBotServer", entry: Entry, before: bytes |
         raise LedgerError("That change's earlier card was not captured, so it cannot be undone.")
     current = _capture_current(server, _card_json(server, card))
     server.inbox.update_meta(card.id, meta)
+    # The dedupe latch is what stops the same candidate being prepared again;
+    # undo puts the card back, so the latch that marked it must go too.
+    latch = entry.detail.get("latch") if isinstance(entry.detail, dict) else None
+    if isinstance(latch, str) and latch:
+        server.ledger.unlatch(latch)
     return current
 
 

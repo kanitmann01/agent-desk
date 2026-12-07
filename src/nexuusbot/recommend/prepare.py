@@ -45,8 +45,10 @@ MAX_ARTIFACT = 1200
 STEP_NAME = "prepare"
 
 # The ledger latches: one per day for the cap, one per recommendation key for
-# the dedupe. Both live in the existing ledger, so no new store exists.
-DAY_LATCH = "prepare:day"
+# the dedupe. Both live in the existing ledger, so no new store exists. The day
+# latch sits outside the candidate namespace: a candidate key is arbitrary
+# text, and one named "day" must not overwrite the daily cap.
+DAY_LATCH = "prepare-day"
 CANDIDATE_LATCH_PREFIX = "prepare:"
 
 
@@ -155,15 +157,20 @@ def parse_reply(text: str) -> tuple[str, float | None] | None:
     confidence = None
     try:
         decoded = json.loads(raw)
+        is_json = True
     except (TypeError, ValueError):
         decoded = None
+        is_json = False
+    if is_json and decoded is None:
+        # JSON null is not an artifact: the literal text "null" is not stored.
+        return None
     if isinstance(decoded, dict):
         value = decoded.get("artifact")
         if not isinstance(value, str) or not value.strip():
             return None
         artifact = value
         confidence = _confidence(decoded.get("confidence"))
-    elif decoded is not None:
+    elif is_json:
         # A JSON array, number or string is not an artifact shape.
         return None
     artifact = artifact.strip()
@@ -268,6 +275,7 @@ def run_prepare(server, ctx, chat=None) -> dict:
                 undo_kind="card-prepared",
                 before=before,
                 detail={"rule": str(recommendation.get("rule") or ""),
+                        "latch": CANDIDATE_LATCH_PREFIX + key,
                         "cites": [
                             cite for cite in recommendation.get("cites") or []
                             if isinstance(cite, int)
