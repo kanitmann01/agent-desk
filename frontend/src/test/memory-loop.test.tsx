@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import FaceSlot from '../face/FaceSlot';
 import { resetFaceStore } from '../face/store';
 import MemoryGraph from '../memory/MemoryGraph';
+import MemoryApp from '../memory/MemoryApp';
 import MemoryLoop from '../memory/loop/MemoryLoop';
 import { removedSummary } from '../memory/loop/copy';
 import type { LoopState, RemovalPlan } from '../memory/loop/types';
@@ -107,9 +108,30 @@ function serve(initial: LoopState, extra: Record<string, unknown> = {}, options:
       if (url === '/settings/toggle' && (body as { key?: string })?.key === 'memory_auto_approve') {
         current = { ...current, capture: { ...current.capture, autoApprove: !current.capture.autoApprove } };
       }
+      if (url === '/memory/recall') {
+        const query = (body as { query?: string })?.query ?? '';
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            query,
+            results: current.facts
+              .filter((fact) => fact.text.toLowerCase().includes(query.toLowerCase()))
+              .map((fact) => ({ score: 0.5, fact: { id: fact.id, text: fact.text, source: 'page', createdTs: fact.createdTs } })),
+          }),
+        } as Response;
+      }
     }
     let payload: unknown = { ok: true };
     if (url === '/api/memory/loop') payload = current;
+    else if (url === '/memory') payload = {
+      ...current,
+      encryption: { sealed: false, counts: null },
+      embeddings: { embedded: 1, remaining: 1 },
+      confirmForgetAll: false,
+      explanation: 'Nexuus Bot remembers facts about you and your work.',
+    };
+    else if (url === '/memory/embeddings/backfill') payload = { status: 'ok', embedded: 1, remaining: 0, cause: null };
     else if (url === '/api/memory/graph') payload = graph;
     else if (url in extra) payload = extra[url];
     return { ok: true, status: 200, json: async () => payload } as Response;
@@ -568,5 +590,49 @@ describe('MemoryGraph inside the page', () => {
     render(<MemoryGraph chrome={false} initialWidth={1000} focusId="entity:5" onRemove={() => {}} />);
     const panel = await screen.findByRole('complementary', { name: 'Provenance' });
     expect(within(panel).getByRole('button', { name: 'Forget Acme…' })).toBeTruthy();
+  });
+});
+
+describe('MemoryApp (037-4, issue #602)', () => {
+  it('mounts the loop, the explanation and maintenance under the SPA shell', async () => {
+    serve(state());
+    render(<MemoryApp />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Memory' })).toBeTruthy();
+    expect(await screen.findByText('Nexuus Bot remembers facts about you and your work.')).toBeTruthy();
+    expect(await screen.findByRole('list', { name: 'How memory is built' })).toBeTruthy();
+    expect(screen.getByText('Maintenance')).toBeTruthy();
+    expect(document.title).toBe('Memory, Nexuus Bot');
+    const current = document.querySelector('.sh-rail a[aria-current="page"]');
+    expect(current?.getAttribute('href')).toBe('/memory');
+  });
+
+  it('checks recall against the existing endpoint and shows the ranked answer', async () => {
+    const { calls } = serve(state());
+    const user = userEvent.setup();
+    render(<MemoryApp />);
+    await screen.findByRole('list', { name: 'How memory is built' });
+    await user.type(screen.getByLabelText('Recall preview'), 'Acme');
+    await user.click(screen.getByRole('button', { name: 'Check' }));
+    await waitFor(() => expect(calls.some((call) => call.url === '/memory/recall')).toBe(true));
+    expect(calls.find((call) => call.url === '/memory/recall')?.body).toEqual({ query: 'Acme' });
+    const result = document.getElementById('recall-result') as HTMLElement;
+    expect(within(result).getByText(/Acme renews in February/)).toBeTruthy();
+    expect(within(result).getAllByText(/score 0.500/)).toHaveLength(2);
+  });
+
+  it('says honestly when the page cannot be read', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/memory') {
+        return {
+          ok: false,
+          status: 500,
+          json: async () => ({ error: 'The memory store is not available.' }),
+        } as Response;
+      }
+      return { ok: true, status: 200, json: async () => ({}) } as Response;
+    }));
+    render(<MemoryApp />);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText('The memory store is not available.')).toBeTruthy();
   });
 });
