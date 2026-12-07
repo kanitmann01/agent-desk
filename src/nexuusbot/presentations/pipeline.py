@@ -379,10 +379,12 @@ def plan_outline(deck_kind: dict, data_pack: dict | None = None) -> dict:
             rows = [rows]
         entries = []
         for row in rows if isinstance(rows, list) else []:
+            receipts = []
             if isinstance(row, str):
                 claim, role = row, ""
             elif isinstance(row, dict):
                 claim, role = row.get("claim") or "", str(row.get("role") or "")
+                receipts = _receipts(row.get("receipts"))
             else:
                 continue
             claim = _one_line(claim)
@@ -390,17 +392,21 @@ def plan_outline(deck_kind: dict, data_pack: dict | None = None) -> dict:
                 continue
             if not role or (roles and role not in roles):
                 role = content_roles[0]
-            entries.append({"claim": claim, "role": role})
+            entries.append({"claim": claim, "role": role, "receipts": receipts})
         entries = entries[:high]
         if not entries:
             entries = [{
                 "claim": f"No claim yet for {section_title}: the data pack is empty.",
                 "role": content_roles[0],
+                "receipts": [],
             }]
         slides = []
         for entry in entries:
             index += 1
-            slides.append({"index": index, "role": entry["role"], "claim": entry["claim"]})
+            slide = {"index": index, "role": entry["role"], "claim": entry["claim"]}
+            if entry["receipts"]:
+                slide["receipts"] = entry["receipts"]
+            slides.append(slide)
         sections.append({"id": section_id, "title": section_title, "slides": slides})
     return {"title": title, "sections": sections}
 
@@ -443,6 +449,23 @@ def outline_from_plan(planned: list[dict], recipe: dict | None = None,
             })
         sections.append({"id": section_id, "title": section_title, "slides": slides})
     return {"title": _one_line(title), "sections": sections}
+
+
+def _receipts(value) -> list[dict]:
+    """The receipts in a pack entry: mapping rows only, never junk."""
+    if not isinstance(value, list):
+        return []
+    return [row for row in value if isinstance(row, dict)]
+
+
+def _receipt_line(receipt: dict) -> str:
+    """One receipt as a line: the workbook, the field, its value, the row."""
+    workbook = str(receipt.get("workbook") or "workbook")
+    field = str(receipt.get("field") or "field")
+    value = str(receipt.get("value") or "")
+    row = str(receipt.get("row") or "")
+    where = f" ({row})" if row and row != value else ""
+    return f"{workbook} field {field}: {value}{where}"
 
 
 def _unique_section_id(raw_id: str, used: set[str]) -> str:
@@ -573,6 +596,14 @@ def fill_prompt(slide: dict, sources: list[dict], brief: str,
             outline += f" of {slide['total']}"
         outline += "\n"
     claim = f"Claim: {slide['claim']}\n" if slide.get("claim") else ""
+    receipts = _receipts(slide.get("receipts"))
+    receipt_block = ""
+    if receipts:
+        receipt_block = (
+            "Receipts for this slide (name the source and field):\n"
+            + "\n".join(f"- {_receipt_line(receipt)}" for receipt in receipts)
+            + "\n"
+        )
     return (
         "Presentation fill. Reply with JSON only: one slide object with its role, "
         "the body for that role, and citations. "
@@ -586,6 +617,7 @@ def fill_prompt(slide: dict, sources: list[dict], brief: str,
         f"Role: {role}\n"
         f"{outline}"
         f"{claim}"
+        f"{receipt_block}"
         f"Slide: {slide.get('title') or section}\n"
         f"Example for {role}:\n{example}\n"
         f"{reason}"
@@ -821,7 +853,11 @@ def outline_from_fill(brief: str, recipe: dict, planned: list[dict],
                 guarded = _guard_slide(fill, sources, cited)
                 guarded["role"] = fill.get("role") or planned_slide["role"]
                 guarded["title"] = _cap_title(guarded.get("title") or planned_slide["title"])
-                guarded["notes"] = _notes(cited, sources)
+                receipts = _receipts(planned_slide.get("receipts"))
+                guarded.pop("receipts", None)
+                if receipts:
+                    guarded["receipts"] = receipts
+                guarded["notes"] = _notes(cited, sources, receipts)
                 guarded["citations"] = list(cited)
                 slides.append(guarded)
             continue
@@ -867,6 +903,7 @@ def _fill_one(planned_slide: dict, sources: list[dict], brief: str, recipe: dict
             "role": entry["role"],
             "claim": entry["claim"],
             "total": len(_outline_entries(outline)),
+            "receipts": _receipts(entry.get("receipts")),
         }
     reason = ""
     for _attempt in range(FILL_MAX_ATTEMPTS):
@@ -1145,8 +1182,9 @@ def receipt_lines(sources: list[dict]) -> list[dict]:
     ]
 
 
-def _notes(cited: list[int], sources: list[dict]) -> str:
-    """Speaker notes: each cited source, with its timestamp when it has one."""
+def _notes(cited: list[int], sources: list[dict], receipts: list[dict] | None = None) -> str:
+    """Speaker notes: each cited source, and each receipt's field, with the
+    timestamp when the source has one."""
     by_id = {source["id"]: source for source in sources}
     lines = []
     for number in cited:
@@ -1155,6 +1193,14 @@ def _notes(cited: list[int], sources: list[dict]) -> str:
             continue
         when = f" ({source['at']})" if source.get("at") else ""
         lines.append(f"{number}. {source['label']}{when}: {source['text']}")
+    seen = set(lines)
+    for receipt in receipts or []:
+        if not isinstance(receipt, dict):
+            continue
+        line = _receipt_line(receipt)
+        if line not in seen:
+            seen.add(line)
+            lines.append(line)
     if not lines:
         return "Sources: none."
     return "Sources:\n" + "\n".join(lines)
