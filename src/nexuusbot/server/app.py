@@ -204,9 +204,11 @@ from nexuusbot.presentations.research import (
 )
 from nexuusbot.presentations.pipeline import (
     call_model,
+    edit_slide_text,
     fill_cause,
     gather,
     DEFAULT_TIMEOUT_S,
+    marked_indexes,
     outline_from_plan,
     parse_plan,
     plan_prompt,
@@ -883,6 +885,23 @@ def form_body_fields(raw: bytes) -> dict | None:
     except UnicodeDecodeError:
         return None
     return {name: values[0] for name, values in fields.items() if values}
+
+def _slide_index(value):
+    """A 1-based slide number from a form or JSON field.
+
+    None when the field is absent, False when it is present but is not a
+    whole positive number, so a caller can refuse the bad value by name.
+    """
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool):
+        return False
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return False
+    return number if number > 0 else False
+
 
 def _flag(body: dict, *names: str) -> bool:
     """A checkbox-style flag from either a JSON body (true) or a form
@@ -5055,14 +5074,16 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         self._finish_agent_run(run_id, "presentation", "ok", "", "", updated, updated["sources"])
 
     def _agents_redo(self, run_id_text: str) -> None:
-        """Retry the planned slides a deck run recorded as failed.
+        """Regenerate a marked slide, or edit one slide's text, in place.
 
-        The recorded plan, fills, sources and timeout ride the artifact,
-        so the redo reuses the slides that already answered and asks the
-        model only for the failed planned indexes. The deck is written
-        again through the same fill entry and the run keeps its row; a
-        redo that fails leaves the delivered deck and its failures as
-        they were.
+        The recorded plan, fills, sources and timeout ride the artifact.
+        A redo reuses every slide that already answered and asks the model
+        only for the marked planned indexes - all of them, or the one
+        `index` the caller names. An edit changes one existing slide's text
+        and reuses every fill, so it makes no model call. Both write the
+        deck where it already lives, and the writer keeps every unchanged
+        slide's part byte-identical. A run with nothing marked and no
+        editable slide is refused with the reason.
         """
         server = self.server  # type: ignore[attr-defined]
         try:
@@ -5071,10 +5092,46 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             run_id = -1
         run = server.agents.get(run_id) if server.agents is not None and run_id > 0 else None
         artifact = run.get("artifact") if run else None
-        failures = artifact.get("failures") if isinstance(artifact, dict) else None
-        if not isinstance(failures, list) or not failures:
-            self._redo_refusal("That run has no failed slides to redo.", 404)
+        if not isinstance(artifact, dict):
+            self._redo_refusal("That run has no deck to work on.", 404)
             return
+        body = self._read_json_body() or {}
+        index = _slide_index(body.get("index"))
+        if index is False:
+            self._redo_refusal("Send the slide number as a whole number.", 400)
+            return
+        title = body.get("title")
+        bullets = body.get("bullets")
+        if isinstance(bullets, str):
+            bullets = [row for row in bullets.splitlines() if row.strip()]
+        editing = title is not None or bullets is not None
+        failures = artifact.get("failures")
+        failures = failures if isinstance(failures, list) else []
+        previous = artifact.get("fills")
+        if editing:
+            if index is None:
+                self._redo_refusal("Send the slide number to edit.", 400)
+                return
+            try:
+                previous = edit_slide_text(previous, index, title=title, bullets=bullets)
+            except ValueError:
+                self._redo_refusal(f"Slide {index} has no text to edit.", 400)
+                return
+            redo: set[int] = set()
+            action = "agents.edit"
+            asked = 0
+        else:
+            if not failures:
+                self._redo_refusal("That run has no failed slides to redo.", 404)
+                return
+            marked = marked_indexes(failures)
+            if index is not None and index not in marked:
+                self._redo_refusal(
+                    f"Slide {index} is not marked for regeneration.", 400)
+                return
+            redo = {index} if index is not None else marked
+            action = "agents.redo"
+            asked = len(redo)
         pack = next((item for item in self._presentation_packs()
                      if item.id == artifact.get("templateId")), None)
         recipe_doc = pack.recipe(artifact.get("recipe")) if pack is not None else None
@@ -5088,7 +5145,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         timeout = timeout_seconds(artifact.get("timeout") or DEFAULT_TIMEOUT_S)
         llm = self._effective_llm("presentations")[0]
-        # The redo rewrites the deck where it already lives: the stored
+        # Both actions rewrite the deck where it already lives: the stored
         # file names the run folder, so a second folder never appears.
         stored_file = artifact.get("file")
         folder_name = (str(stored_file).rsplit("/", 1)[0]
@@ -5101,8 +5158,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 str(artifact.get("title") or ""), llm, timeout,
                 self._presentation_dir(),
                 runner=getattr(server, "presentation_runner", None),
-                previous=artifact.get("fills"),
-                redo={row.get("index") for row in failures if isinstance(row, dict)},
+                previous=previous,
+                redo=redo,
                 folder_name=folder_name,
                 outline=artifact.get("outline") or outline_from_plan(
                     artifact.get("plan") or [], recipe_doc,
@@ -5114,9 +5171,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             inflight.discard(run_id)
         if delivered is None or not delivered.get("folder"):
             cause = cause or "No planned slide could be filled, so no deck was written."
-            self._audit("agents.redo", target="presentation", status="error",
+            self._audit(action, target="presentation", status="error",
                         detail=f"run {run_id}; {cause}")
-            self._redo_refusal(f"The redo failed: {cause}", 502)
+            self._redo_refusal(
+                f"The {'edit' if editing else 'redo'} failed: {cause}", 502)
             return
         rendered = delivered["rendered"]
         carried = {key: artifact[key] for key in
@@ -5132,19 +5190,18 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         )
         server.agents.update_outcome(run_id, "ok", updated, "")
         left = len(delivered["failures"])
-        self._audit(
-            "agents.redo", target="presentation", status="ok",
-            detail=(f"run {run_id}; redid {len(failures)} slides; "
-                    f"{left} still failed"),
-        )
+        if editing:
+            detail = f"run {run_id}; edited slide {index}"
+            done = f"Slide {index} now carries the new text."
+        else:
+            detail = f"run {run_id}; redid {asked} slides; {left} still failed"
+            done = ("The deck is rebuilt with no failed slides." if not left else
+                    f"The deck is rebuilt; {left} "
+                    f"{'slide' if left == 1 else 'slides'} still need a redo.")
+        self._audit(action, target="presentation", status="ok", detail=detail)
         if self._is_form_submit():
-            if left:
-                noun = "slide" if left == 1 else "slides"
-                notice = f"The deck is rebuilt; {left} {noun} still need a redo."
-                self._send_notice_redirect("/agents", notice, "alert")
-            else:
-                self._send_notice_redirect(
-                    "/agents", "The deck is rebuilt with no failed slides.", "status")
+            self._send_notice_redirect(
+                "/agents", done, "status" if not left or editing else "alert")
             return
         self._send_json(200, {
             "id": run_id, "agent": "presentation", "status": "ok",

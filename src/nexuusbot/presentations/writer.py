@@ -1644,3 +1644,157 @@ def _join(folder: str, target: str) -> str:
         elif piece and piece != ".":
             parts.append(piece)
     return "/".join(parts)
+
+
+def splice_slide(blob: bytes, written: bytes) -> bytes:
+    """Keep a delivered deck's slides when one missing slide is filled in.
+
+    `written` is the same deck written again with one previously missing
+    slide now present. The delivered package is the base: every existing
+    slide, note, layout, master and theme keeps its part name and bytes,
+    and only the added slide (with its notes and chart) and the
+    presentation's own index are new parts. Any other shape - a
+    replacement, a reordered deck, two differences - returns `written`
+    unchanged, so the caller always has a valid package.
+    """
+    old = read_parts(blob)
+    new = read_parts(written)
+    old_order = _slide_order(old)
+    new_order = _slide_order(new)
+    position = _one_insertion(
+        [old[name] for name in old_order], [new[name] for name in new_order])
+    if position is None:
+        return written
+    source = new_order[position]
+    rels = new.get(_rels_for(source), b"").decode("utf-8")
+    for target in re.findall(r'Target="(\.\./slideLayouts/[^"]+)"', rels):
+        if "ppt/" + target[3:] not in old:
+            # A different shell: the added slide would point at a layout
+            # the delivered package does not carry. Keep the full write.
+            return written
+    number = _next_number(old, "ppt/slides/slide", ".xml")
+    slide_name = f"ppt/slides/slide{number}.xml"
+    old[slide_name] = new[source]
+    if _copy_slide_rels(old, new, source, slide_name):
+        _ensure_notes_master(old)
+    _add_slide_to_presentation(old, slide_name, position)
+    _override(old, "/" + slide_name, _SLIDE_TYPE)
+    return pack_zip(old)
+
+
+def _one_insertion(old_rows: list[bytes], new_rows: list[bytes]) -> int | None:
+    """Where one row was inserted into a sequence, or None for any other change.
+
+    Removing exactly one row from `new_rows` must give `old_rows` back. The
+    first such position wins; identical neighbouring rows make more than
+    one answer possible, and every answer keeps the same bytes in order.
+    """
+    if len(new_rows) != len(old_rows) + 1:
+        return None
+    for position in range(len(new_rows)):
+        if new_rows[:position] + new_rows[position + 1:] == old_rows:
+            return position
+    return None
+
+
+def _next_number(parts: dict, stem: str, suffix: str) -> int:
+    """The lowest free number for parts named `{stem}{n}{suffix}`."""
+    pattern = re.compile(re.escape(stem) + r"(\d+)" + re.escape(suffix))
+    used = [int(match.group(1)) for name in parts if (match := pattern.fullmatch(name))]
+    return max(used or [0]) + 1
+
+
+def _rels_for(name: str) -> str:
+    """The relationship part that belongs beside one part."""
+    folder, base = name.rsplit("/", 1)
+    return f"{folder}/_rels/{base}.rels"
+
+
+def _copy_slide_rels(old: dict, new: dict, source: str, slide_name: str) -> bool:
+    """Copy a slide's relationships, taking its notes and chart along.
+
+    A relationship to the layout stays as it is: both packages come from
+    the same shell. Notes and charts are copied under fresh names and the
+    targets are rewritten to them. Returns true when a notes slide was
+    copied, so the caller can make sure a notes master exists.
+    """
+    rels_name = _rels_for(source)
+    rels = new.get(rels_name, b"").decode("utf-8")
+    took_notes = False
+
+    def rewrite(match: re.Match) -> str:
+        nonlocal took_notes
+        start, target, end = match.groups()
+        if target.startswith("../notesSlides/"):
+            source_notes = "ppt/" + target[3:]
+            notes_name = ("ppt/notesSlides/notesSlide"
+                          f"{_next_number(old, 'ppt/notesSlides/notesSlide', '.xml')}.xml")
+            old[notes_name] = new[source_notes]
+            notes_rels = new.get(_rels_for(source_notes), b"").decode("utf-8")
+            notes_rels = re.sub(
+                r'(Target="\.\./slides/)slide\d+\.xml(")',
+                rf"\g<1>{slide_name.rsplit('/', 1)[1]}\g<2>", notes_rels)
+            old[_rels_for(notes_name)] = notes_rels.encode("utf-8")
+            _override(old, "/" + notes_name, _NOTES_TYPE)
+            took_notes = True
+            return start + "../notesSlides/" + notes_name.rsplit("/", 1)[1] + end
+        if target.startswith("../charts/"):
+            source_chart = "ppt/" + target[3:]
+            chart_name = f"ppt/charts/chart{_next_number(old, 'ppt/charts/chart', '.xml')}.xml"
+            old[chart_name] = new[source_chart]
+            _override(old, "/" + chart_name, _CHART_TYPE)
+            return start + "../charts/" + chart_name.rsplit("/", 1)[1] + end
+        return match.group(0)
+
+    rels = re.sub(r'(Target=")([^"]+)(")', rewrite, rels)
+    old[_rels_for(slide_name)] = rels.encode("utf-8")
+    return took_notes
+
+
+def _add_slide_to_presentation(parts: dict, slide_name: str, position: int) -> None:
+    """Insert one slide's sldId at `position` (1-based), with its relationship."""
+    rels_name = "ppt/_rels/presentation.xml.rels"
+    rels = parts[rels_name].decode("utf-8")
+    used = [int(number) for number in re.findall(r'Id="rId(\d+)"', rels)]
+    rid = f"rId{max(used or [0]) + 1}"
+    target = slide_name.split("ppt/", 1)[1]
+    rels = rels.replace(
+        "</Relationships>",
+        f'<Relationship Id="{rid}" Type="{_SLIDE_REL}" Target="{target}"/></Relationships>',
+    )
+    parts[rels_name] = rels.encode("utf-8")
+    presentation = parts["ppt/presentation.xml"].decode("utf-8")
+    ids = [int(number) for number in re.findall(r'<p:sldId id="(\d+)"', presentation)]
+    entry = f'<p:sldId id="{max(ids or [255]) + 1}" r:id="{rid}"/>'
+    match = re.search(r"(<p:sldIdLst>)(.*?)(</p:sldIdLst>)", presentation, re.DOTALL)
+    if match is None:
+        presentation = presentation.replace(
+            "</p:sldMasterIdLst>", f"</p:sldMasterIdLst><p:sldIdLst>{entry}</p:sldIdLst>")
+    else:
+        entries = re.findall(r"<p:sldId [^>]*/>", match.group(2))
+        entries.insert(max(position - 1, 0), entry)
+        presentation = (
+            presentation[:match.start()] + match.group(1)
+            + "".join(entries) + match.group(3) + presentation[match.end():]
+        )
+    if "ppt/notesMasters/notesMaster1.xml" in parts and "<p:notesMasterIdLst>" not in presentation:
+        notes_rid = _notes_master_rid(parts)
+        if notes_rid:
+            presentation = presentation.replace(
+                "</p:sldMasterIdLst>",
+                '</p:sldMasterIdLst><p:notesMasterIdLst>'
+                f'<p:notesMasterId id="2147483648" r:id="{notes_rid}"/>'
+                "</p:notesMasterIdLst>",
+            )
+    parts["ppt/presentation.xml"] = presentation.encode("utf-8")
+
+
+def _notes_master_rid(parts: dict) -> str:
+    """The presentation relationship id that names the notes master."""
+    rels = parts.get("ppt/_rels/presentation.xml.rels", b"").decode("utf-8")
+    for attrs in re.findall(r"<Relationship\b([^>]*)/?>", rels):
+        if "notesMaster" in attrs:
+            found = re.search(r'Id="([^"]+)"', attrs)
+            if found:
+                return found.group(1)
+    return ""
