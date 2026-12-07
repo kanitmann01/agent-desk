@@ -83,6 +83,44 @@ def test_a_pass_builds_the_deadline_recommendation(env, auth):
     assert fact["id"] in card["cites"]
 
 
+def test_a_pass_prepares_the_waiting_cards_artifact(env, auth, monkeypatch):
+    """The loop, not the click, fills the card contract's artifact."""
+    from nexuusbot.recommend import prepare as prepare_module
+
+    # Keep the startup pass out of this test's way; Run now still runs.
+    env.server.settings.set("agent_loop_minutes", 0)
+    env.server.settings.set("recommendations", False)
+    target = datetime.date.today() + datetime.timedelta(days=10)
+    if (target.month, target.day) == (2, 29):
+        target += datetime.timedelta(days=1)
+    status, _headers, body = env.post_json(
+        "/memory/add",
+        {"text": f"The Harborlight renewal is due {target:%B} {target.day}."},
+        auth,
+    )
+    assert status == 201, body
+    env.server.settings.set("recommendations", True)
+    env.server.settings.set("recommend_model_rank", False)
+
+    def stub_chat(prompt):
+        return json.dumps({"artifact": "Draft the renewal reply to Harold.", "confidence": 0.7})
+
+    monkeypatch.setattr(prepare_module, "settings_chat", lambda settings: stub_chat)
+    status, _headers, body = env.post_json("/api/agent-loop/run", {}, auth)
+    assert status == 200, body
+    assert _wait_until(lambda: env.server.agent_loop.status()["running"] is False)
+
+    steps = env.server.agent_loop.status()["lastSteps"]
+    row = next(step for step in steps if step["name"] == "prepare")
+    assert row["ok"] is True
+    rec = next(
+        item for item in _get_json(env, auth, "/api/dashboard")["recommendations"]
+        if item["due"] == target.isoformat()
+    )
+    assert rec["artifact"] == "Draft the renewal reply to Harold."
+    assert rec["confidence"] == 0.7
+
+
 def test_the_rank_step_pays_the_ledger_and_undo_restores_the_card(env, auth, monkeypatch):
     """The ledger toll on the rank step (spec 023), over the user's surfaces.
 

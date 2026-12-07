@@ -213,6 +213,30 @@ def _undo_card_ranked(server: "NexuusBotServer", entry: Entry, before: bytes | N
     return current
 
 
+@register("card-prepared")
+def _undo_card_prepared(server: "NexuusBotServer", entry: Entry, before: bytes | None) -> bytes | None:
+    """The reverse of preparing a card's artifact: its earlier meta back.
+
+    Preparation writes only the recommendation metadata (the artifact and an
+    honest confidence), so the restore rewrites exactly that and leaves the
+    row's origin, status, snooze and stamps as they stand: a card the user
+    decided meanwhile is not thrown back to waiting.
+    """
+    card = _card_for(server, entry, before)
+    data = _payload(entry, before)
+    meta = data.get("meta")
+    if not isinstance(meta, dict):
+        raise LedgerError("That change's earlier card was not captured, so it cannot be undone.")
+    current = _capture_current(server, _card_json(server, card))
+    server.inbox.update_meta(card.id, meta)
+    # The dedupe latch is what stops the same candidate being prepared again;
+    # undo puts the card back, so the latch that marked it must go too.
+    latch = entry.detail.get("latch") if isinstance(entry.detail, dict) else None
+    if isinstance(latch, str) and latch:
+        server.ledger.unlatch(latch)
+    return current
+
+
 # -- desk-check set-aside rows -------------------------------------------
 
 
