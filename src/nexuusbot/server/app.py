@@ -4270,16 +4270,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             digest=latest_digest, engine_installed=bool(engine_available()))
         index = spa_index_path()
         if index.is_file():
-            # Script-off readers still need the current chat, thread and
-            # form. The complete server page rides beside #root inside
-            # noscript; scripted readers mount only the SPA. Keeping this
-            # composition here mirrors the server page's form contract.
-            shell = index.read_text(encoding="utf-8")
-            marker = '<div id="root"></div>'
-            if marker in shell:
-                shell = shell.replace(
-                    marker, marker + "<noscript>" + page + "</noscript>", 1)
-            self._send_bytes(200, shell.encode("utf-8"), "text/html; charset=utf-8")
+            # The shell owns the script-off answer now: one global sentence
+            # in index.html, never a second copy of this page. Scripted
+            # readers mount only the SPA.
+            self._send_bytes(200, index.read_bytes(), "text/html; charset=utf-8")
             return
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
