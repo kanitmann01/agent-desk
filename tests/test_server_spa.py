@@ -238,6 +238,18 @@ def test_committed_bundle_exists_and_is_referenced():
             assert (COMMITTED_SPA_DIR / href[len("/static/spa/"):]).is_file(), href
 
 
+def test_the_committed_shell_carries_one_noscript_sentence():
+    """The one script-off answer is a sentence in the shell, not a server page
+    duplicated per address (ticket 037-15)."""
+    page = (COMMITTED_SPA_DIR / "index.html").read_text(encoding="utf-8")
+    assert page.count("<noscript>") == 1
+    assert page.count("</noscript>") == 1
+    sentence = page.split("<noscript>", 1)[1].split("</noscript>", 1)[0].strip()
+    assert sentence, "the noscript answer must not be empty"
+    assert "<" not in sentence, "the noscript answer is one sentence, not a page"
+    assert sentence.endswith(".")
+
+
 def test_committed_bundle_references_only_known_static_kinds():
     """Every asset file in the committed build has a served MIME type."""
     if not COMMITTED_SPA_DIR.is_dir():

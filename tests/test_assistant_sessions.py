@@ -373,9 +373,10 @@ def test_the_assistant_json_read_resolves_a_fresh_chat_on_an_empty_desk(booted, 
     assert document["turns"] == []
 
 
-def test_the_spa_shell_carries_the_current_server_page_in_noscript(
+def test_the_assistant_shell_is_the_bare_spa_index_without_an_embedded_page(
         booted, auth, monkeypatch, tmp_path):
-    """With a bundle, script-off readers get the real page, not an empty root."""
+    """With a bundle, the shell's one noscript sentence is the only script-off
+    answer; the assistant page is not duplicated inside it (ticket 037-15)."""
     import nexuusbot.server.app as server_app
 
     spa = tmp_path / "spa"
@@ -387,14 +388,10 @@ def test_the_spa_shell_carries_the_current_server_page_in_noscript(
 
     status, _h, body = booted.request("GET", "/assistant?chat=" + str(chat), auth)
     assert status == 200
-    page = body.decode("utf-8")
-    assert page.index('<div id="root"></div>') < page.index("<noscript>")
-    fallback = page.split("<noscript>", 1)[1].split("</noscript>", 1)[0]
-    assert 'id="assistant-chats"' in fallback
-    assert 'id="assistant-thread"' in fallback
-    assert "kept without scripts" in fallback
-    assert 'action="/assistant/ask"' in fallback
-    assert f'name="chat" value="{chat}"' in fallback
+    page = body.decode("utf-8").replace("\r\n", "\n")
+    assert page == SYNTHETIC_SPA
+    assert "<noscript>" not in page
+    assert 'id="assistant-thread"' not in page
 
 
 def test_without_a_bundle_the_assistant_still_serves_the_server_page_directly(
