@@ -39,9 +39,7 @@ import {
   CellHead,
   DigestList,
   StageChart,
-
   WireChart,
-  WireState,
   clock,
 } from './cells';
 import { sampleDigest, type DigestItem } from './sampleDesk';
