@@ -20,7 +20,6 @@ const navigation = JSON.parse(readFileSync(
   resolve(frontend, '..', 'src', 'nexuusbot', 'server', 'static', 'navigation.json'),
   'utf8',
 )) as Array<{ href: string }>;
-const dashboard = readFileSync(resolve(frontend, 'src', 'dashboard', 'Dashboard.tsx'), 'utf8');
 
 // The backendPaths array literal in vite.config.ts, with line comments
 // stripped first so prose apostrophes cannot pose as quotes.
@@ -36,9 +35,14 @@ function hrefsOf(source: string): string[] {
     ...source.matchAll(/href=["']([^"']+)["']|href:\s*'([^']+)'/g),
   ].map((m) => m[1] ?? m[2]);
 }
-const linkedHrefs = [...new Set([...navigation.map((entry) => entry.href), ...hrefsOf(dashboard)])].filter((href) =>
-  href.startsWith('/'),
-);
+// Every server-page href the SPA writes: the rail's definition plus every
+// href literal in the source tree. The settings pages link to server pages
+// the dashboard footer never shows (the calendar setup guide), so scanning
+// only Dashboard.tsx would let those links go unchecked.
+const linkedHrefs = [...new Set([
+  ...navigation.map((entry) => entry.href),
+  ...walkSources(resolve(frontend, 'src')).flatMap((file) => hrefsOf(readFileSync(file, 'utf8'))),
+].map((href) => href.split('#')[0]))].filter((href) => href.startsWith('/'));
 
 // Every plain-form action the SPA posts to a server surface. Today the
 // only one is the plugin wizard's door on the Plugins page (spec 022
@@ -123,9 +127,9 @@ describe('the dev proxy covers every server page the SPA links to', () => {
   });
 
   it('sees the card path constants the href scan cannot', () => {
-    // The Brief keeps its walkthrough link behind a constant; the scan
-    // must keep seeing it, or this pin has gone hollow.
-    expect(pathConstants).toContain('/walkthrough/calendar');
+    // The Outlook connect link is kept behind a constant; the scan must
+    // keep seeing it, or this pin has gone hollow.
+    expect(pathConstants).toContain('/sources/calendar-bridge/microsoft/connect');
   });
 
   it.each(linkedHrefs)('rail or footer href %s is served in dev mode', (href) => {
