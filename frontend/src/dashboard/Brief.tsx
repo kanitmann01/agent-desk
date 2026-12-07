@@ -59,7 +59,7 @@ interface BriefProps {
 }
 
 /** True when this plugin card is the workbook tracker, including its ~variant. */
-function isTracker(card: PluginCard): boolean {
+export function isTracker(card: PluginCard): boolean {
   return card.id === 'excel-report' || card.id.startsWith('excel-report~');
 }
 

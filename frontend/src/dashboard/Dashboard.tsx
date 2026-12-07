@@ -14,9 +14,8 @@ import { dateLineFor, greetingFor } from '../fmt';
 import { AGENT_NAME } from '../face/name';
 import type { DashboardData } from '../types';
 import Shell from '../shell/Shell';
-import Brief from './Brief';
+import Brief, { isTracker } from './Brief';
 import WhatChanged from './WhatChanged';
-import { pluginKind } from './pluginKind';
 import CommandBar from '../components/CommandBar';
 import ErrorNote from '../components/ErrorNote';
 import { useAnnouncement, usePhase } from '../components/feedback';
@@ -124,10 +123,11 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
   const researchTitle = data.layout.cards.find((card) => card.key === 'research')?.title;
   // The week line rides the payload; older servers simply have none.
   const week = (data as DashboardData & { week?: string }).week;
-  // Page-watch diffs and generic plugin outputs are What changed rows. A
-  // tracker belongs to Pipeline, and a card the layout hides is not shown.
+  // Page-watch diffs and generic plugin outputs are What changed rows. The
+  // one tracker Brief draws belongs to Pipeline, and a card the layout
+  // hides is not shown.
   const pluginOutputs = data.plugins.cards.filter(
-    (card) => pluginKind(card.id) !== 'tracker'
+    (card) => !isTracker(card)
       && data.layout.cards.some((entry) => entry.key === card.id),
   );
 

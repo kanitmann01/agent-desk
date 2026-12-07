@@ -17,7 +17,7 @@ import EmptyState from '../components/EmptyState';
 import WidgetCard from '../components/WidgetCard';
 import { clock } from './cells';
 import { DeckRow } from './DeckRows';
-import { drawableElements, ElementView } from './PluginCardView';
+import { drawableElements, DeltaBanner, ElementView, InsightBlocks } from './PluginCardView';
 
 // The read the card makes: the same clamp the ledger API applies, small
 // enough to stay a glance, big enough to cover a day of desk activity.
@@ -235,6 +235,12 @@ export default function WhatChanged({ onRefetch, onExpired, count, week, decks =
 function PluginOutputRow({ card }: { card: PluginCard }) {
   const fresh = card.freshness === 'fresh';
   const elements = fresh ? drawableElements(card.payload?.elements) : [];
+  // The sitting's delta rides the payload whatever the card's state, and the
+  // reading's other lines only render where the row can stand behind them,
+  // the same split the generic tile made before its output moved here.
+  const deltaBlock = card.payload?.insight?.blocks?.find((block) => block.kind === 'delta');
+  const insight = fresh ? card.payload?.insight : undefined;
+  const blocks = (insight?.blocks ?? []).filter((block) => block.kind !== 'delta');
   const when = card.checkedAt && Number.isFinite(new Date(card.checkedAt).getTime())
     ? clock(new Date(card.checkedAt))
     : '-';
@@ -245,6 +251,7 @@ function PluginOutputRow({ card }: { card: PluginCard }) {
       <span className="wc-when mono">{when}</span>
       <div className="wc-body">
         <span className="wc-action">{card.title}</span>
+        <DeltaBanner block={deltaBlock} />
         {state ? <span className="wc-why">{state}</span> : null}
         {setup ? (
           <a className="wc-why" href={`/marketplace/plugin/${encodeURIComponent(setup.pluginId)}`}>
@@ -252,6 +259,7 @@ function PluginOutputRow({ card }: { card: PluginCard }) {
           </a>
         ) : null}
         {elements.map((element, index) => <ElementView key={index} element={element} />)}
+        <InsightBlocks blocks={blocks} />
         {fresh && elements.length === 0 ? <span className="wc-why">No reading yet.</span> : null}
       </div>
     </li>
