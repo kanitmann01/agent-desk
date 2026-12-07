@@ -1,25 +1,12 @@
-// The decks cell (035-4): the recent presentations this desk's runs
-// wrote, as one slim bento row. Every row opens the deck file through
-// the run download route the Agents page already serves; a desk with no
-// decks yet says so plainly instead of showing a blank box. The row list
-// is exported so the Installed page's decks section renders the same
-// rows from the marketplace decks read, and the two surfaces read alike.
+// The deck rows (035-4): the recent presentations this desk's runs wrote,
+// as slim rows. Every finished row opens the deck file through the run
+// download route the Agents page already serves; a running row is a
+// placeholder with no file to open. The rows are shared by Home's What
+// changed card and the Installed page's decks section, so the two
+// surfaces read alike.
 import type { ReactNode } from 'react';
 import type { DeckRun } from '../types';
-import Button from '../components/Button';
-import EmptyState from '../components/EmptyState';
-import WidgetCard from '../components/WidgetCard';
 import { clock } from './cells';
-
-const ICON_DECK = (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
-    <path d="M3.5 9.5h17" />
-    <path d="M7.5 13.5h5" />
-    <path d="M7.5 16.5h9" />
-  </svg>
-);
 
 const ICON_GO = (
   <svg className="deck-go" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -83,42 +70,5 @@ export function DeckRows({ decks }: { decks: DeckRun[] }): ReactNode {
         <DeckRow key={deck.id} deck={deck} />
       ))}
     </ul>
-  );
-}
-
-interface DecksCellProps {
-  decks: DeckRun[];
-}
-
-/**
- * The Home decks cell: one full-width bento row listing the recent decks,
- * or the honest empty state when none exist.
- *
- * `decks` is the payload's decks projection, newest first; the cell only
- * reads it, so a poll refresh is all an update needs.
- */
-export default function DecksCell({ decks }: DecksCellProps) {
-  return (
-    <section className="brief brief-decks" aria-label="Decks">
-      <WidgetCard
-        title="Your decks"
-        span="span-12"
-        stamp={decks.length > 0
-          ? { fresh: true, text: `${decks.length} recent` }
-          : { fresh: false, text: 'none yet' }}
-        menuItems={[{ label: 'Open Agents', href: '/agents' }]}
-        foot="Decks are built on the Agents page. A row opens the deck file."
-      >
-        {decks.length > 0 ? <DeckRows decks={decks} /> : (
-          <EmptyState
-            icon={ICON_DECK}
-            action={<Button tone="secondary" className="btn-sm" href="/agents">Open Agents</Button>}
-          >
-            <span>No decks yet.</span>
-            <span className="w-note">Decks you build with your AI show here, newest first.</span>
-          </EmptyState>
-        )}
-      </WidgetCard>
-    </section>
   );
 }

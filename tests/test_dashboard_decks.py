@@ -88,6 +88,20 @@ def test_the_dashboard_payload_carries_recent_decks_with_a_file(booted, auth):
     assert isinstance(row["id"], int)
 
 
+def test_the_dashboard_payload_carries_a_running_deck_without_a_file(booted, auth):
+    booted.server.agents.record(
+        "presentation", "the running deck", "running",
+        artifact={"kind": "presentation", "phase": "planning",
+                  "templateId": "starter", "variant": "dark"})
+    _status, payload = get_json(booted, auth, "/api/dashboard")
+    assert len(payload["decks"]) == 1, payload["decks"]
+    row = payload["decks"][0]
+    assert row["title"] == "the running deck"
+    assert row["status"] == "running"
+    assert row["file"] == ""
+    assert row["template"] == "starter"
+
+
 def test_a_deck_without_its_own_title_names_the_brief(booted, auth):
     booted.server.agents.record(
         "presentation", "the Q3 review", "ok", artifact=deck_run(title=None))

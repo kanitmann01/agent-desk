@@ -7,7 +7,7 @@ import ErrorNote from '../components/ErrorNote';
 import { announce } from '../components/feedback';
 import { useBusy } from '../components/useBusy';
 import EmptyState, { ICON_SHEET } from '../components/EmptyState';
-import { DeckRows } from '../dashboard/DecksCell';
+import { DeckRows } from '../dashboard/DeckRows';
 import { getInstances, getMarket, marketErrorText, postMarket } from './client';
 import { ConsentSheet } from './ConsentSheet';
 import { MarketLink } from './context';

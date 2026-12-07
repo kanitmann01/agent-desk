@@ -15,7 +15,6 @@ import { AGENT_NAME } from '../face/name';
 import type { DashboardData } from '../types';
 import Shell from '../shell/Shell';
 import Brief from './Brief';
-import DecksCell from './DecksCell';
 import WhatChanged from './WhatChanged';
 import CommandBar from '../components/CommandBar';
 import ErrorNote from '../components/ErrorNote';
@@ -343,12 +342,12 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
           skillBusyId={skillBusyId}
           onRunSkill={(id) => void runSkill(id)}
         />
-        <DecksCell decks={data.decks ?? []} />
         <WhatChanged
           onRefetch={onRefetch}
           onExpired={onExpired}
           count={data.ledger?.count}
           week={week}
+          decks={data.decks ?? []}
         />
         <footer className="page-foot">
           <p>
