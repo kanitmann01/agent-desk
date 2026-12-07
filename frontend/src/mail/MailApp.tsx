@@ -340,7 +340,9 @@ export default function MailApp() {
                       Folder: <span className="mono">{doc.folder ?? ''}</span>,{' '}
                       {doc.messages.length} messages read (headers only)
                       {unparsed > 0 ? ` (${unparsed} skipped as unreadable)` : ''}.
-                      {' '}Follow-up threshold: {days} days without a message from you.
+                      {days == null
+                        ? ' Follow-up threshold: not set, so nothing is flagged as waiting on you.'
+                        : ` Follow-up threshold: ${days} days without a message from you.`}
                     </p>
                     <form className="cardform" onSubmit={(event) => {
                       event.preventDefault();

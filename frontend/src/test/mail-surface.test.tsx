@@ -125,6 +125,61 @@ describe('the mail document', () => {
     expect(screen.getByText(/Mail self-detection is off/)).toBeInTheDocument();
     expect(screen.queryByText(/Nothing is waiting/)).toBeNull();
   });
+
+  it('says the follow-up threshold is not set instead of printing null days', async () => {
+    vi.stubGlobal('fetch', serving(() => mailDocument({ followUpDays: null })));
+    render(<MailApp />);
+    await screen.findByRole('heading', { level: 1, name: 'Mail' });
+    expect(screen.getByText(/Follow-up threshold: not set/)).toBeInTheDocument();
+    expect(screen.queryByText(/null days/)).toBeNull();
+  });
+});
+
+describe('the folder states', () => {
+  it('names the folder error with its cause, the last read and the retry', async () => {
+    vi.stubGlobal('fetch', serving(() => mailDocument({
+      state: 'error',
+      cause: 'The folder C:/mail is gone.',
+      messages: [], digest: [], followUps: [], handled: [],
+      lastSuccessfulReadTs: null, lastSuccessfulFolder: null,
+    })));
+    render(<MailApp />);
+    await screen.findByRole('heading', { level: 1, name: 'Mail' });
+
+    expect(screen.getByRole('heading', { name: 'Mail folder needs attention' }))
+      .toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('The folder C:/mail is gone.');
+    expect(screen.getByText('never')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Choose folder' }))
+      .toHaveAttribute('href', '/settings#mail-folder');
+  });
+
+  it('names the unconfigured folder and points at settings', async () => {
+    vi.stubGlobal('fetch', serving(() => mailDocument({
+      state: 'unconfigured',
+      folder: null,
+      messages: [], digest: [], followUps: [], handled: [],
+    })));
+    render(<MailApp />);
+    await screen.findByRole('heading', { level: 1, name: 'Mail' });
+
+    expect(screen.getByRole('heading', { name: 'No mail folder is chosen' }))
+      .toBeInTheDocument();
+    expect(screen.getByText(/export messages from your mail app/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check the folder now' }))
+      .toBeInTheDocument();
+  });
+
+  it('asks for a session when the document read is refused with 401', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response({ error: 'no session' }, 401)));
+    render(<MailApp />);
+
+    expect(await screen.findByRole('heading', { name: 'Session required' }))
+      .toBeInTheDocument();
+    expect(screen.getByText(/Open Nexuus Bot from its shortcut/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
 });
 
 describe('the off state', () => {

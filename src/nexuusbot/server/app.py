@@ -7967,20 +7967,25 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         elif mail is None:
             off_reason = ("The mail watcher is not available on this machine "
                           "(its store could not open).")
-        view = mail.view() if (mail is not None and not off_reason) else None
-        if "application/json" in (self.headers.get("Accept") or "").lower():
-            self._send_json(200, self._mail_document(
-                view, off_reason=off_reason, notice=notice,
-                notice_kind=notice_kind))
-            return
+        is_json = "application/json" in (self.headers.get("Accept") or "").lower()
         # Only the tab's own address is the shell: a query (a form post's
         # notice) still belongs to it, but no subpath or other page does.
-        if self.path.partition("?")[0] == "/mail":
+        # A JSON client keeps priority, and without a bundle the rendered
+        # page below is the answer. The shell is decided before the folder
+        # is read, so a browser load does not read it twice (once here, once
+        # by the SPA's own document fetch).
+        if not is_json and self.path.partition("?")[0] == "/mail":
             index = spa_index_path()
             if index.is_file():
                 self._send_bytes(200, index.read_bytes(),
                                  "text/html; charset=utf-8")
                 return
+        view = mail.view() if (mail is not None and not off_reason) else None
+        if is_json:
+            self._send_json(200, self._mail_document(
+                view, off_reason=off_reason, notice=notice,
+                notice_kind=notice_kind))
+            return
         page = render_mail_page(
             nexuusbot.__version__, view, off_reason=off_reason,
             inbox_count=self._inbox_waiting_count(),
