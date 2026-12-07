@@ -1,7 +1,7 @@
 // The Ask bar's answer (ticket 01): the answer sits directly under the Ask
 // bar in DOM order and takes focus when it arrives, so keyboard and
 // screen-reader users land on it. A refused ask does not steal focus.
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Dashboard from '../dashboard/Dashboard';
 import type { DashboardData } from '../types';
@@ -53,6 +53,20 @@ function ask(question: string) {
   fireEvent.click(screen.getByRole('button', { name: 'Research' }));
 }
 
+/**
+ * The answer's focus lands in an effect after it renders, and RTL's
+ * `findBy*` resolves on the DOM mutation before React flushes that effect,
+ * so asserting focus straight after the text appears races the effect on a
+ * busy machine. Wait for the published focused state instead (bounded,
+ * re-querying so a replaced element cannot hide the result).
+ */
+async function expectAnswerFocused(): Promise<HTMLElement> {
+  await waitFor(() => {
+    expect(screen.getByRole('region', { name: 'Research answer' })).toHaveFocus();
+  });
+  return screen.getByRole('region', { name: 'Research answer' });
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -65,9 +79,8 @@ describe('the Ask bar answer (ticket 01)', () => {
     ask('What moved today?');
     await screen.findByText('Two decks cover it.');
     const bar = screen.getByRole('region', { name: 'Ask your desk' });
-    const answer = screen.getByRole('region', { name: 'Research answer' });
+    const answer = await expectAnswerFocused();
     expect(bar.nextElementSibling).toBe(answer);
-    expect(answer).toHaveFocus();
   });
 
   // Spec 037 (1.4) on main focuses a refused ask too, so it never looks like nothing happened.
@@ -76,7 +89,7 @@ describe('the Ask bar answer (ticket 01)', () => {
     render(<Dashboard data={DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
     ask('What moved today?');
     expect(await screen.findByText('The AI is paused.')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Research answer' })).toHaveFocus();
+    await expectAnswerFocused();
   });
 });
 
