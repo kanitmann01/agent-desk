@@ -1,6 +1,7 @@
 // The desk as a bento. Two columns that always close: on the left the
-// pipeline hero and the moves table, on the right the decisions and the
-// digest, each column's last cell taking the leftover height. Under
+// pipeline hero with the moves table under it as a disclosure, on the
+// right the decisions and the digest, each column's last cell taking the
+// leftover height. Under
 // them one row of plugin cells, three across; a remainder of one runs
 // the full width, a remainder of two splits the row. On a phone the
 // columns dissolve and every cell stacks in priority order.
@@ -326,7 +327,7 @@ export default function Brief({
   const pickShown = useBusy(workbook.busy && workbook.busyKind === 'pick', 100, { quiet: true });
   // The tile whose control started the walk hosts its feedback (the phase
   // line and the note) while it runs.
-  const [connectFrom, setConnectFrom] = useState<'pipeline' | 'moves' | null>(null);
+  const [connectFrom, setConnectFrom] = useState(false);
   // The mapping sheet (035-6): the configured Pipeline head's Change data
   // control opens it, over the watch's bounded grid preview.
   const [mappingOpen, setMappingOpen] = useState(false);
@@ -420,17 +421,17 @@ export default function Brief({
     document.querySelector<HTMLTextAreaElement>('.cmd-field')?.focus();
   }
 
-  // ---- the sales tiles' workbook controls (spec 035-5) -----------------
-  // The tiles keep their own way in only while the strip is out of the way
-  // (the digest cell's rule): an unconfigured tile offers Connect a
-  // workbook, the configured Pipeline head offers Change workbook. Both go
+  // ---- the Pipeline tile's workbook controls (spec 035-5) --------------
+  // The tile keeps its own way in only while the strip is out of the way
+  // (the digest cell's rule): unconfigured it offers Connect a workbook,
+  // configured the Pipeline head offers Change workbook. Both go
   // through the one walk above; the picker returns a path, registering it
   // re-points the watch, so change needs no new endpoint, and the
   // register's poll plus the reload after a success is the re-test.
   const workbookPhaseText = workbookPhase(workbook.busyKind);
 
   /** The tile's connect control: the server's picker first. */
-  function workbookButton(origin: 'pipeline' | 'moves', label: string) {
+  function workbookButton(label: string) {
     return (
       <Button
         tone="secondary"
@@ -439,8 +440,8 @@ export default function Brief({
         pending={pickShown}
         pendingLabel="Opening..." quiet
         onClick={() => {
-          setConnectFrom(origin);
-          void workbook.pick(configured && origin === 'pipeline');
+          setConnectFrom(true);
+          void workbook.pick(configured);
         }}
       >
         {label}
@@ -452,8 +453,8 @@ export default function Brief({
    * The shared walk's live feedback, rendered inside the tile whose control
    * started it: the phase line and the note.
    */
-  function workbookWalk(origin: 'pipeline' | 'moves') {
-    if (showSetup || connectFrom !== origin) return null;
+  function workbookWalk() {
+    if (showSetup || !connectFrom) return null;
     if (!workbook.busy && !workbook.note && !workbook.fallback) return null;
     return (
       <>
@@ -730,7 +731,7 @@ export default function Brief({
             meta={configured && status?.path ? <span className="mono">{status.path.split(/[\\/]/).pop()}</span> : undefined}
             action={configured && !showSetup ? (
               <>
-                {workbookButton('pipeline', 'Change workbook (file)')}
+                {workbookButton('Change workbook (file)')}
                 {/* 035-6: the sheet and columns feeding the tiles. */}
                 <Button tone="secondary" className="btn-sm" onClick={() => setMappingOpen(true)}>
                   Change data (mapping)
@@ -797,7 +798,7 @@ export default function Brief({
                   Refresh from workbook
                 </Button>
               </div>
-              {workbookWalk('pipeline')}
+              {workbookWalk()}
             </>
           ) : (
             <>
@@ -806,30 +807,25 @@ export default function Brief({
                   <div className="kpi"><div className="value flat ghost">-</div></div>
                   <p className="brief-label">Net change in pipeline, last 24 hours</p>
                   <p className="brief-quiet">No sales workbook is connected, so there is no pipeline figure yet.</p>
-                  {!showSetup ? workbookButton('pipeline', 'Connect a workbook') : null}
+                  {!showSetup ? workbookButton('Connect a workbook') : null}
                 </div>
                 <div className="stage-chart">
                   <p className="chart-cap">Net change by stage</p>
                   <WireChart bars={5} />
                 </div>
               </div>
-              {workbookWalk('pipeline')}
+              {workbookWalk()}
             </>
           )}
           {retestNote ? <p className="alert" role="status">{retestNote}</p> : null}
-        </article>
-        <article className="cell cell-moves" aria-labelledby="cell-moves">
-          <CellHead
-            id="cell-moves"
-            tag="MOVES"
-            label={layoutTitleFor('sales')}
-            sample={salesIsSample && movers.length > 0}
-            meta={movers.length > 0 ? (
-              <span className="mono">{selectedStage ? `${selectedStage}: ` : ''}{shown.length} of {visibleMovers.length}</span>
-            ) : undefined}
-          />
           {movers.length > 0 ? (
-            <>
+            <details className="moves-more">
+              <summary>
+                Deal moves
+                <span className="mono">
+                  {selectedStage ? `${selectedStage}: ` : ''}{shown.length} of {visibleMovers.length}
+                </span>
+              </summary>
               <div className="move-filters" role="group" aria-label="Filter deal moves">
                 {moveFilters.map((filter) => (
                   <button
@@ -892,32 +888,14 @@ export default function Brief({
                   {movesOpen ? `Show top ${MOVER_CAP}` : `See all ${visibleMovers.length}`}
                 </button>
               ) : null}
-            </>
+            </details>
           ) : configured ? (
             <p className="empty">
               {firstBaseline
                 ? `No change. This new workbook baseline added ${addedCount} ${addedCount === 1 ? 'deal' : 'deals'}.`
                 : 'No change in the last 24 hours.'}
             </p>
-          ) : (
-            <>
-              <div className="moves-wire" aria-hidden="true">
-                <div className="mw-row mw-head"><span>Deal</span><span>Stage</span><span>Account</span><span>Close</span><span>Before and after</span><span>Change</span></div>
-                {[58, 72, 44, 66, 50].map((w, i) => (
-                  <div className="mw-row" key={i}>
-                    <i style={{ width: `${w}%` }} /><i style={{ width: '60%' }} /><i style={{ width: '50%' }} /><i style={{ width: '40%' }} /><i style={{ width: '70%' }} /><i style={{ width: '45%' }} />
-                  </div>
-                ))}
-              </div>
-              <p className="cell-foot">Deals that move show here once a sales workbook is connected.</p>
-              {!showSetup ? (
-                <>
-                  {workbookButton('moves', 'Connect a workbook')}
-                  {workbookWalk('moves')}
-                </>
-              ) : null}
-            </>
-          )}
+          ) : null}
         </article>
       </div>
   ) : null;

@@ -297,13 +297,6 @@ describe('fixed tracks scroll inside themselves', () => {
     expect(decl(css, '.digest-src', 'max-width')).toBe('100%');
   });
 
-  it('scrolls the dotted moves table inside its own wrapper', () => {
-    expect(decl(css, '.moves-wire', 'overflow-x')).toBe('auto');
-    expect(decl(css, '.moves-wire', 'max-width')).toBe('100%');
-    expect(decl(css, '.mw-head span', 'white-space')).toBe('nowrap');
-    expect(decl(css, '.mw-head span', 'overflow-x')).toBe('auto');
-  });
-
   it('scrolls the setup meter and the step mark instead of spilling', () => {
     expect(decl(css, '.setup-meter', 'overflow-x')).toBe('auto');
     expect(decl(css, '.setup-meter-label', 'white-space')).toBe('nowrap');

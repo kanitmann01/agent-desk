@@ -51,6 +51,11 @@ function dataWith(status: SalesStatus): DashboardData {
   return { ...BASE, sales: { enabled: true, mode: 'live', status } };
 }
 
+/** Open the moves disclosure under the Pipeline hero, the table's one home. */
+async function openMoves(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByText(/Deal moves/));
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -214,6 +219,7 @@ describe('pipeline reading and move filters', () => {
       },
     };
     render(<Brief data={dataWith(status)} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
+    await openMoves(user);
     const moves = screen.getByRole('table', { name: 'Deal moves' });
     expect(within(moves).getByRole('columnheader', { name: 'Stage' })).toBeInTheDocument();
     expect(within(moves).getByRole('columnheader', { name: 'Account' })).toBeInTheDocument();
@@ -232,12 +238,37 @@ describe('pipeline reading and move filters', () => {
   });
 });
 
+describe('moves disclosure', () => {
+  it('keeps every deal column behind one disclosure under the Pipeline hero', async () => {
+    const user = userEvent.setup();
+    render(<Brief data={dataWith(STATUS)} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
+
+    // The separate Moves card is gone: one home for the table, under the hero.
+    expect(document.querySelector('.cell-moves')).toBeNull();
+    const disclosure = document.querySelector('.moves-more') as HTMLDetailsElement;
+    expect(disclosure).not.toBeNull();
+    expect(disclosure.open).toBe(false);
+
+    await openMoves(user);
+    expect(disclosure.open).toBe(true);
+
+    const moves = within(disclosure).getByRole('table', { name: 'Deal moves' });
+    for (const column of ['Deal', 'Stage', 'Account', 'Close', 'Before and after', 'Change']) {
+      expect(within(moves).getByRole('columnheader', { name: column })).toBeInTheDocument();
+    }
+    // The hero's numbers are the table's numbers: Acme moved 100 to 120.
+    expect(within(moves).getByText('Acme')).toBeInTheDocument();
+    expect(within(moves).getByText('+20')).toBeInTheDocument();
+  });
+});
+
 describe('pipeline drill-down', () => {
   it('filters moves by stage and opens per-deal before and after snapshots', async () => {
     const user = userEvent.setup();
     render(<Brief data={dataWith(STATUS)} onRefetch={REFETCH} onExpired={NOOP} setupDismissed />);
 
     await user.click(screen.getByRole('button', { name: /Discovery/ }));
+    await openMoves(user);
     const moves = screen.getByRole('table', { name: 'Deal moves' });
     expect(within(moves).getByText('Acme')).toBeInTheDocument();
     expect(within(moves).queryByText('Bolt')).toBeNull();
