@@ -6989,6 +6989,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         settings = self.server.settings  # type: ignore[attr-defined]
         sample_on = bool(settings.get("sample_data")) if settings is not None else False
         query = parse_qs(self.path.partition("?")[2])
+        if "application/json" in (self.headers.get("Accept") or "").lower():
+            self._send_json(200, self._inbox_document(
+                inbox, now_ts, sample_data_on=sample_on))
+            return
         page = render_inbox_page(inbox.waiting(), inbox.dismissed(),
                                  nexuusbot.__version__, now_ts,
                                  sample_data_on=sample_on,
@@ -6997,6 +7001,28 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                                  notice_href=query.get("notice_href", [""])[0],
                                  notice_label=query.get("notice_label", [""])[0])
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
+
+    def _inbox_document(self, inbox, now_ts: float, *,
+                        sample_data_on: bool) -> dict:
+        """GET /inbox for a JSON client (ticket 037-7).
+
+        The same lists the page renders, each card through the store's own
+        serializer, plus the sample-data flag and the badge counts. Nothing
+        is invented: the SPA and the server page cannot disagree about a card.
+        """
+        waiting = inbox.waiting()
+        dismissed = inbox.dismissed()
+        return {
+            "waiting": [card.to_json(now_ts) for card in waiting],
+            "dismissed": [card.to_json(now_ts) for card in dismissed],
+            "sampleData": bool(sample_data_on),
+            "counts": {
+                "waiting": len(waiting),
+                "notified": sum(
+                    1 for card in waiting if card.notified_ts is not None),
+                "dismissed": len(dismissed),
+            },
+        }
 
     def _inbox_waiting_count(self) -> int:
         """Return the rail's inbox pill count: waiting cards, evaluated, on
