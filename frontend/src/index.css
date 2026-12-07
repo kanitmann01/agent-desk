@@ -742,6 +742,14 @@ table.rows td.neg{color:var(--text-2)}
 .tracker,.tracker-card{display:flex;flex-direction:column;gap:10px;min-width:0;flex:1}
 .tracker-title{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 .tracker-title h3{margin:0;font-family:var(--font-heading);font-weight:var(--heading-weight);font-size:15px;color:var(--heading);flex:1 1 120px;min-width:0}
+/* The tracker's one metric inside the Pipeline card: no tile of its own. */
+.workbook-metrics{display:flex;flex-direction:column;gap:8px;margin-top:10px;border-top:1px solid var(--rule);padding-top:10px}
+.workbook-metric{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
+.workbook-metric-name{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--heading)}
+.workbook-metric-value{font-family:var(--font-mono);font-size:18px;font-weight:500;color:var(--heading);font-variant-numeric:tabular-nums;white-space:nowrap}
+.workbook-metric-unit{font-family:var(--font-mono);font-size:12.5px;color:var(--muted);white-space:nowrap}
+.workbook-metric-note{flex:1 1 200px;min-width:0;font-size:12.5px;color:var(--text-2)}
+.workbook-metric-edit{margin-left:auto}
 .tracker-figure{display:flex;align-items:baseline;gap:8px;max-width:100%}
 .figure{font-family:var(--font-mono);font-size:36px;font-weight:500;letter-spacing:-.02em;line-height:1.05;color:var(--heading);font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
 .figure-unit{font-family:var(--font-mono);font-size:13px;color:var(--muted);white-space:nowrap;flex:none}
@@ -933,7 +941,6 @@ table.rows td.neg{color:var(--text-2)}
   .brief .cell{order:7}
   .brief .cell-hero{order:1}
   .brief .cell-today{order:2}
-  .brief .cell-tracker{order:5}
   .brief .cell-watch{order:6}
   .brief .cell-health{order:8}
   .wire-wide,.is-wide .plugin-unset{flex-direction:column;align-items:stretch}

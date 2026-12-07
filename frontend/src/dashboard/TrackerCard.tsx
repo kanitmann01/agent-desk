@@ -13,11 +13,27 @@ import Button from '../components/Button';
 import TrackerSetup from './TrackerSetup';
 import { DeltaBanner, drawableElements, ElementView, InsightBlocks, PressOffer } from './PluginCardView';
 import { TrackerFigure, WireState } from './cells';
+import { formatGrouped } from './briefModel';
 
 interface TrackerCardProps {
   card: PluginCard;
   onRefetch: () => Promise<void>;
   onExpired: () => void;
+}
+
+/**
+ * The setup sheet's target for a card.
+ *
+ * Never gate the sheet on the payload: an attention card (workbook missing,
+ * locked, or unreadable) sends no setup step, so the card's own ids stand in.
+ */
+function setupFor(card: PluginCard, name?: string): PluginSetup {
+  return card.payload?.setup ?? {
+    pluginId: card.pluginId || 'excel-report',
+    instanceId: card.instanceId || 'main',
+    name: name || card.title || 'Workbook tracker',
+    step: '',
+  };
 }
 
 /**
@@ -29,18 +45,8 @@ interface TrackerCardProps {
 export default function TrackerCard({ card, onRefetch, onExpired }: TrackerCardProps) {
   const [open, setOpen] = useState(false);
   const tracker = card.payload?.tracker;
-  const setup = card.payload?.setup;
   const live = Boolean(tracker) && card.freshness === 'fresh';
-  // Never gate the sheet on the payload: an attention card (workbook
-  // missing, locked, or unreadable) sends no setup step, and the click
-  // used to do nothing at all. Fall back to the card's own ids so the
-  // sheet always opens onto the instance it belongs to.
-  const sheet: PluginSetup = setup ?? {
-    pluginId: card.pluginId || 'excel-report',
-    instanceId: card.instanceId || 'main',
-    name: tracker?.name || card.title || 'Workbook tracker',
-    step: '',
-  };
+  const sheet = setupFor(card, tracker?.name);
   const line = card.cause
     ? card.cause
     : 'Pick a workbook and the column to follow. Nothing is read until you confirm.';
@@ -129,6 +135,60 @@ export default function TrackerCard({ card, onRefetch, onExpired }: TrackerCardP
         </section>
       ) : null}
       {press ? <PressOffer press={press} onRefetch={onRefetch} onExpired={onExpired} /> : null}
+      {open ? (
+        <TrackerSetup
+          pluginId={sheet.pluginId}
+          instanceId={sheet.instanceId}
+          name={sheet.name}
+          onDone={onRefetch}
+          onClose={() => setOpen(false)}
+          onExpired={onExpired}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The one metric a tracker contributes to the Pipeline card.
+ *
+ * Pipeline is the workbook card, so a tracker no longer gets a tile of its
+ * own: this row is its optional chosen metric, and Edit reopens the tracker's
+ * setup sheet. A tracker that cannot read keeps its honest cause and its
+ * Set up control here too.
+ */
+export function TrackerMetric({ card, onRefetch, onExpired }: TrackerCardProps) {
+  const [open, setOpen] = useState(false);
+  const tracker = card.payload?.tracker;
+  const live = Boolean(tracker) && card.freshness === 'fresh';
+  const sheet = setupFor(card, tracker?.name);
+  const deltaClass = tracker?.direction === 'down' ? 'delta-chip down'
+    : tracker?.direction === 'up' ? 'delta-chip up' : 'delta-chip';
+  return (
+    <div className="workbook-metric">
+      {live && tracker ? (
+        <>
+          <span className="workbook-metric-name">{tracker.name}</span>
+          <span className="workbook-metric-value">{formatGrouped(tracker.value)}</span>
+          {tracker.unit ? <span className="workbook-metric-unit">{tracker.unit}</span> : null}
+          <span className={deltaClass} title={`Change: ${formatGrouped(tracker.delta)}`} tabIndex={0}>
+            {formatGrouped(tracker.delta)}
+          </span>
+          <Button tone="secondary" className="btn-sm workbook-metric-edit" onClick={() => setOpen(true)}>
+            Edit
+          </Button>
+        </>
+      ) : (
+        <>
+          <span className="workbook-metric-name">{card.title || 'Workbook tracker'}</span>
+          <span className="workbook-metric-note">
+            {card.cause || 'Pick a workbook and the column to follow.'}
+          </span>
+          <Button tone="secondary" className="btn-sm workbook-metric-edit" onClick={() => setOpen(true)}>
+            Set up
+          </Button>
+        </>
+      )}
       {open ? (
         <TrackerSetup
           pluginId={sheet.pluginId}

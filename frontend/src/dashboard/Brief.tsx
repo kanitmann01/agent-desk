@@ -16,7 +16,7 @@ import SalesMappingSheet from '../components/SalesMappingSheet';
 import { getJson, postJson } from '../api';
 import { PhaseLine } from '../components/feedback';
 import { useBusy } from '../components/useBusy';
-import TrackerCard from './TrackerCard';
+import { TrackerMetric } from './TrackerCard';
 import PluginCardView from './PluginCardView';
 import SetupStrip from './SetupStrip';
 import WorkbookFallback from '../components/WorkbookFallback';
@@ -41,13 +41,12 @@ import {
   CellHead,
   DigestList,
   StageChart,
-  TrackerFigure,
   WatchDiff,
   WireChart,
   WireState,
   clock,
 } from './cells';
-import { SAMPLE_TRACKER, sampleDigest, sampleWatch, type DigestItem } from './sampleDesk';
+import { sampleDigest, sampleWatch, type DigestItem } from './sampleDesk';
 
 const SAMPLE_FILE = /(^|[\\/])sample[\\/]sample-[^\\/]+$/;
 // The one sentence the Page watch placeholder uses when this desk cannot
@@ -186,9 +185,6 @@ interface Lower {
   key: string;
   kind: string;
   node: ReactNode;
-  // A cell whose content needs the whole row (the health matrix, a tracker
-  // figure) takes 12 columns; the rest pair up.
-  wide?: boolean;
 }
 
 /** Grid spans for the paired cells: pairs of 6, an odd last card full width. */
@@ -391,7 +387,6 @@ export default function Brief({
   const shows = (key: string) => layoutOrder.has(key);
   const salesShown = shows('sales');
   const commitmentsShown = shows('commitments');
-  const columnCount = (salesShown ? 1 : 0) + (commitmentsShown ? 1 : 0);
   const pluginCards = data.plugins.cards
     .filter((card) => layoutOrder.has(card.id) && !cannotRunHere(card))
     .sort((a, b) => (layoutOrder.get(a.id) ?? 0) - (layoutOrder.get(b.id) ?? 0));
@@ -400,7 +395,18 @@ export default function Brief({
   // Page watch placeholder instead of an Add link that cannot work.
   const noWebTransport = data.deskNetwork === false
     || data.plugins.cards.some((card) => sourceReason(card) === 'no-transport');
-  const trackers = pluginCards.filter(isTracker);
+  const trackerCards = pluginCards.filter(isTracker);
+  // One metric per workbook: tracker instances that read the same file are
+  // the same reading, so only the first of them contributes a row.
+  const pipelineTrackers = trackerCards.filter((card, index) => {
+    const workbookKey = card.payload?.tracker?.file || card.id;
+    return trackerCards.findIndex((other) =>
+      (other.payload?.tracker?.file || other.id) === workbookKey) === index;
+  });
+  // Pipeline is the workbook card: it stays when only a tracker is on the
+  // desk, even if the sales cell itself was hidden from the layout.
+  const pipelineShown = salesShown || pipelineTrackers.length > 0;
+  const columnCount = (pipelineShown ? 1 : 0) + (commitmentsShown ? 1 : 0);
   /** The status word of one dashboard source, or an empty string. */
   const sourceStatus = (id: string) => data.sources.items.find((item) => item.id === id)?.status ?? '';
   // research.enabled is the same payload decision the server-rendered
@@ -606,44 +612,6 @@ export default function Brief({
 
   // ---- the lower row ----------------------------------------------------
   const lower: Lower[] = [];
-  if (trackers.length > 0) {
-    for (const card of trackers) {
-      lower.push({
-        key: card.id,
-        kind: 'tracker',
-        wide: true,
-        node: (
-          <>
-            <CellHead tag="TRACKER" sample={Boolean(card.payload?.tracker?.sample)} />
-            <TrackerCard card={card} onRefetch={onRefetch} onExpired={onExpired} />
-          </>
-        ),
-      });
-    }
-  } else if (!data.plugins.cards.some(isTracker)) {
-    // The placeholder asks for a first tracker, so it shows only when no
-    // tracker exists at all: a hidden tracker card must not bring back
-    // the setup nudge the user just put away.
-    lower.push({
-      key: 'tracker',
-      kind: 'tracker',
-      node: sample ? (
-        <>
-          <CellHead tag="TRACKER" sample />
-          <TrackerFigure view={SAMPLE_TRACKER} />
-        </>
-      ) : (
-        <>
-          <CellHead tag="TRACKER" />
-          <h3 className="cell-title">Workbook tracker</h3>
-          <WireState
-            line="Follow one number from any workbook: a total, a column, the rows you pick."
-            action={<Button tone="secondary" className="btn-sm" href="/marketplace/plugin/excel-report">Add tracker</Button>}
-          />
-        </>
-      ),
-    });
-  }
   // A watch card that cannot run here is not on the home screen, so its
   // absence must explain itself where the tile would have been.
   const anyWatch = pluginCards.some((card) => !isTracker(card) && pluginKind(card.id) === 'watch');
@@ -695,11 +663,9 @@ export default function Brief({
   for (const cell of lowerCards) {
     lower.push({ key: cell.key, kind: cell.kind, node: cell.node });
   }
-  // The health row and every tracker take the full width; the rest pair up.
-  const narrow = lower.filter((cell) => !cell.wide);
-  const narrowSpans = lowerSpans(narrow.length);
-  let narrowIndex = 0;
-  const spans = lower.map((cell) => (cell.wide ? 12 : narrowSpans[narrowIndex++]));
+  // Every remaining cell is a plugin cell: they pair up, and an odd last one
+  // takes the full row.
+  const spans = lowerSpans(lower.length);
 
   const visibleMovers = movers.filter((mover) =>
     (!selectedStage || mover.stage === selectedStage) && (moveKind === 'all' || mover.kind === moveKind));
@@ -720,9 +686,11 @@ export default function Brief({
   /** A card column's class, full-width when its hidden partner left it alone. */
   const columnClass = (name: string) =>
     `brief-col ${name}${columnCount === 1 ? ' brief-solo' : ''}`;
-  const mainColumn = salesShown ? (
+  const mainColumn = pipelineShown ? (
     <div className={columnClass('brief-main')} key="sales">
         <article className="cell cell-hero" aria-labelledby="cell-brief">
+          {salesShown ? (
+            <>
           <CellHead
             id="cell-brief"
             tag="PIPELINE"
@@ -817,6 +785,19 @@ export default function Brief({
               {workbookWalk()}
             </>
           )}
+            </>
+          ) : (
+            <CellHead id="cell-brief" tag="PIPELINE" />
+          )}
+          {pipelineTrackers.length > 0 ? (
+            <div className="workbook-metrics" aria-label="Workbook metrics">
+              {pipelineTrackers.map((card) => (
+                <TrackerMetric key={card.id} card={card} onRefetch={onRefetch} onExpired={onExpired} />
+              ))}
+            </div>
+          ) : null}
+          {salesShown ? (
+            <>
           {retestNote ? <p className="alert" role="status">{retestNote}</p> : null}
           {movers.length > 0 ? (
             <details className="moves-more">
@@ -895,6 +876,8 @@ export default function Brief({
                 ? `No change. This new workbook baseline added ${addedCount} ${addedCount === 1 ? 'deal' : 'deals'}.`
                 : 'No change in the last 24 hours.'}
             </p>
+          ) : null}
+            </>
           ) : null}
         </article>
       </div>

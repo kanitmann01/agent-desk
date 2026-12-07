@@ -6,7 +6,6 @@
 // ever repeats one at a second time. Every cell that shows it carries
 // the SAMPLE DATA tag; nothing here is ever shown when the switch is
 // off.
-import type { TrackerView } from '../types';
 
 export interface DigestItem {
   at: Date;
@@ -51,19 +50,6 @@ export function sampleDigest(now: Date): DigestItem[] {
     { at: hoursFrom(now, -9), source: 'MAIL', title: 'Care plan pricing', detail: 'From finance@example.com, Cc' },
   ].sort((a, b) => a.at.getTime() - b.at.getTime()) as DigestItem[];
 }
-
-/** A workbook tracker on the sample workbook's Closed Won column. */
-export const SAMPLE_TRACKER: TrackerView = {
-  name: 'Closed Won, this quarter',
-  value: '412,300',
-  unit: 'USD',
-  delta: '+18,850',
-  direction: 'up',
-  points: [318_400, 326_900, 331_200, 329_800, 344_100, 352_600, 360_050, 371_900, 368_300, 384_700, 393_450, 412_300],
-  file: 'sample-sales.xlsx',
-  paceNote: '6 weeks left in the quarter',
-  goal: { value: '500,000', unit: 'USD' },
-};
 
 /** Page watch on a supplier's public pricing page. */
 export function sampleWatch(now: Date): WatchView {

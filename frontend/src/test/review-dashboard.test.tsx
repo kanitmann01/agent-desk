@@ -208,11 +208,12 @@ describe('a plugin card the server dropped', () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({})));
     render(<Dashboard data={data} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
 
-    // One plugin tile remains, so it takes the full row; a dropped key
-    // that still counted as a slot would split the row in two.
+    // One plugin tile remains beside the Page watch placeholder, so the
+    // pair shares the row; a dropped key that still counted as a slot
+    // would leave a gap.
     const pluginCells = document.querySelectorAll('.brief > .cell-plugin');
     expect(pluginCells).toHaveLength(1);
-    expect(pluginCells[0]).toHaveClass('span-12');
+    expect(pluginCells[0]).toHaveClass('span-6');
     // One composition: no second dashboard to open.
     expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
     expect(document.querySelector('.bento')).toBeNull();
