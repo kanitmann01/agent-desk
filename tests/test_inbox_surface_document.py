@@ -169,3 +169,52 @@ def test_inbox_page_without_the_header_is_unchanged(booted, auth):
     assert "<h1>Inbox</h1>" in page
     assert "Save it as one click?" in page
     assert "Nothing needs your attention" not in page
+
+
+def test_inbox_surface_answers_the_tab_contract(booted, spa_build):
+    """With a build /inbox is the SPA shell, a JSON client still gets the
+    document, and without the build the server page answers (037-8)."""
+    server_harness.assert_tab_contract(
+        booted, "/inbox", ["waiting", "dismissed", "sampleData", "counts"],
+        spa=spa_build, server_marker="<h1>Inbox</h1>")
+
+
+def test_inbox_actions_keep_their_form_answers_with_the_spa_build(booted, spa_build):
+    """The shell owns the GET only: a form post still answers with its 303
+    back to the page, carrying the notice."""
+    auth = booted.exchange()
+    status, _h, body = booted.post_json("/inbox/cards", NEW_CARD, auth)
+    assert status == 201
+    card_id = json.loads(body)["id"]
+    headers = booted.exchange()
+    headers.update({
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Content-Length": "0",
+    })
+    status, response_headers, _body = booted.request(
+        "POST", f"/inbox/cards/{card_id}/accept", headers, b"")
+    assert status == 303
+    assert response_headers["Location"].startswith("/inbox?notice=")
+
+    # And the redirect's landing is still the shell, not a server page.
+    status, _h, body = _get(booted, "/inbox?notice=The+card+was+accepted.")
+    assert status == 200
+    assert body.decode("utf-8").replace("\r\n", "\n") == spa_build.shell
+
+
+def test_inbox_subpaths_are_never_the_spa_shell(booted, spa_build):
+    """Only /inbox itself is the shell: a subpath, GET or POST, is the
+    server's own 404 page even while the bundle is installed (037-8)."""
+    status, _h, body = _get(booted, "/inbox/anything")
+    assert status == 404
+    page = body.decode("utf-8").replace("\r\n", "\n")
+    assert page != spa_build.shell
+    assert '<div id="root">' not in page
+    assert "Nothing here" in page
+
+    auth = booted.exchange()
+    status, _h, body = booted.post_json("/inbox/anything", {}, auth)
+    assert status == 404
+    page = body.decode("utf-8").replace("\r\n", "\n")
+    assert page != spa_build.shell
+    assert '<div id="root">' not in page

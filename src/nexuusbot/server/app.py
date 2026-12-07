@@ -7114,8 +7114,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         """Render the inbox: waiting cards, dismissed ones and the sample-data switch.
 
         A fetch client reading Accept: application/json gets the same lists as
-        one document (ticket 037-7); a browser keeps this rendered page
-        unchanged.
+        one document (ticket 037-7); a browser gets the SPA shell when the
+        committed interface exists (ticket 037-8), and this rendered page is
+        the no-bundle answer.
 
         Two passes run first, briefs then the evaluator, so a card whose window opened
         while the page was away is already waiting. The clock is the store's own, like
@@ -7136,6 +7137,14 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._send_json(200, self._inbox_document(
                 inbox, now_ts, sample_data_on=sample_on))
             return
+        # Only the tab's own address is the shell: a query (a form post's
+        # notice) still belongs to it, but no subpath or other page does.
+        if self.path.partition("?")[0] == "/inbox":
+            index = spa_index_path()
+            if index.is_file():
+                self._send_bytes(200, index.read_bytes(),
+                                 "text/html; charset=utf-8")
+                return
         page = render_inbox_page(inbox.waiting(), inbox.dismissed(),
                                  nexuusbot.__version__, now_ts,
                                  sample_data_on=sample_on,
