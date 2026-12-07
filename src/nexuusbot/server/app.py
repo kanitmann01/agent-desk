@@ -7851,8 +7851,14 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
 
         A form post's outcome rides the query as `notice`; a refused
         draft's typed words ride `drafts` keyed by the message id.
+
+        Two clients, like the other migrated tabs (spec 037): a fetch client
+        reading Accept: application/json gets the same content as one JSON
+        document, while a browser keeps this rendered page unchanged.
         """
         query = parse_qs(self.path.partition("?")[2])
+        notice = notice or query.get("notice", [""])[0]
+        notice_kind = query.get("notice_kind", [notice_kind])[0]
         server = self.server  # type: ignore[attr-defined]
         mail = server.mail
         off_reason = ""
@@ -7863,13 +7869,76 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             off_reason = ("The mail watcher is not available on this machine "
                           "(its store could not open).")
         view = mail.view() if (mail is not None and not off_reason) else None
+        if "application/json" in (self.headers.get("Accept") or "").lower():
+            self._send_json(200, self._mail_document(
+                view, off_reason=off_reason, notice=notice,
+                notice_kind=notice_kind))
+            return
         page = render_mail_page(
             nexuusbot.__version__, view, off_reason=off_reason,
             inbox_count=self._inbox_waiting_count(),
-            notice=notice or query.get("notice", [""])[0],
-            notice_kind=query.get("notice_kind", [notice_kind])[0],
-            drafts=drafts)
+            notice=notice, notice_kind=notice_kind, drafts=drafts)
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
+
+    def _mail_document(self, view: dict | None, *, off_reason: str,
+                       notice: str, notice_kind: str) -> dict:
+        """GET /mail for a JSON client (ticket 037-10, issue #608).
+
+        The server page's own content: the folder state and cause, the digest,
+        the follow-ups, the message headers, the handled marks, the folder
+        status around them, and the off reason and notice the page prints.
+        Every key is always present, so a client reads one shape whether mail
+        is off, unconfigured, broken or watching. ``off`` is true exactly when
+        the page shows the off state, and ``offReason`` is its sentence.
+        """
+        document = {
+            "state": "off",
+            "cause": "",
+            "folder": None,
+            "messages": [],
+            "unparsedFiles": 0,
+            "digest": [],
+            "followUps": [],
+            "selfDetection": False,
+            "handled": [],
+            "followUpDays": None,
+            "lastSuccessfulReadTs": None,
+            "lastSuccessfulFolder": None,
+            "off": bool(off_reason),
+            "offReason": off_reason,
+            "notice": notice,
+            "noticeKind": notice_kind,
+        }
+        if view is None:
+            return document
+        document.update({
+            "state": view.get("state"),
+            "cause": view.get("cause") or "",
+            "folder": view.get("folder"),
+            "unparsedFiles": int(view.get("unparsedFiles") or 0),
+            "digest": view.get("digest") or [],
+            "followUps": view.get("followUps") or [],
+            "selfDetection": bool(view.get("selfDetection")),
+            "handled": sorted(view.get("handled") or []),
+            "followUpDays": view.get("followUpDays"),
+            "lastSuccessfulReadTs": view.get("lastSuccessfulReadTs"),
+            "lastSuccessfulFolder": view.get("lastSuccessfulFolder"),
+        })
+        document["messages"] = [
+            {
+                "id": message.id,
+                "inReplyTo": message.in_reply_to,
+                "from": message.sender,
+                "to": message.to,
+                "cc": message.cc,
+                "subject": message.subject,
+                "dateTs": message.date_ts,
+                "thread": message.thread,
+                "importance": message.importance,
+            }
+            for message in (view.get("messages") or [])
+        ]
+        return document
 
     def _mail_retest(self) -> None:
         """One poll right now: read the folder, file the deltas, evaluate."""
