@@ -373,24 +373,20 @@ describe('the brief groups its numbers and its health rows', () => {
     expect(screen.getByText('1 of 3 sources live')).toBeInTheDocument();
   });
 
-  it('uses one tag name per kind and a plain PLUGIN for an unknown one', () => {
+  it('keeps the tracker tag while the other plugin outputs leave the brief', () => {
     show(RICH);
-    // The tracker is no longer a cell of its own: its chosen metric sits in Pipeline.
     expect(document.querySelector('.workbook-metric')).toHaveTextContent('Q4 bookings');
-    expect(document.querySelector('.cell-watch h2.tag')).toHaveTextContent('PAGE WATCH');
-    expect(document.querySelector('.cell-plugin h2.tag')).toHaveTextContent('PLUGIN');
+    expect(document.querySelector('.cell-tracker')).toBeNull();
+    expect(document.querySelector('.cell-watch')).toBeNull();
+    expect(document.querySelector('.cell-plugin')).toBeNull();
   });
 
-  it('pairs the remaining plugin cells after the tracker joins Pipeline', () => {
+  it('leaves no plugin cells after the tracker joins Pipeline', () => {
     show(RICH);
     expect(document.querySelector('.brief > .cell-health')).toBeNull();
     expect(document.querySelector('.brief > .cell-tracker')).toBeNull();
-    const cells = Array.from(document.querySelectorAll('.brief > .cell-watch, .brief > .cell-plugin'));
-    expect(cells).toHaveLength(3);
-    expect(cells[0]).toHaveClass('span-6');
-    expect(cells[1]).toHaveClass('span-6');
-    // An odd last card takes the full row instead of half a row alone.
-    expect(cells[2]).toHaveClass('span-12');
+    expect(document.querySelector('.brief > .cell-watch')).toBeNull();
+    expect(document.querySelector('.brief > .cell-plugin')).toBeNull();
   });
 
   it('renders a digest with an unreadable calendar start without a time', () => {

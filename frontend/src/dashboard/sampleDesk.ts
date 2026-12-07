@@ -14,21 +14,6 @@ export interface DigestItem {
   detail: string;
 }
 
-export interface WatchLine {
-  kind: 'same' | 'removed' | 'added';
-  text: string;
-}
-
-export interface WatchView {
-  name: string;
-  url: string;
-  checkedAt: Date;
-  changes: number;
-  lines: WatchLine[];
-  /** Changes per day over the last week, oldest first. */
-  history: number[];
-}
-
 /** A copy of now moved by the given number of hours, floored to the minute. */
 function hoursFrom(now: Date, hours: number): Date {
   const at = new Date(now.getTime() + hours * 3600_000);
@@ -49,22 +34,4 @@ export function sampleDigest(now: Date): DigestItem[] {
     { at: hoursFrom(now, -6), source: 'MAIL', title: 'Field services rollout', detail: 'From operations@example.com' },
     { at: hoursFrom(now, -9), source: 'MAIL', title: 'Care plan pricing', detail: 'From finance@example.com, Cc' },
   ].sort((a, b) => a.at.getTime() - b.at.getTime()) as DigestItem[];
-}
-
-/** Page watch on a supplier's public pricing page. */
-export function sampleWatch(now: Date): WatchView {
-  return {
-    name: 'Harborlight Freight rates',
-    url: 'harborlight-freight.example/rates',
-    checkedAt: hoursFrom(now, -1),
-    changes: 2,
-    lines: [
-      { kind: 'same', text: 'Pallet, EU zone 2' },
-      { kind: 'removed', text: '€41.00 per pallet' },
-      { kind: 'added', text: '€44.50 per pallet' },
-      { kind: 'removed', text: 'Fuel surcharge 6%' },
-      { kind: 'added', text: 'Fuel surcharge 7.5%' },
-    ],
-    history: [0, 1, 0, 0, 3, 0, 2],
-  };
 }

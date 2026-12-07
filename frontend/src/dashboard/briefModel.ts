@@ -4,7 +4,7 @@
 // sample workbook's row index, not a name, so it is never shown. Some CRM
 // exports spell the dash as an em dash, so the regex strips both; the
 // escape keeps that character out of this tree.
-import type { AgentLoopSummary, DashboardData, DeltaPayload } from '../types';
+import type { AgentLoopSummary, DashboardData, DeltaPayload, PluginCard } from '../types';
 import { hhmmFromTs } from '../fmt';
 
 const ROW_INDEX = /(?:\u2014|-)\s*\d+$/;
@@ -32,6 +32,24 @@ export interface Mover {
 }
 
 export const MOVER_CAP = 5;
+
+/**
+ * The plugin cards the saved layout shows, in the layout's own order.
+ *
+ * The layout is the truth: a card it does not list was hidden by the reader,
+ * and its position is where it renders. Both the Brief and What changed read
+ * their cards through this one rule, so neither can disagree about what is
+ * visible or where it sits.
+ */
+export function pluginCardsInLayout(
+  cards: PluginCard[],
+  layout: DashboardData['layout'],
+): PluginCard[] {
+  const order = new Map(layout.cards.map((card, index) => [card.key, index]));
+  return cards
+    .filter((card) => order.has(card.id))
+    .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+}
 
 // The desk check's foot line under the health matrix: one finding when
 // something wants attention, nothing when the desk is quiet. The label is

@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import type { TrackerView } from '../types';
 import type { StageNet } from './briefModel';
 import { formatCompact, formatGrouped, formatSigned } from './briefModel';
-import type { DigestItem, WatchView } from './sampleDesk';
+import type { DigestItem } from './sampleDesk';
 import { hhmm } from '../fmt';
 
 /** A local clock time in zero-padded 24-hour "HH:MM". */
@@ -303,43 +303,6 @@ export function DigestList({ items }: { items: DigestItem[] }) {
         );
       })}
     </ol>
-  );
-}
-
-/**
- * A watched page's latest diff, plus one bar per day of the last seven.
- *
- * Removed lines are struck through and added lines underlined; a day with no
- * changes still draws a short stub, so the week reads as seven days.
- */
-export function WatchDiff({ view }: { view: WatchView }) {
-  const max = Math.max(1, ...view.history);
-  return (
-    <div className="watch">
-      <div className="watch-title">
-        <h3>{view.name}</h3>
-        <span className="watch-url mono" title={view.url}>{view.url}</span>
-      </div>
-      <div className="diff" role="group" aria-label={`${view.changes} changes since the last check`}>
-        {view.lines.map((line, index) => (
-          <p key={index} className={`diff-line ${line.kind}`}>
-            <span className="diff-mark" aria-hidden="true">{line.kind === 'added' ? '+' : line.kind === 'removed' ? '−' : ' '}</span>
-            {line.kind === 'removed' ? <del>{line.text}</del> : line.kind === 'added' ? <ins>{line.text}</ins> : <span>{line.text}</span>}
-          </p>
-        ))}
-      </div>
-      <div className="watch-foot">
-        <div className="watch-week-wrap">
-          <div className="watch-week" aria-label={`Changes per day, last 7 days: ${view.history.join(', ')}`} role="img">
-            {view.history.map((n, i) => (
-              <span key={i} className={n > 0 ? 'on' : ''} style={{ height: `${Math.max(8, (n / max) * 100)}%` }} />
-            ))}
-          </div>
-          <span className="watch-week-label" aria-hidden="true">7 days</span>
-        </div>
-        <p className="cell-foot mono">checked {clock(view.checkedAt)} · {view.changes} changes</p>
-      </div>
-    </div>
   );
 }
 

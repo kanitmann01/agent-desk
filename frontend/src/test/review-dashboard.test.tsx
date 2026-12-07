@@ -204,76 +204,27 @@ describe('a plugin card the server dropped', () => {
     plugins: { cards: [LIVE] },
   };
 
-  it('leaves no gap in the grid for a dropped plugin key', () => {
+  it('leaves no plugin tile behind and lists the dropped key nowhere', () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({})));
     render(<Dashboard data={data} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
 
-    // One plugin tile remains beside the Page watch placeholder, so the
-    // pair shares the row; a dropped key that still counted as a slot
-    // would leave a gap.
-    const pluginCells = document.querySelectorAll('.brief > .cell-plugin');
-    expect(pluginCells).toHaveLength(1);
-    expect(pluginCells[0]).toHaveClass('span-6');
+    // The plugin is an output row in What changed now, never a tile of its
+    // own; a dropped key stays dropped.
+    expect(document.querySelector('.brief > .cell-plugin')).toBeNull();
+    const whatChanged = screen.getByRole('region', { name: 'What changed' });
+    expect(within(whatChanged).getByText('Notes digester')).toBeInTheDocument();
+    expect(screen.queryByText(/gone-plugin/)).toBeNull();
     // One composition: no second dashboard to open.
     expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
     expect(document.querySelector('.bento')).toBeNull();
     expect(document.querySelector('.cust-cell')).toBeNull();
-    expect(screen.queryByText(/gone-plugin/)).toBeNull();
   });
 });
 
-describe('a plugin that cannot run on this desk', () => {
-  const CANNOT_RUN: PluginCard = {
-    id: 'competitor-watch',
-    title: 'Competitor Watch',
-    version: '0.1.0',
-    pilot: true,
-    state: 'enabled',
-    freshness: 'attention',
-    cause: 'This desk cannot read web pages yet.',
-    checkedAt: '2026-11-24T18:42:33',
-    pluginId: 'competitor-watch',
-    instanceId: 'main',
-    payload: { elements: [], source: { reason: 'no-transport' } },
-  };
-
-  const SETUP_WATCH: PluginCard = {
-    id: 'competitor-watch~custom',
-    title: 'Competitor Watch setup',
-    version: '0.1.0',
-    pilot: false,
-    state: 'enabled',
-    freshness: 'attention',
-    cause: '',
-    payload: {
-      elements: [],
-      setup: { pluginId: 'competitor-watch', instanceId: 'custom', name: 'Competitor Watch setup', step: 'source' },
-    },
-  };
-
-  const FRESH_WATCH: PluginCard = {
-    ...CANNOT_RUN,
-    id: 'competitor-watch~live',
-    title: 'Competitor Watch live',
-    freshness: 'fresh',
-    cause: '',
-    payload: { elements: [{ kind: 'text', label: 'Reading', text: 'A change was seen.' }] },
-  };
-
-  const FRESH_PLUGIN: PluginCard = {
-    id: 'notes',
-    title: 'Notes digester',
-    version: '1.0.0',
-    pilot: false,
-    state: 'enabled',
-    freshness: 'fresh',
-    cause: '',
-    payload: { elements: [{ kind: 'text', label: 'Reading', text: 'A note.' }] },
-  };
-
+describe('a tracker whose workbook moved', () => {
   // The tracker's amber card: the workbook moved, locked or is unreadable.
-  // It carries no payload and no setup step, and only its own Set up control
-  // can fix it.
+  // It carries no payload and no setup step, and only its own Set up
+  // control can fix it. Pipeline still owns it, so Brief still draws it.
   const TRACKER_ATTENTION: PluginCard = {
     id: 'excel-report~moved',
     title: 'Pipeline tracker',
@@ -287,154 +238,14 @@ describe('a plugin that cannot run on this desk', () => {
     payload: null,
   };
 
-  // A non-tracker attention card with no payload for a reason other than
-  // the transport: nothing says it cannot run here, so it must fail open.
-  const NULL_PAYLOAD: PluginCard = {
-    id: 'headcount-digest',
-    title: 'Headcount digest',
-    version: '0.1.0',
-    pilot: false,
-    state: 'enabled',
-    freshness: 'attention',
-    cause: 'The data source did not answer.',
-    payload: null,
-  };
-
-  /** The home screen with one plugin card set and no builtin columns. */
-  function show(deskNetwork: boolean | undefined, cards: PluginCard[]) {
+  it('keeps the tracker, with its Set up control', () => {
     const data: DashboardData = {
       ...DATA,
-      ...(deskNetwork === undefined ? {} : { deskNetwork }),
-      layout: { cards: cards.map((card) => ({ key: card.id, title: null })) },
-      plugins: { cards },
+      layout: { cards: [{ key: TRACKER_ATTENTION.id, title: null }] },
+      plugins: { cards: [TRACKER_ATTENTION] },
     };
     render(<Brief data={data} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
-  }
-
-  it('shows the Page watch placeholder instead of a tile that cannot run', () => {
-    show(false, [CANNOT_RUN]);
-    expect(screen.queryByText('Competitor Watch')).toBeNull();
-    expect(screen.queryByText('Re-test available')).toBeNull();
-    expect(
-      screen.getByText('No page is being watched.'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('This desk cannot read web pages yet, so no page can be watched.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Add a page' })).toBeNull();
-  });
-
-  it('explains the absence on an older payload with no deskNetwork', () => {
-    show(undefined, [CANNOT_RUN, FRESH_PLUGIN]);
-    expect(screen.queryByText('Competitor Watch')).toBeNull();
-    expect(
-      screen.getByText('No page is being watched.'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('This desk cannot read web pages yet, so no page can be watched.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Add a page' })).toBeNull();
-    expect(document.querySelector('.cell-health')).toBeNull();
-  });
-
-  it('never shows a sample watch diff the desk says it cannot read', () => {
-    const data: DashboardData = {
-      ...DATA,
-      sample: true,
-      deskNetwork: false,
-      layout: { cards: [{ key: CANNOT_RUN.id, title: null }] },
-      plugins: { cards: [CANNOT_RUN] },
-    };
-    render(<Brief data={data} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
-    const watch = document.querySelector('.cell-watch') as HTMLElement;
-    // A diff the desk could not have read is not sample content: the
-    // tile says plainly that no page is watched.
-    expect(within(watch).queryByText('SAMPLE DATA')).toBeNull();
-    expect(within(watch).getByText('No page is being watched.')).toBeInTheDocument();
-    expect(
-      within(watch).getByText('This desk cannot read web pages yet, so no page can be watched.'),
-    ).toBeInTheDocument();
-    expect(within(watch).queryByText('Harborlight Freight rates')).toBeNull();
-    expect(within(watch).queryByText(/2 changes/)).toBeNull();
-    expect(screen.queryByText('Competitor Watch')).toBeNull();
-  });
-
-  it('keeps a tracker whose workbook moved, with its Set up control', () => {
-    show(false, [TRACKER_ATTENTION]);
     expect(screen.getAllByText('Pipeline tracker').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Set up' })).toBeInTheDocument();
-  });
-
-  it('keeps a null-payload attention card with no transport reason', () => {
-    show(false, [NULL_PAYLOAD]);
-    expect(screen.getAllByText('Headcount digest').length).toBeGreaterThan(0);
-    expect(screen.getByText('Re-test available')).toBeInTheDocument();
-  });
-
-  it('never hides an attention card that carries a setup step', () => {
-    show(false, [SETUP_WATCH]);
-    expect(
-      screen.getByRole('heading', { level: 3, name: 'Competitor Watch setup' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Set up' })).toBeInTheDocument();
-    expect(
-      screen.queryByText('No page is being watched. Name one page and see what changed on it.'),
-    ).toBeNull();
-  });
-
-  it('does not show the placeholder next to a live watch card', () => {
-    show(false, [FRESH_WATCH]);
-    expect(screen.getAllByText('Competitor Watch live').length).toBeGreaterThan(0);
-    expect(
-      screen.queryByText('No page is being watched. Name one page and see what changed on it.'),
-    ).toBeNull();
-  });
-
-  it('keeps the cannot-run plugin out of the brief cells', () => {
-    show(false, [CANNOT_RUN, FRESH_PLUGIN]);
-    const plugins = Array.from(document.querySelectorAll('.cell-plugin')).map((cell) => cell.textContent).join(' ');
-    expect(plugins).toContain('Notes digester');
-    expect(screen.queryByText('Competitor Watch')).toBeNull();
-  });
-});
-
-describe('the Page watch offer on a desk without the network', () => {
-  function show(deskNetwork: boolean | undefined) {
-    const data: DashboardData = {
-      ...DATA,
-      ...(deskNetwork === undefined ? {} : { deskNetwork }),
-    };
-    render(<Brief data={data} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
-  }
-
-  it('does not invite a page the desk cannot watch', () => {
-    show(false);
-    expect(screen.getByText('No page is being watched.')).toBeInTheDocument();
-    expect(screen.queryByText(/Name one page/)).toBeNull();
-    expect(
-      screen.getByText('This desk cannot read web pages yet, so no page can be watched.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Add a page' })).toBeNull();
-  });
-
-  it('invites a page when the desk can watch one', () => {
-    show(true);
-    expect(
-      screen.getByText('No page is being watched. Name one page and see what changed on it.'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Add a page' })).toHaveAttribute(
-      'href',
-      '/marketplace/plugin/competitor-watch',
-    );
-    expect(screen.queryByText(/so no page can be watched/)).toBeNull();
-  });
-
-  it('keeps today\'s behaviour when the field is absent', () => {
-    show(undefined);
-    expect(
-      screen.getByText('No page is being watched. Name one page and see what changed on it.'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Add a page' })).toBeInTheDocument();
-    expect(screen.queryByText(/so no page can be watched/)).toBeNull();
   });
 });
