@@ -538,3 +538,67 @@ def _dark_shell_with_art() -> bytes:
         )
     parts["[Content_Types].xml"] = types.encode("utf-8")
     return pack_zip(parts)
+
+
+# --- Title fitting: the written title shrinks or wraps inside its box. ---
+
+LONGEST_TITLE = "Operational resilience across the three regional delivery hubs"
+
+
+def _shell_with_a_narrow_title(width_inches: float) -> bytes:
+    """The starter shell with its Content title placeholder narrowed."""
+    parts = read_parts(build_shell())
+    layout = parts["ppt/slideLayouts/slideLayout3.xml"].decode("utf-8")
+    layout = layout.replace(
+        '<a:ext cx="10881360" cy="1005840"/>',
+        f'<a:ext cx="{int(width_inches * 914400)}" cy="1005840"/>',
+        1,
+    )
+    parts["ppt/slideLayouts/slideLayout3.xml"] = layout.encode("utf-8")
+    return pack_zip(parts)
+
+
+def _title_shape(blob: bytes, index: int = 2) -> str:
+    slide = read_parts(blob)[f"ppt/slides/slide{index}.xml"].decode("utf-8")
+    return slide.split('name="Body"', 1)[0]
+
+
+def test_a_long_title_shrinks_and_wraps_before_the_body():
+    """A 3-inch title box: the 62-character title is two paragraphs at 14 pt.
+
+    The body starts at y=1554480 EMU (1.7 in); two lines of 14 pt are
+    33.6 pt (0.47 in) from the title's y=0.45 in, so the title ends well
+    above the body.
+    """
+    blob = write_deck(_shell_with_a_narrow_title(3.0), RECIPE,
+                      {"title": "Q3", "slides": [
+                          {"role": "title", "title": "Q3"},
+                          {"role": "content", "title": LONGEST_TITLE, "bullets": ["One point."]},
+                          {"role": "closing"},
+                      ]})
+    assert package_problems(blob) == []
+    title = _title_shape(blob)
+    assert title.count("<a:p>") == 2
+    assert 'sz="1400"' in title
+    height_pt = 2 * 14 * 1.2
+    body_top_pt = (1554480 - 411480) / 914400 * 72
+    assert height_pt <= body_top_pt
+
+
+def test_a_short_title_keeps_one_paragraph_and_the_layout_size():
+    blob = write_deck(build_shell(), RECIPE, {"title": "Q3", "slides": [
+        {"role": "title", "title": "Q3"},
+        {"role": "content", "title": "Context", "bullets": ["One point."]},
+        {"role": "closing"},
+    ]})
+    title = _title_shape(blob)
+    assert title.count("<a:p>") == 1
+    assert "sz=" not in title
+
+
+def test_a_title_with_no_inherited_size_is_written_at_the_fitted_size():
+    """No layout size to inherit: the fit's size is explicit, not a blind 14 pt."""
+    from nexuusbot.presentations.writer import _title_run
+    assert 'sz="2400"' in _title_run("Q3", 24, None, None)
+    # When the fit kept the inherited size, the run still inherits it.
+    assert "sz=" not in _title_run("Q3", 24, 24, None)
