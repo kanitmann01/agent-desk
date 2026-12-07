@@ -1752,7 +1752,7 @@ def _copy_slide_rels(old: dict, new: dict, source: str, slide_name: str) -> bool
 
 
 def _add_slide_to_presentation(parts: dict, slide_name: str, position: int) -> None:
-    """Insert one slide's sldId at `position` (1-based), with its relationship."""
+    """Insert one slide's sldId at `position` (0-based), with its relationship."""
     rels_name = "ppt/_rels/presentation.xml.rels"
     rels = parts[rels_name].decode("utf-8")
     used = [int(number) for number in re.findall(r'Id="rId(\d+)"', rels)]
@@ -1772,7 +1772,7 @@ def _add_slide_to_presentation(parts: dict, slide_name: str, position: int) -> N
             "</p:sldMasterIdLst>", f"</p:sldMasterIdLst><p:sldIdLst>{entry}</p:sldIdLst>")
     else:
         entries = re.findall(r"<p:sldId [^>]*/>", match.group(2))
-        entries.insert(max(position - 1, 0), entry)
+        entries.insert(max(position, 0), entry)
         presentation = (
             presentation[:match.start()] + match.group(1)
             + "".join(entries) + match.group(3) + presentation[match.end():]

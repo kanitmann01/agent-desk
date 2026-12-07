@@ -1004,6 +1004,12 @@ def edit_slide_text(fills, index: int, *, title=None, bullets=None) -> list:
     object, so a neighbouring regeneration still reuses this edit.
     """
     found = None
+    if title is not None and not isinstance(title, str):
+        raise ValueError("title must be text")
+    if bullets is not None and (
+            not isinstance(bullets, (list, tuple))
+            or not all(isinstance(row, str) for row in bullets)):
+        raise ValueError("bullets must be a list of text")
     for number, section_index, slide_index in fill_slots(fills):
         if number == index:
             found = (section_index, slide_index)
@@ -1085,8 +1091,21 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
                     section_fills.append(None)
                     continue
                 kept = None
-                if redo is not None and index not in redo:
+                if redo is not None:
                     kept = _previous_fill(previous, section_index, slide_index)
+                    if index not in redo:
+                        # A redo or an edit acts only on the indexes it names:
+                        # every other slot is reused as it was, holes included,
+                        # so no unasked model call fills a hole behind it.
+                        section_fills.append(kept)
+                        if kept is None:
+                            failures.append({
+                                "index": index,
+                                "role": planned_slide["role"],
+                                "title": planned_slide["title"],
+                                "reason": f"slide {index} was not redone",
+                            })
+                        continue
                 if kept is not None:
                     section_fills.append(kept)
                     continue

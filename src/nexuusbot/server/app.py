@@ -5114,8 +5114,12 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 return
             try:
                 previous = edit_slide_text(previous, index, title=title, bullets=bullets)
-            except ValueError:
-                self._redo_refusal(f"Slide {index} has no text to edit.", 400)
+            except ValueError as exc:
+                reason = str(exc)
+                notice = (f"Slide {index} has no text to edit."
+                          if "no text to edit" in reason
+                          else f"That edit was refused: {reason}.")
+                self._redo_refusal(notice, 400)
                 return
             redo: set[int] = set()
             action = "agents.edit"

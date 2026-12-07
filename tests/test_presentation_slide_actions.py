@@ -130,7 +130,12 @@ def test_regenerating_one_marked_slide_keeps_every_other_slide_byte_identical():
             len([name for name in before if name.startswith("ppt/slides/slide")]) + 1)
         assert package_problems(blob) == []
         texts = [" ".join(row["texts"]) for row in slide_texts(blob)]
-        assert any("The quarter in one table" in text for text in texts)
+        table_at = next(
+            at for at, text in enumerate(texts) if "The quarter in one table" in text)
+        # The spliced slide lands exactly where the filled slide sat: after its
+        # section header and before the next section (the hole is not first).
+        assert texts[table_at - 1] == "Snapshot"
+        assert texts[table_at + 1] == "Findings"
 
 
 def test_an_edited_slide_keeps_its_edit_after_a_neighbour_regenerates():
@@ -178,6 +183,41 @@ def test_an_edited_slide_keeps_its_edit_after_a_neighbour_regenerates():
         assert slide_fill(after["fills"], 2) == slide_fill(written["fills"], 2)
         texts = [" ".join(row["texts"]) for row in slide_texts(
             (decks / after["folder"] / "deck.pptx").read_bytes())]
+        assert any("Margin is the constraint" in text for text in texts)
+
+
+def test_an_edit_does_not_ask_the_model_for_another_hole():
+    state = {"table_ok": False}
+    with tempfile.TemporaryDirectory(prefix="agentdesk-edit-hole-") as folder:
+        root = Path(folder)
+        pack, recipe = _deck(root)
+        planned = _planned()
+        outline = outline_from_plan(planned, recipe, "Q3 Review")
+        decks = root / "decks"
+        first, cause = run_fill(
+            pack, "dark", recipe, planned, [], "the Q3 review", "Q3 Review",
+            _llm(state), 30, decks, runner=_runner, outline=outline,
+        )
+        assert cause == "" and [row["index"] for row in first["failures"]] == [1]
+        edited = edit_slide_text(
+            first["fills"], 2, title="Margin is the constraint",
+            bullets=["Revenue held"])
+
+        def no_call(prompt: str, timeout: float = 30) -> str:
+            raise AssertionError("an edit must not fill another slide")
+
+        written, cause = run_fill(
+            pack, "dark", recipe, planned, [], "the Q3 review", "Q3 Review",
+            no_call, 30, decks, runner=_runner,
+            previous=edited, redo=set(), folder_name=first["folder"],
+            outline=outline,
+        )
+        assert cause == ""
+        # The unnamed hole stays a hole, still marked, and no model was asked.
+        assert slide_fill(written["fills"], 1) is None
+        assert [row["index"] for row in written["failures"]] == [1]
+        texts = [" ".join(row["texts"]) for row in slide_texts(
+            (decks / written["folder"] / "deck.pptx").read_bytes())]
         assert any("Margin is the constraint" in text for text in texts)
 
 

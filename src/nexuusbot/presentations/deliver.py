@@ -7,6 +7,7 @@ so a deck that paused for sources still gets the fit check and the preview.
 from __future__ import annotations
 
 from pathlib import Path
+from zipfile import BadZipFile
 
 from nexuusbot.presentations.fit import fit_outline
 from nexuusbot.presentations.render import render_deck
@@ -27,7 +28,7 @@ def _write_look(path: Path, blob: bytes) -> bytes:
     if path.is_file():
         try:
             blob = splice_slide(path.read_bytes(), blob)
-        except (KeyError, ValueError, OSError):
+        except (KeyError, ValueError, OSError, BadZipFile):
             pass
     path.write_bytes(blob)
     return blob
