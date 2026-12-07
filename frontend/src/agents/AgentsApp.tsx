@@ -6,7 +6,9 @@ import { getJson, SESSION_EXPIRED_MESSAGE, SESSION_EXPIRED_TITLE } from '../api'
 import Button from '../components/Button';
 import Notice from '../components/Notice';
 import Shell from '../shell/Shell';
+import PresentationForm from './PresentationForm';
 import RosterForm from './RosterForm';
+import RunHistory from './RunHistory';
 import { isLiveStatus, type AgentRunResult, type AgentsDocument, type RosterAgent } from './types';
 
 // The server page's own cadence for a live run: two seconds, paused while
@@ -167,6 +169,15 @@ export default function AgentsApp() {
           and prints its receipt: the exact facts it used, or that it used
           nothing.</p>
         <h2>The roster</h2>
+        <PresentationForm
+          packs={doc.packs}
+          endpointReady={doc.endpointReady}
+          endpointSentence={doc.endpointSentence}
+          researchReady={doc.researchReady}
+          researchSentence={doc.researchSentence}
+          deck={doc.deck}
+          onRan={ran}
+        />
         {doc.roster.map((agent) => (
           <RosterForm
             key={agent.id}
@@ -183,6 +194,13 @@ export default function AgentsApp() {
             </p>
           )
           : null}
+        <RunHistory
+          runs={doc.runs}
+          roster={doc.roster}
+          historyAvailable={doc.historyAvailable}
+          onChanged={reload}
+          onNotice={(text, kind) => setPageNotice({ text, kind })}
+        />
       </main>
     </div>
   );

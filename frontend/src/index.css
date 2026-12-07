@@ -1371,3 +1371,21 @@ table.rows td.neg{color:var(--text-2)}
 .source-editor-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0}
 .source-mapping{display:flex;flex-direction:column;gap:8px}
 .source-mapping-field{display:flex;flex-direction:column;gap:4px;width:100%}
+/* The Agents surface's cards and deck picker (037-14): the server page's
+   shapes in the SPA, one column per run so the receipt reads top-down. */
+.agents-card{flex-direction:column;gap:10px;padding:16px}
+.agents-card h3{margin:0;font-family:var(--font-display);font-size:16px;font-weight:700}
+.agents-card p{margin:0}
+.agents-card pre{margin:0;font-family:var(--font-mono);font-size:12.5px;color:var(--text-2);white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface-2);border:1px solid var(--rule);border-radius:var(--r-inner);padding:8px 10px;max-height:320px;overflow:auto}
+.agents-card ul{margin:0;padding-left:20px}
+.agents-card li{overflow-wrap:anywhere}
+.agents-wait{display:flex;flex-direction:column;gap:8px}
+.template-tiles{display:flex;flex-wrap:wrap;gap:12px;border:0;padding:0;margin:0;min-width:0}
+.template-tile{display:flex;flex-direction:column;gap:6px;width:220px;max-width:100%;padding:8px;border:1px solid var(--rule);border-radius:var(--r-card);background:var(--surface)}
+.template-tile .thumbs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.template-tile img{width:100%;height:auto;aspect-ratio:16/9;background:var(--bg);border-radius:2px}
+.template-tile select{width:100%;min-height:44px}
+.variant-row,.source-row{display:flex;flex-wrap:wrap;gap:12px;border:0;padding:0;margin:0;min-width:0}
+.deck-tools{width:100%}
+.deck-tools summary{cursor:pointer;color:var(--text-2);font-weight:600;min-height:44px;display:flex;align-items:center}
+@media (max-width:560px){.template-tile{width:100%}}

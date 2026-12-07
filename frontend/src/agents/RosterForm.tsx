@@ -6,6 +6,7 @@ import { postJson } from '../api';
 import Button from '../components/Button';
 import Notice from '../components/Notice';
 import { useBusy } from '../components/useBusy';
+import { refusalText } from './outcome';
 import type { AgentRunResult, RosterAgent } from './types';
 
 interface RosterFormProps {
@@ -14,15 +15,6 @@ interface RosterFormProps {
   initialBrief?: string;
   /** The recorded run, so the page can follow it and refresh its document. */
   onRan: (run: AgentRunResult, agent: RosterAgent) => void;
-}
-
-/** The server's own refusal sentence, never an invented one. */
-function refusalText(data: unknown): string {
-  const body = (data && typeof data === 'object')
-    ? data as Record<string, unknown> : {};
-  const message = typeof body.message === 'string' ? body.message : '';
-  const error = typeof body.error === 'string' ? body.error : '';
-  return message || error || 'The run was refused. Your brief is still here.';
 }
 
 /** One roster card: name, blurb, brief box and the run button. */
@@ -43,7 +35,7 @@ export default function RosterForm({ agent, initialBrief = '', onRan }: RosterFo
     try {
       const result = await postJson('/agents/run', { agent: agent.id, brief: typed });
       if (!result.ok) {
-        setError(refusalText(result.data));
+        setError(refusalText(result.data, 'The run was refused. Your brief is still here.'));
         return;
       }
       setBrief('');
