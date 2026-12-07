@@ -1101,7 +1101,158 @@ def _desk_check_section(desk_check: dict | None) -> str:
     return settings_card("desk-check", "Desk check", stamp, body)
 
 
-# The six Settings sections live in the settings kit (one home with the
+def _health_clock(ts) -> str:
+    """An epoch stamp as the matrix's clock time, or a hyphen."""
+    if ts is None:
+        return "-"
+    try:
+        return datetime.fromtimestamp(float(ts)).strftime("%H:%M")
+    except (TypeError, ValueError, OSError):
+        return "-"
+
+
+def _health_clock_iso(value) -> str:
+    """An ISO timestamp as the matrix's clock time, or a hyphen."""
+    if not value:
+        return "-"
+    try:
+        at = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if at.tzinfo is not None:
+            at = at.astimezone()
+        return at.strftime("%H:%M")
+    except ValueError:
+        return "-"
+
+
+def _health_row(name: str, live: bool, status: str, last_run: str,
+                items: str, action: str = "") -> str:
+    """One matrix row: the source, its dot and word, the run and the count."""
+    return (
+        "<tr>"
+        f"<th scope='row' title='{html.escape(name)}'>{html.escape(name)}</th>"
+        "<td>"
+        f"<span class='{'sq on' if live else 'sq'}' aria-hidden='true'></span>"
+        f"{html.escape(status)}"
+        f"{action}"
+        "</td>"
+        f"<td class='num mono'>{html.escape(last_run)}</td>"
+        f"<td class='num mono'>{html.escape(items)}</td>"
+        "</tr>"
+    )
+
+
+def _diagnostics_section(diagnostics: dict | None, excel_status: dict | None,
+                         calendar_status: dict | None, desk_check: dict | None,
+                         agent_loop: dict | None) -> str:
+    """The desk-health matrix, its count, its foot and the Re-test actions.
+
+    The same rows Home used to draw, moved here whole: source statuses come
+    from the one dashboard source table, the plugin rows from the same cards,
+    and the two Re-test routes are the ones the controls always posted.
+    """
+    diagnostics = diagnostics or {}
+    excel = excel_status or {}
+    calendar = calendar_status or {}
+    research = diagnostics.get("research") or {}
+    items = (diagnostics.get("sources") or {}).get("items") or []
+
+    def word(source_id: str) -> str:
+        return next((str(item.get("status") or "") for item in items
+                     if item.get("id") == source_id), "")
+
+    configured = bool(excel.get("configured"))
+    workbook_sample = word("excel-watch") == "sample"
+    workbook_state = str(excel.get("state") or "off")
+    workbook_live = (configured and not workbook_sample
+                     and workbook_state not in ("unreadable", "locked"))
+    if workbook_sample and configured:
+        workbook_word = "sample"
+    elif not configured:
+        workbook_word = "off"
+    elif workbook_state in ("healthy", "first"):
+        workbook_word = "live"
+    else:
+        workbook_word = workbook_state.replace("_", " ")
+    rows_seen = excel.get("rowsSeen")
+    retest = ("<form method='post' action='/sources/excel-watch/retest' "
+              "class='matrix-action'>"
+              "<input type='hidden' name='return_to' value='/settings#diagnostics'>"
+              "<button class='btn btn-secondary btn-sm' type='submit' "
+              "aria-label='Re-test workbook'>Re-test</button></form>") if configured else ""
+    source_rows = [
+        _health_row("Workbook", workbook_live, workbook_word,
+                    _health_clock(excel.get("last_ok_ts")),
+                    f"{int(rows_seen):,}" if configured and rows_seen is not None else "-",
+                    retest),
+        _health_row("Calendar", word("calendar-bridge") == "connected",
+                    "live" if word("calendar-bridge") == "connected"
+                    else "sample" if word("calendar-bridge") == "sample" else "off",
+                    _health_clock_iso(calendar.get("generatedAt")),
+                    "1" if calendar.get("keyEvent") else "-"),
+        _health_row("AI", bool(research.get("enabled")) and word("research-endpoint") == "connected",
+                    "live" if research.get("enabled") and word("research-endpoint") == "connected" else "off",
+                    _health_clock(research.get("lastAnsweredTs")), "-"),
+    ]
+    source_live = sum(1 for row in (workbook_live, word("calendar-bridge") == "connected",
+                                   bool(research.get("enabled")) and word("research-endpoint") == "connected") if row)
+    source_sample = sum(1 for status in (workbook_word,
+                                        "sample" if word("calendar-bridge") == "sample" else "",
+                                        "") if status == "sample")
+    source_meta = (f"{source_sample} of {len(source_rows)} sources showing sample"
+                   + (f", {source_live} live" if source_live else "")) if source_sample else \
+        f"{source_live} of {len(source_rows)} sources live"
+
+    plugin_rows = []
+    plugin_live = 0
+    for card in (diagnostics.get("plugins") or {}).get("cards") or []:
+        payload = card.get("payload") or {}
+        stale = (payload.get("source") or {}).get("state") == "stale"
+        fresh = card.get("freshness") == "fresh"
+        live = fresh and not stale
+        plugin_live += 1 if live else 0
+        status = "stale" if stale else "live" if fresh else \
+            "set up" if payload.get("setup") else "attention"
+        checked = card.get("checkedAt")
+        count = "-" if payload.get("setup") else str(len(payload.get("elements") or []))
+        plugin_rows.append(_health_row(str(card.get("title") or card.get("id") or "Plugin"),
+                                       live, status,
+                                       _health_clock_iso(checked) if checked else "never",
+                                       count))
+    if plugin_rows:
+        group = (
+            "<tbody><tr class='matrix-group'>"
+            "<th scope='colgroup' colspan='4'>"
+            "<span class='matrix-group-line'>"
+            "<span>Plugins that feed a tile</span>"
+            f"<span class='matrix-group-count mono'>{plugin_live} of {len(plugin_rows)} live</span>"
+            "</span></th></tr>"
+            + "".join(plugin_rows)
+            + "</tbody>"
+        )
+    else:
+        group = ""
+    matrix = (
+        "<table class='matrix'><thead><tr>"
+        "<th scope='col'>Source</th><th scope='col'>Status</th>"
+        "<th scope='col' class='num'>Last run</th><th scope='col' class='num'>Items</th>"
+        "</tr></thead><tbody>" + "".join(source_rows) + "</tbody>" + group + "</table>"
+    )
+
+    top = (desk_check or {}).get("top")
+    check_line = ("<p class='alert'><a href='/settings#desk-check'>Desk check: "
+                  + html.escape(str(top.get("title") or ""))
+                  + " &middot; Open</a></p>") if top else ""
+    loop = agent_loop or {}
+    checked_line = ("<p class='empty'>Agent checked at "
+                    + html.escape(_health_clock(loop.get("lastRunTs")))
+                    + "</p>") if loop.get("enabled") and loop.get("lastRunTs") else ""
+    stamp = "ALL LIVE" if source_live == len(source_rows) else "CHECK ATTENTION"
+    body = (f"<p class='mono'>{html.escape(source_meta)}</p>\n{matrix}\n"
+            f"{check_line}{checked_line}")
+    return settings_card("diagnostics-health", "Desk health", stamp, body)
+
+
+# The seven Settings sections live in the settings kit (one home with the
 # bar that renders them). The wrapper's key is the data-settings-section
 # and, where no card inside needs that id, the wrapper's own id.
 _SECTION_TITLES = {key: title for key, title, _href in SETTINGS_SECTIONS}
@@ -1532,11 +1683,12 @@ def render_settings_page(
     ai: dict | None = None,
     excel_status: dict | None = None,
     calendar_status: dict | None = None,
+    diagnostics: dict | None = None,
     notice: str = "",
     notice_kind: str = "status",
     outlook: dict | None = None,
 ) -> str:
-    """The settings document: six sections, one card per concern, each
+    """The settings document: seven sections, one card per concern, each
     stamped with the live state it actually reads (never a decoration).
 
     Your AI comes first (spec 022): the key form is the first thing on the
@@ -1771,6 +1923,7 @@ setting.</p>
 {_settings_section('memory', memory_html)}
 {_settings_section('preferences', preferences_html)}
 {_settings_section('advanced', advanced_html)}
+{_settings_section('diagnostics', _diagnostics_section(diagnostics, excel_status, calendar_status, desk_check, agent_loop))}
 </div>
 """
     return page_shell("Settings", "/settings", content, version, inbox_count=inbox_count)

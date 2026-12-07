@@ -526,6 +526,7 @@ table.rows td.neg{color:var(--text-2)}
 .brief .brief-solo{grid-column:1/-1}
 .brief .span-6{grid-column:span 6}
 .brief .span-12{grid-column:span 12}
+.brief-source-count{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}
 /* The health matrix is the desk's one data table: four columns and a
    header cannot share a quarter of the brief without squeezing, so it
    takes the full row. Its span is computed with the plugin cells in
@@ -733,6 +734,8 @@ table.rows td.neg{color:var(--text-2)}
 .matrix-group th{padding:12px 0 4px;border-bottom:1px solid var(--rule);font-family:var(--font-ui);font-size:12px;font-weight:600;color:var(--muted)}
 .matrix-group-line{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px}
 .matrix-group-count{font-family:var(--font-mono);font-size:11px;font-weight:400}
+.matrix-row-action{display:inline-flex;margin-left:10px;vertical-align:middle}
+.diagnostics-count{margin:0;color:var(--muted);font-size:12px}
 .sq{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:1px;background:var(--faint);vertical-align:0}
 .sq.on{background:var(--accent)}
 

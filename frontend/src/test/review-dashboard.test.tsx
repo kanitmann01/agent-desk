@@ -333,9 +333,7 @@ describe('a plugin that cannot run on this desk', () => {
       screen.getByText('This desk cannot read web pages yet, so no page can be watched.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Add a page' })).toBeNull();
-    const health = document.querySelector('.cell-health') as HTMLElement;
-    expect(within(health).queryByText('Competitor Watch')).toBeNull();
-    expect(within(health).getByText('Notes digester')).toBeInTheDocument();
+    expect(document.querySelector('.cell-health')).toBeNull();
   });
 
   it('never shows a sample watch diff the desk says it cannot read', () => {
@@ -364,18 +362,12 @@ describe('a plugin that cannot run on this desk', () => {
     show(false, [TRACKER_ATTENTION]);
     expect(screen.getAllByText('Pipeline tracker').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Set up' })).toBeInTheDocument();
-    const health = document.querySelector('.cell-health') as HTMLElement;
-    expect(within(health).getByText('Pipeline tracker')).toBeInTheDocument();
-    expect(within(health).getByText('0 of 1 live')).toBeInTheDocument();
   });
 
   it('keeps a null-payload attention card with no transport reason', () => {
     show(false, [NULL_PAYLOAD]);
     expect(screen.getAllByText('Headcount digest').length).toBeGreaterThan(0);
     expect(screen.getByText('Re-test available')).toBeInTheDocument();
-    const health = document.querySelector('.cell-health') as HTMLElement;
-    expect(within(health).getByText('Headcount digest')).toBeInTheDocument();
-    expect(within(health).getByText('0 of 1 live')).toBeInTheDocument();
   });
 
   it('never hides an attention card that carries a setup step', () => {
@@ -397,12 +389,11 @@ describe('a plugin that cannot run on this desk', () => {
     ).toBeNull();
   });
 
-  it('keeps the cannot-run plugin out of Desk health', () => {
+  it('keeps the cannot-run plugin out of the brief cells', () => {
     show(false, [CANNOT_RUN, FRESH_PLUGIN]);
-    const health = document.querySelector('.cell-health') as HTMLElement;
-    expect(within(health).getByText('Notes digester')).toBeInTheDocument();
-    expect(within(health).queryByText('Competitor Watch')).toBeNull();
-    expect(within(health).getByText('1 of 1 live')).toBeInTheDocument();
+    const plugins = Array.from(document.querySelectorAll('.cell-plugin')).map((cell) => cell.textContent).join(' ');
+    expect(plugins).toContain('Notes digester');
+    expect(screen.queryByText('Competitor Watch')).toBeNull();
   });
 });
 

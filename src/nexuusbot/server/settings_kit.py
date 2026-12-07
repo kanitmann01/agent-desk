@@ -3,7 +3,7 @@
 The main Settings page and its Activity sub-tab used to hand-write the
 same card, bar, table and link-group wrappers, so the sub-tab drifted
 (the 035 complaint). This module is the one home for that markup: a
-stamped card, the six-entry section bar, the table scroller, the link
+stamped card, the seven-entry section bar, the table scroller, the link
 group, and the toggle row. The stylesheet in pages.py already styles
 every class named here, so adopting the kit needs no new CSS.
 
@@ -20,7 +20,7 @@ key explains itself in one plain sentence, hovered as the native title
 import html
 from typing import Sequence
 
-# The six Settings sections in bar order (spec 022). The key is the
+# The seven Settings sections in bar order (spec 022). The key is the
 # wrapper's data-settings-section and, where no card inside needs that id,
 # the wrapper's own id; the address is what the bar links to. Preferences
 # links to its card's own anchor, because a section and its card cannot
@@ -32,6 +32,7 @@ SETTINGS_SECTIONS = (
     ("preferences", "Preferences", "#preferences"),
     ("activity", "Activity", "/settings/activity"),
     ("advanced", "Advanced", "#advanced"),
+    ("diagnostics", "Diagnostics", "#diagnostics"),
 )
 
 # The plain words of the on/off rows, keyed by the setting they name. The

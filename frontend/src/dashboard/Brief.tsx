@@ -7,7 +7,7 @@
 //
 // While the Sample data switch is on, a cell with no real source shows
 // the sample world (sampleDesk.ts) and says so once, in its header.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { DashboardData, PluginCard, SalesStatus } from '../types';
 import Button from '../components/Button';
 import ModalSheet from '../components/ModalSheet';
@@ -26,10 +26,7 @@ import { useWorkbookConnect } from './useWorkbookConnect';
 import { workbookPhase } from './useWorkbookConnect';
 import {
   MOVER_CAP,
-  agentCheckedLine,
   decisionsEmptyText,
-  deskActionLine,
-  deskCheckAlert,
   formatAmount,
   formatSigned,
   moversFromDelta,
@@ -40,17 +37,16 @@ import {
   type Mover,
   type MoverKind,
 } from './briefModel';
+import { buildHealth } from './health';
 import {
   CellHead,
   DigestList,
-  HealthMatrix,
   StageChart,
   TrackerFigure,
   WatchDiff,
   WireChart,
   WireState,
   clock,
-  type HealthRow,
 } from './cells';
 import { SAMPLE_TRACKER, sampleDigest, sampleWatch } from './sampleDesk';
 
@@ -108,15 +104,6 @@ function cannotRunHere(card: PluginCard): boolean {
 function fromEpoch(ts: number | null | undefined): string {
   if (ts == null || !Number.isFinite(ts)) return '-';
   return clock(new Date(ts * 1000));
-}
-
-/**
- * A clock time for an ISO timestamp, or a hyphen when it is missing or unreadable.
- */
-function fromIso(value: string | null | undefined): string {
-  if (!value) return '-';
-  const at = new Date(value);
-  return Number.isNaN(at.getTime()) ? '-' : clock(at);
 }
 
 // The sentence a non-live state falls back to when the payload names the state
@@ -391,23 +378,6 @@ export default function Brief({
   // The AI is the one thing every model call needs, so the first question
   // waits for it. The step itself lives in the Get started strip.
   const aiConnected = sourceStatus('research-endpoint') === 'connected';
-  // The desk's own action, named when it is new to this sitting (spec
-  // 023): the poll watch sees the payload's agent-activity stamp move,
-  // and this line says what the desk did, in the desk's own voice. The
-  // sitting ref folds every stamp it has seen, so the line stands from
-  // the first new pass until a newer one, and the pass the page opened
-  // with is never announced.
-  const sitting = useRef<{ baseline: number | null; newest: number | null } | null>(null);
-  const rawStamp = data.agentLoop?.lastRunTs;
-  const stamp = typeof rawStamp === 'number' && Number.isFinite(rawStamp) ? rawStamp : null;
-  if (sitting.current === null) {
-    sitting.current = { baseline: stamp, newest: stamp };
-  } else if (stamp !== null && (sitting.current.newest === null || stamp > sitting.current.newest)) {
-    sitting.current = { baseline: sitting.current.baseline, newest: stamp };
-  }
-  const deskAction = sitting.current === null
-    ? null
-    : deskActionLine(sitting.current.baseline, sitting.current.newest);
   // The Get started strip leads with the setup steps the server reports;
   // it goes away once every step is done, or for this sitting.
   const setupSteps = data.setup?.steps ?? [];
@@ -586,106 +556,18 @@ export default function Brief({
   const digestIsSample = sample && (!event || calendarIsSample);
 
   // ---- desk health ----------------------------------------------------
-  const commitments = data.commitments.status;
-  // A source wired to the sample set is reported as "sample" by the
-  // server: it is showing something, and it is not live.
-  const workbookSample = sourceStatus('excel-watch') === 'sample';
-  const calendarSource = sourceStatus('calendar-bridge');
-  /**
-   * Desk health: the three desk sources, then the plugin rows as their own
-   * group. The source counter counts exactly the rows above it.
-   */
-  const sourceRows: HealthRow[] = [
-    {
-      name: 'Workbook',
-      live: configured && !workbookSample && status?.state !== 'unreadable' && status?.state !== 'locked',
-      status: workbookSample && configured ? 'sample'
-        : !configured ? 'off' : status?.state === 'healthy' || status?.state === 'first' ? 'live' : (status?.state ?? 'off').replace('_', ' '),
-      lastRun: fromEpoch(status?.last_ok_ts ?? null),
-      items: configured ? (status?.rowsSeen ?? 0).toLocaleString('en-US') : '-',
-    },
-    {
-      name: 'Calendar',
-      live: calendarSource === 'connected',
-      status: calendarSource === 'connected' ? 'live' : calendarSource === 'sample' ? 'sample' : 'off',
-      lastRun: fromIso(commitments?.generatedAt ?? null),
-      items: event ? '1' : '-',
-    },
-    {
-      name: 'AI',
-      live: researchEnabled && sourceStatus('research-endpoint') === 'connected',
-      status: researchEnabled && sourceStatus('research-endpoint') === 'connected' ? 'live' : 'off',
-      lastRun: fromEpoch(data.research.lastAnsweredTs),
-      items: '-',
-    },
-  ];
-  const pluginRows: HealthRow[] = pluginCards.map((card) => {
-    const stale = card.payload?.source?.state === 'stale';
-    return {
-      name: card.title,
-      live: card.freshness === 'fresh' && !stale,
-      status: stale ? 'stale' : card.freshness === 'fresh' ? 'live' : card.payload?.setup ? 'set up' : 'attention',
-      // A card that never ran has no checkedAt: say never, not the clock.
-      lastRun: card.checkedAt ? fromIso(card.checkedAt) : 'never',
-      items: card.payload?.setup ? '-' : String(card.payload?.elements?.length ?? 0),
-    };
+  // The matrix itself lives in Settings > Diagnostics now. Home keeps only
+  // its one-line source count, in the brief's footer.
+  const { sourceMeta } = buildHealth({
+    sources: data.sources,
+    sales: { enabled: data.sales.enabled, status },
+    commitments: { status: data.commitments.status },
+    research: { enabled: researchEnabled, lastAnsweredTs: data.research.lastAnsweredTs },
+    plugins: pluginCards,
   });
-  const sourceLive = sourceRows.filter((row) => row.live).length;
-  const sourceSample = sourceRows.filter((row) => row.status === 'sample').length;
-  // A sample source is showing something, and it is not live, so the
-  // header says what it is instead of counting it as a missing live one.
-  const sourceMeta = sourceSample > 0
-    ? `${sourceSample} of ${sourceRows.length} sources showing sample${sourceLive > 0 ? `, ${sourceLive} live` : ''}`
-    : `${sourceLive} of ${sourceRows.length} sources live`;
-
-  const LIST = new Intl.ListFormat('en-US', { style: 'long', type: 'conjunction' });
-  /** The names as an English conjunction list, e.g. "A, B, and C". */
-  const listJoin = (names: string[]) => LIST.format(names);
 
   // ---- the lower row ----------------------------------------------------
   const lower: Lower[] = [];
-  lower.push({
-    key: 'health',
-    kind: 'health',
-    wide: true,
-    node: (
-      <>
-        <CellHead tag="DESK HEALTH" meta={<span className="mono">{sourceMeta}</span>} />
-        <HealthMatrix sources={sourceRows} plugins={pluginRows} />
-        <p className="cell-foot health-foot">
-          {(() => {
-            const off = sourceRows.filter((row) => !row.live);
-            const reading = pluginRows.filter((row) => row.live);
-            if (off.length === 0) return 'Every source answered on its last run.';
-            const base = `${listJoin(off.map((row) => row.name))} ${off.length === 1 ? 'is' : 'are'} not live yet.`;
-            return reading.length > 0
-              ? `${base} ${listJoin(reading.map((row) => row.name))} ${reading.length === 1 ? 'reads its own file' : 'read their own files'}.`
-              : base;
-          })()}
-        </p>
-        {(() => {
-          const alert = deskCheckAlert(data.deskCheck);
-          return alert ? (
-            <p className="alert">
-              <a href={alert.href}>{alert.label}</a>
-            </p>
-          ) : null;
-        })()}
-        {(() => {
-          // The loop's quiet line (cell-foot is the muted tone): when the
-          // supervised loop last checked the desk, shown once a pass has
-          // run whatever the interval is set to now.
-          const checked = agentCheckedLine(data.agentLoop);
-          return checked ? <p className="cell-foot health-foot">{checked}</p> : null;
-        })()}
-        {deskAction ? (
-          // Announced politely: the line arrives on its own, while the
-          // user reads, so it is a status and not a surprise.
-          <p className="cell-foot health-foot" role="status">{deskAction}</p>
-        ) : null}
-      </>
-    ),
-  });
   if (trackers.length > 0) {
     for (const card of trackers) {
       lower.push({
@@ -1114,6 +996,7 @@ export default function Brief({
           {cell.node}
         </article>
       ))}
+      <p className="brief-source-count mono">{sourceMeta}</p>
     </div>
   );
 }

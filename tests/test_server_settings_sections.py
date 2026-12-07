@@ -1,4 +1,4 @@
-"""Settings has six sections and opens on Your AI (spec 022, ticket 022-3).
+"""Settings has seven sections and opens on Your AI (spec 022, ticket 022-3).
 
 The person's complaint was that adding a model's key sat at the bottom of a
 ten-thousand-pixel page among thirty-two on/off switches. Pinned here from
@@ -7,6 +7,7 @@ each section holds, and that every address that worked before still names
 something. Nothing here reads a helper or a stylesheet.
 """
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -25,9 +26,9 @@ from nexuusbot.llm import LlmUnavailable
 from nexuusbot.server import app as server_app
 from nexuusbot.server import pages, settings_view
 
-SECTIONS = ["ai", "tools", "memory", "preferences", "advanced"]
-BAR = ["Your AI", "Your tools", "Memory", "Preferences", "Activity", "Advanced"]
-BAR_HREFS = ["#ai", "#tools", "#memory", "#preferences", "/settings/activity", "#advanced"]
+SECTIONS = ["ai", "tools", "memory", "preferences", "advanced", "diagnostics"]
+BAR = ["Your AI", "Your tools", "Memory", "Preferences", "Activity", "Advanced", "Diagnostics"]
+BAR_HREFS = ["#ai", "#tools", "#memory", "#preferences", "/settings/activity", "#advanced", "#diagnostics"]
 # Every anchor the page had before the sections (spec 022's anchor map).
 OLD_ADDRESSES = ["connections", "jobs", "sources", "learned", "preferences", "appearance",
                  "desk", "agent", "desk-check", "registry", "machine", "record",
@@ -80,11 +81,36 @@ def _switches(markup: str) -> list:
     return re.findall(r"data-setting='([^']+)'", markup)
 
 
-def test_the_bar_offers_six_sections_in_order(env, auth):
+def test_the_bar_offers_seven_sections_in_order(env, auth):
     page = _page(env, auth)
     bar = page[page.index("data-settings-bar"):]
     bar = bar[:bar.index("</nav>")]
     assert re.findall(r"<a href='([^']+)'>([^<]+)</a>", bar) == list(zip(BAR_HREFS, BAR))
+
+
+def test_the_settings_json_carries_the_diagnostics_reads(env, auth):
+    """The SPA's one document carries what the Diagnostics matrix draws."""
+    status, _headers, body = env.request("GET", "/settings",
+                                        {**auth, "Accept": "application/json"})
+    assert status == 200
+    doc = json.loads(body)
+    assert "diagnostics" in doc["sections"]
+    assert set(doc["sources"]) == {"connected", "total", "items"}
+    assert [item["id"] for item in doc["sources"]["items"]] == [
+        "excel-watch", "calendar-bridge", "research-endpoint"]
+    assert set(doc["research"]) == {"enabled", "lastAnsweredTs"}
+    assert "cards" in doc["plugins"]
+
+
+def test_diagnostics_holds_the_desk_health_matrix(env, auth):
+    """The matrix moved off Home into its own Diagnostics section."""
+    diagnostics = _sections(_page(env, auth))["diagnostics"]
+    assert "Desk health" in diagnostics
+    assert "<table class='matrix'>" in diagnostics
+    for name in ("Workbook", "Calendar", "AI"):
+        assert f"scope='row' title='{name}'" in diagnostics
+    assert "aria-hidden='true'" in diagnostics
+    assert "sources live" in diagnostics
 
 
 def test_your_ai_comes_first_and_the_key_form_precedes_every_switch(env, auth):

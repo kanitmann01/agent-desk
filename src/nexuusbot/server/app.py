@@ -228,6 +228,7 @@ from nexuusbot.memory.profile import (
     merged_topics,
 )
 from nexuusbot.plugins.config import MAX_UPLOAD_BYTES
+from nexuusbot.plugins.cards import card_to_api
 from nexuusbot.plugins.execute import PluginWidgetRunner
 from nexuusbot.plugins.html import element_html
 from nexuusbot.plugins.runtime import PluginError, PluginRuntime
@@ -260,7 +261,7 @@ from nexuusbot.server.commitments import (
     render_commitments_unavailable,
     render_commitments_widget,
 )
-from nexuusbot.server.dashboard_state import build_dashboard_state
+from nexuusbot.server.dashboard_state import build_dashboard_state, dashboard_plugin_cards
 from nexuusbot.server.inbox_view import CLEAR_DISMISSED_ID, render_inbox_page
 from nexuusbot.server.mail_view import render_mail_page
 from nexuusbot.server.research import (
@@ -2919,12 +2920,14 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         excel = self._require_store(self.server.excel, "excel watch")
         if excel is None:
             return
+        body = self._read_json_body() or {}
+        target = self._form_return_to(body, "/")
         excel.retest()
         # The person did the work whether or not the workbook changed, so
         # every completed re-test is recorded; an unchanged read still counts.
         self._log_activity("plugin.refresh", SRC_EXCEL)
         if self._is_form_submit():
-            self._send_notice_redirect("/", "Re-tested the workbook just now.")
+            self._send_notice_redirect(target, "Re-tested the workbook just now.")
             return
         self._send_json(200, excel.status())
 
@@ -5636,6 +5639,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         ai = _ai_summary(server)
         endpoint_status = self._endpoint_status()
         settings_values = self._settings_public_values()
+        diagnostics = self._diagnostics_for_settings()
         agent_loop = (server.agent_loop.status()
                       if getattr(server, "agent_loop", None) is not None else None)
         update = update_payload(server)
@@ -5680,6 +5684,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 "excelStatus": self._excel_status_for_settings(),
                 "calendarStatus": (server.calendar.status() if server.calendar is not None
                                    else None),
+                **diagnostics,
                 "settings": settings_values,
                 "endpointStatus": endpoint_status,
                 "preferences": self._stored_preferences_document(),
@@ -5742,6 +5747,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             excel_status=self._excel_status_for_settings(),
             calendar_status=(server.calendar.status() if server.calendar is not None
                              else None),
+            diagnostics=diagnostics,
             notice=query.get("notice", [""])[0],
             notice_kind=query.get("notice_kind", ["status"])[0],
         )
@@ -5775,6 +5781,40 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if callable(mapping_status):
             status = {**status, **mapping_status()}
         return status
+
+    def _diagnostics_for_settings(self) -> dict:
+        """The source table, research stamp and plugin cards Diagnostics draws.
+
+        The same reads Home's payload makes, so the matrix in Settings and
+        the count line on Home can never disagree about a source.
+        """
+        server = self.server  # type: ignore[attr-defined]
+        sources = live_sources(server)
+        last_answered = (
+            audit_store.last_ok_ts(server.audit_conn, "llm.research")
+            if server.audit_conn is not None else None
+        )
+        settings = server.settings
+        endpoint_enabled = settings is None or bool(settings.get("endpoint_enabled"))
+        plugins = getattr(server, "plugins", None)
+        cards = (
+            [card_to_api(card) for card in dashboard_plugin_cards(plugins.widget_cards())]
+            if plugins is not None else []
+        )
+        return {
+            "sources": {
+                "connected": sum(1 for source in sources
+                                 if source.status == STATUS_CONNECTED),
+                "total": len(sources),
+                "items": [
+                    {"id": source.id, "status": source.status, "detail": source.detail}
+                    for source in sources
+                ],
+            },
+            "research": {"enabled": endpoint_enabled,
+                         "lastAnsweredTs": last_answered},
+            "plugins": {"cards": cards},
+        }
 
     def _settings_public_values(self) -> dict:
         """Settings as they may leave the server: the key row is replaced
