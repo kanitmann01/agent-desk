@@ -76,10 +76,11 @@ function sourceLine(source: ArtifactSource): string {
 }
 
 /** The planned slides a run could not fill, with the redo control. */
-function Failures({ failures, onRedo, redoPending }: {
+function Failures({ failures, onRedo, redoPending, redoFailed }: {
   failures: ArtifactFailure[];
   onRedo: () => void;
   redoPending: boolean;
+  redoFailed: string;
 }) {
   const entries = failures.filter((row) => row && typeof row === 'object');
   if (!entries.length) return null;
@@ -96,7 +97,8 @@ function Failures({ failures, onRedo, redoPending }: {
           </li>
         ))}
       </ul>
-      <Button onClick={onRedo} pending={redoPending} pendingLabel="Redoing...">
+      <Button onClick={onRedo} pending={redoPending} pendingLabel="Redoing..."
+        failed={redoFailed}>
         {count === 1 ? 'Redo the failed slide' : 'Redo the failed slides'}
       </Button>
     </>
@@ -104,10 +106,11 @@ function Failures({ failures, onRedo, redoPending }: {
 }
 
 /** The paused research card: keep sources, continue with the desk's, or cancel. */
-function SourceChoices({ artifact, onAction, pending }: {
+function SourceChoices({ artifact, onAction, pending, failed }: {
   artifact: AgentArtifact;
   onAction: (body: Record<string, unknown>, message: string) => void;
   pending: boolean;
+  failed: string;
 }) {
   const web = artifact.webSources ?? [];
   const [kept, setKept] = useState<Set<string>>(
@@ -133,18 +136,20 @@ function SourceChoices({ artifact, onAction, pending }: {
             );
           })}
           <Button tone="primary" pending={pending} pendingLabel="Building..."
+            failed={failed}
             onClick={() => onAction({ keep: [...kept] }, 'The deck is built.')}>
             Build the deck
           </Button>
         </>
       ) : null}
-      <Button pending={pending} pendingLabel="Building..."
+      <Button pending={pending} pendingLabel="Building..." failed={failed}
         onClick={() => onAction(
           { continue: 'desk' }, 'The deck is built from the desk\'s own sources.')}>
         Continue with desk sources only
       </Button>
       {artifact.phase === 'awaiting-review' ? (
         <Button tone="danger" pending={pending} pendingLabel="Cancelling..."
+          failed={failed}
           onClick={() => onAction({ continue: 'cancel' }, 'The run is cancelled.')}>
           Cancel
         </Button>
@@ -199,10 +204,11 @@ function OtherLooks({ runId, looks, chosen }: {
 }
 
 /** The artifact half of one run card, by kind and phase. */
-function RunArtifact({ run, onAction, actionPending }: {
+function RunArtifact({ run, onAction, actionPending, actionFailed }: {
   run: AgentRun;
   onAction: (url: string, body: Record<string, unknown>, message: string) => void;
   actionPending: boolean;
+  actionFailed: string;
 }) {
   const artifact = run.artifact;
   if (!artifact) return null;
@@ -226,7 +232,7 @@ function RunArtifact({ run, onAction, actionPending }: {
     }
     if (phase === 'awaiting-review' || phase === 'research-failed') {
       return (
-        <SourceChoices artifact={artifact} pending={actionPending}
+        <SourceChoices artifact={artifact} pending={actionPending} failed={actionFailed}
           onAction={(body, message) => onAction(
             `/agents/runs/${runId}/sources`, body, message)} />
       );
@@ -239,6 +245,7 @@ function RunArtifact({ run, onAction, actionPending }: {
         <>
           <pre>{artifactText(artifact)}</pre>
           <Failures failures={failures} redoPending={actionPending}
+            redoFailed={actionFailed}
             onRedo={() => onAction(
               `/agents/runs/${runId}/redo`, {}, 'The deck is rebuilt.')} />
         </>
@@ -265,6 +272,7 @@ function RunArtifact({ run, onAction, actionPending }: {
           </>
         ) : null}
         <Failures failures={failures} redoPending={actionPending}
+          redoFailed={actionFailed}
           onRedo={() => onAction(
             `/agents/runs/${runId}/redo`, {}, 'The deck is rebuilt.')} />
         <OtherLooks runId={runId} looks={artifact.looks ?? []}
@@ -299,6 +307,7 @@ function RunCard({ run, roster, onChanged, onNotice }: {
   onNotice: (text: string, kind: 'status' | 'alert') => void;
 }) {
   const [pending, setPending] = useState(false);
+  const [actionError, setActionError] = useState('');
   const [feedback, setFeedback] = useState('');
   const [feedbackError, setFeedbackError] = useState('');
   const feedbackId = `feedback-${run.id}-${useId()}`;
@@ -324,17 +333,22 @@ function RunCard({ run, roster, onChanged, onNotice }: {
   /** Post one run action and report what the server said. */
   async function act(url: string, body: Record<string, unknown>, message: string) {
     if (pending) return;
+    setActionError('');
     setPending(true);
     try {
       const result = await postJson(url, body);
       if (!result.ok) {
-        onNotice(refusalText(result.data, 'The action was refused.'), 'alert');
+        const text = refusalText(result.data, 'The action was refused.');
+        setActionError(text);
+        onNotice(text, 'alert');
         return;
       }
       onNotice(message, 'status');
       onChanged();
     } catch {
-      onNotice('The desk could not be reached just now. Try again.', 'alert');
+      const text = 'The desk could not be reached just now. Try again.';
+      setActionError(text);
+      onNotice(text, 'alert');
     } finally {
       setPending(false);
     }
@@ -377,7 +391,7 @@ function RunCard({ run, roster, onChanged, onNotice }: {
       ) : (
         <p className="empty">This run {USED_NOTHING} from memory.</p>
       )}
-      <RunArtifact run={run} actionPending={pending}
+      <RunArtifact run={run} actionPending={pending} actionFailed={actionError}
         onAction={(url, body, message) => void act(url, body, message)} />
       {run.feedback ? (
         <p className="empty">
@@ -392,7 +406,8 @@ function RunCard({ run, roster, onChanged, onNotice }: {
           <textarea id={feedbackId} name="feedback" rows={2} required
             value={feedback} onChange={(event) => setFeedback(event.target.value)}
             placeholder="e.g. my manager liked it and wants it concise" />
-          <Button type="submit" pending={pending} pendingLabel="Sending...">
+          <Button type="submit" pending={pending} pendingLabel="Sending..."
+            failed={feedbackError}>
             Send feedback
           </Button>
           <Notice kind="alert" text={feedbackError} />

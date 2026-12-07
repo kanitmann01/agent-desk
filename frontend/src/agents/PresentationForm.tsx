@@ -112,7 +112,7 @@ export default function PresentationForm({
           value={topic} onChange={(event) => setTopic(event.target.value)}
           placeholder="e.g. the Q3 business review" />
         <Button type="submit" tone="primary" pending={pending}
-          pendingLabel="Building..." disabled={disabled}>
+          pendingLabel="Building..." disabled={disabled} failed={error}>
           Run Presentation
         </Button>
         <fieldset className="template-tiles" disabled={disabled}>
