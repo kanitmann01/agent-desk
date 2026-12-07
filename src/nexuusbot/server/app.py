@@ -254,7 +254,12 @@ from nexuusbot.repetition.skills import SkillError, SkillStore
 from nexuusbot.repetition.wake import LearnerWake
 from nexuusbot.server import audit_view
 from nexuusbot.server.audit_view import render_audit_page
-from nexuusbot.server.agents_view import render_agents_page
+from nexuusbot.server.agents_view import (
+    deck_form_state,
+    pack_rows,
+    render_agents_page,
+    run_is_live,
+)
 from nexuusbot.server import pages
 from nexuusbot.server import routes
 from nexuusbot.server.auth import (
@@ -4504,15 +4509,49 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             or getattr(server, "research_fetch", None) is not None
             or connection_serves
         )
+        research_sentence = ("" if research_ready
+                             else "Web research needs a provider URL in settings.")
+        packs = self._presentation_packs()
+        history_available = server.agents is not None
+        live = any(run_is_live(run) for run in runs)
+        accept = self.headers.get("Accept", "")
+        if "application/json" in accept.lower():
+            # The SPA renders the same page from this one document: the
+            # roster, the runs (an in-flight run is a row with its status,
+            # and `live` says to keep following), the picker's packs and
+            # form memory, and both readiness flags with their sentences.
+            self._send_json(200, {
+                "version": nexuusbot.__version__,
+                "roster": [
+                    {"id": agent.id, "name": agent.name, "blurb": agent.blurb}
+                    for agent in ROSTER
+                ],
+                "runs": runs,
+                "historyAvailable": history_available,
+                "live": live,
+                "packs": pack_rows(packs),
+                "endpointReady": ready,
+                "endpointSentence": "" if ready else sentence,
+                "researchReady": research_ready,
+                "researchSentence": research_sentence,
+                "deck": deck_form_state(
+                    runs, typed_agent, typed_brief, typed_ideas),
+                "notice": notice,
+                "noticeKind": notice_kind,
+                "typedAgent": typed_agent,
+                "typedBrief": typed_brief,
+                "typedIdeas": typed_ideas,
+            })
+            return
         page = render_agents_page(
             ROSTER, runs, nexuusbot.__version__,
             inbox_count=self._inbox_waiting_count(),
-            history_available=server.agents is not None,
-            packs=self._presentation_packs(),
+            history_available=history_available,
+            packs=packs,
             endpoint_ready=ready,
             endpoint_sentence="" if ready else sentence,
             research_ready=research_ready,
-            research_sentence="" if research_ready else "Web research needs a provider URL in settings.",
+            research_sentence=research_sentence,
             notice=notice, notice_kind=notice_kind,
             typed_agent=typed_agent, typed_brief=typed_brief,
             typed_ideas=typed_ideas,
