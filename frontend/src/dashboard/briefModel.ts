@@ -354,6 +354,12 @@ export interface RecommendationRow {
   href: string;
   actionLabel: string;
   sample: boolean;
+  /** The prepared text, or null when the card has no artifact yet. */
+  artifact: string | null;
+  /** The recorded confidence, or null when the desk did not record one. */
+  confidence: number | null;
+  /** The fact ids the card cites. */
+  evidence: number[];
 }
 
 /** The Decisions rows for the waiting recommendations, soonest first. */
@@ -367,6 +373,9 @@ export function recommendationRows(data: DashboardData): { rows: RecommendationR
     href: item.href,
     actionLabel: item.actionLabel,
     sample: Boolean(item.sample),
+    artifact: item.artifact ?? null,
+    confidence: item.confidence ?? null,
+    evidence: item.evidence ?? item.cites ?? [],
   }));
   return { rows, more: Math.max(0, recommendations.length - rows.length) };
 }
