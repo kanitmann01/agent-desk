@@ -8,9 +8,22 @@ is the first deal in the sample workbook: Harborlight Freight renewal.
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime, timezone
 
+from nexuusbot.calendar.watcher import Adapters as CalendarAdapters
+from nexuusbot.calendar.watcher import CalendarBridge
 from nexuusbot.excel.watcher import ExcelWatch
-from nexuusbot.presentations.datapacks import workbook_pack
+from nexuusbot.inbox.store import InboxStore
+from nexuusbot.mail.core import read_eml_folder_reported
+from nexuusbot.mail.store import MailStore
+from nexuusbot.mail.watcher import Adapters as MailAdapters
+from nexuusbot.mail.watcher import MailWatch
+from nexuusbot.presentations.datapacks import (
+    calendar_pack,
+    inbox_pack,
+    mail_pack,
+    workbook_pack,
+)
 from nexuusbot.presentations.ooxml import build_deck_kit_shell, deck_kit_recipe
 from nexuusbot.presentations.pipeline import (
     fill_prompt,
@@ -285,3 +298,258 @@ def test_a_missing_cell_says_nothing():
     pack = workbook_pack(status, [{"id": "a"}])
     receipts = pack["claims"]["a"][0]["receipts"]
     assert [receipt["field"] for receipt in receipts] == ["Deal"]
+
+
+# -- calendar and inbox packs (039-6) --------------------------------------
+
+NOW = datetime(2026, 12, 7, 9, 0, tzinfo=timezone.utc)
+
+
+def _sample_calendar_view() -> dict:
+    """The sample calendar behind a real bridge, read once without a model."""
+    raw = demo_data.sample_calendar_bytes(NOW)
+    adapters = CalendarAdapters(
+        read_calendar=lambda: ("sample-calendar.json", raw),
+        clock=lambda: NOW.timestamp(),
+    )
+    bridge = CalendarBridge(
+        sqlite3.connect(":memory:", check_same_thread=False),
+        adapters, llm=lambda _prompt: "",
+    )
+    bridge.poll(breakdown=False)
+    # The day view is the render payload a caller actually holds; it keeps
+    # the calendar path so a receipt can name the file it came from.
+    return bridge.day_view()
+
+
+def _sample_mail_view(tmp_path) -> dict:
+    """The sample mail folder through the same watcher the mail page uses."""
+    now = datetime.now().timestamp()
+    demo_data.seed(None, tmp_path)
+    folder = demo_data.sample_mail_folder(tmp_path)
+    watch = MailWatch(
+        inbox=InboxStore(sqlite3.connect(":memory:", check_same_thread=False),
+                         lambda: now),
+        store=MailStore(sqlite3.connect(":memory:", check_same_thread=False),
+                        lambda: now),
+        adapters=MailAdapters(read_folder=read_eml_folder_reported,
+                              clock=lambda: now),
+        folder_provider=lambda: str(folder),
+        self_address="employee@example.com",
+    )
+    return watch.view()
+
+
+def test_the_sample_calendar_event_carries_its_fields_as_receipts():
+    """A known sample event: every field is a receipt naming the calendar,
+    the field and the value the calendar file holds."""
+    pack = calendar_pack(_sample_calendar_view(), RECIPE["sections"])
+    first = pack["claims"]["snapshot"][0]
+    assert pack["title"] == "sample-calendar"
+    assert first["claim"].startswith("Q4 pipeline review: ")
+    fields = {receipt["field"]: receipt["value"] for receipt in first["receipts"]}
+    assert fields["subject"] == "Q4 pipeline review"
+    assert fields["location"] == "Room Beaufort"
+    assert fields["attendees"] == "6"
+    assert "start" in fields
+    for receipt in first["receipts"]:
+        assert receipt["source"] == "calendar"
+        assert receipt["calendar"] == "sample-calendar.json"
+        assert receipt["event"] == "Q4 pipeline review"
+
+
+def test_the_sample_mail_thread_carries_its_fields_as_receipts(tmp_path):
+    """A known sample thread: the digest row's fields are receipts naming
+    the mailbox, the field and the thread they belong to."""
+    pack = inbox_pack(_sample_mail_view(tmp_path), RECIPE["sections"])
+    claims = [claim for rows in pack["claims"].values() for claim in rows]
+    first = next(claim for claim in claims
+                 if claim["claim"].startswith("Sample: Q4 plan: "))
+    assert pack["title"] == "sample-mail"
+    fields = {receipt["field"]: receipt["value"] for receipt in first["receipts"]}
+    assert fields["thread"] == "Sample: Q4 plan"
+    assert fields["count"] == "1"
+    assert fields["lastFrom"] == "sender@example.com"
+    assert "lastTs" in fields
+    for receipt in first["receipts"]:
+        assert receipt["source"] == "mail"
+        assert receipt["mailbox"] == "sample-mail"
+        assert receipt["thread"] == "Sample: Q4 plan"
+
+
+def test_calendar_and_inbox_entries_reach_the_planner_with_their_receipts():
+    """The planner already understands a pack: both new adapters' receipts
+    ride on the planned slide, so the fill can name the source and field."""
+    calendar = calendar_pack(_sample_calendar_view(), RECIPE["sections"])
+    outline = plan_outline(RECIPE, calendar)
+    receipt = outline["sections"][0]["slides"][0]["receipts"][0]
+    assert receipt["source"] == "calendar"
+    assert receipt["field"] == "subject"
+
+    inbox = inbox_pack(
+        {"state": "watching", "folder": "C:/desk/sample-mail",
+         "digestThreads": ["Sample: Q4 plan"]},
+        RECIPE["sections"],
+    )
+    outline = plan_outline(RECIPE, inbox)
+    receipt = outline["sections"][0]["slides"][0]["receipts"][0]
+    assert receipt["source"] == "mail"
+    assert receipt["field"] == "thread"
+    assert receipt["value"] == "Sample: Q4 plan"
+
+
+def test_two_events_with_one_title_are_two_claims_and_a_repeat_is_one():
+    """Identity is the event, not its title: a second stand-up is a second
+    claim, while the same event listed twice stays one claim."""
+    payload = {
+        "state": "healthy",
+        "path": "C:/desk/calendar_sync.json",
+        "events": [
+            {"id": "a", "subject": "Standup",
+             "start": "2026-12-07T09:00:00+00:00",
+             "end": "2026-12-07T09:15:00+00:00"},
+            {"id": "b", "subject": "Standup",
+             "start": "2026-12-07T15:00:00+00:00",
+             "end": "2026-12-07T15:15:00+00:00"},
+            {"id": "a", "subject": "Standup",
+             "start": "2026-12-07T09:00:00+00:00",
+             "end": "2026-12-07T09:15:00+00:00"},
+        ],
+    }
+    claims = calendar_pack(payload, [{"id": "a"}])["claims"]["a"]
+    assert len(claims) == 2
+
+
+def test_two_untitled_id_rows_with_one_title_stay_apart_by_their_time():
+    """Without an id, the subject and start are the identity: two lunches
+    at different hours are two claims, the same slot twice is one."""
+    payload = {"state": "healthy", "events": [
+        {"subject": "Lunch", "start": "12:00"},
+        {"subject": "Lunch", "start": "13:00"},
+        {"subject": "Lunch", "start": "12:00"},
+    ]}
+    claims = calendar_pack(payload, [{"id": "a"}])["claims"]["a"]
+    assert len(claims) == 2
+
+
+def test_the_sample_day_view_is_one_claim_per_meeting():
+    """A real day view names the same meeting three ways: the key event
+    carries an id, the next fortnight an ISO instant, the today rows only
+    an hour. Identity crosses those shapes, so three meetings stay three
+    claims instead of seven."""
+    pack = calendar_pack(_sample_calendar_view(), RECIPE["sections"])
+    claims = [claim for rows in pack["claims"].values() for claim in rows]
+    subjects = sorted(claim["claim"].split(": ", 1)[0] for claim in claims)
+    assert subjects == ["Care plan check-in",
+                        "Harborlight Freight renewal call",
+                        "Q4 pipeline review"]
+
+
+def test_same_title_meetings_at_different_hours_stay_separate_across_lists():
+    """Two stand-ups on one day are two events even when each appears in
+    the key event, the next fortnight and the today rows: the hour tells
+    them apart while the repeated rows collapse."""
+    payload = {
+        "state": "healthy",
+        "path": "C:/desk/calendar_sync.json",
+        "keyEvent": {
+            "id": "e1", "subject": "Standup",
+            "start": "2026-12-07T09:00:00+00:00",
+            "end": "2026-12-07T09:15:00+00:00",
+        },
+        "upcoming": [
+            {"time": "2026-12-07T09:00:00+00:00", "title": "Standup"},
+            {"time": "2026-12-07T15:00:00+00:00", "title": "Standup"},
+        ],
+        "todayRows": [
+            {"primary": "Standup", "secondary": "09:00"},
+            {"primary": "Standup", "secondary": "15:00"},
+        ],
+    }
+    claims = [claim for rows in
+              calendar_pack(payload, RECIPE["sections"])["claims"].values()
+              for claim in rows]
+    assert len(claims) == 2
+
+
+def test_an_unreadable_start_still_collapses_a_repeated_event():
+    """When a start cannot be read, the subject is all there is: the same
+    event listed again, with or without a time, stays one claim."""
+    payload = {"state": "healthy", "events": [
+        {"subject": "All hands", "start": "TBD"},
+        {"subject": "All hands", "start": "TBD"},
+        {"subject": "All hands", "start": "2026-12-07T09:00:00+00:00"},
+    ]}
+    claims = calendar_pack(payload, [{"id": "a"}])["claims"]["a"]
+    assert len(claims) == 1
+
+
+def test_an_event_without_a_subject_gets_no_invented_subject_receipt():
+    """A row that names no subject is not called Busy: the receipts carry
+    only fields the source really has."""
+    payload = {"state": "healthy", "path": "cal.json", "events": [
+        {"id": "a", "start": "2026-12-07T09:00:00+00:00",
+         "end": "2026-12-07T09:30:00+00:00"},
+    ]}
+    claim = calendar_pack(payload, [{"id": "a"}])["claims"]["a"][0]
+    fields = [receipt["field"] for receipt in claim["receipts"]]
+    assert "subject" not in fields
+    assert fields == ["start", "end"]
+
+
+def test_an_empty_digest_does_not_suppress_message_threads():
+    """The digest decides which threads exist only when it has rows; an
+    empty one leaves the messages as the read's thread list."""
+    payload = {
+        "state": "watching", "folder": "C:/desk/inbox", "digest": [],
+        "messages": [{"thread": "Sample: Q4 plan",
+                      "sender": "sender@example.com",
+                      "date_ts": 1_700_000_000.0}],
+    }
+    claim = inbox_pack(payload, [{"id": "a"}])["claims"]["a"][0]
+    assert claim["receipts"][0]["thread"] == "Sample: Q4 plan"
+
+
+def test_a_thread_from_a_follow_up_is_claimed_once_with_its_wait():
+    """A follow-up names a thread the digest missed and adds the wait; a
+    thread both lists keeps one claim."""
+    payload = {
+        "state": "watching",
+        "folder": "C:/desk/inbox",
+        "digest": [{"thread": "Sample: Q4 plan", "count": 2,
+                    "lastFrom": "sender@example.com",
+                    "lastTs": 1_700_000_000.0}],
+        "followUps": [
+            {"thread": "Sample: Q4 plan", "from": "sender@example.com",
+             "dateTs": 1_700_000_000.0, "days": 3},
+            {"thread": "Sample: Care plan pricing", "from": "finance@example.com",
+             "dateTs": 1_699_000_000.0, "days": 3},
+        ],
+    }
+    pack = inbox_pack(payload, [{"id": "a"}, {"id": "b"}])
+    claims = pack["claims"]["a"] + pack["claims"]["b"]
+    names = [claim["receipts"][0]["thread"] for claim in claims]
+    assert names == ["Sample: Q4 plan", "Sample: Care plan pricing"]
+    first = {receipt["field"]: receipt["value"]
+             for receipt in claims[0]["receipts"]}
+    assert first["count"] == "2"
+    assert first["days"] == "3"
+
+
+def test_an_unread_or_empty_source_makes_an_empty_pack():
+    """No document, no event or no thread is nothing to say; a state that
+    does not describe the source now is not presented as current."""
+    assert calendar_pack(None) == {}
+    assert calendar_pack({"state": "stale", "keyEvent": {"subject": "Old"}}) == {}
+    assert calendar_pack({"state": "healthy", "events": []}) == {}
+    assert inbox_pack(None) == {}
+    assert inbox_pack({"state": "error", "digestThreads": ["Old"]}) == {}
+    assert inbox_pack({"state": "watching", "digestThreads": []}) == {}
+
+
+def test_the_inbox_adapter_has_the_mail_modules_name_too():
+    """The same adapter answers to `mail_pack`: one implementation, the
+    name a caller holding a MailWatch would look for."""
+    payload = {"state": "watching", "folder": "C:/desk/inbox",
+               "digestThreads": ["Sample: Q4 plan"]}
+    assert mail_pack(payload) == inbox_pack(payload)

@@ -477,7 +477,10 @@ class CalendarBridge:
         with self._lock:
             now_dt = _now_from_clock(self.adapters.clock)
             view = self._status_locked(breakdown=False)
-            for key in ("configured", "path", "firstDetected",
+            # `path` stays: a receipt that cites the calendar needs the
+            # file's name, and a day view is read on its own, without
+            # the status payload beside it.
+            for key in ("configured", "firstDetected",
                         "breakdown", "checks", "fetch"):
                 view.pop(key, None)
             events = (list(self._document.events)
