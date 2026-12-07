@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T15:16:24.950656+00:00",
+  "generatedAt": "2026-12-07T15:36:11.971284+00:00",
   "plugins": [
     {
       "category": "research",
@@ -57,7 +57,7 @@
     {
       "category": "communication",
       "changelog": "",
-      "digest": "4ac8bed53f18a829b0ee1d586630bb077240991e9817090bbc00c032d8f0e58d",
+      "digest": "484f308e1d3a86a09fb3589e7f7ac85763841e14bc361f7e1def1813f80ce2e8",
       "id": "presentation-templates",
       "latest": "0.1.1",
       "minHost": "",
