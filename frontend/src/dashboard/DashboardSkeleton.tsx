@@ -59,10 +59,7 @@ export default function DashboardSkeleton() {
             <div className="cell cell-hero skeleton-cell">
               <WireLines widths={[28, 44]} />
               <WireChart />
-            </div>
-            <div className="cell cell-moves skeleton-cell">
-              <WireLines widths={[22, 40, 34]} />
-              <div className="wire-rows"><span /><span /><span /><span /></div>
+              <div className="wire-rows"><span /><span /><span /></div>
             </div>
           </div>
           <div className="brief-col brief-side">

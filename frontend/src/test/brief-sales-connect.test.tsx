@@ -1,6 +1,6 @@
 // Ticket 035-5: while the Get started strip is out of the way, the
-// unconfigured Pipeline and Moves tiles offer Connect a workbook through
-// the one shared walk (the server's picker, never a typed path), and a
+// unconfigured Pipeline tile offers Connect a workbook through the one
+// shared walk (the server's picker, never a typed path), and a
 // configured Pipeline head offers Change workbook on the same walk; the
 // change needs no new endpoint because registering a new path re-points
 // the watch. With the strip visible the tiles render as today: the strip
@@ -108,16 +108,14 @@ afterEach(() => {
 });
 
 describe('the sales tiles connect and change their workbook', () => {
-  it('offers Connect a workbook on the unconfigured Pipeline and Moves tiles once the strip is away', () => {
+  it('offers Connect a workbook on the unconfigured Pipeline tile once the strip is away', () => {
     show(BASE);
-    // The strip was dismissed, so the tiles keep their own way in (the
-    // digest cell's rule); the Moves tile shares the walk rather than a
-    // second one.
+    // The strip was dismissed, so the tile keeps its own way in (the
+    // digest cell's rule): one walk, one home.
     expect(screen.queryByRole('region', { name: 'Three steps and your desk is ready' })).toBeNull();
     const hero = document.querySelector('.cell-hero') as HTMLElement;
-    const moves = document.querySelector('.cell-moves') as HTMLElement;
     expect(within(hero).getByRole('button', { name: 'Connect a workbook' })).toBeInTheDocument();
-    expect(within(moves).getByRole('button', { name: 'Connect a workbook' })).toBeInTheDocument();
+    expect(document.querySelector('.cell-moves')).toBeNull();
   });
 
   it('treats a cancelled picker as no failure and keeps the tile quiet', async () => {
@@ -160,23 +158,18 @@ describe('the sales tiles connect and change their workbook', () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json(
       { error: 'config:picker-unavailable', message: sentence }, { status: 503 })));
     render(<Brief data={{ ...BASE, setup: OPEN_SETUP }} onRefetch={NOOP_REFETCH} onExpired={NOOP_EXPIRED} setupDismissed onDismissSetup={() => {}} />);
-    const moves = document.querySelector('.cell-moves') as HTMLElement;
     const hero = document.querySelector('.cell-hero') as HTMLElement;
-    await user.click(within(moves).getByRole('button', { name: 'Connect a workbook' }));
-    expect(await within(moves).findByText(sentence)).toBeInTheDocument();
-    expect(within(moves).getByLabelText('Workbook file')).toBeVisible();
-    expect(within(moves).getByLabelText('Workbook path')).toBeVisible();
-    expect(within(hero).queryByText(sentence)).toBeNull();
-    expect(within(hero).queryByLabelText('Workbook path')).toBeNull();
+    await user.click(within(hero).getByRole('button', { name: 'Connect a workbook' }));
+    expect(await within(hero).findByText(sentence)).toBeInTheDocument();
+    expect(within(hero).getByLabelText('Workbook file')).toBeVisible();
+    expect(within(hero).getByLabelText('Workbook path')).toBeVisible();
   });
 
   it('renders the tiles as today while the strip is visible: no second entry point', () => {
     show(BASE, false);
     expect(screen.getByRole('region', { name: 'Three steps and your desk is ready' })).toBeInTheDocument();
     const hero = document.querySelector('.cell-hero') as HTMLElement;
-    const moves = document.querySelector('.cell-moves') as HTMLElement;
     expect(within(hero).queryByRole('button', { name: 'Connect a workbook' })).toBeNull();
-    expect(within(moves).queryByRole('button', { name: 'Connect a workbook' })).toBeNull();
     expect(within(hero).queryByRole('button', { name: 'Change workbook (file)' })).toBeNull();
   });
 

@@ -106,15 +106,13 @@ describe('the one workbook fallback', () => {
     unavailable();
     render(<Brief data={BASE} onRefetch={NOOP_REFETCH} onExpired={NOOP} setupDismissed onDismissSetup={NOOP} />);
     const hero = document.querySelector('.cell-hero') as HTMLElement;
-    const moves = document.querySelector('.cell-moves') as HTMLElement;
 
-    await user.click(within(moves).getByRole('button', { name: 'Connect a workbook' }));
+    await user.click(within(hero).getByRole('button', { name: 'Connect a workbook' }));
 
-    expect(await within(moves).findByText(PICKER_SENTENCE)).toBeInTheDocument();
-    expect(within(moves).getByLabelText('Workbook file')).toBeVisible();
-    expect(within(moves).getByLabelText('Workbook path')).toBeVisible();
-    expect(within(hero).queryByText(PICKER_SENTENCE)).toBeNull();
-    expect(within(hero).queryByLabelText('Workbook file')).toBeNull();
+    expect(await within(hero).findByText(PICKER_SENTENCE)).toBeInTheDocument();
+    expect(within(hero).getByLabelText('Workbook file')).toBeVisible();
+    expect(within(hero).getByLabelText('Workbook path')).toBeVisible();
+    expect(document.querySelector('.cell-moves')).toBeNull();
   });
 
   it('treats a cancelled pick as no failure', async () => {
