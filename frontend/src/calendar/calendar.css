@@ -1,0 +1,100 @@
+/* The Calendar surface (037-6): the server page's meeting rows, Prep and
+   conflict mark in the SPA's own tokens, plus the week as a grid. */
+
+.cal-source {
+  background: var(--surface-2);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin: 16px 0;
+}
+
+.cal-source .q {
+  margin: 0 0 10px;
+  color: var(--text-2);
+}
+
+.cal-section {
+  margin-top: 24px;
+}
+
+.cal-section h2 {
+  margin-bottom: 10px;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.cal-day {
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  padding: 12px;
+  min-width: 0;
+}
+
+.cal-day h3 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  margin: 0 0 10px;
+}
+
+.cal-event {
+  display: flex;
+  gap: 12px;
+  background: var(--surface-2);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 8px;
+}
+
+.cal-event:last-child {
+  margin-bottom: 0;
+}
+
+.cal-when {
+  font-family: var(--font-mono, monospace);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-text);
+  white-space: nowrap;
+  padding-top: 2px;
+}
+
+.cal-event b {
+  display: block;
+}
+
+.cal-event small {
+  color: var(--muted);
+}
+
+.cal-prep {
+  margin-top: 8px;
+}
+
+.cal-prep ul {
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+}
+
+.cal-prep li {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.cal-actions .cardrow {
+  margin-bottom: 12px;
+}
+
+.cal-actions .cardform {
+  max-width: 560px;
+}

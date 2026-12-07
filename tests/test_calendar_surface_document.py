@@ -213,3 +213,42 @@ def test_calendar_page_without_the_header_is_unchanged(booted, auth):
     assert "Q4 pipeline review" in page
     assert "Overlaps another meeting" in page
     assert "offline" not in page
+
+
+def test_calendar_tab_serves_the_spa_shell_the_document_and_the_fallback(
+        booted, monkeypatch, tmp_path):
+    """037-6: with a build, GET /calendar is the shell; JSON keeps its
+    document; without the build the rendered page is unchanged."""
+    spa = server_harness.install_spa(monkeypatch, tmp_path)
+    server_harness.assert_tab_contract(
+        booted, "/calendar", VIEW_KEYS + PAGE_KEYS,
+        spa=spa, server_marker="<h1>Calendar</h1>")
+
+
+def test_calendar_query_still_reaches_the_shell_and_the_document(
+        booted, monkeypatch, tmp_path):
+    """The tab path with its notice query is still the SPA address, and
+    the notice rides the JSON document."""
+    spa = server_harness.install_spa(monkeypatch, tmp_path)
+    spa.serve()
+    status, headers, body = _get(booted, "/calendar?notice=Calendar%20saved")
+    assert status == 200
+    assert headers["Content-Type"].startswith("text/html")
+    assert body.decode("utf-8").replace("\r\n", "\n") == spa.shell
+    document = _document(booted, "/calendar?notice=Calendar%20saved")
+    assert document["notice"] == "Calendar saved"
+
+
+def test_calendar_form_post_keeps_its_redirect_with_the_spa_build(
+        booted, monkeypatch, tmp_path):
+    """A no-JS form post is an action, not a page: it redirects even when
+    the SPA shell exists, and never answers index.html."""
+    server_harness.install_spa(monkeypatch, tmp_path).serve()
+    headers = booted.exchange()
+    headers["Content-Type"] = "application/x-www-form-urlencoded"
+    body = b"return_to=%2Fcalendar"
+    status, response_headers, answer = booted.request(
+        "POST", "/sources/calendar-bridge/retest", headers, body)
+    assert status == 303
+    assert response_headers["Location"].startswith("/calendar?notice=")
+    assert answer == b""

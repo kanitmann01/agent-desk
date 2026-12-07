@@ -2156,9 +2156,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         shape (the Windows flow's JSON or an uploaded .ics) renders the
         same way, and an empty or broken file keeps its honest state.
 
-        Two clients, like the Memory page (spec 037): a fetch client
-        reading Accept: application/json gets the same view as one JSON
-        document, while a browser keeps this rendered page unchanged.
+        Three answers, like the other migrated tabs (spec 037): a fetch
+        client reading Accept: application/json gets the same view as one
+        JSON document, a browser gets the SPA shell when the interface is
+        built, and the rendered page below stays the fallback for a
+        checkout without one.
         """
         calendar = self.server.calendar  # type: ignore[attr-defined]
         reading = (calendar is not None
@@ -2175,6 +2177,12 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._send_json(200, self._calendar_document(
                 view, offline=not reading, notice=notice,
                 notice_kind=notice_kind))
+            return
+        index = spa_index_path()
+        if self.path.partition("?")[0] == "/calendar" and index.is_file():
+            # The SPA owns this tab; a subpath keeps its server answer.
+            self._send_bytes(
+                200, index.read_bytes(), "text/html; charset=utf-8")
             return
         page = pages.render_calendar_page(
             view,
