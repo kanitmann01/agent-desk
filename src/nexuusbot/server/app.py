@@ -7951,7 +7951,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
 
         Two clients, like the other migrated tabs (spec 037): a fetch client
         reading Accept: application/json gets the same content as one JSON
-        document, while a browser keeps this rendered page unchanged.
+        document, while a browser gets the SPA shell when the committed
+        interface exists (ticket 037-11), and this rendered page is the
+        no-bundle answer.
         """
         query = parse_qs(self.path.partition("?")[2])
         notice = notice or query.get("notice", [""])[0]
@@ -7971,6 +7973,14 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 view, off_reason=off_reason, notice=notice,
                 notice_kind=notice_kind))
             return
+        # Only the tab's own address is the shell: a query (a form post's
+        # notice) still belongs to it, but no subpath or other page does.
+        if self.path.partition("?")[0] == "/mail":
+            index = spa_index_path()
+            if index.is_file():
+                self._send_bytes(200, index.read_bytes(),
+                                 "text/html; charset=utf-8")
+                return
         page = render_mail_page(
             nexuusbot.__version__, view, off_reason=off_reason,
             inbox_count=self._inbox_waiting_count(),

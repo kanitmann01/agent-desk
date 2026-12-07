@@ -204,3 +204,43 @@ def test_mail_page_without_the_header_is_unchanged(watching):
     assert "Handled thread" in page
     assert "/mail/retest" in page
     assert "Draft reply" in page
+
+
+def test_mail_surface_answers_the_tab_contract(booted, spa_build):
+    """With a build /mail is the SPA shell, a JSON client still gets the
+    document, and without the build the server page answers (037-11)."""
+    server_harness.assert_tab_contract(
+        booted, "/mail",
+        ["state", "off", "offReason", "digest", "followUps", "messages",
+         "handled", "folder"],
+        spa=spa_build, server_marker="<h1>Mail</h1>")
+
+
+def test_mail_subpaths_and_posts_are_never_the_spa_shell(watching, spa_build):
+    """Only /mail itself is the shell: a subpath or a POST keeps the
+    server's own answer even while the bundle is installed (037-11)."""
+    spa_build.serve()
+    status, _h, body = _get(watching, "/mail/anything")
+    assert status == 404
+    page = body.decode("utf-8").replace("\r\n", "\n")
+    assert page != spa_build.shell
+    assert '<div id="root">' not in page
+
+    auth = watching.exchange()
+    status, _h, body = watching.post_json("/mail/anything", {}, auth)
+    assert status == 404
+    page = body.decode("utf-8").replace("\r\n", "\n")
+    assert page != spa_build.shell
+    assert '<div id="root">' not in page
+
+    # The draft route keeps its own JSON answer for an unknown message.
+    status, headers, body = watching.post_json(
+        "/mail/nothing/draft", {"body": "x"}, auth)
+    assert status == 404
+    assert headers["Content-Type"].startswith("application/json")
+    assert json.loads(body)["error"].startswith("no message")
+
+    # A query still belongs to the tab's own address, so it is the shell.
+    status, _h, body = _get(watching, "/mail?notice=Folder+read+again")
+    assert status == 200
+    assert body.decode("utf-8").replace("\r\n", "\n") == spa_build.shell
