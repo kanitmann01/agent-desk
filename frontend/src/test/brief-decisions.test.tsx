@@ -74,7 +74,7 @@ describe('the Decisions cell', () => {
     expect(screen.getByRole('button', { name: 'Not now' }).closest('.decision-actions')).toBe(actions);
     // The workbook step lives in the strip and, once the strip is away, in
     // the sales tiles: never in this cell.
-    const decisions = screen.getByRole('region', { name: 'Needs a decision' });
+    const decisions = screen.getByRole('region', { name: 'Today' });
     expect(within(decisions).queryByText('Connect a workbook')).not.toBeInTheDocument();
   });
 
@@ -87,7 +87,7 @@ describe('the Decisions cell', () => {
     // repeat them.
     expect(screen.queryByText('Ask your first question')).not.toBeInTheDocument();
     expect(screen.queryByText('Add your AI key')).not.toBeInTheDocument();
-    const decisions = screen.getByRole('region', { name: 'Needs a decision' });
+    const decisions = screen.getByRole('region', { name: 'Today' });
     expect(within(decisions).queryByText('Connect a workbook')).not.toBeInTheDocument();
     expect(screen.getByText('Nothing needs a decision.')).toBeInTheDocument();
   });
@@ -472,14 +472,14 @@ describe('the sample world tells one time and its real state', () => {
 
   it('shows the seeded meeting at the calendar time and never invents a second one', () => {
     show(sampleData(true));
-    const digest = document.querySelector('.cell-digest') as HTMLElement;
+    const digest = document.querySelector('.cell-today') as HTMLElement;
     expect(within(digest).getByText('Q4 pipeline review')).toBeInTheDocument();
     expect(within(digest).getByText('11:00')).toBeInTheDocument();
     // The seeded event fills the digest; the Sample tag stays.
     expect(within(digest).getByText('SAMPLE DATA')).toBeInTheDocument();
     cleanup();
     show(sampleData(false));
-    const clearDigest = document.querySelector('.cell-digest') as HTMLElement;
+    const clearDigest = document.querySelector('.cell-today') as HTMLElement;
     // With no upcoming event the sample digest lists the sample mails,
     // not a second, invented time for the same meeting.
     expect(within(clearDigest).queryByText('Q4 pipeline review')).toBeNull();
@@ -492,5 +492,72 @@ describe('the sample world tells one time and its real state', () => {
     expect(document.querySelector('.cell-health')).toBeNull();
     expect(screen.queryByText('0 of 3 sources live')).toBeNull();
     expect(screen.getByText('2 of 3 sources showing sample')).toBeInTheDocument();
+  });
+});
+
+describe('the Today card', () => {
+  it('orders recommendations, the next calendar item, mail rows and the learned footnote in one card', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+      entries: [{ id: 'l1', text: 'Prefers short updates.', ts: 1 }],
+    })));
+    show({
+      ...BASE,
+      recommendations: [HARBORLIGHT],
+      commitments: {
+        enabled: true,
+        mode: 'live',
+        status: {
+          state: 'healthy',
+          keyEvent: {
+            id: 'e1',
+            subject: 'Board review',
+            start: '2026-12-01T09:00:00',
+            end: '2026-12-01T10:00:00',
+            location: 'Room A',
+            attendees: 3,
+          },
+        },
+      },
+      learned: { interactions: 4 },
+      layout: { cards: [...BASE.layout.cards, { key: 'outlook-digest', title: null }] },
+      plugins: {
+        cards: [{
+          id: 'outlook-digest',
+          title: 'Outlook Brief',
+          version: '0.3.0',
+          pilot: false,
+          state: 'enabled',
+          freshness: 'fresh',
+          cause: '',
+          checkedAt: '2026-12-01T08:00:00',
+          payload: {
+            elements: [{ kind: 'list', rows: [{ primary: 'Q4 numbers', secondary: 'Priya', meta: '2 h ago' }] }],
+          },
+        }],
+      },
+    });
+    const card = screen.getByRole('region', { name: 'Today' });
+    expect(await within(card).findByText('Prefers short updates.')).toBeInTheDocument();
+    // One card, one heading.
+    expect(within(card).getAllByRole('heading')).toHaveLength(1);
+    expect(within(card).getByRole('heading', { name: 'TODAY' })).toBeInTheDocument();
+    const text = card.textContent ?? '';
+    const order = ['Harborlight Freight', 'Board review', 'Q4 numbers', 'Learned from 4 interactions', 'Prefers short updates.'];
+    const positions = order.map((part) => text.indexOf(part));
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+  });
+
+  it('collapses each empty source instead of printing an empty heading', () => {
+    show({
+      ...BASE,
+      commitments: { enabled: true, mode: 'live', status: { state: 'clear' } },
+      learned: { interactions: 0 },
+    });
+    const card = screen.getByRole('region', { name: 'Today' });
+    expect(within(card).getAllByRole('heading')).toHaveLength(1);
+    expect(within(card).queryByText('Nothing on the calendar yet.')).toBeNull();
+    expect(within(card).queryByText(/Learned from/)).toBeNull();
+    expect(card.querySelector('.digest')).toBeNull();
   });
 });

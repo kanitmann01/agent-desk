@@ -308,7 +308,7 @@ describe('the hero band', () => {
       setup: COLD_SETUP,
     };
     render(<Dashboard data={cold} onRefetch={async () => {}} onExpired={() => {}} />);
-    expect(screen.getByRole('region', { name: 'Needs a decision' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Today' })).toBeInTheDocument();
     // The setup steps live in the Get started strip (spec 022): the
     // workbook through the server's picker, the calendar through its walk.
     const strip = screen.getByRole('region', { name: 'Three steps and your desk is ready' });
@@ -321,7 +321,7 @@ describe('the hero band', () => {
     pinClock();
     const off = { ...DATA, research: { enabled: false, lastAnsweredTs: null } };
     render(<Dashboard data={off} onRefetch={async () => {}} onExpired={() => {}} />);
-    const region = screen.getByRole('region', { name: 'Needs a decision' });
+    const region = screen.getByRole('region', { name: 'Today' });
     expect(region).toHaveTextContent('Turn research back on');
     expect(region).toHaveTextContent('off in settings');
     expect(screen.queryByText('Ask your first question')).toBeNull();

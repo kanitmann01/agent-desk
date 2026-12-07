@@ -650,7 +650,9 @@ table.rows td.neg{color:var(--text-2)}
 .decision-title{font-weight:600;color:var(--heading);font-size:14px}
 .decision-why{font-size:12.5px;color:var(--muted);line-height:1.4}
 .decision-error{flex:1 1 100%;margin-top:4px}
-.cell-decisions{flex:0 0 auto!important}
+.cell-today{flex:1 1 auto!important}
+.cell-today .empty{margin:0 0 4px}
+.cell-today .digest{margin-top:4px}
 
 /* Get started (spec 022): three steps across, each one click. The strip
    holds no primary; the question bar keeps the surface's one action. The
@@ -697,8 +699,6 @@ table.rows td.neg{color:var(--text-2)}
 .digest-text{display:flex;flex-direction:column;min-width:0}
 .digest-title{font-size:13.5px;font-weight:500;color:var(--heading);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .digest-detail{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cell-digest.is-empty{flex:0 0 auto!important}
-.brief-side .cell-digest.is-empty:only-child,.brief-side .cell-digest.is-empty:last-child{flex:1 1 auto!important}
 .moves-wire{flex:1;display:flex;flex-direction:column;justify-content:space-between;min-height:0;max-width:100%;overflow-x:auto}
 .mw-row{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:center;padding:12px 0;border-bottom:1px dashed var(--rule)}
 .mw-row i{height:10px;border:1px dashed var(--rule-strong);border-radius:2px}
@@ -935,9 +935,8 @@ table.rows td.neg{color:var(--text-2)}
   .gs-steps{grid-template-columns:1fr}
   .brief .cell{order:7}
   .brief .cell-hero{order:1}
-  .brief .cell-decisions{order:2}
+  .brief .cell-today{order:2}
   .brief .cell-moves{order:3}
-  .brief .cell-digest{order:4}
   .brief .cell-tracker{order:5}
   .brief .cell-watch{order:6}
   .brief .cell-health{order:8}
