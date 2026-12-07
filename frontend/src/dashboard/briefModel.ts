@@ -354,20 +354,34 @@ export interface RecommendationRow {
   href: string;
   actionLabel: string;
   sample: boolean;
+  /** The prepared text, present only when the card has one. */
+  artifact?: string;
+  /** The recorded confidence, present only when the desk recorded one. */
+  confidence?: number;
+  /** The fact ids the card cites, present only when it cites any. */
+  evidence?: number[];
 }
 
 /** The Decisions rows for the waiting recommendations, soonest first. */
 export function recommendationRows(data: DashboardData): { rows: RecommendationRow[]; more: number } {
   const recommendations = data.recommendations ?? [];
-  const rows = recommendations.slice(0, RECOMMENDATION_ROWS).map((item) => ({
-    key: item.cardId,
-    cardId: item.cardId,
-    title: item.title,
-    why: item.whySource === 'model' ? item.why + ' · ranked by your endpoint' : item.why,
-    href: item.href,
-    actionLabel: item.actionLabel,
-    sample: Boolean(item.sample),
-  }));
+  const rows = recommendations.slice(0, RECOMMENDATION_ROWS).map((item) => {
+    const row: RecommendationRow = {
+      key: item.cardId,
+      cardId: item.cardId,
+      title: item.title,
+      why: item.whySource === 'model' ? item.why + ' · ranked by your endpoint' : item.why,
+      href: item.href,
+      actionLabel: item.actionLabel,
+      sample: Boolean(item.sample),
+    };
+    // An older payload has none of the card contract's fields; leave them
+    // off the row so it keeps exactly the shape it had before.
+    if (item.artifact) row.artifact = item.artifact;
+    if (item.confidence != null) row.confidence = item.confidence;
+    if (item.evidence?.length) row.evidence = item.evidence;
+    return row;
+  });
   return { rows, more: Math.max(0, recommendations.length - rows.length) };
 }
 

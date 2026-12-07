@@ -451,7 +451,7 @@ export default function Brief({
   // The Get started strip owns the setup steps; this cell holds what needs
   // a yes or no, and a waiting recommendation takes it over once the desk
   // has one.
-  const setupDecisions: Array<{ key: string; title: string; why: string; sample?: boolean; action: ReactNode }> = [];
+  const setupDecisions: Array<{ key: string; title: string; why: string; sample?: boolean; artifact?: string | null; confidence?: number | null; evidence?: number[]; action: ReactNode }> = [];
   if (researchNeedsAsk && aiConnected) {
     setupDecisions.push({
       key: 'question',
@@ -500,6 +500,9 @@ export default function Brief({
     title: row.title,
     why: row.why,
     sample: row.sample,
+    artifact: row.artifact,
+    confidence: row.confidence,
+    evidence: row.evidence,
     action: (
       <>
         <Button tone="secondary" className="btn-sm" href={row.href}>{row.actionLabel}</Button>
@@ -783,6 +786,14 @@ export default function Brief({
                   <div className="decision-text">
                     <span className="decision-title">{d.title}{d.sample ? <span className="sample-tag">SAMPLE DATA</span> : null}</span>
                     <span className="decision-why">{d.why}</span>
+                    {d.artifact ? <span className="decision-artifact">{d.artifact}</span> : null}
+                    {d.confidence != null || (d.evidence?.length ?? 0) > 0 ? (
+                      <span className="decision-evidence">
+                        {d.confidence != null ? `Confidence: ${Math.round(d.confidence * 100)}%` : null}
+                        {d.confidence != null && (d.evidence?.length ?? 0) > 0 ? ' · ' : null}
+                        {(d.evidence?.length ?? 0) > 0 ? `Evidence: ${d.evidence!.map((id) => `#${id}`).join(', ')}` : null}
+                      </span>
+                    ) : null}
                   </div>
                   <span className="decision-actions">{d.action}</span>
                 </li>

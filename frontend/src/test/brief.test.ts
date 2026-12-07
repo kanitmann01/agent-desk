@@ -174,6 +174,20 @@ describe('the morning brief decisions', () => {
     expect(more).toBe(0);
   });
 
+  it('leaves the card contract fields off an older payload', () => {
+    // A payload from before #624 carries cites but no artifact, confidence or
+    // evidence: the row keeps the exact shape it had, with no empty keys.
+    const [row] = recommendationRows(data([harborlight])).rows;
+    expect(row).not.toHaveProperty('artifact');
+    expect(row).not.toHaveProperty('confidence');
+    expect(row).not.toHaveProperty('evidence');
+  });
+
+  it('carries the card contract fields when the payload has them', () => {
+    const [row] = recommendationRows(data([{ ...harborlight, artifact: 'Draft the reply.', confidence: 0.8, evidence: [3] }])).rows;
+    expect(row).toMatchObject({ artifact: 'Draft the reply.', confidence: 0.8, evidence: [3] });
+  });
+
   it('shows three recommendation rows and counts the rest', () => {
     const many = Array.from({ length: 5 }, (_, i) => ({ ...harborlight, cardId: 'card-' + i }));
     const { rows, more } = recommendationRows(data(many));

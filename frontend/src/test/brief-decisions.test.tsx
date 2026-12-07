@@ -49,6 +49,9 @@ const HARBORLIGHT: Recommendation = {
   actionLabel: 'Open Agents',
   sample: true,
   cites: [3],
+  artifact: 'Draft the renewal reply to Harold.',
+  confidence: 0.8,
+  evidence: [3],
 };
 
 function show(data: DashboardData) {
@@ -66,6 +69,11 @@ describe('the Decisions cell', () => {
     show({ ...BASE, recommendations: [HARBORLIGHT] });
     expect(screen.getByText('Harborlight Freight: December 15 (in 25 days)')).toBeInTheDocument();
     expect(screen.getByText('You told the desk this deadline; it is 25 days away.')).toBeInTheDocument();
+    // The card contract: the prepared artifact is visible without a click,
+    // and the confidence and evidence render beside it.
+    expect(screen.getByText('Draft the renewal reply to Harold.')).toBeInTheDocument();
+    expect(screen.getByText(/Confidence: 80%/)).toBeInTheDocument();
+    expect(screen.getByText(/Evidence: #3/)).toBeInTheDocument();
     expect(screen.getByText('SAMPLE DATA')).toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'Open Agents' });
     expect(link).toHaveAttribute('href', '/agents');
@@ -76,6 +84,17 @@ describe('the Decisions cell', () => {
     // the sales tiles: never in this cell.
     const decisions = screen.getByRole('region', { name: 'Today' });
     expect(within(decisions).queryByText('Connect a workbook')).not.toBeInTheDocument();
+  });
+
+  it('renders a card without an artifact honestly, with no empty frame', () => {
+    show({
+      ...BASE,
+      recommendations: [{ ...HARBORLIGHT, artifact: null, confidence: null, evidence: [], cites: [] }],
+    });
+    expect(screen.getByText('Harborlight Freight: December 15 (in 25 days)')).toBeInTheDocument();
+    expect(document.querySelector('.decision-artifact')).toBeNull();
+    expect(screen.queryByText(/Confidence:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Evidence:/)).not.toBeInTheDocument();
   });
 
   it('holds the first question until the AI key is saved, and leaves the steps to the strip', () => {

@@ -308,6 +308,12 @@ export interface Recommendation {
   actionLabel: string;
   sample: boolean;
   cites: number[];
+  /** The prepared text already made for this card, or null when none exists. */
+  artifact: string | null;
+  /** The loop's recorded belief from 0 to 1, or null when it recorded none. */
+  confidence: number | null;
+  /** The fact ids the card cites; the same citations under the contract's name. */
+  evidence: number[];
 }
 
 // The agent loop's dashboard summary (spec 016 #194): when the supervised

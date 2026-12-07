@@ -65,6 +65,9 @@ const RECOMMENDATION: Recommendation = {
   actionLabel: 'Open Agents',
   sample: false,
   cites: [],
+  artifact: null,
+  confidence: null,
+  evidence: [],
 };
 
 const TRACKER_CARD: PluginCard = {

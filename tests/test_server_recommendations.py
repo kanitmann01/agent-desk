@@ -22,6 +22,7 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
 
 import server_harness
 from nexuusbot.assistant import audit as audit_store
+from nexuusbot.inbox.core import KIND_SUGGESTION
 from nexuusbot.inbox.store import InboxStore, UnknownCard
 from nexuusbot.ledger.store import Ledger
 from nexuusbot.memory.store import MemoryStore
@@ -131,8 +132,42 @@ def test_dashboard_api_serves_the_sample_recommendation(desk):
     assert question.startswith("Help me prepare for: Harborlight Freight, due December 15.")
     assert rec["actionLabel"] == "Prep in Assistant"
     assert isinstance(rec["cites"], list) and all(isinstance(i, int) for i in rec["cites"])
+    # The card contract is always present; this card has no prepared artifact
+    # and no recorded confidence, so both are absent honestly, and the
+    # evidence is exactly the citations it already carries.
+    assert rec["artifact"] is None
+    assert rec["confidence"] is None
+    assert rec["evidence"] == rec["cites"]
     assert len(recs) <= 5
     assert rec["cardId"]
+
+
+def test_dashboard_card_contract_carries_artifact_confidence_and_evidence(desk):
+    auth = _auth(desk)
+    card = desk.server.inbox.add(
+        kind=KIND_SUGGESTION,
+        origin="You saved a renewal date.",
+        title="Harborlight renewal",
+        body='"Renewal due December 15."',
+        action_label="Prep in Assistant",
+        draft="Draft the renewal reply to Harold.",
+        meta={"recommendation": {
+            "rule": "deadline",
+            "key": "deadline:1:2026-12-15",
+            "cites": [7],
+            "href": "/assistant",
+            "dueTs": None,
+            "sample": False,
+            "score": None,
+            "whySource": "rule",
+            "confidence": 0.8,
+        }},
+    )
+    rec = next(r for r in _recommendations(desk, auth) if r["cardId"] == card.id)
+    assert rec["artifact"] == "Draft the renewal reply to Harold."
+    assert rec["confidence"] == 0.8
+    assert rec["evidence"] == [7]
+    assert rec["cites"] == rec["evidence"]
 
 
 def test_server_rendered_dashboard_shows_the_decisions_widget(desk):

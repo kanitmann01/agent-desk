@@ -14,6 +14,7 @@ Keep the reads here, not in the surfaces. The builder is the one place where
 from __future__ import annotations
 
 import datetime as dt
+import math
 from dataclasses import dataclass
 from urllib.parse import urlencode
 
@@ -237,6 +238,12 @@ def recommendation_payload(card) -> dict:
     A card that carries a draft is an ask the assistant can answer, so its
     button opens the composer already holding that text. The rule's own href
     still wins where it names a different page.
+
+    The card contract rides along: ``artifact`` is the prepared text already
+    made for this card (the loop's artifact, else the card's own draft),
+    ``confidence`` is the loop's recorded belief and ``evidence`` the fact ids
+    it cites. Each is absent honestly - None, None, [] - when the desk holds
+    no such value; nothing is derived from the rank score or made up here.
     """
     meta = getattr(card, "meta", None) or {}
     recommendation = meta.get("recommendation") or {}
@@ -245,6 +252,7 @@ def recommendation_payload(card) -> dict:
     draft = str(getattr(card, "draft", "") or "").strip()
     if not href and draft:
         href = "/assistant?" + urlencode({"question": draft})
+    evidence = _evidence_ids(recommendation)
     return {
         "cardId": card.id,
         "title": card.title,
@@ -255,8 +263,50 @@ def recommendation_payload(card) -> dict:
         "href": href or "/inbox",
         "actionLabel": card.action_label,
         "sample": bool(recommendation.get("sample")),
-        "cites": [int(fact_id) for fact_id in (recommendation.get("cites") or ())],
+        "cites": evidence,
+        "artifact": _artifact(card, recommendation),
+        "confidence": _confidence(recommendation),
+        "evidence": evidence,
     }
+
+
+def _artifact(card, recommendation: dict) -> str | None:
+    """The prepared artifact already made for this card, or None.
+
+    The loop's generated artifact wins; the card's own editable draft is the
+    artifact a card already holds. Blank text is absence, not an empty frame.
+    """
+    for value in (recommendation.get("artifact"), getattr(card, "draft", "")):
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
+def _confidence(recommendation: dict) -> float | None:
+    """The confidence the loop recorded, or None when it recorded none.
+
+    A rank score is an ordering, not a belief, so it is never reused here. A
+    value that is not a finite number from 0 to 1 is not a confidence.
+    """
+    value = recommendation.get("confidence")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    number = float(value)
+    if not math.isfinite(number) or not 0 <= number <= 1:
+        return None
+    return number
+
+
+def _evidence_ids(recommendation: dict) -> list[int]:
+    """The fact ids a card cites: the only evidence the desk holds.
+
+    Non-integer ids are dropped rather than coerced, so evidence never claims
+    a citation the card does not have.
+    """
+    return [
+        fact_id for fact_id in recommendation.get("cites") or ()
+        if isinstance(fact_id, int) and not isinstance(fact_id, bool)
+    ]
 
 
 # How often the person must have refreshed one source this week before its
