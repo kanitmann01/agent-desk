@@ -10,6 +10,58 @@ export interface RosterAgent {
   blurb: string;
 }
 
+/** One source line a presentation run read, as its receipt records it. */
+export interface ArtifactSource {
+  id?: string | number;
+  label?: string;
+  text?: string;
+  at?: string;
+  title?: string;
+  url?: string;
+  snippet?: string;
+}
+
+/** One planned slide a presentation run could not fill. */
+export interface ArtifactFailure {
+  index?: number | string;
+  role?: string;
+  title?: string;
+  reason?: string;
+}
+
+/** One written shell look beside the chosen one. */
+export interface ArtifactLook {
+  variant?: string;
+  file?: string;
+  pdf?: string;
+  images?: string[];
+}
+
+/** The artifact a run stored: the presentation stages and the older
+ * plain-text/slides shapes share this one open record. */
+export interface AgentArtifact {
+  kind?: string;
+  text?: string;
+  title?: string;
+  phase?: string;
+  templateId?: string;
+  variant?: string;
+  recipe?: string;
+  topic?: string;
+  ideas?: string;
+  file?: string;
+  pdf?: string;
+  images?: string[];
+  sources?: ArtifactSource[];
+  deskSources?: ArtifactSource[];
+  webSources?: ArtifactSource[];
+  failures?: ArtifactFailure[];
+  fit?: string[];
+  previewNote?: string;
+  looks?: ArtifactLook[];
+  [key: string]: unknown;
+}
+
 /** One recorded run, newest first in the document. */
 export interface AgentRun {
   id: number;
@@ -18,7 +70,7 @@ export interface AgentRun {
   status: string;
   cause: string;
   reply: string;
-  artifact: Record<string, unknown> | null;
+  artifact: AgentArtifact | null;
   facts: Array<Record<string, unknown>>;
   feedback: string;
   feedbackTs: number | null;

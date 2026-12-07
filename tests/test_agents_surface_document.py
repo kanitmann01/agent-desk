@@ -1,15 +1,13 @@
-"""The Agents surface's document contract (ticket 037-12, issue #610).
+"""The Agents surface's document contract (tickets 037-12 and 037-14).
 
-GET /agents keeps the rendered server page for a browser and answers a
-fetch client (Accept: application/json) with one document carrying
-everything the page needs: the roster, the recent runs (an in-flight run
-is a row with its status, and `live` says to keep following), the run
-history's availability, the presentation picker's packs and form memory,
-and the endpoint and research readiness flags with their sentences.
-
-Serving the SPA shell at this address is #612's change, so the contract
-here is the two answers this ticket owns: the document and the
-unchanged server page.
+GET /agents answers three ways, like every migrated tab: the SPA shell
+when the committed bundle exists, one JSON document to a fetch client
+(Accept: application/json), and the rendered server page as the
+no-bundle fallback. The document carries everything the page needs: the
+roster, the recent runs (an in-flight run is a row with its status, and
+`live` says to keep following), the run history's availability, the
+presentation picker's packs and form memory, and the endpoint and
+research readiness flags with their sentences.
 """
 
 import json
@@ -66,10 +64,21 @@ def _post_form(booted, path: str, fields: dict):
     return booted.request("POST", path, headers, body)
 
 
-# -- the document and the unchanged server page ---------------------------
+# -- the shell, the document and the fallback -----------------------------
 
 
-def test_agents_surface_answers_the_tab_contract(booted):
+def test_agents_surface_serves_the_spa_shell(booted, spa_build):
+    """With a build the address is the shell; without it the server page.
+
+    The JSON answer rides the same address in both postures, so one test
+    covers the three answers a migrated tab owes (spec 037).
+    """
+    server_harness.assert_tab_contract(
+        booted, "/agents", DOCUMENT_KEYS,
+        spa=spa_build, server_marker="<h1>Agents</h1>")
+
+
+def test_agents_surface_answers_the_server_page_without_a_build(booted):
     status, headers, body = _get(booted, "/agents")
     assert status == 200
     assert headers["Content-Type"].startswith("text/html")
@@ -141,7 +150,7 @@ def test_packs_carry_what_the_picker_reads():
     # The picker's order, not the loader's alphabetical one, and the same
     # order in the rendered page and the document: one source, no drift.
     assert [pack["id"] for pack in packs] == [
-        "starter", "executive", "working", "minimal"]
+        "starter", "executive", "working", "minimal", "deck-kit"]
     assert re.findall(r'name="template" value="([^"]+)"', body.decode("utf-8")) == [
         pack["id"] for pack in packs]
     by_id = {pack["id"]: pack for pack in packs}

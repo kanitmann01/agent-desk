@@ -103,10 +103,10 @@ describe('the roster', () => {
     await screen.findByRole('heading', { level: 1, name: 'Agents' });
 
     const roster = agentsDocument().roster;
-    expect(document.querySelectorAll('form.cardform')).toHaveLength(roster.length);
     for (const agent of roster) {
       const card = document.getElementById(`agent-${agent.id}`);
       expect(card).not.toBeNull();
+      expect((card as HTMLElement).querySelectorAll('form.cardform')).toHaveLength(1);
       expect(within(card as HTMLElement)
         .getByRole('heading', { name: agent.name })).toBeInTheDocument();
       expect(within(card as HTMLElement)
@@ -269,5 +269,271 @@ describe('the route', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Agents' })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Agents' })).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+function postCalls(fetchMock: ReturnType<typeof vi.fn>) {
+  return fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'POST');
+}
+
+describe('the presentation deck form', () => {
+  const packs = [{
+    id: 'starter',
+    name: 'Starter',
+    variants: ['dark', 'light'],
+    thumbs: ['dark', 'light'],
+    recipes: ['briefing', 'qbr'],
+    recipeLabels: { briefing: 'Generic briefing', qbr: 'QBR' },
+  }];
+
+  it('renders the remembered topic, pick and direction', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response(agentsDocument({
+      packs,
+      deck: {
+        topic: 'Quarterly review', ideas: 'five slides',
+        template: 'starter', recipe: 'qbr', variant: 'light',
+      },
+      researchReady: false,
+      researchSentence: 'Web research needs a provider URL in settings.',
+    }))));
+    render(<AgentsApp />);
+    await screen.findByRole('heading', { level: 2, name: 'The roster' });
+
+    const card = document.getElementById('agent-presentation') as HTMLElement;
+    expect(within(card).getByRole('textbox', { name: 'Topic' }))
+      .toHaveValue('Quarterly review');
+    expect(within(card).getByRole('textbox', { name: 'Ideas' }))
+      .toHaveValue('five slides');
+    expect(within(card).getByRole('radio', { name: 'Starter' })).toBeChecked();
+    expect(within(card).getByRole('combobox', { name: 'Slide outline for Starter' }))
+      .toHaveValue('qbr');
+    expect(within(card).getByRole('radio', { name: 'Light' })).toBeChecked();
+    // A research checkbox that cannot work says why and stays disabled.
+    expect(within(card).getByText('Web research needs a provider URL in settings.'))
+      .toBeInTheDocument();
+    expect(within(card).getByRole('checkbox', { name: 'Web research' })).toBeDisabled();
+  });
+
+  it('posts the same fields the server form posts', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => (
+      String(input) === '/agents/run'
+        ? response(runAnswer)
+        : response(agentsDocument({ packs, endpointReady: true, researchReady: true }))
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AgentsApp />);
+    await screen.findByRole('heading', { level: 2, name: 'The roster' });
+
+    const card = document.getElementById('agent-presentation') as HTMLElement;
+    await user.type(within(card).getByRole('textbox', { name: 'Topic' }), 'the Q3 review');
+    await user.click(within(card).getByRole('button', { name: 'Run Presentation' }));
+
+    const post = postCalls(fetchMock).find(([url]) => String(url) === '/agents/run');
+    expect(post).toBeDefined();
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({
+      agent: 'presentation',
+      brief: 'the Q3 review',
+      ideas: '',
+      template: 'starter',
+      variant: 'dark',
+      recipe: 'briefing',
+      'recipe-starter': 'briefing',
+      use_memory: 1,
+      use_workbook: 1,
+      use_watch: 1,
+      use_research: 0,
+    });
+  });
+
+  it('keeps the topic when the deck is refused', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => (
+      String(input) === '/agents/run'
+        ? response({ error: 'Choose a template from the picker.' }, 400)
+        : response(agentsDocument({ packs, endpointReady: true }))
+    )));
+    render(<AgentsApp />);
+    await screen.findByRole('heading', { level: 2, name: 'The roster' });
+
+    const card = document.getElementById('agent-presentation') as HTMLElement;
+    const topic = within(card).getByRole('textbox', { name: 'Topic' });
+    await user.type(topic, 'keep this topic');
+    await user.click(within(card).getByRole('button', { name: 'Run Presentation' }));
+
+    expect(await within(card).findByRole('alert'))
+      .toHaveTextContent('Choose a template from the picker.');
+    expect(topic).toHaveValue('keep this topic');
+  });
+});
+
+describe('the run history', () => {
+  it('renders every run newest first with its receipt', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response(agentsDocument({
+      runs: [
+        runRow({ id: 2, brief: 'the newer brief', facts: [{ text: 'the newer fact' }] }),
+        runRow({ id: 1, brief: 'the older brief' }),
+      ],
+    }))));
+    render(<AgentsApp />);
+    await screen.findByRole('heading', { level: 2, name: 'Run history' });
+
+    const history = document.getElementById('agents-history') as HTMLElement;
+    const briefs = [...history.querySelectorAll('p')]
+      .map((node) => node.textContent ?? '')
+      .filter((text) => text.startsWith('Brief:'));
+    expect(briefs).toEqual(['Brief: the newer brief', 'Brief: the older brief']);
+    expect(within(history).getByText('the newer fact')).toBeInTheDocument();
+    expect(within(history).getByText('This run used nothing from memory.'))
+      .toBeInTheDocument();
+  });
+
+  it('says honestly when the runs store could not open', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response(agentsDocument({
+      historyAvailable: false,
+    }))));
+    render(<AgentsApp />);
+    expect(await screen.findByText(/The run history is not available right now/))
+      .toBeInTheDocument();
+  });
+
+  it('records feedback against its existing endpoint', async () => {
+    const user = userEvent.setup();
+    let feedback = '';
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith('/feedback')) {
+        feedback = 'it landed well';
+        return response({ id: 5, agent: 'worksheet-brief', feedback, feedbackTs: 1_700_000_100 });
+      }
+      return response(agentsDocument({
+        runs: [runRow({ id: 5, feedback, artifact: { kind: 'text', text: 'done' } })],
+      }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AgentsApp />);
+    await screen.findByRole('heading', { level: 2, name: 'Run history' });
+
+    await user.type(screen.getByRole('textbox', { name: 'How did it land?' }), 'it landed well');
+    await user.click(screen.getByRole('button', { name: 'Send feedback' }));
+
+    const post = postCalls(fetchMock).find(([url]) => String(url) === '/agents/runs/5/feedback');
+    expect(post).toBeDefined();
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({
+      feedback: 'it landed well',
+    });
+    expect(await screen.findByText('Feedback recorded.')).toBeInTheDocument();
+  });
+
+  it('shows a recorded feedback instead of the form', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response(agentsDocument({
+      runs: [runRow({
+        id: 5, feedback: 'my manager liked it', feedbackTs: 1_700_000_100,
+        artifact: { kind: 'text', text: 'done' },
+      })],
+    }))));
+    render(<AgentsApp />);
+    await screen.findByRole('heading', { level: 2, name: 'Run history' });
+    expect(screen.getByText(/Feedback \(.*\): my manager liked it/)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'How did it land?' })).not.toBeInTheDocument();
+  });
+
+  it('redoes the failed slides against its existing endpoint', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => (
+      String(input).includes('/redo')
+        ? response({ id: 7, agent: 'presentation', status: 'ok', artifact: {}, facts: [] })
+        : response(agentsDocument({
+          runs: [runRow({
+            id: 7, agentId: 'presentation',
+            artifact: {
+              kind: 'presentation', phase: 'fill-failed', templateId: 'starter',
+              variant: 'dark', recipe: 'briefing',
+              failures: [{ index: 2, role: 'body', title: 'Ask', reason: 'no answer' }],
+            },
+          })],
+        }))
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AgentsApp />);
+    await screen.findByRole('heading', { level: 2, name: 'Run history' });
+
+    expect(screen.getByText(/Slide 2 \(body\), Ask: no answer/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Redo the failed slide' }));
+
+    const post = postCalls(fetchMock).find(([url]) => String(url) === '/agents/runs/7/redo');
+    expect(post).toBeDefined();
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({});
+    expect(await screen.findByText('The deck is rebuilt.')).toBeInTheDocument();
+  });
+
+  it('keeps, drops or cancels the paused research sources', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => (
+      String(input).includes('/sources')
+        ? response({ id: 8, agent: 'presentation', status: 'ok', artifact: {}, facts: [] })
+        : response(agentsDocument({
+          runs: [runRow({
+            id: 8, agentId: 'presentation',
+            artifact: {
+              kind: 'presentation', phase: 'awaiting-review', templateId: 'starter',
+              variant: 'dark', recipe: 'briefing',
+              webSources: [
+                { id: 'w1', title: 'One', url: 'https://one.example', snippet: 'first' },
+                { id: 'w2', title: 'Two', url: 'https://two.example', snippet: 'second' },
+              ],
+            },
+          })],
+        }))
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AgentsApp />);
+    await screen.findByRole('heading', { level: 2, name: 'Run history' });
+
+    await user.click(screen.getByRole('checkbox', { name: /Two/ }));
+    await user.click(screen.getByRole('button', { name: 'Build the deck' }));
+    let post = postCalls(fetchMock).find(([url]) => String(url) === '/agents/runs/8/sources');
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ keep: ['w1'] });
+
+    await user.click(screen.getByRole('button', { name: 'Continue with desk sources only' }));
+    const continues = postCalls(fetchMock)
+      .filter(([url]) => String(url) === '/agents/runs/8/sources');
+    expect(JSON.parse(String((continues.at(-1)?.[1] as RequestInit).body)))
+      .toEqual({ continue: 'desk' });
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    const cancels = postCalls(fetchMock)
+      .filter(([url]) => String(url) === '/agents/runs/8/sources');
+    expect(JSON.parse(String((cancels.at(-1)?.[1] as RequestInit).body)))
+      .toEqual({ continue: 'cancel' });
+  });
+
+  it('links a written deck, its sources and its downloads', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response(agentsDocument({
+      runs: [runRow({
+        id: 9, agentId: 'presentation',
+        artifact: {
+          kind: 'presentation', phase: 'written', templateId: 'starter',
+          variant: 'dark', recipe: 'briefing', file: 'run-9/deck.pptx',
+          pdf: 'run-9/deck.pdf', images: ['run-9/slide-1.png'],
+          sources: [{ label: 'Memory', text: 'the Q3 fact', at: '10:00' }],
+          looks: [{ variant: 'light', file: 'run-9/deck-light.pptx', pdf: '', images: [] }],
+          previewNote: 'Rendered with LibreOffice.',
+        },
+      })],
+    }))));
+    render(<AgentsApp />);
+    await screen.findByRole('heading', { level: 2, name: 'Run history' });
+
+    expect(screen.getByText('This run used these sources:')).toBeInTheDocument();
+    expect(screen.getByText('Memory: the Q3 fact (10:00)')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Download .pptx' }))
+      .toHaveAttribute('href', '/agents/runs/9/download');
+    expect(screen.getByRole('link', { name: 'Download PDF' }))
+      .toHaveAttribute('href', '/agents/runs/9/download?part=pdf');
+    expect(screen.getByRole('link', { name: 'Download the Light .pptx' }))
+      .toHaveAttribute('href', '/agents/runs/9/download?part=deck-light.pptx');
+    expect(screen.getByRole('img', { name: 'Slide preview' }))
+      .toHaveAttribute('src', '/agents/runs/9/download?part=slide-1.png');
+    expect(screen.getByText('Rendered with LibreOffice.')).toBeInTheDocument();
   });
 });

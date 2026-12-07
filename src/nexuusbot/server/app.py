@@ -4551,6 +4551,13 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 "typedIdeas": typed_ideas,
             })
             return
+        index = spa_index_path()
+        if index.is_file():
+            # The SPA owns this tab (spec 037); the rendered page below
+            # stays the answer for a checkout without a built interface.
+            self._send_bytes(
+                200, index.read_bytes(), "text/html; charset=utf-8")
+            return
         page = render_agents_page(
             ROSTER, runs, nexuusbot.__version__,
             inbox_count=self._inbox_waiting_count(),
