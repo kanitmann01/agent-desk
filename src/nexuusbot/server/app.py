@@ -50,7 +50,7 @@ from nexuusbot.agents.runner import (
 )
 from nexuusbot.agents.store import AgentRunStore
 from nexuusbot.assistant import UNANSWERED_MARKER, audit as audit_store
-from nexuusbot.briefs import generate_briefs
+from nexuusbot.briefs import brief_lines, generate_briefs
 from nexuusbot.assistant import threadlog
 from nexuusbot.assistant.context import (
     build_context,
@@ -88,6 +88,7 @@ from nexuusbot.excel.watcher import ROLE_COLUMNS, ExcelWatch, default_adapters
 from nexuusbot.feeder.calendar_runner import CalendarFeeder
 from nexuusbot.inbox import service as inbox_service
 from nexuusbot.inbox.core import (
+    KIND_DECK_OFFER,
     KIND_MAIL_FOLLOW_UP,
     KIND_MEMORY_DRAFT,
     KIND_UPDATE_CONSENT,
@@ -190,6 +191,10 @@ from nexuusbot.presentations.artifact import (
     deck_artifact,
 )
 from nexuusbot.presentations.packs import load_packs, resolve_recipe
+from nexuusbot.presentations.prepared import (
+    generate_deck_offers,
+    prepare_deck,
+)
 from nexuusbot.presentations.tools import (
     ToolError,
     resolve_in_root,
@@ -6964,6 +6969,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if server.calendar is not None and server.inbox is not None and server.activity_log is not None:
             try:
                 generate_briefs(server.calendar, server.inbox, server.activity_log, server.inbox.clock)
+                generate_deck_offers(
+                    server.calendar, server.inbox,
+                    lambda conn, event: brief_lines(conn, server.activity_log, event),
+                    server.inbox.clock,
+                )
             except Exception:  # noqa: BLE001 - briefs must never break the inbox
                 LOG.exception("brief generation failed")
         if server.consolidator is not None:
@@ -7084,6 +7094,46 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         self._send_json(404, {"error": str(exc)})
 
+    def _prepare_deck_from_offer(self, card):
+        """Write the deck a deck offer prepared, before the card is accepted.
+
+        The write lands first: a failed write leaves the card waiting so the
+        click can be retried, never an accepted card with no deck behind it.
+        The artifact is recorded on a presentation run so the deck shows up
+        where every other written deck does.
+        """
+        server = self.server  # type: ignore[attr-defined]
+        meta = card.meta if isinstance(card.meta, dict) else {}
+        deck = meta.get("deck") if isinstance(meta.get("deck"), dict) else {}
+        try:
+            result = prepare_deck(deck, self._presentation_dir())
+        except (OSError, ValueError) as exc:
+            self._respond_form_or_json("/inbox", {
+                "error": f"The deck could not be prepared: {exc}",
+            }, 409)
+            return None
+        artifact = {
+            "kind": "presentation",
+            "templateId": "deck-kit",
+            "templateVersion": "1",
+            "variant": result["variant"],
+            "recipe": "prepared-briefing",
+            "phase": PHASE_WRITTEN,
+            "file": result["file"],
+            "title": result["title"],
+            "renderer": "none",
+            "previewNote": "",
+            "slides": result["slides"],
+        }
+        run_id = None
+        if server.agents is not None:
+            run_id = server.agents.record(
+                "presentation", result["title"], "ok", artifact=artifact)
+        self._audit("agents.run", target="presentation", status="ok",
+                    detail=f"prepared before the meeting: {result['file']}")
+        return {"artifact": artifact, "runId": run_id,
+                "notice": f"Prepared the deck at {result['file']}."}
+
     def _inbox_decide(self, card_id: str, decision: str) -> None:
         """Accept or dismiss one card, at most once.
 
@@ -7136,6 +7186,11 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             outbox_path = self._write_mail_reply(current)
             if outbox_path is None:
                 return
+        prepared = None
+        if decision == "accept" and current.kind == KIND_DECK_OFFER:
+            prepared = self._prepare_deck_from_offer(current)
+            if prepared is None:
+                return
         try:
             card = (inbox.accept(card_id, waiting_only=True)
                     if decision == "accept"
@@ -7185,6 +7240,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if decision == "accept" and outbox_path is not None:
             notice = (f"Wrote the draft to the outbox at {outbox_path.parent} "
                       f"as {outbox_path.name}. Nothing was sent.")
+        if prepared is not None:
+            notice = prepared["notice"]
         if self._is_form_submit():
             if decision == "dismiss":
                 notice = ("The card moved to Dismissed at the bottom of the "
@@ -7194,6 +7251,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         payload = card.to_json(inbox.now_ts())
         if decision == "accept" and outbox_path is not None:
             payload["notice"] = notice
+        if prepared is not None:
+            payload["notice"] = notice
+            payload["deck"] = prepared["artifact"]
         self._send_json(200, payload)
 
     def _on_ask_card_decided(self, card, decision: str) -> None:

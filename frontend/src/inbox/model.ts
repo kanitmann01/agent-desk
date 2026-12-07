@@ -9,6 +9,7 @@ const KIND_LABEL: Record<string, string> = {
   skill_proposal: 'Pattern noticed',
   update_consent: 'Update needs your OK',
   brief: 'Before your meeting',
+  deck_offer: 'Deck before your meeting',
   feature_request: 'Feature request',
   mail_digest: 'Mail digest',
   mail_follow_up: 'Needs a reply',

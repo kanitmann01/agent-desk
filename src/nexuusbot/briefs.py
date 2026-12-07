@@ -79,6 +79,28 @@ def _research_lines(activity: ActivityLog, names: tuple[str, ...]) -> list[str]:
     return out
 
 
+def brief_lines(conn, activity: ActivityLog, event) -> list[str]:
+    """The lines one meeting's brief would show, from app data only.
+
+    Attendees, open commitments, follow-up chips and research turns that
+    name an attendee. A bare meeting returns no more than its attendee line;
+    the caller decides whether that is worth a card.
+    """
+    names = event.attendee_names
+    lines: list[str] = []
+    if names:
+        lines.append("Attendees: " + ", ".join(names))
+    elif event.attendees:
+        lines.append(f"Attendees: {event.attendees} people")
+    for commitment in _open_commitments(conn, event.id):
+        lines.append(f"Open commitment: {commitment}")
+    for followup in _followups(conn, names):
+        lines.append(f"Follow-up chip: {followup}")
+    for research_line in _research_lines(activity, names):
+        lines.append(research_line)
+    return lines
+
+
 def generate_briefs(bridge, inbox: InboxStore, activity: ActivityLog, clock, lead_hours: float = LEAD_HOURS) -> int:
     """Create brief cards for upcoming meetings worth briefing. Returns
     the number created; one brief per meeting, ever."""
@@ -91,18 +113,7 @@ def generate_briefs(bridge, inbox: InboxStore, activity: ActivityLog, clock, lea
     for event in upcoming:
         if _has_brief(inbox, event.id):
             continue
-        names = event.attendee_names
-        lines: list[str] = []
-        if names:
-            lines.append("Attendees: " + ", ".join(names))
-        elif event.attendees:
-            lines.append(f"Attendees: {event.attendees} people")
-        for commitment in _open_commitments(conn, event.id):
-            lines.append(f"Open commitment: {commitment}")
-        for followup in _followups(conn, names):
-            lines.append(f"Follow-up chip: {followup}")
-        for research_line in _research_lines(activity, names):
-            lines.append(research_line)
+        lines = brief_lines(conn, activity, event)
         if len(lines) <= 1:
             continue  # only-when-actionable: a bare meeting is not a brief
         window = max(0.5, (event.start - now).total_seconds() / 3600)

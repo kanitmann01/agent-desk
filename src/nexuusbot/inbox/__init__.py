@@ -9,6 +9,7 @@ expires silently. What cannot notify waits in the inbox visibly.
 from nexuusbot.inbox.budget import decide_budget
 from nexuusbot.inbox.core import (
     KIND_BRIEF,
+    KIND_DECK_OFFER,
     KIND_SKILL_PROPOSAL,
     KIND_SUGGESTION,
     KIND_UPDATE_CONSENT,
@@ -24,6 +25,7 @@ __all__ = [
     "Card",
     "InboxStore",
     "KIND_BRIEF",
+    "KIND_DECK_OFFER",
     "KIND_SKILL_PROPOSAL",
     "KIND_SUGGESTION",
     "KIND_UPDATE_CONSENT",
