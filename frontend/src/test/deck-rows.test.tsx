@@ -1,11 +1,9 @@
-// The decks cell (035-4): the Home cell lists the recent presentation
-// runs that wrote a file, each row opening its deck through the run
-// download route the Agents page already serves, and an empty desk gets
-// the honest empty state rather than a blank box. The Installed page's
-// decks section rides the same rows, so the two surfaces read alike.
+// The deck rows (035-4): the shared row list Home's What changed card and
+// the Installed page's decks section render. Each finished row opens its
+// deck through the run download route the Agents page already serves.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import DecksCell from '../dashboard/DecksCell';
+import { DeckRows } from '../dashboard/DeckRows';
 import type { DeckRun } from '../types';
 
 const DECKS: DeckRun[] = [
@@ -31,9 +29,9 @@ const DECKS: DeckRun[] = [
 
 afterEach(cleanup);
 
-describe('the decks cell', () => {
+describe('the deck rows', () => {
   it('lists deck rows that open the deck through the run download route', () => {
-    render(<DecksCell decks={DECKS} />);
+    render(<DeckRows decks={DECKS} />);
     const first = screen.getByRole('link', { name: /Open The Q3 Review/ });
     expect(first).toHaveAttribute('href', '/agents/runs/7/download');
     expect(within(first).getByText('The Q3 Review')).toBeInTheDocument();
@@ -41,19 +39,10 @@ describe('the decks cell', () => {
     expect(within(first).getByText('ok')).toBeInTheDocument();
     const second = screen.getByRole('link', { name: /Open the competitor brief/ });
     expect(second).toHaveAttribute('href', '/agents/runs/5/download');
-    expect(screen.getByText('2 recent')).toBeInTheDocument();
-  });
-
-  it('shows the honest empty state when no deck has been written', () => {
-    render(<DecksCell decks={[]} />);
-    expect(screen.getByText('No decks yet.')).toBeInTheDocument();
-    expect(screen.getByText('none yet')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open Agents' })).toHaveAttribute('href', '/agents');
-    expect(screen.queryByRole('link', { name: /^Open (?!Agents)/ })).toBeNull();
   });
 
   it('prints a hyphen when a deck carries no readable time', () => {
-    render(<DecksCell decks={[{ ...DECKS[0], createdAt: null }]} />);
+    render(<DeckRows decks={[{ ...DECKS[0], createdAt: null }]} />);
     expect(screen.getByText('-')).toBeInTheDocument();
   });
 });

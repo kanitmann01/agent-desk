@@ -1,18 +1,22 @@
 // The What changed card (035-16): the desk's own recent changes, read
-// from the action ledger the Activity page has always served. Rows are
-// time, action and why; an Undo button rides every change that can
-// still be reversed, posting to the undo endpoint the audit page
-// already uses, and the card re-reads the ledger so the screen shows
-// only what the server holds. An empty ledger says so plainly instead
-// of showing a blank box. Nothing here is named anything but the
-// product's own words (the glossary rule).
+// from the action ledger the Activity page has always served, and the
+// recent decks its presentation runs wrote (035-4), kept as output rows
+// in the same block. Rows are time, action and why; an Undo button rides
+// every change that can still be reversed, posting to the undo endpoint
+// the audit page already uses, and the card re-reads the ledger so the
+// screen shows only what the server holds. A finished deck row opens its
+// file through the run download route; a running one is a placeholder
+// the dashboard poll replaces when the deck lands. An empty card says so
+// plainly instead of showing a blank box. Nothing here is named anything
+// but the product's own words (the glossary rule).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getJson, postJson } from '../api';
-import type { LedgerEntry } from '../types';
+import type { DeckRun, LedgerEntry } from '../types';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import WidgetCard from '../components/WidgetCard';
 import { clock } from './cells';
+import { DeckRow } from './DeckRows';
 
 // The read the card makes: the same clamp the ledger API applies, small
 // enough to stay a glance, big enough to cover a day of desk activity.
@@ -30,6 +34,8 @@ interface WhatChangedProps {
   count?: number;
   /** The last seven days in one paste-ready line, from the payload. */
   week?: string;
+  /** The payload's recent decks, newest first; a running deck has no file yet. */
+  decks?: DeckRun[];
 }
 
 interface LedgerRead {
@@ -44,7 +50,7 @@ interface LedgerRead {
  * count), so a poll refresh is not needed for an undo to land: the card
  * re-reads after one.
  */
-export default function WhatChanged({ onRefetch, onExpired, count, week }: WhatChangedProps) {
+export default function WhatChanged({ onRefetch, onExpired, count, week, decks = [] }: WhatChangedProps) {
   const [entries, setEntries] = useState<LedgerEntry[] | null>(null);
   const [note, setNote] = useState('');
   const [undoingId, setUndoingId] = useState<string | null>(null);
@@ -137,17 +143,22 @@ export default function WhatChanged({ onRefetch, onExpired, count, week }: WhatC
   }
 
   const rows = entries ?? [];
+  const recent = rows.length + decks.length;
+  const stampCount = (count ?? rows.length) + decks.length;
 
   return (
     <section className="brief brief-what-changed" aria-label="What changed">
       <WidgetCard
         title="What changed"
         span="span-12"
-        stamp={rows.length > 0
-          ? { fresh: true, text: `${count ?? rows.length} recent` }
+        stamp={recent > 0
+          ? { fresh: true, text: `${stampCount} recent` }
           : { fresh: false, text: 'none yet' }}
-        menuItems={[{ label: 'Open Activity', href: '/settings/activity' }]}
-        foot="Changes the desk makes on its own land here, newest first. Undo reverses one change; the undo itself is recorded."
+        menuItems={[
+          { label: 'Open Activity', href: '/settings/activity' },
+          { label: 'Open Agents', href: '/agents' },
+        ]}
+        foot="Changes the desk makes on its own and the decks it builds land here. Undo reverses one change; the undo itself is recorded."
       >
         {week ? (
           <div className="wc-week">
@@ -161,8 +172,9 @@ export default function WhatChanged({ onRefetch, onExpired, count, week }: WhatC
             </Button>
           </div>
         ) : null}
-        {rows.length > 0 ? (
+        {recent > 0 ? (
           <ul className="wc-list">
+            {decks.map((deck) => <DeckRow key={`deck-${deck.id}`} deck={deck} />)}
             {rows.map((entry) => {
               const undone = Boolean(entry.undoneBy);
               return (
