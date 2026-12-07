@@ -238,6 +238,27 @@ describe('an installed plugin that cannot run', () => {
     expect(urls.some((url) => url.includes('/api/marketplace/plugin/'))).toBe(true);
   });
 
+  /** The capability reads made for the installed row. */
+  function pluginReads(urls: string[]): string[] {
+    return urls.filter((url) => url.includes('/api/marketplace/plugin/'));
+  }
+
+  /**
+   * Exactly one capability read, once the row's effect has had its turn.
+   *
+   * The read starts in an effect after the row renders, so asserting the
+   * count the moment the heading appears races that effect on a busy
+   * machine. Waiting for the first read, then flushing anything queued,
+   * still holds the page to one read: a duplicate would land in the flush.
+   */
+  async function expectOnePluginRead(urls: string[]): Promise<void> {
+    await waitFor(() => { expect(pluginReads(urls)).toHaveLength(1); });
+    await act(async () => {
+      await new Promise((resolve) => { setTimeout(resolve, 0); });
+    });
+    expect(pluginReads(urls)).toHaveLength(1);
+  }
+
   it('shows no blocked state for an eligible plugin when the desk has web access', async () => {
     const urls = stubInstalled(true);
     render(<MarketplaceApp />);
@@ -245,7 +266,7 @@ describe('an installed plugin that cannot run', () => {
     await screen.findByRole('heading', { level: 2, name: 'Competitor Watch' });
     expect(screen.queryByText('Cannot run on this desk')).not.toBeInTheDocument();
     expect(screen.queryByText('Permanently blocked on this desk.')).not.toBeInTheDocument();
-    expect(urls.filter((url) => url.includes('/api/marketplace/plugin/'))).toHaveLength(1);
+    await expectOnePluginRead(urls);
   });
 
   it('shows no blocked state for an eligible plugin when the server omits the field', async () => {
@@ -255,7 +276,7 @@ describe('an installed plugin that cannot run', () => {
     await screen.findByRole('heading', { level: 2, name: 'Competitor Watch' });
     expect(screen.queryByText('Cannot run on this desk')).not.toBeInTheDocument();
     expect(screen.queryByText('Permanently blocked on this desk.')).not.toBeInTheDocument();
-    expect(urls.filter((url) => url.includes('/api/marketplace/plugin/'))).toHaveLength(1);
+    await expectOnePluginRead(urls);
   });
 
   function deferredDetail() {
