@@ -1057,6 +1057,19 @@ def build_working_shell(*, variant: str = "dark") -> bytes:
                                   variant=variant)
 
 
+def build_deck_kit_shell(*, variant: str = "dark") -> bytes:
+    """The Deck Kit shell: one layout for every role the schema knows.
+
+    A single warm, paper-quiet template that is not a copy of the
+    Executive review, the Working session or Minimal: Segoe UI headings
+    over Segoe UI text, Georgia for the quotation, one amber accent, and
+    a layout named for each entry in ROLE_BODY_FIELDS so a mixed-role
+    deck never falls back to a generic content layout.
+    """
+    return build_shell_from_table(DECK_KIT_LAYOUT_TABLE, DECK_KIT_TEMPLATE,
+                                  variant=variant)
+
+
 # The Working session palette. Five colour roles: background, text,
 # accent, muted, and two tints of the accent. Dark and light are two
 # sets of values for the same roles, warm where the Executive review is
@@ -1257,6 +1270,311 @@ def working_recipe(variant: str = "dark") -> dict:
                                    "lineInk": palette["text"], "headingPt": 16, "linePt": 16,
                                    "rules": True, "ruleFill": palette["muted"]}}},
             {"role": "closing", "layout": "Closing", "fixed": True},
+        ],
+    }
+
+
+# The Deck Kit palette. Five colour roles, as every template has: a warm
+# paper ground, an ink, one amber accent with its tint and its deep pair.
+# Dark and light are two sets of values for the same roles. Every ink
+# meets a 4.5:1 contrast against its background (checked by tests).
+DECK_KIT_PALETTE = {
+    "dark": {
+        "background": "14181A",
+        "text": "F3F0E9",
+        "accent": "E3B15F",
+        "muted": "A7A093",
+        "accent_tint": "F0D3A0",
+        "accent_deep": "A9772D",
+    },
+    "light": {
+        "background": "FBF9F4",
+        "text": "1F2320",
+        "accent": "8A5A12",
+        "muted": "656158",
+        "accent_tint": "E8D3AC",
+        "accent_deep": "64400A",
+    },
+}
+
+DECK_KIT_FONTS = {"display": "Georgia", "heading": "Segoe UI",
+                  "body": "Segoe UI", "figures": "Consolas"}
+
+# One type scale for every role, inside the spec's limits: titles 28 pt
+# and up, prose 16 pt and up, captions, table cells and footers 12 pt and
+# up. The roles draw from this one table, so a claim, an evidence grid and
+# a chart share the same typography instead of each inventing its own.
+DECK_KIT_TYPE_SCALE = {
+    "display": 40,        # the cover's title
+    "section": 32,        # a divider's title
+    "heading": 28,        # a content slide's title
+    "body": 16,           # prose the writer draws
+    "subtitle": 16,
+    "agenda_item": 16,
+    "closing_ask": 16,
+    "columns_heading": 16,
+    "columns_point": 16,
+    "pillar_heading": 16,
+    "pillar_line": 16,
+    "step_number": 14,
+    "step_text": 16,
+    "quote_text": 28,
+    "quote_attribution": 14,
+    "table_header": 14,
+    "table_cell": 14,
+    "footer": 12,
+    "metric_value": 30,
+    "metric_label": 16,
+    "metric_change": 14,
+    "bignum_value": 72,
+    "bignum_label": 16,
+    "bignum_sentence": 16,
+    "bar_value": 12,
+    "bar_label": 12,
+    "timeline_date": 14,
+    "timeline_text": 14,
+    "matrix_axis": 16,
+    "matrix_label": 14,
+}
+
+# The content regions each role draws into, in inches, all inside the
+# half-inch margin. One set for every role, so the body column is the
+# same width whichever layout a slide uses.
+DECK_KIT_REGIONS = {
+    "body": [0.9, 1.8, 11.5, 4.6],
+    "columns": [0.9, 1.9, 11.5, 4.4],
+    "metrics": [0.9, 2.3, 11.5, 3.2],
+    "bignum": [0.9, 1.8, 11.5, 3.9],
+    "bars": [0.9, 1.8, 11.5, 4.5],
+    "timeline": [0.9, 2.4, 11.5, 3.2],
+    "matrix": [1.6, 1.8, 10.2, 4.2],
+    "pillars": [0.9, 1.9, 11.5, 4.4],
+    "steps": [0.9, 2.2, 11.5, 4.2],
+    "quote": [1.7, 2.0, 9.9, 2.9],
+    "quote_attr": [1.7, 5.2, 9.9, 0.5],
+    "subtitle": [0.7, 3.9, 11.9, 0.8],
+    "closing_asks": [2.9, 4.2, 7.5, 1.6],
+    "takeaway": [0.9, 6.45, 11.5, 0.45],
+    "table": [0.9, 1.7, 11.5, 4.6],
+}
+
+# The five narrative roles the 039 brief names, each mapped onto the
+# schema roles that serve it. Every schema role is in exactly one family,
+# so a mixed deck reads as an argument: a title, a claim, the evidence for
+# it, a chart when the numbers carry the point, and the takeaway.
+DECK_KIT_FAMILIES = {
+    "title": ("title", "section"),
+    "claim": ("agenda", "bullets", "content", "bignum", "quote"),
+    "evidence": ("columns", "comparison", "table", "metrics", "matrix",
+                 "pillars", "steps"),
+    "chart": ("bars", "timeline"),
+    "takeaway": ("closing",),
+}
+
+_DECK_KIT_SLOTS = {
+    variant: {
+        "dk1": colours["text"],
+        "lt1": colours["background"],
+        "dk2": colours["muted"],
+        "lt2": colours["accent_tint"],
+        "accent1": colours["accent"],
+        "accent2": colours["accent_tint"],
+        "accent3": colours["accent_deep"],
+        "accent4": colours["accent"],
+        "accent5": colours["accent_deep"],
+        "accent6": colours["accent_tint"],
+        "hlink": colours["accent"],
+        "folHlink": colours["accent_deep"],
+    }
+    for variant, colours in DECK_KIT_PALETTE.items()
+}
+
+DECK_KIT_TEMPLATE = {
+    "name": "Deck Kit",
+    "palette": DECK_KIT_PALETTE,
+    "colours": _DECK_KIT_SLOTS,
+    "fonts": (DECK_KIT_FONTS["heading"], DECK_KIT_FONTS["body"]),
+    "mark": None,
+    "footer_box": (0.7, 6.6, 6, 0.3),
+}
+
+# The shared header of every content layout: one title box, the same place
+# and size in every role, so the typography does not jump between slides.
+_DECK_KIT_HEADING = {"x": 0.7, "y": 0.55, "w": 11.9, "h": 1.0, "pt": 28,
+                    "ph": "title"}
+_DECK_KIT_BODY = {"x": 0.9, "y": 1.8, "w": 11.5, "h": 4.6, "pt": 16}
+
+
+def _deck_kit_row(layout: str, *, body: bool = False, sample: bool = False,
+                  title: dict | None = None) -> dict:
+    """One layout row: the shared heading, plus a body only where it fills."""
+    row = {"layout": layout, "title": dict(title or _DECK_KIT_HEADING)}
+    if body:
+        row["body"] = dict(_DECK_KIT_BODY)
+    if sample:
+        row["sample"] = True
+    return row
+
+
+# One row per role in ROLE_BODY_FIELDS, in schema order. Title and divider
+# are furniture; every other layout is named for the role it serves, so a
+# reader of the shell sees the same role names the fill prompt uses.
+DECK_KIT_LAYOUT_TABLE = (
+    _deck_kit_row(LAYOUT_TITLE, sample=True,
+                  title={"x": 0.7, "y": 2.4, "w": 11.9, "h": 1.4, "pt": 40,
+                         "ph": "ctrTitle", "font": DECK_KIT_FONTS["display"]}),
+    _deck_kit_row("Agenda", body=True),
+    _deck_kit_row(LAYOUT_DIVIDER,
+                  title={"x": 0.7, "y": 3.2, "w": 11.9, "h": 1.2, "pt": 32,
+                         "ph": "title"}),
+    _deck_kit_row("Bullets", body=True),
+    _deck_kit_row("Content", body=True),
+    _deck_kit_row("Columns"),
+    _deck_kit_row("Comparison"),
+    _deck_kit_row("Table"),
+    _deck_kit_row("Metrics"),
+    _deck_kit_row("Bignum"),
+    _deck_kit_row("Bars"),
+    _deck_kit_row("Timeline"),
+    _deck_kit_row("Matrix"),
+    _deck_kit_row("Pillars"),
+    _deck_kit_row("Steps"),
+    _deck_kit_row("Quote"),
+    _deck_kit_row(LAYOUT_CLOSING,
+                  title={"x": 0.7, "y": 2.8, "w": 11.9, "h": 1.1, "pt": 32,
+                         "ph": "ctrTitle", "text": CLOSING_TEXT}),
+)
+
+
+def deck_kit_recipe(variant: str = "dark") -> dict:
+    """The Deck Kit's role rules: one layout per schema role, one type scale."""
+    if variant not in DECK_KIT_PALETTE:
+        raise ValueError(f"unknown variant {variant}")
+    palette = DECK_KIT_PALETTE[variant]
+    scale = DECK_KIT_TYPE_SCALE
+    region = DECK_KIT_REGIONS["body"]
+    figures = DECK_KIT_FONTS["figures"]
+
+    def table_slots() -> dict:
+        return {"region": DECK_KIT_REGIONS["table"],
+                "headerFill": palette["accent"], "headerInk": palette["background"],
+                "cellInk": palette["text"],
+                "headerPt": scale["table_header"], "cellPt": scale["table_cell"]}
+
+    def takeaway_slots() -> dict:
+        return {"region": DECK_KIT_REGIONS["takeaway"], "ink": palette["accent"],
+                "pt": scale["body"]}
+
+    return {
+        "id": "deck-kit",
+        "name": "Deck Kit",
+        "sections": [dict(section) for section in DEFAULT_SECTIONS],
+        "slides": [
+            {"role": "title", "layout": "Title Slide",
+             "slots": {"title": {"maxChars": 60},
+                       "subtitle": {"region": DECK_KIT_REGIONS["subtitle"],
+                                    "ink": palette["muted"], "pt": scale["subtitle"]}}},
+            {"role": "agenda", "layout": "Agenda",
+             "slots": {"title": {"maxChars": 60},
+                       "body": {"region": region, "minPt": scale["agenda_item"]}}},
+            {"role": "section", "layout": "Divider",
+             "slots": {"title": {"maxChars": 40}}},
+            {"role": "bullets", "layout": "Bullets",
+             "slots": {"title": {"maxChars": 60},
+                       "body": {"region": region, "minPt": scale["body"]}}},
+            {"role": "content", "layout": "Content",
+             "slots": {"title": {"maxChars": 60},
+                       "body": {"region": region, "minPt": scale["body"]}}},
+            {"role": "columns", "layout": "Columns",
+             "slots": {"title": {"maxChars": 60},
+                       "columns": {"region": DECK_KIT_REGIONS["columns"],
+                                   "headingInk": palette["accent"],
+                                   "pointInk": palette["text"],
+                                   "headingPt": scale["columns_heading"],
+                                   "pointPt": scale["columns_point"]}}},
+            {"role": "comparison", "layout": "Comparison",
+             "slots": {"title": {"maxChars": 60}, "table": table_slots(),
+                       "takeaway": takeaway_slots()}},
+            {"role": "table", "layout": "Table",
+             "slots": {"title": {"maxChars": 60}, "table": table_slots(),
+                       "takeaway": takeaway_slots()}},
+            {"role": "metrics", "layout": "Metrics",
+             "slots": {"title": {"maxChars": 60},
+                       "metrics": {"region": DECK_KIT_REGIONS["metrics"],
+                                   "valueInk": palette["accent"],
+                                   "labelInk": palette["text"],
+                                   "changeInk": palette["muted"],
+                                   "valuePt": scale["metric_value"],
+                                   "labelPt": scale["metric_label"],
+                                   "changePt": scale["metric_change"],
+                                   "font": figures}}},
+            {"role": "bignum", "layout": "Bignum",
+             "slots": {"title": {"maxChars": 60},
+                       "bignum": {"region": DECK_KIT_REGIONS["bignum"],
+                                  "valueInk": palette["accent"],
+                                  "labelInk": palette["muted"],
+                                  "sentenceInk": palette["text"],
+                                  "valuePt": scale["bignum_value"],
+                                  "labelPt": scale["bignum_label"],
+                                  "sentencePt": scale["bignum_sentence"],
+                                  "font": figures}}},
+            {"role": "bars", "layout": "Bars",
+             "slots": {"title": {"maxChars": 60},
+                       "bars": {"region": DECK_KIT_REGIONS["bars"],
+                                "barFill": palette["accent"],
+                                "axisFill": palette["muted"],
+                                "valueInk": palette["text"],
+                                "labelInk": palette["muted"],
+                                "valuePt": scale["bar_value"],
+                                "labelPt": scale["bar_label"],
+                                "font": figures}}},
+            {"role": "timeline", "layout": "Timeline",
+             "slots": {"title": {"maxChars": 60},
+                       "timeline": {"region": DECK_KIT_REGIONS["timeline"],
+                                    "lineFill": palette["muted"],
+                                    "tickFill": palette["accent"],
+                                    "dateInk": palette["text"],
+                                    "textInk": palette["muted"],
+                                    "datePt": scale["timeline_date"],
+                                    "textPt": scale["timeline_text"]}}},
+            {"role": "matrix", "layout": "Matrix",
+             "slots": {"title": {"maxChars": 60},
+                       "matrix": {"region": DECK_KIT_REGIONS["matrix"],
+                                  "axisFill": palette["muted"],
+                                  "axisInk": palette["muted"],
+                                  "itemInk": palette["text"],
+                                  "dotFill": palette["accent"],
+                                  "axisPt": scale["matrix_axis"],
+                                  "itemPt": scale["matrix_label"]}}},
+            {"role": "pillars", "layout": "Pillars",
+             "slots": {"title": {"maxChars": 60},
+                       "pillars": {"region": DECK_KIT_REGIONS["pillars"],
+                                   "bandFill": palette["accent_tint"],
+                                   "headingInk": palette["text"],
+                                   "lineInk": palette["text"],
+                                   "headingPt": scale["pillar_heading"],
+                                   "linePt": scale["pillar_line"]}}},
+            {"role": "steps", "layout": "Steps",
+             "slots": {"title": {"maxChars": 60},
+                       "steps": {"region": DECK_KIT_REGIONS["steps"],
+                                 "lineFill": palette["muted"],
+                                 "markerFill": palette["accent"],
+                                 "numberInk": palette["muted"],
+                                 "textInk": palette["text"],
+                                 "numberPt": scale["step_number"],
+                                 "textPt": scale["step_text"]}}},
+            {"role": "quote", "layout": "Quote",
+             "slots": {"title": {"maxChars": 60},
+                       "quote": {"region": DECK_KIT_REGIONS["quote"],
+                                 "attrRegion": DECK_KIT_REGIONS["quote_attr"],
+                                 "ink": palette["text"],
+                                 "attrInk": palette["accent"],
+                                 "pt": scale["quote_text"],
+                                 "attrPt": scale["quote_attribution"],
+                                 "font": DECK_KIT_FONTS["display"]}}},
+            {"role": "closing", "layout": "Closing", "fixed": True,
+             "slots": {"asks": {"region": DECK_KIT_REGIONS["closing_asks"],
+                                "ink": palette["text"], "pt": scale["closing_ask"]}}},
         ],
     }
 

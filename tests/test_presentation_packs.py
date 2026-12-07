@@ -42,8 +42,8 @@ PACK = ROOT / "registry" / "plugins" / "presentation-starter"
 TEMPLATES = ROOT / "registry" / "plugins" / "presentation-templates"
 EVIDENCE = ROOT / "docs" / "evidence" / "2026-11-28-presentation-templates"
 REGISTRY = ROOT / "registry"
-SHIPPED_IDS = ["executive", "minimal", "starter", "working"]
-TEMPLATE_ORDER = ["starter", "executive", "working", "minimal"]
+SHIPPED_IDS = ["deck-kit", "executive", "minimal", "starter", "working"]
+TEMPLATE_ORDER = ["starter", "executive", "working", "minimal", "deck-kit"]
 TEMPLATE_SOURCES = {
     "executive": (EVIDENCE / "031-3-executive" / "thumbs",
                   build_executive_shell, executive_recipe),
@@ -133,7 +133,7 @@ def test_the_shipped_template_pack_is_declarative_and_validates():
         tool["name"] for tool in starter["contributes"]["tools"]
     ]
     assert [item["id"] for item in manifest["contributes"]["presentationTemplates"]] == [
-        "executive", "working", "minimal",
+        "executive", "working", "minimal", "deck-kit",
     ]
     verdict = validate_plugin(TEMPLATES)
     assert verdict.ok, verdict.failures
@@ -407,12 +407,13 @@ def test_the_parts_check_fails_a_tampered_part():
     assert not _same_parts(tampered, dark)
 
 
-def test_the_loader_lists_the_three_templates_beside_the_starter(tmp_path):
+def test_the_loader_lists_the_four_templates_beside_the_starter(tmp_path):
     shipped = load_packs(REGISTRY, tmp_path)
-    assert [pack.id for pack in shipped] == ["executive", "minimal", "starter", "working"]
+    assert [pack.id for pack in shipped] == SHIPPED_IDS
     assert {pack.id: pack.name for pack in shipped} == {
         "starter": "Starter", "executive": "Executive review",
         "working": "Working session", "minimal": "Minimal",
+        "deck-kit": "Deck Kit",
     }
     assert all(pack.source == "shipped" for pack in shipped)
     override = tmp_path / "local-starter"
@@ -421,7 +422,7 @@ def test_the_loader_lists_the_three_templates_beside_the_starter(tmp_path):
     manifest["contributes"]["presentationTemplates"][0]["name"] = "Desk local"
     (override / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     packs = load_packs(REGISTRY, tmp_path)
-    assert [pack.id for pack in packs] == ["executive", "minimal", "starter", "working"]
+    assert [pack.id for pack in packs] == SHIPPED_IDS
     assert next(pack for pack in packs if pack.id == "starter").name == "Desk local"
     assert next(pack for pack in packs if pack.id == "starter").source == "installed"
 
@@ -443,7 +444,7 @@ def test_a_lockfile_that_disables_the_pack_plugin_removes_the_pack(tmp_path):
         "plugins": {"presentation-starter": {"state": "disabled"}}, "graveyard": {},
     })
     assert [pack.id for pack in load_packs(REGISTRY, tmp_path, lockfile=lock)] == [
-        "executive", "minimal", "working",
+        "deck-kit", "executive", "minimal", "working",
     ]
     enabled = _lockfile(tmp_path / "enabled", {
         "plugins": {"presentation-starter": {"state": "enabled"}}, "graveyard": {},
@@ -584,7 +585,7 @@ def test_the_picker_is_disabled_until_the_endpoint_is_configured():
         booted.close()
 
 
-def test_the_picker_lists_four_named_tiles_with_two_thumbs_each():
+def test_the_picker_lists_five_named_tiles_with_two_thumbs_each():
     booted = server_harness.Booted()
     try:
         auth = booted.exchange()
@@ -593,8 +594,9 @@ def test_the_picker_lists_four_named_tiles_with_two_thumbs_each():
         page = body.decode("utf-8")
         assert status == 200
         tiles = re.findall(r'<label class="template-tile">(.*?)</label>', page, re.S)
-        assert len(tiles) == 4
-        names = ["Starter", "Executive review", "Working session", "Minimal"]
+        assert len(tiles) == 5
+        names = ["Starter", "Executive review", "Working session", "Minimal",
+                 "Deck Kit"]
         for template_id, name, tile in zip(TEMPLATE_ORDER, names, tiles):
             assert f'name="template" value="{template_id}"' in tile
             assert f'aria-label="{name}"' in tile

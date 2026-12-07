@@ -493,7 +493,8 @@ def deck_form_state(runs, typed_agent: str = "", typed_brief: str = "",
 
 # The picker's own order and recipe wording, kept beside the one
 # derivation both the page and the JSON document read.
-PACK_ORDER = {"starter": 0, "executive": 1, "working": 2, "minimal": 3}
+PACK_ORDER = {"starter": 0, "executive": 1, "working": 2, "minimal": 3,
+              "deck-kit": 4}
 RECIPE_LABELS = {
     "briefing": "Generic briefing",
     "qbr": "QBR",

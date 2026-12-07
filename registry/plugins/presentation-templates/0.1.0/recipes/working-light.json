@@ -1,0 +1,257 @@
+{
+  "id": "working-light",
+  "name": "Working session",
+  "sections": [
+    {
+      "id": "context",
+      "title": "Context"
+    },
+    {
+      "id": "findings",
+      "title": "Findings"
+    },
+    {
+      "id": "next",
+      "title": "What we do next"
+    }
+  ],
+  "slides": [
+    {
+      "role": "title",
+      "layout": "Title Slide",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "subtitle": {
+          "region": [
+            0.7,
+            3.95,
+            9.5,
+            0.6
+          ],
+          "ink": "6E6553",
+          "pt": 18
+        }
+      }
+    },
+    {
+      "role": "agenda",
+      "layout": "Agenda",
+      "slots": {
+        "body": {
+          "region": [
+            0.7,
+            2.15,
+            11.93,
+            4.3
+          ],
+          "minPt": 16
+        }
+      }
+    },
+    {
+      "role": "section",
+      "layout": "Section"
+    },
+    {
+      "role": "bullets",
+      "layout": "Bullets",
+      "slots": {
+        "body": {
+          "region": [
+            0.7,
+            2.15,
+            11.93,
+            4.3
+          ],
+          "minPt": 16
+        }
+      }
+    },
+    {
+      "role": "columns",
+      "layout": "Columns",
+      "slots": {
+        "columns": {
+          "region": [
+            0.7,
+            2.15,
+            11.93,
+            4.3
+          ],
+          "headingInk": "231D12",
+          "pointInk": "231D12",
+          "headingPt": 16,
+          "pointPt": 16,
+          "rules": true,
+          "ruleFill": "6E6553"
+        }
+      }
+    },
+    {
+      "role": "comparison",
+      "layout": "Comparison",
+      "slots": {
+        "table": {
+          "region": [
+            0.7,
+            2.15,
+            11.93,
+            4.3
+          ],
+          "headerFill": "7A5E26",
+          "headerInk": "F5F1E6",
+          "cellInk": "231D12",
+          "headerPt": 12,
+          "cellPt": 12
+        }
+      }
+    },
+    {
+      "role": "table",
+      "layout": "Table",
+      "slots": {
+        "table": {
+          "region": [
+            0.7,
+            2.15,
+            11.93,
+            4.3
+          ],
+          "headerFill": "7A5E26",
+          "headerInk": "F5F1E6",
+          "cellInk": "231D12",
+          "headerPt": 12,
+          "cellPt": 12
+        }
+      }
+    },
+    {
+      "role": "metrics",
+      "layout": "Metrics",
+      "slots": {
+        "metrics": {
+          "region": [
+            0.7,
+            2.15,
+            11.93,
+            4.3
+          ],
+          "valueInk": "231D12",
+          "labelInk": "231D12",
+          "changeInk": "6E6553",
+          "valuePt": 28,
+          "labelPt": 16,
+          "changePt": 12
+        }
+      }
+    },
+    {
+      "role": "bars",
+      "layout": "Bars",
+      "slots": {
+        "bars": {
+          "region": [
+            0.7,
+            2.15,
+            11.93,
+            4.3
+          ],
+          "barFill": "7A5E26",
+          "axisFill": "6E6553",
+          "valueInk": "6E6553",
+          "labelInk": "231D12",
+          "valuePt": 12,
+          "labelPt": 12
+        }
+      }
+    },
+    {
+      "role": "timeline",
+      "layout": "Timeline",
+      "slots": {
+        "timeline": {
+          "region": [
+            0.7,
+            2.15,
+            11.93,
+            2.7
+          ],
+          "lineFill": "6E6553",
+          "tickFill": "7A5E26",
+          "dateInk": "6E6553",
+          "textInk": "231D12",
+          "datePt": 12,
+          "textPt": 16
+        }
+      }
+    },
+    {
+      "role": "matrix",
+      "layout": "Matrix",
+      "slots": {
+        "matrix": {
+          "region": [
+            1.35,
+            2.35,
+            9.9,
+            3.85
+          ],
+          "axisFill": "6E6553",
+          "axisInk": "6E6553",
+          "itemInk": "231D12",
+          "dotFill": "7A5E26",
+          "axisPt": 12,
+          "itemPt": 14,
+          "axes_on_layout": true
+        }
+      }
+    },
+    {
+      "role": "steps",
+      "layout": "Steps",
+      "slots": {
+        "steps": {
+          "region": [
+            0.7,
+            2.15,
+            11.93,
+            4.3
+          ],
+          "lineFill": "6E6553",
+          "markerFill": "7A5E26",
+          "numberInk": "6E6553",
+          "textInk": "231D12",
+          "numberPt": 12,
+          "textPt": 16
+        }
+      }
+    },
+    {
+      "role": "pillars",
+      "layout": "Pillars",
+      "slots": {
+        "pillars": {
+          "region": [
+            0.7,
+            2.15,
+            11.93,
+            4.3
+          ],
+          "headingInk": "231D12",
+          "lineInk": "231D12",
+          "headingPt": 16,
+          "linePt": 16,
+          "rules": true,
+          "ruleFill": "6E6553"
+        }
+      }
+    },
+    {
+      "role": "closing",
+      "layout": "Closing",
+      "fixed": true
+    }
+  ]
+}
