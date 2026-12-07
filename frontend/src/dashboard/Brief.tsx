@@ -17,7 +17,6 @@ import { PhaseLine } from '../components/feedback';
 import { useBusy } from '../components/useBusy';
 import TrackerCard from './TrackerCard';
 import PluginCardView from './PluginCardView';
-import SkillsCard from './SkillsCard';
 import SetupStrip from './SetupStrip';
 import WorkbookFallback from '../components/WorkbookFallback';
 import { pluginKind, kindTag } from './pluginKind';
@@ -62,10 +61,6 @@ interface BriefProps {
   setupDismissed?: boolean;
   /** Hide the Get started strip for this sitting. */
   onDismissSetup?: () => void;
-  /** The saved ask whose run is in flight, so its row shows the wait. */
-  skillBusyId?: number | null;
-  /** Run a saved ask into the shared answer area. */
-  onRunSkill?: (id: number) => void;
 }
 
 /** True when this plugin card is the workbook tracker, including its ~variant. */
@@ -314,7 +309,6 @@ function LearnedStrip() {
  */
 export default function Brief({
   data, onRefetch, onExpired, setupDismissed = false, onDismissSetup,
-  skillBusyId = null, onRunSkill = () => {},
 }: BriefProps) {
   const [movesOpen, setMovesOpen] = useState(false);
   const [selectedStage, setSelectedStage] = useState<string | null>(null);
@@ -396,7 +390,6 @@ export default function Brief({
   const shows = (key: string) => layoutOrder.has(key);
   const salesShown = shows('sales');
   const commitmentsShown = shows('commitments');
-  const skillsShown = shows('skills') && data.skills.length > 0;
   const columnCount = (salesShown ? 1 : 0) + (commitmentsShown ? 1 : 0);
   const pluginCards = data.plugins.cards
     .filter((card) => layoutOrder.has(card.id) && !cannotRunHere(card))
@@ -681,31 +674,8 @@ export default function Brief({
       ),
     });
   }
-  // The saved asks ride in the lower row as a builtin cell, ordered with
-  // the plugin cells by the stored layout.
+  // The saved asks live as chips in the ask bar, so they have no card here.
   const lowerCards: Array<{ key: string; kind: string; order: number; node: ReactNode }> = [];
-  if (skillsShown) {
-    lowerCards.push({
-      key: 'skills',
-      kind: 'skills',
-      order: layoutOrder.get('skills') ?? 0,
-      node: (
-        <>
-          <CellHead
-            tag="SKILLS"
-            meta={<span className="mono">{data.skills.length} saved</span>}
-          />
-          <SkillsCard
-            skills={data.skills}
-            title={layoutTitleFor('skills') ?? undefined}
-            busy={skillBusyId !== null}
-            busyId={skillBusyId}
-            onRun={onRunSkill}
-          />
-        </>
-      ),
-    });
-  }
   for (const card of pluginCards.filter((c) => !isTracker(c))) {
     const kind = pluginKind(card.id);
     lowerCards.push({

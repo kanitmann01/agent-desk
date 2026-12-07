@@ -266,26 +266,14 @@ describe('the research command bar and the answer region', () => {
   });
 });
 
-describe('a saved ask runs into the answer area', () => {
-  it('shows the running verb and the same shaped placeholder, then the answer', async () => {
-    const runGate = deferred<Response>();
-    vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) => {
-      if (String(url) === '/skills/1/run') return runGate.promise;
-      return jsonResponse({});
-    }));
+describe('saved asks sit in the ask bar', () => {
+  it('fills the question from a chip and draws no skills card', () => {
     render(<Dashboard data={SKILL_DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Run Monday numbers' }));
-    const running = await screen.findByRole('button', { name: 'Running Monday numbers...' });
-    expect(running).toHaveAttribute('aria-busy', 'true');
-    expect(running).toBeDisabled();
-    const answerRegion = await screen.findByRole('region', { name: 'Research answer' });
-    expect(within(answerRegion).getByRole('status')).toHaveTextContent('Running the saved ask');
-    fireEvent.click(running);
-
-    await act(async () => {
-      runGate.resolve(jsonResponse({ status: 'ok', summary: 'Numbers done.' }));
-    });
-    expect(await within(answerRegion).findByText('Numbers done.')).toBeInTheDocument();
+    expect(screen.queryByText('Your skills')).toBeNull();
+    const field = screen.getByLabelText('Research question');
+    fireEvent.click(screen.getByRole('button', { name: 'Monday numbers' }));
+    expect(field).toHaveValue('Monday numbers');
+    expect(field).toHaveFocus();
   });
 });
 

@@ -1,11 +1,10 @@
 // The card-contents ticket's behavior suite: the honest states of the
-// skills and plugin cards and the shared cell markup, with the content
-// effects gone (no canvas, no per-character spectacle, no count-up).
+// plugin cards and the shared cell markup, with the content effects gone
+// (no canvas, no per-character spectacle, no count-up).
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import PluginCardView from '../dashboard/PluginCardView';
-import SkillsCard from '../dashboard/SkillsCard';
 import { CellHead, DigestList, HealthMatrix, StageChart, TrackerFigure } from '../dashboard/cells';
 import type { TrackerView } from '../types';
 
@@ -15,36 +14,6 @@ const NOOP_EXPIRED = () => {};
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-});
-
-describe('the skills card', () => {
-  it('lists skills as real run buttons', async () => {
-    const onRun = vi.fn();
-    const user = userEvent.setup();
-    render(
-      <SkillsCard
-        skills={[
-          { id: 1, name: 'Monday numbers', description: 'Summarize the sheet' },
-          { id: 2, name: 'Standup notes', description: '' },
-        ]}
-        busy={false}
-        onRun={onRun}
-      />,
-    );
-    await user.click(screen.getByRole('button', { name: 'Run Monday numbers' }));
-    expect(onRun).toHaveBeenCalledWith(1);
-    expect(screen.getByText('2 saved')).toBeInTheDocument();
-  });
-
-  it('ignores runs while a skill is already running', async () => {
-    const onRun = vi.fn();
-    const user = userEvent.setup();
-    render(
-      <SkillsCard skills={[{ id: 1, name: 'A', description: '' }]} busy onRun={onRun} />,
-    );
-    await user.click(screen.getByRole('button', { name: 'Run A' }));
-    expect(onRun).not.toHaveBeenCalled();
-  });
 });
 
 describe('the plugin card', () => {
