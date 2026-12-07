@@ -10,6 +10,7 @@ import Notice from '../components/Notice';
 import { AGENT_NAME } from '../face/name';
 import Shell from '../shell/Shell';
 import InboxCardView, { DismissedRow } from './InboxCard';
+import { localHref } from './model';
 import type { InboxDocument, InboxNotice } from './types';
 import './inbox.css';
 
@@ -30,7 +31,8 @@ function addressNotice(): InboxNotice | null {
   return {
     text,
     kind: query.get('notice_kind') === 'alert' ? 'alert' : 'status',
-    href: query.get('notice_href') ?? '',
+    // The query is attacker-shaped input: only the desk's own paths link.
+    href: localHref(query.get('notice_href')),
     label: query.get('notice_label') ?? '',
   };
 }

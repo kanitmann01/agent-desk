@@ -2,7 +2,7 @@
 // each action posts its existing endpoint with the documented body, the
 // page re-reads and updates in place, the empty offer and dismissed shelf
 // work, and a missing AI key is named with its recovery.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import InboxApp from '../inbox/InboxApp';
@@ -250,6 +250,63 @@ describe('each action posts its endpoint', () => {
     expect(posts(fetchMock)).toEqual([['/inbox/cards/mail-1/draft-reply', {}]]);
   });
 
+  it('shows the drafted reply in the editor after the page re-reads', async () => {
+    // The regression: the editor state was initialized once, so the reload
+    // that follows draft-reply left the old (empty) draft on screen and
+    // Save draft would post it over the generated reply.
+    const user = userEvent.setup();
+    const mail = (draft: string) => card({
+      id: 'mail-1', kind: 'mail_follow_up', title: 'Reply to Dana', draft,
+    });
+    let doc = inboxDocument({ waiting: [mail('')] });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/inbox/cards/mail-1/draft-reply') {
+        doc = inboxDocument({ waiting: [mail('Thanks Dana')] });
+        return response({ text: 'Thanks Dana', source: 'composer', staged: true });
+      }
+      return response(doc);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<InboxApp />);
+    await screen.findByRole('heading', { level: 1, name: 'Inbox' });
+
+    const article = document.getElementById('card-mail-1') as HTMLElement;
+    expect(within(article).getByRole('textbox', { name: 'Draft' })).toHaveValue('');
+    await user.click(within(article).getByRole('button', { name: 'Draft a reply' }));
+
+    expect(await screen.findByText(/the reply is in the card's draft/)).toBeInTheDocument();
+    await waitFor(() => expect(
+      within(article).getByRole('textbox', { name: 'Draft' })).toHaveValue('Thanks Dana'));
+  });
+
+  it('keeps a draft the user typed while the page re-reads', async () => {
+    const user = userEvent.setup();
+    const mail = (draft: string) => card({
+      id: 'mail-1', kind: 'mail_follow_up', title: 'Reply to Dana', draft,
+    });
+    let doc = inboxDocument({ waiting: [mail('first')] });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/inbox/cards/mail-1/draft-reply') {
+        doc = inboxDocument({ waiting: [mail('the generated reply')] });
+        return response({ text: 'the generated reply', source: 'composer', staged: true });
+      }
+      return response(doc);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<InboxApp />);
+    await screen.findByRole('heading', { level: 1, name: 'Inbox' });
+
+    const article = document.getElementById('card-mail-1') as HTMLElement;
+    const box = within(article).getByRole('textbox', { name: 'Draft' });
+    await user.clear(box);
+    await user.type(box, 'words in flight');
+    await user.click(within(article).getByRole('button', { name: 'Draft a reply' }));
+
+    expect(await screen.findByText(/the reply is in the card's draft/)).toBeInTheDocument();
+    expect(within(article).getByRole('textbox', { name: 'Draft' }))
+      .toHaveValue('words in flight');
+  });
+
   it('names the AI key when a draft needs one, and offers Settings', async () => {
     const user = userEvent.setup();
     const mail = card({ id: 'mail-1', kind: 'mail_follow_up', title: 'Reply to Dana' });
@@ -374,6 +431,38 @@ describe('the dismissed shelf and the empty offer', () => {
     expect(await screen.findByText(/Sample data is on/)).toBeInTheDocument();
     expect(posts(fetchMock)).toEqual([['/settings/toggle', { key: 'sample_data' }]]);
     expect(document.getElementById('card-card-1')).not.toBeNull();
+  });
+});
+
+describe('the form post notice', () => {
+  it('links a same-desk notice href', async () => {
+    window.history.replaceState(
+      {}, '', '/inbox?notice=The+card+was+accepted.&notice_href=%2Fsettings&notice_label=Open+settings');
+    vi.stubGlobal('fetch', vi.fn(async () => response(inboxDocument())));
+    render(<InboxApp />);
+    await screen.findByRole('heading', { level: 1, name: 'Inbox' });
+
+    expect(screen.getByText('The card was accepted.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open settings' }))
+      .toHaveAttribute('href', '/settings');
+  });
+
+  it.each([
+    'javascript:alert(1)',
+    'https://evil.example/inbox',
+    '//evil.example/inbox',
+    '/\\evil.example',
+  ])('does not link the notice href %s', async (href) => {
+    const query = new URLSearchParams({
+      notice: 'Saved', notice_href: href, notice_label: 'Open',
+    });
+    window.history.replaceState({}, '', `/inbox?${query}`);
+    vi.stubGlobal('fetch', vi.fn(async () => response(inboxDocument())));
+    render(<InboxApp />);
+    await screen.findByRole('heading', { level: 1, name: 'Inbox' });
+
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open' })).toBeNull();
   });
 });
 

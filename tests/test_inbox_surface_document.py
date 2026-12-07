@@ -200,3 +200,21 @@ def test_inbox_actions_keep_their_form_answers_with_the_spa_build(booted, spa_bu
     status, _h, body = _get(booted, "/inbox?notice=The+card+was+accepted.")
     assert status == 200
     assert body.decode("utf-8").replace("\r\n", "\n") == spa_build.shell
+
+
+def test_inbox_subpaths_are_never_the_spa_shell(booted, spa_build):
+    """Only /inbox itself is the shell: a subpath, GET or POST, is the
+    server's own 404 page even while the bundle is installed (037-8)."""
+    status, _h, body = _get(booted, "/inbox/anything")
+    assert status == 404
+    page = body.decode("utf-8").replace("\r\n", "\n")
+    assert page != spa_build.shell
+    assert '<div id="root">' not in page
+    assert "Nothing here" in page
+
+    auth = booted.exchange()
+    status, _h, body = booted.post_json("/inbox/anything", {}, auth)
+    assert status == 404
+    page = body.decode("utf-8").replace("\r\n", "\n")
+    assert page != spa_build.shell
+    assert '<div id="root">' not in page

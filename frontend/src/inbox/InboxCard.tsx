@@ -2,7 +2,7 @@
 // edit, snooze, more info, draft reply and the update-consent widening.
 // Each action posts its existing endpoint as JSON and the page re-reads the
 // document in place; a refusal keeps the typed words.
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { postJson } from '../api';
 import Button from '../components/Button';
 import {
@@ -48,6 +48,17 @@ export default function InboxCardView({ card, onChanged }: InboxCardProps) {
   const [pending, setPending] = useState('');
   const [error, setError] = useState<CardError | null>(null);
   const [draft, setDraft] = useState(card.draft);
+  // The last card.draft this editor adopted. A re-read after an action
+  // (draft-reply stages its words in the card) resyncs the textarea only
+  // while the user has not typed over the old value: a draft in flight is
+  // never clobbered by the reload that follows it.
+  const syncedDraft = useRef(card.draft);
+  useEffect(() => {
+    if (card.draft === syncedDraft.current) return;
+    const previous = syncedDraft.current;
+    syncedDraft.current = card.draft;
+    setDraft((current) => (current === previous ? card.draft : current));
+  }, [card.draft]);
   const [choice, setChoice] = useState('1h');
   const [ask, setAsk] = useState('');
   const [forPlugin, setForPlugin] = useState(false);
