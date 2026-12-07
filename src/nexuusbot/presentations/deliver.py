@@ -7,10 +7,31 @@ so a deck that paused for sources still gets the fit check and the preview.
 from __future__ import annotations
 
 from pathlib import Path
+from zipfile import BadZipFile
 
 from nexuusbot.presentations.fit import fit_outline
 from nexuusbot.presentations.render import render_deck
-from nexuusbot.presentations.writer import content_point_size, write_deck
+from nexuusbot.presentations.writer import (
+    content_point_size,
+    splice_slide,
+    write_deck,
+)
+
+
+def _write_look(path: Path, blob: bytes) -> bytes:
+    """Write one look, keeping the slides a delivered deck already has.
+
+    A redo rewrites the deck with one more slide; the existing package is
+    the base, so every unchanged slide keeps its part name and bytes.
+    A file that cannot be read back is simply overwritten.
+    """
+    if path.is_file():
+        try:
+            blob = splice_slide(path.read_bytes(), blob)
+        except (KeyError, ValueError, OSError, BadZipFile):
+            pass
+    path.write_bytes(blob)
+    return blob
 
 
 def deliver_deck(shell: bytes, recipe: dict, outline: dict, sources: list,
@@ -29,13 +50,13 @@ def deliver_deck(shell: bytes, recipe: dict, outline: dict, sources: list,
         min_pt=content_point_size(shell, recipe),
     )
     blob = write_deck(shell, recipe, fitted)
-    (folder / "deck.pptx").write_bytes(blob)
+    blob = _write_look(folder / "deck.pptx", blob)
     rendered = render_deck(folder / "deck.pptx", folder / "preview", runner=runner)
     extra = []
     for look in looks or []:
         name = f"deck-{look['variant']}.pptx"
         other_blob = write_deck(look["shell"], look["recipe"], fitted)
-        (folder / name).write_bytes(other_blob)
+        _write_look(folder / name, other_blob)
         other_rendered = render_deck(
             folder / name, folder / f"preview-{look['variant']}", runner=runner,
         )

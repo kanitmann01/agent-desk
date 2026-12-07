@@ -959,6 +959,74 @@ def _previous_fill(previous, section_index: int, slide_index: int) -> dict | Non
     return row if isinstance(row, dict) else None
 
 
+def fill_slots(fills) -> list[tuple[int, int, int]]:
+    """Every recorded fill slot as (1-based planned index, section, slide).
+
+    A hole (a planned slide the fill could not answer) is a slot too: the
+    index is the plan's own position, so it never drifts when a hole is
+    filled later.
+    """
+    slots = []
+    index = 0
+    for section_index, section in enumerate(fills or []):
+        for slide_index, _row in enumerate(section or []):
+            index += 1
+            slots.append((index, section_index, slide_index))
+    return slots
+
+
+def slide_fill(fills, index: int) -> dict | None:
+    """The recorded fill at a 1-based planned index, or None for a hole."""
+    for number, section_index, slide_index in fill_slots(fills):
+        if number == index:
+            return _previous_fill(fills, section_index, slide_index)
+    return None
+
+
+def marked_indexes(failures) -> set[int]:
+    """The planned indexes the run marked for regeneration."""
+    marked = set()
+    for row in failures or []:
+        if not isinstance(row, dict):
+            continue
+        try:
+            marked.add(int(row.get("index")))
+        except (TypeError, ValueError):
+            continue
+    return marked
+
+
+def edit_slide_text(fills, index: int, *, title=None, bullets=None) -> list:
+    """A copy of the recorded fills with one slide's text edited.
+
+    Only a slide that already has a fill is editable; a hole, or an index
+    outside the deck, is refused. Every other slot is returned as the same
+    object, so a neighbouring regeneration still reuses this edit.
+    """
+    found = None
+    if title is not None and not isinstance(title, str):
+        raise ValueError("title must be text")
+    if bullets is not None and (
+            not isinstance(bullets, (list, tuple))
+            or not all(isinstance(row, str) for row in bullets)):
+        raise ValueError("bullets must be a list of text")
+    for number, section_index, slide_index in fill_slots(fills):
+        if number == index:
+            found = (section_index, slide_index)
+    if found is None or slide_fill(fills, index) is None:
+        raise ValueError(f"slide {index} has no text to edit")
+    section_index, slide_index = found
+    edited = dict(fills[section_index][slide_index])
+    if title is not None:
+        edited["title"] = str(title).strip()
+    if bullets is not None:
+        edited["bullets"] = [str(row).strip() for row in bullets if str(row).strip()]
+    copied = list(fills)
+    copied[section_index] = list(fills[section_index])
+    copied[section_index][slide_index] = edited
+    return copied
+
+
 def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
              sources: list[dict], brief: str, title: str, llm, timeout: float,
              deck_dir: Path, runner=None, previous=None,
@@ -1023,8 +1091,21 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
                     section_fills.append(None)
                     continue
                 kept = None
-                if redo is not None and index not in redo:
+                if redo is not None:
                     kept = _previous_fill(previous, section_index, slide_index)
+                    if index not in redo:
+                        # A redo or an edit acts only on the indexes it names:
+                        # every other slot is reused as it was, holes included,
+                        # so no unasked model call fills a hole behind it.
+                        section_fills.append(kept)
+                        if kept is None:
+                            failures.append({
+                                "index": index,
+                                "role": planned_slide["role"],
+                                "title": planned_slide["title"],
+                                "reason": f"slide {index} was not redone",
+                            })
+                        continue
                 if kept is not None:
                     section_fills.append(kept)
                     continue
