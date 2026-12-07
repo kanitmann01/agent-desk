@@ -1,0 +1,16 @@
+/* The Mail surface's own rules (037-11): the pieces the server page styles
+   that the SPA stylesheet does not carry. Everything reads the SPA tokens;
+   the shared card chrome, buttons and forms come from index.css. */
+
+.mail-section{margin-top:28px}
+.mail-section h2{margin-bottom:8px}
+.mail-section .ask{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--rule)}
+
+.mail-status{color:var(--text-2);font-size:13.5px}
+
+.mail-message{height:auto;margin-top:16px}
+.mail-message h3{margin:0;font-size:15px}
+.mail-thread{font-size:12px;font-weight:700;color:var(--accent-text);letter-spacing:.06em}
+.mail-meta{margin:0;color:var(--text-2);font-size:13.5px}
+.mail-draft{margin-top:4px}
+.mail-draft textarea{width:100%}
