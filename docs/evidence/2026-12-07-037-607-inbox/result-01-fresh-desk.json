@@ -1,0 +1,12 @@
+{
+  "step": "01-fresh-desk",
+  "status": "passed",
+  "assertions": [
+    "strip: 'GET STARTED\\n0 of 3 done\\nNot now\\nThree steps and your desk is ready\\n1\\nAdd your AI key\\nAdd\\nNexuus Bot, your calendar breakdowns and memory all use it.\\n2\\nOpen your sales workbook\\nOpen\\nYour pipeline figur'"
+  ],
+  "error": "",
+  "artifacts": [
+    "D:\\20-projects\\Personal Agents\\.scratch\\defluff-hermes-2026-11-28\\proof\\walk\\01-fresh-desk\\before.png",
+    "D:\\20-projects\\Personal Agents\\.scratch\\defluff-hermes-2026-11-28\\proof\\walk\\01-fresh-desk\\after.png"
+  ]
+}

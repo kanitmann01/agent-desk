@@ -1,0 +1,12 @@
+{
+  "step": "02-sample-data",
+  "status": "passed",
+  "assertions": [
+    "sample mentions: 18"
+  ],
+  "error": "",
+  "artifacts": [
+    "D:\\20-projects\\Personal Agents\\.scratch\\defluff-hermes-2026-11-28\\proof\\walk\\02-sample-data\\before.png",
+    "D:\\20-projects\\Personal Agents\\.scratch\\defluff-hermes-2026-11-28\\proof\\walk\\02-sample-data\\after.png"
+  ]
+}

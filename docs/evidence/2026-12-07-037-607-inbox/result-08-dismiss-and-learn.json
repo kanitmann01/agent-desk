@@ -1,0 +1,16 @@
+{
+  "step": "08-dismiss-and-learn",
+  "status": "passed",
+  "assertions": [
+    "learned before dismiss: 3",
+    "dismissed card sample-update",
+    "learned after dismiss: 4",
+    "activity has the dismiss row for card sample-update",
+    "learned after restart: 4"
+  ],
+  "error": "",
+  "artifacts": [
+    "D:\\20-projects\\Personal Agents\\.scratch\\defluff-hermes-2026-11-28\\proof\\walk\\08-dismiss-and-learn\\before.png",
+    "D:\\20-projects\\Personal Agents\\.scratch\\defluff-hermes-2026-11-28\\proof\\walk\\08-dismiss-and-learn\\after.png"
+  ]
+}

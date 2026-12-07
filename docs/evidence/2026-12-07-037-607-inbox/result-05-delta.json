@@ -1,0 +1,13 @@
+{
+  "step": "05-delta",
+  "status": "passed",
+  "assertions": [
+    "seeded a one-day-old baseline for the 24-hour diff",
+    "the Brief Retest control shows the appended row"
+  ],
+  "error": "",
+  "artifacts": [
+    "D:\\20-projects\\Personal Agents\\.scratch\\defluff-hermes-2026-11-28\\proof\\walk\\05-delta\\before.png",
+    "D:\\20-projects\\Personal Agents\\.scratch\\defluff-hermes-2026-11-28\\proof\\walk\\05-delta\\after.png"
+  ]
+}
