@@ -225,6 +225,18 @@ def test_calendar_tab_serves_the_spa_shell_the_document_and_the_fallback(
         spa=spa, server_marker="<h1>Calendar</h1>")
 
 
+def test_a_subpath_is_not_the_tab_and_never_answers_the_shell(
+        booted, monkeypatch, tmp_path):
+    """The route table owns the tab by its exact path, so /calendar/extra is
+    not this surface: it answers the desk's not-found body, not index.html.
+    """
+    spa = server_harness.install_spa(monkeypatch, tmp_path)
+    for path in ("/calendar/extra", "/calendar/"):
+        status, _headers, body = _get(booted, path)
+        assert status == 404, path
+        assert body.decode("utf-8").replace("\r\n", "\n") != spa.shell, path
+
+
 def test_calendar_query_still_reaches_the_shell_and_the_document(
         booted, monkeypatch, tmp_path):
     """The tab path with its notice query is still the SPA address, and

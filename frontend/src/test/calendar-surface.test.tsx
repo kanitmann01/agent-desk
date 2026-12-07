@@ -80,7 +80,7 @@ function calendarDocument(overrides: Partial<CalendarDocument> = {}): CalendarDo
 /** One fetch stub: GET /calendar answers the document, actions answer ok. */
 function stubFetch(doc: CalendarDocument = calendarDocument()) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url === '/calendar' && (!init?.method || init.method === 'GET')) {
+    if (url.startsWith('/calendar') && (!init?.method || init.method === 'GET')) {
       return response(doc);
     }
     return response({ ok: true, ran: true });
@@ -118,6 +118,18 @@ describe('the calendar page', () => {
     expect(within(week as HTMLElement).getByText('Tuesday, 08 December')).toBeInTheDocument();
     expect(within(week as HTMLElement).getByText('Vendor call')).toBeInTheDocument();
     expect(document.querySelectorAll('[data-calendar-day]')).toHaveLength(2);
+  });
+
+  it('shows the notice a redirect carried, and asks for it with the read', async () => {
+    window.history.replaceState({}, '', '/calendar?notice=Calendar%20saved');
+    const fetchMock = stubFetch(calendarDocument({
+      notice: 'Calendar saved', noticeKind: 'status',
+    }));
+    render(<CalendarApp />);
+    expect(await screen.findByText('Calendar saved')).toBeInTheDocument();
+    // The Shell reads its own loop first, so the calendar read is not call 0.
+    expect(fetchMock.mock.calls.map(([url]) => url))
+      .toContain('/calendar?notice=Calendar%20saved');
   });
 
   it('routes /calendar to the calendar surface', async () => {
@@ -176,7 +188,8 @@ describe('the calendar page', () => {
     const file = new File(['BEGIN:VCALENDAR'], 'calendar.ics', { type: 'text/calendar' });
     await user.upload(screen.getByLabelText('Upload calendar file'), file);
     await user.click(screen.getByRole('button', { name: 'Upload this file' }));
-    expect(await screen.findByText('The calendar file is connected.')).toBeInTheDocument();
+    expect(await screen.findByText('The calendar file is saved; the desk reads it now.'))
+      .toBeInTheDocument();
     const [, init] = fetchMock.mock.calls.find(
       ([url]) => url === '/sources/calendar-bridge/upload',
     ) as [string, RequestInit];
@@ -201,7 +214,8 @@ describe('the calendar page', () => {
     await user.click(screen.getByRole('button', { name: 'Upload this file' }));
     expect(await screen.findByText('That file is not a calendar document.'))
       .toBeInTheDocument();
-    expect(screen.queryByText('The calendar file is connected.')).toBeNull();
+    expect(screen.queryByText('The calendar file is saved; the desk reads it now.'))
+      .toBeNull();
   });
 });
 

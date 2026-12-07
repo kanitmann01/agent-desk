@@ -95,13 +95,23 @@ function EventRow({ row }: { row: CalendarEventRow }) {
           ? (
             <div className="cal-prep">
               <div className="subhead subhead-tight">Prep</div>
-              <ul>{row.prep.map((item) => <li key={item}>{item}</li>)}</ul>
+              <ul>
+                {row.prep.map((item, index) => (
+                  <li key={`${index}-${item}`}>{item}</li>
+                ))}
+              </ul>
             </div>
           )
           : null}
       </div>
     </article>
   );
+}
+
+/** A stamp the desk wrote in ISO form, shown as a local time. */
+function stamp(iso: string): string {
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime()) ? iso : at.toLocaleString();
 }
 
 /** The Calendar page: source state, today, the week grid and its actions. */
@@ -113,6 +123,7 @@ export default function CalendarApp() {
   const [pageNotice, setPageNotice] = useState<PageNotice | null>(null);
   const [actionNotice, setActionNotice] = useState<PageNotice | null>(null);
   const [pending, setPending] = useState('');
+  const [failedAction, setFailedAction] = useState('');
   const readNumber = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -132,7 +143,10 @@ export default function CalendarApp() {
     setExpired(false);
     void (async () => {
       try {
-        const result = await getJson('/calendar');
+        // A form post or a notice link lands here as /calendar?notice=...
+        // and the document read at that address is the one that names the
+        // notice, so the query has to travel with the read.
+        const result = await getJson(`/calendar${window.location.search}`);
         if (read !== readNumber.current) return;
         if (result.status === 401) {
           setExpired(true);
@@ -159,6 +173,17 @@ export default function CalendarApp() {
     })();
   }, [reloadCounter]);
 
+  /** A refusal names its own action, so only that button goes failed. */
+  const refuse = useCallback((key: string, text: string) => {
+    setActionNotice({ text, kind: 'alert' });
+    setFailedAction(key);
+  }, []);
+
+  const succeed = useCallback((text: string) => {
+    setActionNotice({ text, kind: 'status' });
+    setFailedAction('');
+  }, []);
+
   /** Run one source action, then re-read the document it changed. */
   const act = useCallback(async (key: string, work: () => Promise<void>) => {
     setPending(key);
@@ -175,80 +200,74 @@ export default function CalendarApp() {
       try {
         const result = await postJson('/sources/calendar-bridge/retest', {});
         if (!result.ok) {
-          setActionNotice({
-            text: refusalText(result.data, 'The calendar could not be read. Check the path and try again.'),
-            kind: 'alert',
-          });
+          refuse('retest', refusalText(
+            result.data,
+            'The calendar could not be read. Check the path and try again.'));
           return;
         }
-        setActionNotice({ text: 'Re-tested the calendar just now.', kind: 'status' });
+        succeed('Re-tested the calendar just now.');
         reload();
       } catch {
-        setActionNotice({
-          text: 'The desk could not be reached just now. The calendar is unchanged; try again.',
-          kind: 'alert',
-        });
+        refuse('retest', 'The desk could not be reached just now. '
+          + 'The calendar is unchanged; try again.');
       }
     });
-  }, [act, reload]);
+  }, [act, refuse, succeed, reload]);
 
   const fetchNow = useCallback(() => {
     void act('fetch', async () => {
       try {
         const result = await postJson('/settings/calendar/fetch-now', {});
-        const data = result.data as { ran?: boolean; error?: string };
-        if (!result.ok || data.ran === false) {
-          setActionNotice({
-            text: data.error || 'Nothing ran.',
-            kind: 'alert',
-          });
+        if (result.status === 401) {
+          setExpired(true);
+          setLoadError(SESSION_EXPIRED_MESSAGE);
           return;
         }
-        setActionNotice({
-          text: 'Fetched the calendar reminders just now.',
-          kind: 'status',
-        });
+        if (!result.ok) {
+          const refusal = result.data as { error?: string };
+          refuse('fetch', refusal.error || 'Nothing ran.');
+          return;
+        }
+        const data = result.data as { ran?: boolean; error?: string };
+        if (data.ran === false) {
+          refuse('fetch', data.error || 'Nothing ran.');
+          return;
+        }
+        succeed('Fetched the calendar reminders just now.');
         reload();
       } catch {
-        setActionNotice({
-          text: 'The desk could not be reached just now. Nothing ran; try again.',
-          kind: 'alert',
-        });
+        refuse('fetch',
+          'The desk could not be reached just now. Nothing ran; try again.');
       }
     });
-  }, [act, reload]);
+  }, [act, refuse, succeed, reload]);
 
   const upload = useCallback((event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const file = fileInput.current?.files?.[0];
     if (!file) {
-      setActionNotice({ text: 'Choose the calendar file first.', kind: 'alert' });
+      refuse('upload', 'Choose the calendar file first.');
       return;
     }
     void act('upload', async () => {
       try {
         const result = await postFile('/sources/calendar-bridge/upload', file);
         if (!result.ok) {
-          setActionNotice({
-            text: refusalText(result.data, 'The file was not saved. Trim the export or point at the file by path instead.'),
-            kind: 'alert',
-          });
+          refuse('upload', refusalText(
+            result.data,
+            'The file was not saved. Trim the export or point at the file '
+            + 'by path instead.'));
           return;
         }
         if (fileInput.current) fileInput.current.value = '';
-        setActionNotice({
-          text: 'The calendar file is connected.',
-          kind: 'status',
-        });
+        succeed('The calendar file is saved; the desk reads it now.');
         reload();
       } catch {
-        setActionNotice({
-          text: 'The desk could not be reached just now. The file is unchanged; try again.',
-          kind: 'alert',
-        });
+        refuse('upload', 'The desk could not be reached just now. '
+          + 'The file is unchanged; try again.');
       }
     });
-  }, [act, reload]);
+  }, [act, refuse, succeed, reload]);
 
   const notice = actionNotice ?? pageNotice;
 
@@ -342,7 +361,7 @@ export default function CalendarApp() {
             ? <p className="empty">Reading <b>{fileNameText}</b>.</p>
             : null}
           {doc.generatedAt && state !== 'stale'
-            ? <p className="empty">Calendar data generated {doc.generatedAt}.</p>
+            ? <p className="empty">Calendar data generated {stamp(doc.generatedAt)}.</p>
             : null}
         </section>
 
@@ -379,12 +398,12 @@ export default function CalendarApp() {
           <div className="cardrow">
             <Button href={CONNECT_PATH}>Connect Outlook</Button>
             <Button onClick={retest} pending={pending === 'retest'}
-              failed={notice?.kind === 'alert'}
+              failed={failedAction === 'retest'}
               pendingLabel="Re-testing the calendar...">
               Retest
             </Button>
             <Button onClick={fetchNow} pending={pending === 'fetch'}
-              failed={notice?.kind === 'alert'}
+              failed={failedAction === 'fetch'}
               pendingLabel="Running one reminder pass...">
               Fetch now
             </Button>
@@ -396,7 +415,7 @@ export default function CalendarApp() {
             <input id="calendar-file" ref={fileInput} type="file"
               accept=".ics,.json,text/calendar,application/json" />
             <Button type="submit" pending={pending === 'upload'}
-              failed={notice?.kind === 'alert'}
+              failed={failedAction === 'upload'}
               pendingLabel="Uploading the calendar file...">
               Upload this file
             </Button>

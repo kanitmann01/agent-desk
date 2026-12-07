@@ -2160,7 +2160,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         client reading Accept: application/json gets the same view as one
         JSON document, a browser gets the SPA shell when the interface is
         built, and the rendered page below stays the fallback for a
-        checkout without one.
+        checkout without one. The route table dispatches this tab by its
+        exact path, so the shell needs no path test of its own.
         """
         calendar = self.server.calendar  # type: ignore[attr-defined]
         reading = (calendar is not None
@@ -2179,8 +2180,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 notice_kind=notice_kind))
             return
         index = spa_index_path()
-        if self.path.partition("?")[0] == "/calendar" and index.is_file():
-            # The SPA owns this tab; a subpath keeps its server answer.
+        if index.is_file():
             self._send_bytes(
                 200, index.read_bytes(), "text/html; charset=utf-8")
             return
