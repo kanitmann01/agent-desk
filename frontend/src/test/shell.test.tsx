@@ -345,6 +345,50 @@ describe('the research command bar', () => {
     expect(send).toBeDisabled();
   });
 
+  it('shows saved asks as chips above the field and fills the field when chosen', async () => {
+    const user = userEvent.setup();
+    render(
+      <CommandBar
+        busy={false}
+        savedAsks={[{ id: 1, name: 'Monday numbers' }, { id: 2, name: 'Standup notes' }]}
+        onAsk={vi.fn().mockResolvedValue(true)}
+      />,
+    );
+    const field = screen.getByLabelText('Research question');
+    const chip = screen.getByRole('button', { name: 'Monday numbers' });
+    // The chip row is above the field, not beside or below it.
+    expect(chip.closest('.cmd-chips')!.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(chip);
+    expect(field).toHaveValue('Monday numbers');
+    expect(field).toHaveFocus();
+  });
+
+  it('reaches a saved-ask chip by keyboard and fills the field without sending', async () => {
+    const onAsk = vi.fn().mockResolvedValue(true);
+    const user = userEvent.setup();
+    render(<CommandBar busy={false} savedAsks={[{ id: 1, name: 'Monday numbers' }]} onAsk={onAsk} />);
+    const chip = screen.getByRole('button', { name: 'Monday numbers' });
+    chip.focus();
+    expect(chip).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByLabelText('Research question')).toHaveValue('Monday numbers');
+    expect(onAsk).not.toHaveBeenCalled();
+  });
+
+  it('disables saved-ask chips while an ask is in flight', async () => {
+    const user = userEvent.setup();
+    render(<CommandBar busy savedAsks={[{ id: 1, name: 'Monday numbers' }]} onAsk={vi.fn().mockResolvedValue(true)} />);
+    const chip = screen.getByRole('button', { name: 'Monday numbers' });
+    expect(chip).toBeDisabled();
+    await user.click(chip);
+    expect(screen.getByLabelText('Research question')).toHaveValue('');
+  });
+
+  it('draws no chip row when there are no saved asks', () => {
+    render(<CommandBar busy={false} savedAsks={[]} onAsk={vi.fn().mockResolvedValue(true)} />);
+    expect(document.querySelector('.cmd-chips')).toBeNull();
+  });
+
   it('sends nothing when Enter is pressed in a blank field', async () => {
     const onAsk = vi.fn().mockResolvedValue(true);
     const user = userEvent.setup();

@@ -34,13 +34,6 @@ interface DashboardProps {
   pollNote?: string;
 }
 
-interface SkillResponse {
-  status?: string;
-  summary?: string;
-  reply?: string;
-  cause?: string;
-}
-
 interface ResearchResponse {
   status?: string;
   cause?: string;
@@ -55,8 +48,8 @@ interface ResearchAnswer {
   sources: string[];
 }
 
-/** What Retry sends again: the typed question, or the saved ask that failed. */
-type RetryTarget = { question: string } | { skillId: number };
+/** What Retry sends again: the typed question. */
+type RetryTarget = { question: string };
 
 /** True when the Get started strip was hidden earlier in this sitting. */
 function storedSetupDismissed(): boolean {
@@ -74,17 +67,15 @@ function storedSetupDismissed(): boolean {
  * onRefetch reloads the payload; onExpired hands a 401 back to the caller.
  */
 export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }: DashboardProps) {
-  // The skills strip and the research bar share one answer area and one
-  // failure line, exactly as the server-rendered page does.
+  // Research owns the one answer area and its failure line.
   const [answer, setAnswer] = useState<ResearchAnswer | null>(null);
   const [answerError, setAnswerError] = useState('');
-  const [skillBusyId, setSkillBusyId] = useState<number | null>(null);
   const [researchBusy, setResearchBusy] = useState(false);
   const [retryTarget, setRetryTarget] = useState<RetryTarget | null>(null);
   // The answer lands where the question was asked: focus follows it in.
   const answerRef = useRef<HTMLElement>(null);
-  const answerBusy = researchBusy || skillBusyId !== null;
-  const answerPhase = researchBusy ? RESEARCH_BUSY : 'Running the saved ask';
+  const answerBusy = researchBusy;
+  const answerPhase = RESEARCH_BUSY;
   // The answer's own box is reserved while the placeholder is up, so the
   // real answer replaces it in place. Nothing shows under 100 ms. The wait
   // is a model call, so the face thinks; its failure line holds the face
@@ -169,11 +160,10 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
     answerRef.current?.focus();
   }, [answer, answerError]);
 
-  /** Send the failed ask again: the question, or the saved ask. */
+  /** Send the failed question again. */
   function retry() {
     if (retryTarget === null) return;
-    if ('skillId' in retryTarget) void runSkill(retryTarget.skillId);
-    else void ask(retryTarget.question);
+    void ask(retryTarget.question);
   }
 
   /** Show a research answer, or clear the area for a refused one. */
@@ -225,35 +215,6 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
     return true;
   }
 
-  /** Run a saved ask and show its result in the shared answer area. */
-  async function runSkill(id: number) {
-    setRetryTarget({ skillId: id });
-    setSkillBusyId(id);
-    setAnswerError('');
-    let res;
-    try {
-      res = await postJson(`/skills/${id}/run`);
-    } catch {
-      setSkillBusyId(null);
-      setAnswerError('The dashboard could not reach its own server; nothing was sent. Try again.');
-      return;
-    }
-    setSkillBusyId(null);
-    if (res.status === 401) { onExpired(); return; }
-    const d = (res.data ?? {}) as SkillResponse;
-    if (d.status === 'ok') {
-      setAnswerError('');
-      showAnswer({
-        question: 'Skill result',
-        summary: d.summary || d.reply || '',
-        sources: [],
-      });
-      return;
-    }
-    showAnswer(null);
-    setAnswerError(d.cause || 'The saved ask did not finish. Try again in a moment.');
-  }
-
   return (
     <div className="app">
       <a className="skip-link" href="#dashboard-main">Skip to main content</a>
@@ -298,7 +259,13 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
         {pollNote ? (
           <p className="poll-note" role="status">{pollNote}</p>
         ) : null}
-        <CommandBar busy={researchBusy} disabled={!data.research.enabled} needsAi={!aiConnected} onAsk={ask} />
+        <CommandBar
+          busy={researchBusy}
+          disabled={!data.research.enabled}
+          needsAi={!aiConnected}
+          savedAsks={data.skills}
+          onAsk={ask}
+        />
         {answer || answerPending.shown || answerError ? (
           <section
             ref={answerRef}
@@ -339,8 +306,6 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
           onExpired={onExpired}
           setupDismissed={setupDismissed}
           onDismissSetup={dismissSetup}
-          skillBusyId={skillBusyId}
-          onRunSkill={(id) => void runSkill(id)}
         />
         <WhatChanged
           onRefetch={onRefetch}

@@ -20,6 +20,9 @@ interface CommandBarProps {
   // True when no AI key is saved: the send control becomes the link to add
   // one, and a question is kept, not sent.
   needsAi?: boolean;
+  // The saved asks, as one-line suggestion chips above the field. Choosing
+  // one fills the field; it never sends.
+  savedAsks?: Array<{ id: number; name: string }>;
   // True when the question was answered and the field should clear.
   onAsk: (question: string) => Promise<boolean>;
 }
@@ -42,7 +45,7 @@ const ICON_SEND = (
  * (`needsAi`) the control is the link that adds one (spec 022): nothing is
  * sent until the desk can answer.
  */
-export default function CommandBar({ busy, disabled = false, needsAi = false, onAsk }: CommandBarProps) {
+export default function CommandBar({ busy, disabled = false, needsAi = false, savedAsks = [], onAsk }: CommandBarProps) {
   const [question, setQuestion] = useState('');
   const [focused, setFocused] = useState(false);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
@@ -134,8 +137,30 @@ export default function CommandBar({ busy, disabled = false, needsAi = false, on
     }
   }
 
+  /** Put a saved ask in the field, ready to edit or send. */
+  function fillSavedAsk(name: string) {
+    setQuestion(name);
+    fieldRef.current?.focus();
+  }
+
   return (
     <section className="cmd" aria-label="Ask your desk">
+      {savedAsks.length > 0 ? (
+        <ul className="cmd-chips" aria-label="Saved asks">
+          {savedAsks.map((saved) => (
+            <li key={saved.id}>
+              <button
+                className="cmd-chip"
+                type="button"
+                disabled={disabled || busy}
+                onClick={() => fillSavedAsk(saved.name)}
+              >
+                {saved.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <div className="cmd-inner">
         <span className="cmd-icon" aria-hidden="true">{ICON_SEARCH}</span>
         <textarea

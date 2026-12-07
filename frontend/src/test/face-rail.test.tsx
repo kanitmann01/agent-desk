@@ -306,60 +306,6 @@ describe('Dashboard waits, inbox waiting, poll errors, and priority', () => {
     expect(getRailFace()).toHaveAttribute('title', `${AGENT_NAME}: No AI key is saved.`);
   });
 
-  it('drives thinking -> done for runSkill success and blocked for runSkill failure', async () => {
-    vi.useFakeTimers();
-    const okGate = deferred<Response>();
-    const failGate = deferred<Response>();
-    let call = 0;
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: RequestInfo | URL) => {
-        if (String(url) === '/skills/1/run') {
-          call += 1;
-          return call === 1 ? okGate.promise : failGate.promise;
-        }
-        return jsonResponse({});
-      }),
-    );
-
-    render(
-      <Dashboard data={BASE_DATA} onRefetch={NOOP_REFETCH} onExpired={NOOP} />
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Run Monday numbers' }));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(100);
-    });
-    expect(getRailFace()).toHaveAttribute('data-mood', 'thinking');
-    // One saved ask, one activity (spec 030).
-    expect(listFaceActivities().filter((a) => a.mood === 'thinking')).toHaveLength(1);
-
-    await act(async () => {
-      okGate.resolve(jsonResponse({ status: 'ok', summary: 'Monday numbers ready.' }));
-    });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    expect(getRailFace()).toHaveAttribute('data-mood', 'done');
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(DONE_DURATION_MS + 20);
-    });
-    expect(getRailFace()).toHaveAttribute('data-mood', 'idle');
-
-    // Second run fails -> blocked with its cause.
-    fireEvent.click(screen.getByRole('button', { name: 'Run Monday numbers' }));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(100);
-    });
-    expect(getRailFace()).toHaveAttribute('data-mood', 'thinking');
-
-    await act(async () => {
-      failGate.resolve(jsonResponse({ status: 'error', cause: 'Workbook missing.' }));
-    });
-    expect(getRailFace()).toHaveAttribute('data-mood', 'blocked');
-  });
-
   it('reports blocked when pollNote is non-empty and clears when poll recovers', () => {
     const waitingData: DashboardData = { ...BASE_DATA, inbox: { waiting: 2 } };
     const { rerender } = render(
