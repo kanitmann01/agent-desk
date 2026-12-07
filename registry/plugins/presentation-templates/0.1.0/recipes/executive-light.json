@@ -1,0 +1,327 @@
+{
+  "id": "executive-light",
+  "name": "Executive review",
+  "sections": [
+    {
+      "id": "context",
+      "title": "Context"
+    },
+    {
+      "id": "findings",
+      "title": "Findings"
+    },
+    {
+      "id": "next",
+      "title": "What we do next"
+    }
+  ],
+  "slides": [
+    {
+      "role": "title",
+      "layout": "Title Slide",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "subtitle": {
+          "region": [
+            0.7,
+            3.6,
+            11.9,
+            0.8
+          ],
+          "ink": "5C6B76",
+          "pt": 16
+        }
+      }
+    },
+    {
+      "role": "agenda",
+      "layout": "Agenda",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "body": {
+          "region": [
+            0.9,
+            1.7,
+            11.5,
+            4.6
+          ],
+          "minPt": 16
+        }
+      }
+    },
+    {
+      "role": "section",
+      "layout": "Divider",
+      "slots": {
+        "title": {
+          "maxChars": 40
+        }
+      }
+    },
+    {
+      "role": "bullets",
+      "layout": "Bullets",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "body": {
+          "region": [
+            0.9,
+            1.7,
+            11.5,
+            4.6
+          ],
+          "minPt": 16
+        }
+      }
+    },
+    {
+      "role": "columns",
+      "layout": "Columns",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "columns": {
+          "region": [
+            0.9,
+            1.9,
+            11.5,
+            4.4
+          ],
+          "headingInk": "2E6284",
+          "pointInk": "1B2126",
+          "headingPt": 16,
+          "pointPt": 16
+        }
+      }
+    },
+    {
+      "role": "comparison",
+      "layout": "Comparison",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "table": {
+          "region": [
+            0.9,
+            1.7,
+            11.5,
+            4.6
+          ],
+          "headerFill": "2E6284",
+          "headerInk": "F7F8F9",
+          "cellInk": "1B2126",
+          "headerPt": 14,
+          "cellPt": 14
+        },
+        "takeaway": {
+          "region": [
+            0.9,
+            6.45,
+            11.5,
+            0.45
+          ],
+          "ink": "2E6284",
+          "pt": 16
+        }
+      }
+    },
+    {
+      "role": "table",
+      "layout": "Table",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "table": {
+          "region": [
+            0.9,
+            1.7,
+            11.5,
+            4.6
+          ],
+          "headerFill": "2E6284",
+          "headerInk": "F7F8F9",
+          "cellInk": "1B2126",
+          "headerPt": 14,
+          "cellPt": 14
+        },
+        "takeaway": {
+          "region": [
+            0.9,
+            6.45,
+            11.5,
+            0.45
+          ],
+          "ink": "2E6284",
+          "pt": 16
+        }
+      }
+    },
+    {
+      "role": "metrics",
+      "layout": "Metrics",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "metrics": {
+          "region": [
+            0.9,
+            2.3,
+            11.5,
+            3.2
+          ],
+          "valueInk": "2E6284",
+          "labelInk": "1B2126",
+          "changeInk": "5C6B76",
+          "valuePt": 28,
+          "labelPt": 16,
+          "changePt": 14,
+          "font": "Consolas"
+        }
+      }
+    },
+    {
+      "role": "bignum",
+      "layout": "Bignum",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "bignum": {
+          "region": [
+            0.9,
+            1.8,
+            11.5,
+            3.9
+          ],
+          "valueInk": "2E6284",
+          "labelInk": "5C6B76",
+          "sentenceInk": "1B2126",
+          "valuePt": 72,
+          "labelPt": 16,
+          "sentencePt": 16,
+          "font": "Consolas"
+        }
+      }
+    },
+    {
+      "role": "bars",
+      "layout": "Bars",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "bars": {
+          "region": [
+            0.9,
+            1.8,
+            11.5,
+            4.5
+          ],
+          "barFill": "2E6284",
+          "axisFill": "5C6B76",
+          "valueInk": "1B2126",
+          "labelInk": "5C6B76",
+          "valuePt": 12,
+          "labelPt": 12,
+          "font": "Consolas"
+        }
+      }
+    },
+    {
+      "role": "timeline",
+      "layout": "Timeline",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "timeline": {
+          "region": [
+            0.9,
+            2.4,
+            11.5,
+            3.2
+          ],
+          "lineFill": "5C6B76",
+          "tickFill": "2E6284",
+          "dateInk": "1B2126",
+          "textInk": "5C6B76",
+          "datePt": 14,
+          "textPt": 14,
+          "font": "Consolas"
+        }
+      }
+    },
+    {
+      "role": "matrix",
+      "layout": "Matrix",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "matrix": {
+          "region": [
+            1.6,
+            1.8,
+            10.2,
+            4.2
+          ],
+          "axisFill": "5C6B76",
+          "axisInk": "5C6B76",
+          "itemInk": "1B2126",
+          "dotFill": "2E6284",
+          "axisPt": 16,
+          "itemPt": 14
+        }
+      }
+    },
+    {
+      "role": "pillars",
+      "layout": "Pillars",
+      "slots": {
+        "title": {
+          "maxChars": 60
+        },
+        "pillars": {
+          "region": [
+            0.9,
+            1.9,
+            11.5,
+            4.4
+          ],
+          "bandFill": "B7D0DD",
+          "headingInk": "1B2126",
+          "lineInk": "1B2126",
+          "headingPt": 16,
+          "linePt": 16
+        }
+      }
+    },
+    {
+      "role": "closing",
+      "layout": "Closing",
+      "fixed": true,
+      "slots": {
+        "asks": {
+          "region": [
+            2.9,
+            4.2,
+            7.5,
+            1.6
+          ],
+          "ink": "1B2126",
+          "pt": 16
+        }
+      }
+    }
+  ]
+}

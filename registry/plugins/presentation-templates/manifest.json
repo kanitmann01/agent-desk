@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "id": "presentation-templates",
   "name": "Presentation templates",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "agent-desk",
   "class": "declarative",
   "engines": {
@@ -15,11 +15,11 @@
     "template"
   ],
   "icon": "generic",
-  "summary": "Three presentation templates for executive reviews, working sessions and minimal talks.",
-  "description": "Executive review, Working session and Minimal ship as three brand-free templates, each with dark and light shells and fourteen slide roles. The pack is declarative and exposes the same four host-owned deck tools as the presentation starter.",
+  "summary": "Four presentation templates for executive reviews, working sessions, minimal talks and mixed-role decks.",
+  "description": "Executive review, Working session, Minimal and Deck Kit ship as four brand-free templates, each with dark and light shells and a layout for every slide role. The pack is declarative and exposes the same four host-owned deck tools as the presentation starter.",
   "highlights": [
-    "Three templates, each in dark and light.",
-    "Fourteen roles for tables, figures and structured exhibits.",
+    "Four templates, each in dark and light.",
+    "Deck Kit carries a layout for every role in the slide schema.",
     "No logo, company colours, network, file writes or shell."
   ],
   "permissions": {
@@ -149,6 +149,48 @@
           "bars",
           "timeline",
           "matrix",
+          "quote",
+          "closing"
+        ]
+      },
+      {
+        "id": "deck-kit",
+        "name": "Deck Kit",
+        "variants": {
+          "dark": "shells/deck-kit-dark.pptx",
+          "light": "shells/deck-kit-light.pptx"
+        },
+        "recipes": [
+          "recipes/deck-kit-dark.json",
+          "recipes/deck-kit-light.json"
+        ],
+        "thumbs": {
+          "dark": "thumbs/deck-kit-dark.png",
+          "light": "thumbs/deck-kit-light.png"
+        },
+        "guidance": "guidance/SKILL.md",
+        "fonts": {
+          "display": "Georgia",
+          "heading": "Segoe UI",
+          "body": "Segoe UI",
+          "figures": "Consolas"
+        },
+        "roles": [
+          "title",
+          "agenda",
+          "section",
+          "bullets",
+          "content",
+          "columns",
+          "comparison",
+          "table",
+          "metrics",
+          "bignum",
+          "bars",
+          "timeline",
+          "matrix",
+          "pillars",
+          "steps",
           "quote",
           "closing"
         ]

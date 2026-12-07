@@ -1,8 +1,8 @@
 # Building with the Nexuus Bot presentation templates
 
-This pack adds three brand-free templates to the presentation starter:
-Executive review, Working session and Minimal. Each has a dark shell and a
-light shell. The host runs the four declared deck tools; this plugin contains
+This pack adds four brand-free templates to the presentation starter:
+Executive review, Working session, Minimal and Deck Kit. Each has a dark
+shell and a light shell. The host runs the four declared deck tools; this plugin contains
 no executable code.
 
 ## Choose a template and recipe
@@ -12,11 +12,13 @@ no executable code.
 | Executive review | Decisions and performance reviews | Action titles, quiet colour, tables and a metrics strip |
 | Working session | Analysis with a team | Structured grids, process steps, pillars and a 2x2 matrix |
 | Minimal | A focused talk | Large type, open space, one big number and a quotation |
+| Deck Kit | A mixed-role argument | One layout per role, one type scale, a quiet paper ground |
 
 Every template carries these roles: `title`, `agenda`, `section`, `bullets`,
 `columns`, `comparison`, `table`, `metrics`, `bars`, `timeline`, `matrix` and
 `closing`. Executive review adds `bignum` and `pillars`. Working session adds
-`steps` and `pillars`. Minimal adds `bignum` and `quote`.
+`steps` and `pillars`. Minimal adds `bignum` and `quote`. Deck Kit carries
+every role, including `content`, `steps` and `quote`.
 
 The recipe id names the template and variant, for example `executive-dark` or
 `minimal-light`. Keep the recipe paired with that variant: its colour slots
