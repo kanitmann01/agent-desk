@@ -292,7 +292,7 @@ class MemoryApiMixin:
         # when the build exists; the server page below stays the fallback
         # for a source checkout with no interface files.
         index = SPA_DIR / "index.html"
-        if index.is_file():
+        if self.path.partition("?")[0] == "/memory" and index.is_file():
             self._send_bytes(200, index.read_bytes(), "text/html; charset=utf-8")
             return
         if encrypt is None:
