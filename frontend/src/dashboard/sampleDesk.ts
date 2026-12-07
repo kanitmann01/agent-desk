@@ -35,5 +35,3 @@ export function sampleDigest(now: Date): DigestItem[] {
     { at: hoursFrom(now, -9), source: 'MAIL', title: 'Care plan pricing', detail: 'From finance@example.com, Cc' },
   ].sort((a, b) => a.at.getTime() - b.at.getTime()) as DigestItem[];
 }
-
-

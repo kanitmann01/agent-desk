@@ -1,10 +1,8 @@
 // The desk as a bento. Two columns that always close: on the left the
 // pipeline hero with the moves table under it as a disclosure, on the
 // right the decisions and the digest, each column's last cell taking the
-// leftover height. Under
-// them one row of plugin cells, three across; a remainder of one runs
-// the full width, a remainder of two splits the row. On a phone the
-// columns dissolve and every cell stacks in priority order.
+// leftover height. On a phone the columns dissolve and every cell stacks
+// in priority order.
 //
 // While the Sample data switch is on, a cell with no real source shows
 // the sample world (sampleDesk.ts) and says so once, in its header.
@@ -30,6 +28,7 @@ import {
   netByStage,
   netPipeline,
   pipelineChangeSentence,
+  pluginCardsInLayout,
   recommendationRows,
   type Mover,
   type MoverKind,
@@ -59,31 +58,6 @@ interface BriefProps {
 /** True when this plugin card is the workbook tracker, including its ~variant. */
 export function isTracker(card: PluginCard): boolean {
   return card.id === 'excel-report' || card.id.startsWith('excel-report~');
-}
-
-/**
- * The structural reason a plugin card's source gave for producing no reading.
- *
- * The runner's code (for example "no-transport") is a machine value, so the
- * client never matches the English sentence beside it.
- */
-function sourceReason(card: PluginCard): string {
-  const payload = card.payload as { source?: { reason?: unknown } } | null | undefined;
-  return typeof payload?.source?.reason === 'string' ? payload.source.reason : '';
-}
-
-/**
- * True when this card cannot run on this desk, so it gets no home-screen tile.
- *
- * Only the source's own "no-transport" code says so. The server drops such a
- * card before it is sent (dashboard_plugin_cards); this is the safety net
- * behind that filter, so it fails open: a card with no payload for any other
- * reason (a tracker whose workbook moved) still gets its tile and its Set up.
- * A tracker reads a workbook, never the web, and is never hidden here.
- */
-function cannotRunHere(card: PluginCard): boolean {
-  if (isTracker(card)) return false;
-  return card.freshness === 'attention' && sourceReason(card) === 'no-transport';
 }
 
 /** A clock time for an epoch-seconds stamp, or a hyphen when it is absent. */
@@ -174,22 +148,9 @@ function MoveDetail({ mover, status, onClose }: {
   );
 }
 
-interface Lower {
-  key: string;
-  kind: string;
-  node: ReactNode;
-}
-
-/** Grid spans for the paired cells: pairs of 6, an odd last card full width. */
-function lowerSpans(count: number): number[] {
-  return Array.from({ length: count }, (_, index) =>
-    (count % 2 === 1 && index === count - 1 ? 12 : 6));
-}
-
 /**
  * The dashboard's bento brief: the Get started strip while a step is open,
- * then the pipeline hero, the moves table, decisions, the digest and the
- * plugin cells.
+ * then the pipeline hero, the moves table, decisions and the digest.
  *
   * A cell with no real source shows the sample world while the Sample data switch is
   * on. onRefetch reloads the dashboard once a source answers; onExpired hands a 401
@@ -294,8 +255,8 @@ function LearnedStrip() {
 
 /**
  * The composed morning Brief: the pipeline hero and moves table, the
- * decisions and digest cells, the plugin cells and the desk-health foot, from
- * the payload's saved card layout.
+ * decisions and digest cells, and the desk-health foot, from the payload's
+ * saved card layout.
  */
 export default function Brief({
   data, onRefetch, onExpired, setupDismissed = false, onDismissSetup,
@@ -380,9 +341,7 @@ export default function Brief({
   const shows = (key: string) => layoutOrder.has(key);
   const salesShown = shows('sales');
   const commitmentsShown = shows('commitments');
-  const pluginCards = data.plugins.cards
-    .filter((card) => layoutOrder.has(card.id) && !cannotRunHere(card))
-    .sort((a, b) => (layoutOrder.get(a.id) ?? 0) - (layoutOrder.get(b.id) ?? 0));
+  const pluginCards = pluginCardsInLayout(data.plugins.cards, data.layout);
   const trackerCards = pluginCards.filter(isTracker);
   // One metric per workbook: tracker instances that read the same file are
   // the same reading, so only the first of them contributes a row.
@@ -597,12 +556,6 @@ export default function Brief({
     research: { enabled: researchEnabled, lastAnsweredTs: data.research.lastAnsweredTs },
     plugins: pluginCards,
   });
-
-  // ---- the lower row ----------------------------------------------------
-  const lower: Lower[] = [];
-  // Every remaining cell is a plugin cell: they pair up, and an odd last one
-  // takes the full row.
-  const spans = lowerSpans(lower.length);
 
   const visibleMovers = movers.filter((mover) =>
     (!selectedStage || mover.stage === selectedStage) && (moveKind === 'all' || mover.kind === moveKind));
@@ -879,14 +832,6 @@ export default function Brief({
         />
       ) : null}
       {columns.map((column) => column.node)}
-      {lower.map((cell, index) => (
-        <article
-          key={cell.key}
-          className={`cell cell-${cell.kind} span-${spans[index]}${spans[index] === 12 ? ' is-wide' : ''}`}
-        >
-          {cell.node}
-        </article>
-      ))}
       <p className="brief-source-count mono">{sourceMeta}</p>
     </div>
   );

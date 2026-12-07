@@ -17,7 +17,7 @@ import EmptyState from '../components/EmptyState';
 import WidgetCard from '../components/WidgetCard';
 import { clock } from './cells';
 import { DeckRow } from './DeckRows';
-import { drawableElements, DeltaBanner, ElementView, InsightBlocks } from './PluginCardView';
+import { drawableElements, DeltaBanner, ElementView, InsightBlocks, ManualValueForm, PressOffer } from './PluginCardView';
 
 // The read the card makes: the same clamp the ledger API applies, small
 // enough to stay a glance, big enough to cover a day of desk activity.
@@ -180,7 +180,14 @@ export default function WhatChanged({ onRefetch, onExpired, count, week, decks =
         {recent > 0 ? (
           <ul className="wc-list">
             {decks.map((deck) => <DeckRow key={`deck-${deck.id}`} deck={deck} />)}
-            {outputs.map((card) => <PluginOutputRow key={`output-${card.id}`} card={card} />)}
+            {outputs.map((card) => (
+              <PluginOutputRow
+                key={`output-${card.id}`}
+                card={card}
+                onRefetch={onRefetch}
+                onExpired={onExpired}
+              />
+            ))}
             {rows.map((entry) => {
               const undone = Boolean(entry.undoneBy);
               return (
@@ -229,10 +236,18 @@ export default function WhatChanged({ onRefetch, onExpired, count, week, decks =
 /**
  * One plugin output as a row in What changed: its title, when it last read,
  * and its bound elements drawn by the manifest renderer. A card that is not
- * fresh keeps its honest cause instead of an old figure; a setup card offers
- * the one next step it has.
+ * fresh keeps its honest cause instead of an old figure; a setup card says it
+ * is not set up yet instead of claiming a reading is missing. The actions the
+ * old tile carried - Re-test, the reading's press and a manual value form -
+ * live in the row's own disclosure, so the row stays a glance until asked.
  */
-function PluginOutputRow({ card }: { card: PluginCard }) {
+function PluginOutputRow({ card, onRefetch, onExpired }: {
+  card: PluginCard;
+  onRefetch: () => Promise<void>;
+  onExpired: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
   const fresh = card.freshness === 'fresh';
   const elements = fresh ? drawableElements(card.payload?.elements) : [];
   // The sitting's delta rides the payload whatever the card's state, and the
@@ -244,8 +259,41 @@ function PluginOutputRow({ card }: { card: PluginCard }) {
   const when = card.checkedAt && Number.isFinite(new Date(card.checkedAt).getTime())
     ? clock(new Date(card.checkedAt))
     : '-';
-  const state = fresh ? '' : card.cause || 'No reading yet; re-test when the source is back.';
   const setup = card.payload?.setup;
+  // Each state gets its own honest sentence: a setup card is not missing a
+  // reading, a non-fresh one names its cause when the server gave one, and a
+  // fresh card with nothing to draw simply has no reading yet.
+  const state = fresh ? '' : setup
+    ? 'Installed, not set up yet. Finish setting it up to start reading.'
+    : card.cause || 'The source has no reading right now. Re-test it when it is back.';
+  const hasActions = Boolean(!fresh || card.manualMetric || insight?.press);
+
+  /** Ask the server to run the source again, then refresh the dashboard. */
+  async function retest() {
+    setBusy(true);
+    setNote('');
+    let res;
+    try {
+      res = await postJson('/api/marketplace/retest', { id: card.id });
+    } catch {
+      setBusy(false);
+      setNote('The dashboard could not reach its own server; the re-test did not run. Try again.');
+      return;
+    }
+    if (res.status === 401) {
+      setBusy(false);
+      onExpired();
+      return;
+    }
+    if (!res.ok) {
+      setBusy(false);
+      setNote('The re-test did not run; try again in a moment.');
+      return;
+    }
+    await onRefetch();
+    setBusy(false);
+  }
+
   return (
     <li className="wc-row wc-output" data-plugin-id={card.id}>
       <span className="wc-when mono">{when}</span>
@@ -261,6 +309,31 @@ function PluginOutputRow({ card }: { card: PluginCard }) {
         {elements.map((element, index) => <ElementView key={index} element={element} />)}
         <InsightBlocks blocks={blocks} />
         {fresh && elements.length === 0 ? <span className="wc-why">No reading yet.</span> : null}
+        {hasActions ? (
+          <details className="wc-row-actions">
+            <summary>Actions</summary>
+            {!fresh ? (
+              <Button
+                tone="secondary"
+                className="btn-sm"
+                disabled={busy}
+                pending={busy}
+                pendingLabel="Re-testing..."
+                quiet
+                onClick={() => void retest()}
+              >
+                Re-test now
+              </Button>
+            ) : null}
+            {note ? <p className="alert" role="alert">{note}</p> : null}
+            {card.manualMetric ? (
+              <ManualValueForm pluginId={card.manualMetric} onRefetch={onRefetch} onExpired={onExpired} />
+            ) : null}
+            {insight?.press ? (
+              <PressOffer press={insight.press} onRefetch={onRefetch} onExpired={onExpired} />
+            ) : null}
+          </details>
+        ) : null}
       </div>
     </li>
   );

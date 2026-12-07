@@ -112,8 +112,32 @@ describe('What changed carries plugin outputs', () => {
 
     expect(await within(block).findByText('Notes digester')).toBeInTheDocument();
     expect(within(block).queryByText('Competitor Watch')).toBeNull();
-    expect(within(block).queryByText(/No page is being watched/)).toBeNull();
-    expect(within(block).queryByText('PAGE WATCH')).toBeNull();
+    // No placeholder anywhere on the home screen, not only in the block.
+    expect(screen.queryByText(/No page is being watched/)).toBeNull();
+    expect(screen.queryByText('PAGE WATCH')).toBeNull();
+    expect(document.querySelector('.cell-plugin')).toBeNull();
+  });
+
+  it('draws the sitting delta and the reading lines in an output row', async () => {
+    const card: PluginCard = {
+      ...GENERIC,
+      payload: {
+        elements: [{ kind: 'metric', value: '42', label: 'Notes read' }],
+        insight: {
+          status: 'ok',
+          source: 'local',
+          blocks: [
+            { kind: 'delta', text: 'Since you last looked: the reading moved from 40 to 42.' },
+            { kind: 'note', text: 'Only the rows under the chart were looked at.' },
+          ],
+        },
+      },
+    };
+    const block = show([card]);
+
+    expect(await within(block).findByText('Notes digester')).toBeInTheDocument();
+    expect(within(block).getByText('Since you last looked: the reading moved from 40 to 42.')).toBeInTheDocument();
+    expect(within(block).getByText('Only the rows under the chart were looked at.')).toBeInTheDocument();
   });
 
   it('keeps one generic plugin output through the manifest renderer', async () => {

@@ -15,6 +15,7 @@ import { AGENT_NAME } from '../face/name';
 import type { DashboardData } from '../types';
 import Shell from '../shell/Shell';
 import Brief, { isTracker } from './Brief';
+import { pluginCardsInLayout } from './briefModel';
 import WhatChanged from './WhatChanged';
 import CommandBar from '../components/CommandBar';
 import ErrorNote from '../components/ErrorNote';
@@ -123,13 +124,12 @@ export default function Dashboard({ data, onRefetch, onExpired, pollNote = '' }:
   const researchTitle = data.layout.cards.find((card) => card.key === 'research')?.title;
   // The week line rides the payload; older servers simply have none.
   const week = (data as DashboardData & { week?: string }).week;
-  // Page-watch diffs and generic plugin outputs are What changed rows. The
-  // one tracker Brief draws belongs to Pipeline, and a card the layout
-  // hides is not shown.
-  const pluginOutputs = data.plugins.cards.filter(
-    (card) => !isTracker(card)
-      && data.layout.cards.some((entry) => entry.key === card.id),
-  );
+  // Page-watch diffs and generic plugin outputs are What changed rows, in
+  // the layout's order: the same visibility rule the Brief reads its cards
+  // through, so the two can never disagree. The one tracker Brief draws
+  // belongs to Pipeline, not here.
+  const pluginOutputs = pluginCardsInLayout(data.plugins.cards, data.layout)
+    .filter((card) => !isTracker(card));
 
   /** Hide the Get started strip for this sitting. */
   function dismissSetup() {

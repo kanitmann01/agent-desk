@@ -567,7 +567,7 @@ export default function PluginCardView({ card, onRefetch, onExpired }: PluginCar
  * Saving writes the plugin's own data file through the marketplace route and
  * then refreshes, which is what makes the value appear without a re-test.
  */
-function ManualValueForm({ pluginId, onRefetch, onExpired }: {
+export function ManualValueForm({ pluginId, onRefetch, onExpired }: {
   pluginId: string;
   onRefetch: () => Promise<void>;
   onExpired: () => void;
