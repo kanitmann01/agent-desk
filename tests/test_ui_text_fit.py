@@ -260,31 +260,6 @@ def test_the_server_sheet_mirrors_the_spa_timeline_contract():
     assert "overflow-wrap:anywhere" in server_secondary
 
 
-def test_a_fresh_plugin_card_draws_the_timeline_classes():
-    from nexuusbot.server.app import DashboardHandler
-
-    card = {
-        "id": "timeline-plugin",
-        "title": "Timeline plugin",
-        "version": "1.0.0",
-        "pilot": False,
-        "freshness": "fresh",
-        "checked_at": "2026-11-24T09:00:00",
-        "payload": {"elements": [{
-            "kind": "timeline",
-            "items": [{
-                "time": "2026-11-24 09:00",
-                "title": "A title long enough to wrap",
-                "meta": "A meta line long enough to wrap",
-            }],
-        }]},
-    }
-    widget = DashboardHandler._plugin_widget(None, card)
-    assert '<ol class="w-timeline">' in widget.body_html
-    for css_class in ("w-list-meta", "w-list-primary", "w-list-secondary"):
-        assert f'class="{css_class}"' in widget.body_html, css_class
-
-
 def test_a_plugin_table_rides_in_a_scroller_with_breaking_cells():
     from nexuusbot.plugins.html import element_html
 
@@ -423,56 +398,6 @@ def test_the_sales_examples_table_rides_in_a_wrapper():
 
 
 # -- A4: the legacy plugin card offers a re-test only when it can work ----
-
-def test_the_legacy_plugin_card_offers_retest_only_when_it_can_change():
-    from nexuusbot.server import app as server_app
-
-    base = {
-        "id": "sample-plugin", "title": "Sample plugin", "version": "1.0.0",
-        "pilot": False, "state": "enabled", "freshness": "attention",
-        "checked_at": "", "pluginId": "sample-plugin", "instanceId": "main",
-        "payload": None,
-    }
-    stuck = dict(base, cause="This desk cannot read web pages yet.")
-    widget = server_app.DashboardHandler._plugin_widget(None, stuck)
-    assert "Re-test" not in widget.body_html
-    assert "Re-test available" not in widget.freshness.stamp
-
-    no_file = dict(base, cause="data source has no file")
-    widget = server_app.DashboardHandler._plugin_widget(None, no_file)
-    assert "Re-test" not in widget.body_html
-    assert "Remove the plugin" in widget.body_html
-
-    transient = dict(base, cause="no file matches ${workspace}/reports/*.xlsx")
-    widget = server_app.DashboardHandler._plugin_widget(None, transient)
-    assert "Re-test" in widget.body_html
-    assert widget.freshness.stamp == "Re-test available"
-
-
-def test_a_stale_source_is_stamped_stale_not_live():
-    from nexuusbot.server import app as server_app
-
-    card = {
-        "id": "audit-overflow", "title": "Regional Pipeline", "version": "0.1.0",
-        "pilot": True, "state": "enabled", "freshness": "fresh",
-        "checked_at": "2020-01-01T00:00:00",
-        "payload": {
-            "elements": [{"kind": "metric", "value": "123456789012345",
-                          "label": "Pipeline"}],
-            "source": {"state": "stale", "reason": "older-than-window"},
-        },
-    }
-    widget = server_app.DashboardHandler._plugin_widget(None, card)
-    assert widget.freshness.status == "attention"
-    assert widget.freshness.stamp == "Stale since 1 Jan 2020, 00:00"
-    assert "123456789012345" in widget.body_html
-
-    card["checked_at"] = datetime.now().strftime("%Y-%m-%dT09:05:00")
-    widget = server_app.DashboardHandler._plugin_widget(None, card)
-    assert widget.freshness.stamp == "Stale since 09:05"
-
-
-# -- B: the server sheet matches the SPA wrap contract ---------------------
 
 TWINS = (
     (".rail a,.rail .nav-off", "min-width:0"),

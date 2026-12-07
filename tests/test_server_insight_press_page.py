@@ -1,86 +1,13 @@
-"""The rendered card's press is a real control, and it escapes what it carries.
+"""The page a press lands on, and the disclosure it keeps.
 
-A press is the only place a card may spend a model call, so the form that
-carries it is a boundary: every hidden value is authored HTML, and a card
-without a press must keep today's markup exactly.
+A press is the only place a card may spend a model call, so the page that
+answers it names what was sent before the answer.
 """
 
 from __future__ import annotations
 
 import re
 from urllib.parse import urlencode
-
-from nexuusbot.insight import press
-from nexuusbot.server import app
-
-
-def _card(**extra) -> dict:
-    card = {"id": "excel-report~bookings", "pluginId": "excel-report", "title": "Q3 bookings"}
-    card.update(extra)
-    return card
-
-
-def test_a_press_draws_a_form_with_every_hidden_field():
-    html = app._press_form(
-        _card(instanceId="bookings"),
-        {
-            "label": "Draft a reply",
-            "route": "/api/insight/draft",
-            "kind": "reply-draft",
-            "thread": {"subject": "Q3 numbers", "sender": "Ada Lovelace"},
-        },
-    )
-    assert 'method="post"' in html
-    assert 'action="/insight/press"' in html
-    for name, value in (
-        ("kind", "reply-draft"),
-        ("subject", "Q3 numbers"),
-        ("sender", "Ada Lovelace"),
-        ("pluginId", "excel-report"),
-        ("instanceId", "bookings"),
-    ):
-        assert f'name="{name}" value="{value}"' in html
-    assert "Draft a reply" in html
-    assert "btn btn-secondary" in html
-
-
-def test_a_press_value_is_escaped_at_the_boundary():
-    html = app._press_form(
-        _card(),
-        {"label": "Draft", "kind": "reply-draft",
-         "thread": {"subject": "<script>alert(1)</script>"}},
-    )
-    assert "<script>" not in html
-    assert "&lt;script&gt;" in html
-
-
-def test_only_the_fields_the_press_carries_are_sent():
-    html = app._press_form(
-        _card(),
-        {"label": "Explain this range", "kind": "explain-range", "text": "Booked falls as Margin rises."},
-    )
-    assert 'name="text"' in html
-    assert 'name="subject"' not in html
-    assert 'name="sender"' not in html
-    assert "Explain this range" in html
-
-
-def test_a_card_without_a_press_draws_nothing_new():
-    assert app._press_form(_card(), None) == ""
-    assert app._press_form(_card(), {"label": "", "kind": "reply-draft"}) == ""
-    assert app._press_form(_card(), {"label": "Draft", "kind": ""}) == ""
-    assert app._press_form(_card(), "not a press") == ""
-
-
-def test_a_card_without_an_instance_sends_no_instance():
-    html = app._press_form(
-        {"id": "excel-report", "pluginId": "excel-report"},
-        {"label": "Explain this range", "kind": "explain-range", "text": "x"},
-    )
-    assert 'name="pluginId" value="excel-report"' in html
-    assert 'name="instanceId"' not in html
-
-# -- the page a press lands on ------------------------------------------
 
 
 def _post_form(booted, auth, fields: dict[str, str]):
@@ -150,33 +77,6 @@ def test_an_explanation_page_shows_the_disclosure_then_the_answer(tmp_path, monk
     assert "Source: <span class=\"mono\">model</span>" in page
     # An explanation has no thread, so nothing can be staged from it.
     assert "Stage as a reply card" not in page
-
-
-def test_a_press_that_nests_its_thread_still_sends_flat_fields():
-    press_payload = {
-        "label": "Draft a reply",
-        "route": "/api/insight/draft",
-        "kind": "reply-draft",
-        "thread": {"subject": "Budget", "sender": "Priya Raman", "last": "Here are the numbers."},
-    }
-    html = app._press_form(_card(), press_payload)
-    for name, value in (
-        ("subject", "Budget"),
-        ("sender", "Priya Raman"),
-        ("last", "Here are the numbers."),
-    ):
-        assert f'name="{name}" value="{value}"' in html
-    # The form's spelling re-parses into the request the route parses, so
-    # the no-JS surface and the SPA press the same press.
-    fields = {
-        name: value
-        for name, value in re.findall(r'name="([^"]+)" value="([^"]*)"', html)
-    }
-    assert press.press_from_form(fields) == {
-        "kind": "reply-draft",
-        "thread": {"subject": "Budget", "sender": "Priya Raman",
-                   "last": "Here are the numbers."},
-    }
 
 
 def _stage_form_fields(page: str) -> dict[str, str]:

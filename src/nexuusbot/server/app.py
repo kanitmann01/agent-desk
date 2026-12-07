@@ -237,7 +237,6 @@ from nexuusbot.memory.profile import (
 from nexuusbot.plugins.config import MAX_UPLOAD_BYTES
 from nexuusbot.plugins.cards import card_to_api
 from nexuusbot.plugins.execute import PluginWidgetRunner
-from nexuusbot.plugins.html import element_html
 from nexuusbot.plugins.runtime import PluginError, PluginRuntime
 from nexuusbot.registry import source as registry_source
 from nexuusbot.registry.index import RegistryIndexError
@@ -319,7 +318,6 @@ from nexuusbot.server.core import (
     STATUS_CONNECTED,
     STATUS_NOT_CONNECTED,
     STATUS_SAMPLE,
-    Freshness,
     SourceStatus,
     _active_version_dir,
     count_noun,
@@ -343,7 +341,6 @@ from nexuusbot.agentloop.loop import (
     _skills_enabled,
 )
 from nexuusbot.recommend.rank import rank_enabled, rank_step
-from nexuusbot.server.demo import Widget
 from nexuusbot.server import demo_data
 from nexuusbot.server.guard import GuardVerdict, check_request
 from nexuusbot.server.memory_api import MemoryApiMixin
@@ -1466,202 +1463,6 @@ def live_sources(server: NexuusBotServer) -> list[SourceStatus]:
             "AI connected." if endpoint_ok else "No AI key saved yet.",
         ),
     ]
-
-def _plugin_element_html(element: dict) -> str:
-    """One payload element as authored HTML, drawn by the plugin renderer.
-
-    The dashboard's no-JS card and the SPA draw the same ten element kinds;
-    the markup is owned by nexuusbot.plugins.html so the two surfaces cannot
-    grow separate vocabularies. Text arrives already escaped from there.
-    """
-    return element_html(element)
-
-def _receipt_line(payload: dict) -> str:
-    """The reading's resolved lines under its card, as quiet paragraphs.
-
-    The payload carries the lines already resolved and ordered
-    (nexuusbot.insight.reading owns the phrases), so this only draws them:
-    escaping is the single job left, and the SPA prints the very same block
-    texts. A delta block is drawn once, at the tile's top (_delta_line), so
-    it is skipped here; a receipts block whose reading carried why
-    provenance gains one zero-script disclosure after its line. A payload
-    with no blocks, or one whose blocks hold no text, draws nothing rather
-    than an empty line.
-    """
-    insight = payload.get("insight")
-    blocks = insight.get("blocks") if isinstance(insight, dict) else None
-    if not isinstance(blocks, list):
-        return ""
-    lines: list[str] = []
-    for block in blocks:
-        if not isinstance(block, dict):
-            continue
-        kind = block.get("kind")
-        text = str(block.get("text") or "").strip()
-        if not text or kind == "delta":
-            continue
-        # The apostrophe in "this card's rows" is copy, so only the
-        # ampersand-and-angle shapes are escaped; a note's own text still
-        # cannot smuggle markup onto the page.
-        lines.append('<p class="w-note">' + html.escape(text, quote=False) + "</p>")
-        if kind == "receipts":
-            lines.append(_why_details(block.get("why")))
-    return "".join(lines)
-
-def _why_details(why: object) -> str:
-    """A receipts block's why provenance as one native disclosure, or "".
-
-    A <details> element keeps the drilldown openable with no script at all,
-    and every string inside it (claim, columns, cells, rule, fact and desk
-    citations) is escaped here at the boundary. The items are <li> text,
-    never a quiet paragraph, so the card's quiet-line count stays exactly
-    the block count; an empty or malformed why draws nothing.
-    """
-    items: list[str] = []
-    for entry in why if isinstance(why, list) else []:
-        if not isinstance(entry, dict):
-            continue
-        parts: list[str] = []
-        claim = str(entry.get("claim") or "").strip()
-        if claim:
-            parts.append(html.escape(claim, quote=False))
-        columns = entry.get("columns") if isinstance(entry.get("columns"), list) else []
-        named = [
-            html.escape(str(column), quote=False)
-            for column in columns
-            if str(column).strip()
-        ]
-        if named:
-            parts.append("columns " + ", ".join(named))
-        cells = entry.get("cells") if isinstance(entry.get("cells"), list) else []
-        referenced = [
-            html.escape(str(cell), quote=False)
-            for cell in cells
-            if str(cell).strip()
-        ]
-        if referenced:
-            parts.append("cells " + ", ".join(referenced))
-        rule = str(entry.get("rule") or "").strip()
-        if rule:
-            parts.append("rule " + html.escape(rule, quote=False))
-        citations: list[str] = []
-        facts = entry.get("facts") if isinstance(entry.get("facts"), list) else []
-        for citation in facts:
-            if not isinstance(citation, dict):
-                continue
-            fact_id = citation.get("id")
-            if isinstance(fact_id, int) and not isinstance(fact_id, bool):
-                source = html.escape(str(citation.get("source") or "").strip(), quote=False)
-                citations.append(
-                    "fact " + str(fact_id) + (" (" + source + ")" if source else "")
-                )
-                continue
-            name = html.escape(str(citation.get("name") or "").strip(), quote=False)
-            count = citation.get("factCount")
-            if name and isinstance(count, int) and not isinstance(count, bool):
-                citations.append(
-                    name + " (" + str(count)
-                    + (" fact" if count == 1 else " facts") + ")"
-                )
-        if citations:
-            parts.append("cites " + ", ".join(citations))
-        if parts:
-            items.append("<li>" + " · ".join(parts) + "</li>")
-    if not items:
-        return ""
-    return (
-        '<details class="w-why"><summary>Why</summary><ul>'
-        + "".join(items)
-        + "</ul></details>"
-    )
-
-def _delta_line(payload: dict) -> str:
-    """The tile's perceptual delta as one quiet line at its top, or "".
-
-    The delta block arrives first in the payload's blocks (the snapshot
-    store owns the sentence), and it draws before whatever the tile shows,
-    so the change since the last view is the first thing read, on a fresh
-    tile and on an attention one alike. It is drawn once: the quiet lines
-    below the elements skip it.
-    """
-    insight = payload.get("insight")
-    blocks = insight.get("blocks") if isinstance(insight, dict) else None
-    if not isinstance(blocks, list):
-        return ""
-    lines: list[str] = []
-    for block in blocks:
-        if isinstance(block, dict) and block.get("kind") == "delta":
-            text = str(block.get("text") or "").strip()
-            if text:
-                # The same ampersand-and-angle escaping the quiet lines use.
-                lines.append('<p class="w-delta">' + html.escape(text, quote=False) + "</p>")
-    return "".join(lines)
-
-def _plugin_retest_can_change(cause: str) -> bool:
-    """True when a re-test could change an attention card's cause.
-
-    A structural cause does not change by reading again: a build without an
-    HTTP transport can never fetch a page, a manifest that contributes no
-    widget has no source to run, a manifest that names no file reads
-    nothing, and a tampered tree needs a reinstall. A re-test on those
-    would be a button that cannot work, so the card offers removal instead.
-    """
-    if "installed files changed" in cause:
-        return False
-    return cause not in (
-        "This desk cannot read web pages yet.",
-        "This plugin adds no card to your dashboard.",
-        "data source has no file",
-    )
-
-
-def _plugin_stale_since(checked: str) -> str:
-    """A stale card's stamp: the clock today, the date and clock on an earlier day.
-
-    checked_at is the source read's naive local wall clock, so the day is
-    compared in local time and the stamp prints that same clock, for example
-    ``Stale since 1 Jan 2020, 00:00``.
-    """
-    try:
-        at = datetime.fromisoformat(checked)
-    except ValueError:
-        return "Stale"
-    if at.date() == _local_now().date():
-        return f"Stale since {at:%H:%M}"
-    return f"Stale since {at.day} {at:%b} {at.year}, {at:%H:%M}"
-
-
-def _press_form(card: dict, press: object) -> str:
-    """A card's press as a real control: a plain form, no script.
-
-    The hidden fields are press_to_fields' spelling of the request, so what
-    the page posts re-parses into exactly the press the card carried. The
-    card's identity rides along so the answer can name the card that was
-    pressed.
-    """
-    if not isinstance(press, dict):
-        return ""
-    label = str(press.get("label") or "").strip()
-    kind = str(press.get("kind") or "").strip()
-    if not label or not kind:
-        return ""
-    hidden = press_to_fields(press)
-    for name, value in (
-        ("pluginId", card.get("pluginId") or card.get("id")),
-        ("instanceId", card.get("instanceId")),
-    ):
-        if isinstance(value, str) and value.strip():
-            hidden[name] = value
-    fields = "".join(
-        '<input type="hidden" name="' + name + '" value="' + html.escape(value) + '">'
-        for name, value in hidden.items()
-    )
-    return (
-        '<form method="post" action="/insight/press" class="cardform">'
-        + fields
-        + '<button class="btn btn-secondary" type="submit">' + html.escape(label) + "</button>"
-        + "</form>"
-    )
 
 def with_insight(server: NexuusBotServer, cards: list[dict]) -> list[dict]:
     """Attach the coupled reading to cards as the dashboard state is built.
@@ -4360,7 +4161,6 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             widgets.append(render_research_widget(state.research.last_answered_ts, now))
         else:
             widgets.append(render_research_disabled(now))
-        widgets += [self._plugin_widget(card) for card in state.plugin_cards]
         widgets.append(
             pages.render_decisions_widget(
                 list(state.recommendations), now, _setup_decisions(state)
@@ -9101,86 +8901,6 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                         detail=f"{plugin_id} update waiting: adds {scope}"[:200])
             self._evaluate_inbox(inbox)
         return result
-
-    def _plugin_widget(self, card: dict) -> Widget:
-        """One installed plugin's dashboard card: pilot badge, amber state.
-
-        The amber treatment matches the built-in widgets, and every
-        plugin-controlled string is escaped here: the shell renders widget
-        bodies as authored HTML, so this is the boundary. A bound
-        ui-schema payload (metrics the host computed) draws the fresh
-        body; without one the card falls back to the version line."""
-        status = FRESH if card.get("freshness") == "fresh" else ATTENTION
-        plugin_id = html.escape(str(card["id"]))
-        raw_cause = str(card.get("cause") or "data source has not run")
-        cause = html.escape(raw_cause)
-        retestable = status == ATTENTION and _plugin_retest_can_change(raw_cause)
-        file_name = html.escape(str(card.get("file") or "the data source"))
-        version = html.escape(str(card["version"]))
-        payload = card.get("payload") or {}
-        source = payload.get("source") if isinstance(payload, dict) else None
-        # A stale read keeps its last good value, but it must not wear the live stamp.
-        stale = (status == FRESH and isinstance(source, dict)
-                 and source.get("state") == "stale")
-        elements = payload.get("elements") if isinstance(payload, dict) else None
-        if status == FRESH and elements:
-            parts = [
-                _plugin_element_html(element)
-                for element in elements
-                if isinstance(element, dict)
-            ]
-            body = "".join(parts) or (
-                '<p class="w-big">' + version + '</p><p class="w-note">'
-                "reading " + file_name + "</p>")
-            extra = ""
-        elif status == FRESH:
-            cause = f"reading {file_name}"
-            body = '<p class="w-big">' + version + '</p><p class="w-note">' + cause + "</p>"
-            extra = ""
-        else:
-            if retestable:
-                offer = (
-                    "<p>Re-test runs the plugin's data source again; the nightly "
-                    "probe does the same for every plugin.</p>"
-                )
-            else:
-                offer = (
-                    "<p>A re-test cannot change this. Remove the plugin on the "
-                    "Plugins page if you do not need it.</p>"
-                )
-            body = (
-                '<div class="alert" id="plugin-amber-' + plugin_id + '">'
-                "<p>" + cause + "</p>" + offer + "</div>"
-            )
-            extra = "amber"
-        # The delta is the tile's first line on every surface it owes one:
-        # fresh or attention, it rides above whatever the tile draws.
-        body = _delta_line(payload) + body
-        if status == FRESH:
-            # The reading's resolved lines and its press belong on the card, so
-            # the rendered dashboard is never a poorer version of the API.
-            insight = payload.get("insight")
-            body += _receipt_line(payload)
-            body += _press_form(card, insight.get("press") if isinstance(insight, dict) else None)
-        stamp = "live"
-        if stale:
-            stamp = _plugin_stale_since(str(card.get("checked_at") or ""))
-        freshness = Freshness(
-            status=ATTENTION if stale else status,
-            stamp=("Re-test available" if retestable
-                   else "Needs attention" if status == ATTENTION else stamp),
-            updated_iso=str(card.get("checked_at", "")),
-        )
-        return Widget(
-            id="plugin-" + plugin_id,
-            title=html.escape(str(card["title"])),
-            col="col-4",
-            freshness=freshness,
-            body_html=body,
-            foot_html="plugin v" + version,
-            extra_classes=extra,
-            badge="PILOT" if card.get("pilot") else "",
-        )
 
     def _plugin_record_or_404(self, plugin_id: str) -> dict:
         """Deprecated: /api/plugins/<id> is deleted in the 2026-Q4 release;

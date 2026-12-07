@@ -8,7 +8,6 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { formatGrouped } from '../dashboard/briefModel';
-import { kindTag, pluginKind } from '../dashboard/pluginKind';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const frontend = resolve(here, '..', '..');
@@ -413,20 +412,5 @@ describe('displayed numbers are grouped, the wire stays raw', () => {
     expect(formatGrouped('First reading')).toBe('First reading');
     // A server string that already carries separators is left alone.
     expect(formatGrouped('1,234')).toBe('1,234');
-  });
-});
-
-describe('one tag name per plugin kind', () => {
-  it('uses the dedicated cell names for the tracker and the watch', () => {
-    expect(pluginKind('excel-report~q4')).toBe('tracker');
-    expect(kindTag('tracker')).toBe('TRACKER');
-    expect(pluginKind('competitor-watch')).toBe('watch');
-    expect(kindTag('watch')).toBe('PAGE WATCH');
-  });
-
-  it('never labels an unknown plugin as a digest', () => {
-    expect(pluginKind('a-plugin-from-the-future')).toBe('plugin');
-    expect(kindTag('plugin')).toBe('PLUGIN');
-    expect(kindTag('digest')).toBe('DIGEST');
   });
 });

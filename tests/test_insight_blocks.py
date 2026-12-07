@@ -11,8 +11,6 @@ through to the surfaces.
 
 from __future__ import annotations
 
-from html import escape as html_escape
-from html.parser import HTMLParser
 from types import SimpleNamespace
 
 import pytest
@@ -20,7 +18,7 @@ import pytest
 from nexuusbot.insight import reading as presentation
 from nexuusbot.insight import service
 from nexuusbot.insight.preferences import FIELDS, defaults
-from nexuusbot.insight.press import KINDS as PRESS_KINDS, press_to_fields
+from nexuusbot.insight.press import KINDS as PRESS_KINDS
 from nexuusbot.insight.types import InsightContext, InsightReading
 from nexuusbot.server import app
 
@@ -36,37 +34,6 @@ def _context(**preferences) -> InsightContext:
 def _reading(**values) -> InsightReading:
     """One reading with exactly the values a test declares."""
     return InsightReading(**values)
-
-
-class _QuietParagraphs(HTMLParser):
-    """Collect the text of every quiet (w-note) paragraph in a card."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.lines: list[str] = []
-        self._open: list[str] | None = None
-
-    def handle_starttag(self, tag: str, attrs) -> None:
-        classes = (dict(attrs).get("class") or "").split()
-        if tag == "p" and "w-note" in classes:
-            self._open = []
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag == "p" and self._open is not None:
-            self.lines.append("".join(self._open).strip())
-            self._open = None
-
-    def handle_data(self, data: str) -> None:
-        if self._open is not None:
-            self._open.append(data)
-
-
-def _quiet_lines(body: str) -> list[str]:
-    """The text of the quiet paragraphs a rendered card carries, in order."""
-    parser = _QuietParagraphs()
-    parser.feed(body)
-    parser.close()
-    return parser.lines
 
 
 def _card(elements: list[dict] | None = None) -> dict:
@@ -298,49 +265,3 @@ def test_the_payload_carries_resolved_blocks_and_never_the_names(monkeypatch):
         {"kind": "note", "text": "Only the rows under the chart were looked at."},
     ]
     assert insight["press"] == presentation.press(derived.press)
-
-
-def test_the_rendered_card_prints_exactly_the_payload_block_texts(monkeypatch):
-    card = _attached(monkeypatch, _derived_reading())
-    insight = card["payload"]["insight"]
-
-    widget = app.DashboardHandler._plugin_widget(None, card)
-
-    # One quiet paragraph per block, the same text the JSON payload carries:
-    # the two surfaces cannot drift because neither resolves a line itself.
-    assert _quiet_lines(widget.body_html) == [block["text"] for block in insight["blocks"]]
-
-
-def test_the_rendered_card_escapes_a_blocks_text(monkeypatch):
-    derived = _reading(note="<script>alert(1)</script>")
-    card = _attached(monkeypatch, derived)
-
-    widget = app.DashboardHandler._plugin_widget(None, card)
-
-    assert "<script>" not in widget.body_html
-    assert "&lt;script&gt;" in widget.body_html
-    # The payload keeps the text as the family wrote it; escaping is the
-    # boundary's job, not the phrase table's.
-    assert card["payload"]["insight"]["blocks"][0]["text"] == "<script>alert(1)</script>"
-
-
-def test_the_card_draws_the_press_fields_the_action_posts(monkeypatch):
-    derived = _reading(
-        press={
-            "route": "/api/insight/draft",
-            "kind": "reply-draft",
-            "thread": {"subject": "<script>Budget</script>", "sender": "Ada Lovelace"},
-        }
-    )
-    card = _attached(monkeypatch, derived)
-    pressed = card["payload"]["insight"]["press"]
-    # The label was resolved from the kind once; the button shows it.
-    assert pressed["label"] == "Draft a reply"
-
-    body = app.DashboardHandler._plugin_widget(None, card).body_html
-
-    assert '<form method="post" action="/insight/press"' in body
-    for name, value in press_to_fields(pressed).items():
-        assert 'name="' + name + '" value="' + html_escape(value) + '"' in body
-    assert "Draft a reply" in body
-    assert "<script>Budget</script>" not in body
