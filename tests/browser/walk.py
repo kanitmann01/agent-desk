@@ -285,14 +285,16 @@ def step_delta(page, desk, data_dir: Path):
         ).click()
         page.wait_for_function(
             "() => { const t = document.body.innerText;"
-            " return t.includes('Rows changed') || t.includes('Walk renewal')"
-            " || t.includes('new rows') || t.includes('1 new'); }",
+            " return t.includes('Net pipeline rose $50,000')"
+            " && t.includes('1 added'); }",
             timeout=90000)
         body = _text(page)
         assertions.append("seeded a one-day-old baseline for the 24-hour diff")
         assertions.append("the Brief Retest control shows the appended row")
-        assert ("Rows changed" in body or "Walk renewal" in body
-                or "new rows" in body or "1 new" in body)
+        # The Pipeline card states the appended deal as the net change and
+        # the count: $50,000 on the one row the walk added.
+        assert "Net pipeline rose $50,000" in body
+        assert "1 added" in body
     _step(page, "05-delta", run)
 
 
@@ -359,18 +361,17 @@ def step_dismiss(page, desk, data_dir: Path, keychain: Path):
         page.goto(desk.base + "/inbox", wait_until="domcontentloaded")
         page.wait_for_selector("article.widget", timeout=30000)
         _shot(page, "08-dismiss-and-learn", "inbox-before")
-        button = page.locator("button[data-dismiss]").first
-        card_id = button.get_attribute("data-dismiss")
-        assert card_id
+        card = page.locator("article.widget").first
+        card_id = (card.get_attribute("id") or "").removeprefix("card-")
+        assert card_id, "the first inbox card has no id"
         # Dismiss is a secondary action behind the card's More actions
         # disclosure; open it before the visible click.
-        card = page.locator(f"article#card-{card_id}")
         disclosure = card.locator("details.card-secondary").first
         if disclosure.count() and not disclosure.evaluate("el => el.open"):
             disclosure.locator("summary").click()
-        button.click()
+        card.get_by_role("button", name="Dismiss", exact=True).click()
         page.wait_for_function(
-            "id => !document.querySelector(`button[data-dismiss='${id}']`)",
+            "id => !document.querySelector(`#card-${id}`)",
             arg=card_id, timeout=30000)
         _shot(page, "08-dismiss-and-learn", "inbox-after")
         assertions.append(f"dismissed card {card_id}")
@@ -387,7 +388,7 @@ def step_dismiss(page, desk, data_dir: Path, keychain: Path):
             page.goto(f"{restarted.base}/auth/{token}", wait_until="domcontentloaded")
             page.goto(restarted.base + "/inbox", wait_until="domcontentloaded")
             page.wait_for_selector("article.widget", timeout=30000)
-            assert page.locator(f"button[data-dismiss='{card_id}']").count() == 0
+            assert page.locator(f"#card-{card_id}").count() == 0
             _shot(page, "08-dismiss-and-learn", "inbox-after-restart")
             page.goto(restarted.base + "/settings/activity", wait_until="domcontentloaded")
             page.wait_for_selector(".app", timeout=30000)
