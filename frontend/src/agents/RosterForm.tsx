@@ -30,7 +30,7 @@ export default function RosterForm({ agent, initialBrief = '', onRan }: RosterFo
   const [brief, setBrief] = useState(initialBrief);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const busy = useBusy(pending);
+  const busy = useBusy(pending, 100, { quiet: true });
   const briefId = `brief-${agent.id}-${useId()}`;
 
   /** Post the brief; a refusal keeps it, a success clears it and follows the run. */
@@ -75,6 +75,7 @@ export default function RosterForm({ agent, initialBrief = '', onRan }: RosterFo
           tone="primary"
           pending={busy}
           pendingLabel={`Running ${agent.name}...`}
+          failed={error}
         >
           Run {agent.name}
         </Button>
