@@ -6974,6 +6974,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
     def _send_inbox_page(self) -> None:
         """Render the inbox: waiting cards, dismissed ones and the sample-data switch.
 
+        A fetch client reading Accept: application/json gets the same lists as
+        one document (ticket 037-7); a browser keeps this rendered page
+        unchanged.
+
         Two passes run first, briefs then the evaluator, so a card whose window opened
         while the page was away is already waiting. The clock is the store's own, like
         every payload, so a card never ages by two different clocks.
@@ -7016,12 +7020,20 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             "waiting": [card.to_json(now_ts) for card in waiting],
             "dismissed": [card.to_json(now_ts) for card in dismissed],
             "sampleData": bool(sample_data_on),
-            "counts": {
-                "waiting": len(waiting),
-                "notified": sum(
-                    1 for card in waiting if card.notified_ts is not None),
-                "dismissed": len(dismissed),
-            },
+            "counts": self._inbox_counts(waiting, dismissed),
+        }
+
+    @staticmethod
+    def _inbox_counts(waiting: list, dismissed: list) -> dict:
+        """The badge counts, from the lists the page and the document read.
+
+        Waiting is the visible set; notified counts those already announced, so
+        the badge does not double-count a card that asked for attention.
+        """
+        return {
+            "waiting": len(waiting),
+            "notified": sum(1 for card in waiting if card.notified_ts is not None),
+            "dismissed": len(dismissed),
         }
 
     def _inbox_waiting_count(self) -> int:
@@ -7047,11 +7059,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         self._maybe_briefs()
         self._evaluate_inbox(inbox)
         waiting = inbox.waiting()
-        self._send_json(200, {
-            "waiting": len(waiting),
-            "notified": sum(1 for c in waiting if c.notified_ts is not None),
-            "dismissed": len(inbox.dismissed()),
-        })
+        self._send_json(200, self._inbox_counts(waiting, inbox.dismissed()))
 
     def _inbox_card_missing(self, exc: UnknownCard) -> None:
         """A card that is gone: JSON keeps its 404, a form post returns to the inbox.

@@ -95,14 +95,14 @@ def test_inbox_json_read_reuses_the_card_serializer(booted, auth):
     status, _h, body = booted.post_json("/inbox/cards", NEW_CARD, auth)
     assert status == 201
     posted = json.loads(body)
+    booted.server.inbox.mark_notified(posted["id"])
     document = _document(booted)
     # The page and the API describe the card with one serializer, not two.
-    assert document["waiting"] == [posted]
+    assert document["waiting"] == [{**posted, "notified": True}]
     assert list(document["waiting"][0]) == CARD_KEYS
     assert document["dismissed"] == []
     assert document["counts"]["waiting"] == 1
-    assert document["counts"]["notified"] == (
-        1 if document["waiting"][0]["notified"] else 0)
+    assert document["counts"]["notified"] == 1
     assert document["counts"]["dismissed"] == 0
 
 
