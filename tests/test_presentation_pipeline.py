@@ -308,6 +308,56 @@ def test_the_fill_prompt_names_the_outline_entry_it_fills():
     assert "Claim: The gap widened" in prompt
 
 
+def _notes_outline(claim: str) -> dict:
+    """One content entry, so the notes can be read against a fixed body."""
+    return {"title": "Q3 review", "sections": [{
+        "id": "context", "title": "Context", "slides": [
+            {"index": 1, "role": "content", "claim": claim},
+        ],
+    }]}
+
+
+def _notes_deck(claim: str) -> dict:
+    """The same filled body under an outline whose claim changes."""
+    recipe = {"sections": [{"id": "context"}], "slides": [
+        {"role": "title"}, {"role": "section"}, {"role": "content"}, {"role": "closing"},
+    ]}
+    planned = [{"id": "context", "title": "Context", "slides": [
+        {"role": "content", "title": "Revenue is below plan", "section": "Context"},
+    ]}]
+    filled = [[{"role": "content", "title": "Revenue is below plan",
+                "bullets": ["The gap widened from 4 to 9 million."], "citations": []}]]
+    return outline_from_fill("review", recipe, planned, filled, [],
+                             outline=_notes_outline(claim))
+
+
+def test_notes_follow_the_outline_when_the_body_does_not_change():
+    """Two outlines, one body: the speaker notes differ because the claim
+    does, and the slide's visible text stays the same."""
+    first = _notes_deck("The renewals carried the quarter")["slides"][2]
+    second = _notes_deck("The gap widened on new business")["slides"][2]
+    assert first["title"] == second["title"]
+    assert first["bullets"] == second["bullets"]
+    assert first["notes"] != second["notes"]
+    assert "The renewals carried the quarter" in first["notes"]
+    assert "The gap widened on new business" in second["notes"]
+
+
+def test_notes_never_repeat_the_slide_body_verbatim():
+    """A claim already on the slide is not copied into the notes, and no
+    body line comes back as a notes line of its own."""
+    for claim in ("Revenue is below plan", "The renewals carried the quarter"):
+        slide = _notes_deck(claim)["slides"][2]
+        assert slide["notes"]
+        assert slide["notes"] != slide["title"]
+        assert slide["title"] not in slide["notes"]
+        for bullet in slide["bullets"]:
+            assert bullet not in slide["notes"]
+        for line in slide["notes"].splitlines():
+            assert line != slide["title"]
+            assert line not in slide["bullets"]
+
+
 def test_the_story_planner_keeps_one_entry_per_planned_slide_and_unique_ids():
     """A dropped empty claim cannot shift a later index onto another claim,
     and two planned sections with the same id stay two sections."""

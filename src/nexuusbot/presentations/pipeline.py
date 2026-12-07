@@ -870,15 +870,18 @@ def outline_from_fill(brief: str, recipe: dict, planned: list[dict],
                 guarded = _guard_slide(fill, sources, cited)
                 guarded["role"] = fill.get("role") or planned_slide["role"]
                 guarded["title"] = _cap_title(guarded.get("title") or planned_slide["title"])
-                receipts = _receipts(planned_slide.get("receipts"))
-                if not receipts and outline is not None:
+                entry = None
+                if outline is not None:
                     entry = _outline_entry(
                         outline, planned_slide.get("index") or position)
-                    receipts = _receipts(entry.get("receipts")) if entry else []
+                receipts = _receipts(planned_slide.get("receipts"))
+                if not receipts and entry is not None:
+                    receipts = _receipts(entry.get("receipts"))
                 guarded.pop("receipts", None)
                 if receipts:
                     guarded["receipts"] = receipts
-                guarded["notes"] = _notes(cited, sources, receipts)
+                guarded["notes"] = _notes(
+                    cited, sources, receipts, entry=entry, body=_body_text(guarded))
                 guarded["citations"] = list(cited)
                 slides.append(guarded)
             continue
@@ -1205,11 +1208,45 @@ def receipt_lines(sources: list[dict]) -> list[dict]:
     ]
 
 
-def _notes(cited: list[int], sources: list[dict], receipts: list[dict] | None = None) -> str:
-    """Speaker notes: each cited source, and each receipt's field, with the
-    timestamp when the source has one."""
+def _body_text(slide: dict) -> set[str]:
+    """Every visible string in a slide body, for the notes' no-repeat rule."""
+    found: set[str] = set()
+
+    def walk(value):
+        if isinstance(value, str):
+            found.add(value.strip())
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                if key not in ("notes", "citations", "receipts"):
+                    walk(item)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item)
+
+    walk(slide)
+    return found
+
+
+def _notes(cited: list[int], sources: list[dict], receipts: list[dict] | None = None,
+           entry: dict | None = None, body: set[str] | None = None) -> str:
+    """Speaker notes from the outline entry, then the sources behind it.
+
+    The entry's claim is the line to say. A claim the slide already shows
+    verbatim is not repeated: the note names the role instead, so the notes
+    always add something the body does not. Each cited source and each
+    receipt's field follows, with the timestamp when the source has one.
+    """
     by_id = {source["id"]: source for source in sources}
     lines = []
+    on_slide = body or set()
+    claim = _one_line(entry.get("claim")) if isinstance(entry, dict) else ""
+    if claim:
+        if claim in on_slide:
+            role = str(entry.get("role") or "content")
+            lines.append(
+                f"Cue: the {role} claim is already on the slide; give the detail behind it.")
+        else:
+            lines.append(f"Say: {claim}")
     for number in cited:
         source = by_id.get(number)
         if source is None:
