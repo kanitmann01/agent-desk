@@ -22,6 +22,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 
+from nexuusbot.presentations.fit import fit_title
 from nexuusbot.presentations.ooxml import (
     CLOSING_TEXT,
     SAMPLE_TEXT,
@@ -185,7 +186,7 @@ def write_deck(shell: bytes, recipe: dict, outline: dict, charts: bool = True) -
             if not title or (role in ("content", "agenda", "bullets") and not bullets):
                 raise ValueError("a content slide must include a heading and body")
             content_count += 1
-        shapes = _title_shape_for(title, role, layout_part, parts)
+        shapes = _title_shape_for(title, role, layout_part, parts, rule)
         notes = str(row.get("notes") or "")
         chart_rid = ""
         if role in ("content", "agenda", "bullets"):
@@ -618,15 +619,76 @@ def _title_for(row: dict, rule: dict, layout_part: str) -> str:
     return str(row.get("title") or "").strip()
 
 
-def _title_shape_for(title: str, role: str, layout_part: str, parts: dict) -> str:
-    """The title placeholder, matching the layout's own placeholder."""
+def _title_shape_for(title: str, role: str, layout_part: str, parts: dict, rule: dict) -> str:
+    """The title placeholder, fitted to its box so it cannot reach the body."""
     wanted = "ctrTitle" if role in ("title", "closing") else "title"
     found = _placeholder(parts[layout_part], wanted) or _placeholder(parts[layout_part], "title")
     ph = found["ph"] if found else f'<p:ph type="{wanted}"/>'
     xfrm = found["xfrm"] if found else ""
     pt = _resolved_pt(parts, layout_part, ph) if found else None
     fill = found["fill"] if found else None
-    return _ph_shape(2, "Title", xfrm, _paragraph(_plain_run(title, pt, fill)), ph)
+    inherited = _drawn_pt(pt) if pt is not None else None
+    size, lines = _fitted_title(title, found, inherited, layout_part, parts, rule)
+    paragraphs = "".join(
+        _paragraph(_title_run(line, size, inherited, fill)) for line in (lines or ("",))
+    )
+    return _ph_shape(2, "Title", xfrm, paragraphs, ph)
+
+
+def _fitted_title(title: str, found: dict | None, inherited: int | None,
+                  layout_part: str, parts: dict, rule: dict) -> tuple[int, tuple[str, ...]]:
+    """The title's size and lines, measured against the room it really has."""
+    box = _box_from_xfrm(found["xfrm"]) if found and found.get("xfrm") else None
+    if box is None:
+        return fit_title(title, 11.5, 1.0, max_pt=inherited)
+    width, height = _title_room(box, layout_part, parts, rule)
+    return fit_title(title, width, height, max_pt=inherited)
+
+
+def _title_room(box: tuple, layout_part: str, parts: dict, rule: dict) -> tuple[float, float]:
+    """The title's width and the height before the body's top edge, in inches.
+
+    The box's own bottom is the first limit; the body placeholder, or the
+    recipe's body region, is the second. Whichever comes first wins.
+    """
+    _x, y, width, height = box
+    bottom = y + height
+    body = _body_placeholder(parts[layout_part])
+    body_box = _box_from_xfrm(body["xfrm"]) if body and body["xfrm"] else None
+    if body_box and body_box[1] > y:
+        bottom = min(bottom, body_box[1])
+    region = _region(rule)
+    if region and region[1] > y:
+        bottom = min(bottom, float(region[1]))
+    return width, max(bottom - y, 0.0)
+
+
+def _box_from_xfrm(xfrm: str) -> tuple[float, float, float, float] | None:
+    """A shape's (x, y, width, height) in inches, or None without a transform."""
+    off = re.search(r'<a:off x="(-?\d+)" y="(-?\d+)"', xfrm)
+    ext = re.search(r'<a:ext cx="(\d+)" cy="(\d+)"', xfrm)
+    if not off or not ext:
+        return None
+    return tuple(int(value) / 914400 for value in (*off.groups(), *ext.groups()))
+
+
+def _title_run(text: str, size: int, inherited: int | None, fill: str | None) -> str:
+    """A title line at the fitted size.
+
+    When the fit kept the layout's own size the run inherits it, as every
+    other run does. Only a shrunk title writes an explicit size.
+    """
+    if inherited is not None and size >= inherited:
+        return _plain_run(text, inherited, fill)
+    return _sized_run(text, size, fill)
+
+
+def _sized_run(text: str, pt: int, fill: str | None) -> str:
+    """A run at an explicit size, for text that had to shrink."""
+    size = f' sz="{max(int(pt), 14) * 100}"'
+    props = (f'<a:rPr lang="en-US"{size} dirty="0">{fill}</a:rPr>'
+             if fill else f'<a:rPr lang="en-US"{size} dirty="0"/>')
+    return f"<a:r>{props}<a:t>{_xml_text(text)}</a:t></a:r>"
 
 
 def _body_from_layout(bullets: list[str], layout_part: str, parts: dict) -> str:

@@ -374,3 +374,65 @@ def test_an_exhibit_over_its_cap_drops_its_last_item():
         "Revenue climbed all year: 10 values is over the cap of 8; "
         "the last 2 were dropped."
     ]
+
+
+# --- Title fitting: a title is measured against its box, never the body. ---
+
+LONGEST_TITLE = "Operational resilience across the three regional delivery hubs"
+
+
+def test_the_longest_title_keeps_every_word_inside_a_standard_box():
+    from nexuusbot.presentations.fit import TITLE_MAX_LINES, fit_title
+    size, lines = fit_title(LONGEST_TITLE, 11.9, 1.1, max_pt=44)
+    assert 14 <= size <= 44
+    assert 1 <= len(lines) <= TITLE_MAX_LINES
+    assert " ".join(lines).split() == LONGEST_TITLE.split()
+
+
+def test_a_short_title_is_left_at_the_layout_size():
+    from nexuusbot.presentations.fit import fit_title
+    assert fit_title("Q3 review", 11.9, 1.1, max_pt=24) == (24, ("Q3 review",))
+
+
+def test_the_smallest_supported_box_still_fits_a_title():
+    from nexuusbot.presentations.fit import TITLE_MAX_LINES, TITLE_MIN_PT, fit_title
+    size, lines = fit_title(LONGEST_TITLE, 4.0, 0.5, max_pt=24)
+    assert size >= TITLE_MIN_PT
+    assert 1 <= len(lines) <= TITLE_MAX_LINES
+    assert " ".join(lines).split() == LONGEST_TITLE.split()
+    # The lines it chose stay inside the box's height.
+    assert len(lines) * size * 1.2 <= 0.5 * 72
+
+
+def test_a_title_wraps_to_the_maximum_lines_before_it_can_reach_the_body():
+    from nexuusbot.presentations.fit import TITLE_MAX_LINES, TITLE_MIN_PT, fit_title
+    size, lines = fit_title(LONGEST_TITLE, 3.0, 1.1, max_pt=24)
+    assert size == TITLE_MIN_PT
+    assert len(lines) == TITLE_MAX_LINES
+    assert " ".join(lines).split() == LONGEST_TITLE.split()
+    assert len(lines) * TITLE_MIN_PT * 1.2 <= 1.1 * 72
+
+
+def test_a_short_box_trades_wrapping_for_height_not_for_overlap():
+    from nexuusbot.presentations.fit import TITLE_MIN_PT, fit_title
+    # Only one line of the floor size fits this height, so the title stays
+    # one line even though it is wider than the box: it cannot grow downward.
+    size, lines = fit_title(LONGEST_TITLE, 3.0, 0.3, max_pt=24)
+    assert size == TITLE_MIN_PT
+    assert len(lines) == 1
+    assert " ".join(lines).split() == LONGEST_TITLE.split()
+
+
+def test_a_size_never_exceeds_what_the_box_height_holds():
+    from nexuusbot.presentations.fit import fit_title
+    # 0.5 in is 36 pt: a 44 pt line (52.8 pt) cannot be returned.
+    size, lines = fit_title("Q3", 11.9, 0.5, max_pt=44)
+    assert len(lines) * size * 1.2 <= 36
+    assert size < 44
+
+
+def test_a_box_shorter_than_one_floor_line_still_returns_the_floor():
+    from nexuusbot.presentations.fit import TITLE_MIN_PT, fit_title
+    # 0.1 in is 7.2 pt: no size fits, so the floor is the give-up, never more.
+    assert fit_title("Q3", 11.9, 0.1, max_pt=44) == (TITLE_MIN_PT, ("Q3",))
+    assert fit_title(LONGEST_TITLE, 11.9, 0.0, max_pt=44)[0] == TITLE_MIN_PT

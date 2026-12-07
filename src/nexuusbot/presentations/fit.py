@@ -10,6 +10,10 @@ The same holds for the list-of-lines roles the templates share
 (`agenda`, `bullets`). A table over its cap moves its last rows to a
 continuation slide with the same header. An exhibit over its cap drops
 its last item. Every fit note names the slide and what moved.
+
+A title is the one exception to "the point size never changes": it is
+measured against its own box (`fit_title`) and shrinks or wraps before
+it can reach the body, with a floor size and a hard line maximum.
 """
 
 from __future__ import annotations
@@ -42,6 +46,90 @@ TEXT_ROLES = ("content", "agenda", "bullets")
 # label, the attribution) as the context, the way a table's header
 # repeats on its continuation.
 SINGLE_LINE_FITS = {"bignum": ("bignum", "sentence"), "quote": ("quote", "quote")}
+
+
+# Title fitting. A title is measured against its box and shrinks or
+# wraps before it can cross into the body. The floor is the same 14 pt
+# the rest of the deck keeps, the line maximum is hard, and the two
+# ratios are the ones slot_budget already assumes.
+TITLE_MIN_PT = 14
+TITLE_MAX_LINES = 2
+TITLE_LINE_HEIGHT = 1.2  # line height in em
+TITLE_GLYPH_EM = 0.5     # an average glyph is half an em
+
+
+def fit_title(title: str, box_width: float, box_height: float,
+              max_lines: int = TITLE_MAX_LINES, max_pt: int | None = None) -> tuple[int, tuple[str, ...]]:
+    """The point size and the wrapped lines for a title inside its box.
+
+    `box_width` and `box_height` are inches. The largest size from
+    `max_pt` (default 44) down to `TITLE_MIN_PT` that fits the box in no
+    more than `max_lines` lines wins. When none fits, the words are all
+    kept: the title wraps into as many lines as the box has room for at
+    the floor (never more than `max_lines`). Nothing is truncated.
+    """
+    words = str(title).split()
+    if not words:
+        return TITLE_MIN_PT, ()
+    top = max(int(max_pt or 44), TITLE_MIN_PT)
+    limit = max(int(max_lines), 1)
+    width_pt = max(float(box_width), 0.0) * 72
+    height_pt = max(float(box_height), 0.0) * 72
+    for size in range(top, TITLE_MIN_PT - 1, -1):
+        lines = _wrap_words(words, _chars_across(width_pt, size))
+        room = int(height_pt / (size * TITLE_LINE_HEIGHT))
+        if len(lines) <= limit and len(lines) <= room:
+            return size, lines
+    # The floor is the documented give-up: no size above it can hold a line
+    # in this box, so the words are kept at 14 pt rather than made smaller.
+    room = int(height_pt / (TITLE_MIN_PT * TITLE_LINE_HEIGHT))
+    return TITLE_MIN_PT, _spread_words(words, min(limit, max(room, 1)))
+
+
+def _chars_across(width_pt: float, size: int) -> int:
+    """How many average glyphs of this size fit on one line."""
+    return max(int(width_pt / (size * TITLE_GLYPH_EM)), 1)
+
+
+def _wrap_words(words: list[str], width: int) -> tuple[str, ...]:
+    """Greedy word wrap. A word longer than the line stays whole."""
+    lines = []
+    current = ""
+    for word in words:
+        if not current:
+            current = word
+        elif len(current) + 1 + len(word) <= width:
+            current += " " + word
+        else:
+            lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
+    return tuple(lines)
+
+
+def _spread_words(words: list[str], count: int) -> tuple[str, ...]:
+    """At most `count` lines, every word kept, the lines as even as they go."""
+    lines = []
+    remaining = list(words)
+    for index in range(count):
+        left = count - index
+        if left == 1:
+            lines.append(" ".join(remaining))
+            break
+        total = sum(len(word) + 1 for word in remaining)
+        target = max(1, (total + left - 1) // left)
+        line = []
+        length = 0
+        while remaining:
+            word = remaining[0]
+            extra = len(word) + (1 if line else 0)
+            if line and length + extra > target:
+                break
+            line.append(remaining.pop(0))
+            length += extra
+        lines.append(" ".join(line))
+    return tuple(line for line in lines if line)
 
 
 def slot_budget(region: list, min_pt: int = 14, slack: float = 0.10) -> dict:
