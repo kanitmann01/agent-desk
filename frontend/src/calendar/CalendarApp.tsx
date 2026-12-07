@@ -379,10 +379,12 @@ export default function CalendarApp() {
           <div className="cardrow">
             <Button href={CONNECT_PATH}>Connect Outlook</Button>
             <Button onClick={retest} pending={pending === 'retest'}
+              failed={notice?.kind === 'alert'}
               pendingLabel="Re-testing the calendar...">
               Retest
             </Button>
             <Button onClick={fetchNow} pending={pending === 'fetch'}
+              failed={notice?.kind === 'alert'}
               pendingLabel="Running one reminder pass...">
               Fetch now
             </Button>
@@ -394,6 +396,7 @@ export default function CalendarApp() {
             <input id="calendar-file" ref={fileInput} type="file"
               accept=".ics,.json,text/calendar,application/json" />
             <Button type="submit" pending={pending === 'upload'}
+              failed={notice?.kind === 'alert'}
               pendingLabel="Uploading the calendar file...">
               Upload this file
             </Button>
