@@ -48,7 +48,7 @@ LOOP_KEYS = [
     "status", "capture", "extractor", "lastCapture", "undoWindowS",
     "counts", "candidates", "facts", "entities", "sources", "observations",
 ]
-PAGE_KEYS = ["encryption", "embeddings", "confirmForgetAll"]
+PAGE_KEYS = ["encryption", "embeddings", "confirmForgetAll", "explanation"]
 
 
 def test_memory_json_read_carries_the_loop_payload_and_page_state(booted):
@@ -156,3 +156,42 @@ def test_memory_page_without_the_header_is_unchanged(booted):
     assert "<h1>Memory</h1>" in page
     assert "/memory/add" in page
     assert "/memory/recall" in page
+
+
+def test_memory_tab_contract(booted, monkeypatch, tmp_path):
+    """The three answers /memory owes: the SPA shell with a build, one JSON
+    document for a fetch client, and the server page without a build
+    (037-4, issue #602)."""
+    spa = server_harness.install_spa(monkeypatch, tmp_path)
+    server_harness.assert_tab_contract(
+        booted, "/memory", LOOP_KEYS + PAGE_KEYS,
+        spa=spa, server_marker="<h1>Memory</h1>",
+    )
+
+
+def test_memory_recall_answers_a_fetch_client_with_ranked_json(booted):
+    """The SPA's recall check reads the same ranked list the server page
+    renders, as one document, while a form post keeps its page."""
+    headers = booted.exchange()
+    status, _h, _b = booted.post_json(
+        "/memory/add", {"text": "revenue is 220"}, headers)
+    assert status == 201
+
+    status, response_headers, body = booted.post_json(
+        "/memory/recall", {"query": "revenue"}, headers)
+    assert status == 200
+    assert response_headers["Content-Type"].startswith("application/json")
+    document = json.loads(body)
+    assert document["query"] == "revenue"
+    assert [row["fact"]["text"] for row in document["results"]] == ["revenue is 220"]
+    assert isinstance(document["results"][0]["score"], float)
+
+    form = booted.exchange()
+    form["Content-Type"] = "application/x-www-form-urlencoded"
+    status, response_headers, body = booted.request(
+        "POST", "/memory/recall", form, b"query=revenue")
+    assert status == 200
+    assert response_headers["Content-Type"].startswith("text/html")
+    page = body.decode("utf-8")
+    assert "Here is what the assistant would recall" in page
+    assert "revenue is 220" in page

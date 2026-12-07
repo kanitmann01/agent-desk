@@ -51,7 +51,11 @@ from nexuusbot.server.core import SPA_DIR, plain_preview
 from nexuusbot.server.graph_view import parse_graph_query, render_graph_page
 from nexuusbot.server.memory_graph_api import build_memory_graph
 from nexuusbot.server.memory_loop_api import build_loop_state
-from nexuusbot.server.memory_view import EDIT_MERGE_NOTICE, render_memory_page
+from nexuusbot.server.memory_view import (
+    EDIT_MERGE_NOTICE,
+    HOW_MEMORY_WORKS,
+    render_memory_page,
+)
 from nexuusbot.server.research import RETAIN_EXCERPT_MAX_CHARS
 
 LOG = logging.getLogger("nexuusbot.server")
@@ -282,24 +286,32 @@ class MemoryApiMixin:
                 [], nexuusbot.__version__, locked=memory.locked_cause,
                 inbox_count=self._inbox_waiting_count(),
             )
-        else:
-            if encrypt is None:
-                encrypt = {"already": True} if memory.is_sealed else {"link": True}
-            page = render_memory_page(
-                memory.all(), nexuusbot.__version__, recall=recall, query=query,
-                encrypt=encrypt, entities=memory.entities(), sweep=sweep,
-                notice=notice, observations=memory.observations(),
-                embeddings=memory.embedding_counts(),
-                inbox_count=self._inbox_waiting_count(),
-                loop_island=memory_loop_island_built(),
-                confirm_forget_all=confirm_forget_all,
-                inbox=self.server.inbox,  # type: ignore[attr-defined]
-                sources=memory.sources(),
-                notice_kind=notice_kind,
-                add_error=add_error,
-                add_value=add_value,
-                edit_counts=self._memory_edit_counts(),
-            )
+            self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
+            return
+        # Ticket 037-4: the SPA owns /memory now. The shell is the answer
+        # when the build exists; the server page below stays the fallback
+        # for a source checkout with no interface files.
+        index = SPA_DIR / "index.html"
+        if index.is_file():
+            self._send_bytes(200, index.read_bytes(), "text/html; charset=utf-8")
+            return
+        if encrypt is None:
+            encrypt = {"already": True} if memory.is_sealed else {"link": True}
+        page = render_memory_page(
+            memory.all(), nexuusbot.__version__, recall=recall, query=query,
+            encrypt=encrypt, entities=memory.entities(), sweep=sweep,
+            notice=notice, observations=memory.observations(),
+            embeddings=memory.embedding_counts(),
+            inbox_count=self._inbox_waiting_count(),
+            loop_island=memory_loop_island_built(),
+            confirm_forget_all=confirm_forget_all,
+            inbox=self.server.inbox,  # type: ignore[attr-defined]
+            sources=memory.sources(),
+            notice_kind=notice_kind,
+            add_error=add_error,
+            add_value=add_value,
+            edit_counts=self._memory_edit_counts(),
+        )
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def _memory_document(
@@ -327,6 +339,9 @@ class MemoryApiMixin:
         }
         document["embeddings"] = memory.embedding_counts()
         document["confirmForgetAll"] = bool(confirm_forget_all)
+        # The page's leading explanation, from the same constant the server
+        # page renders, so the SPA and the fallback cannot drift (037-4).
+        document["explanation"] = HOW_MEMORY_WORKS
         return document
 
     def _memory_forget_all(self) -> None:
@@ -1252,9 +1267,21 @@ class MemoryApiMixin:
             self._send_json(400, {"error": 'expected {"query": "..."}'})
             return
         query = query.strip()
-        self._send_memory_page(
-            recall=memory.recall(query), query=query,
-            notice="Here is what the assistant would recall, best match first.")
+        results = memory.recall(query)
+        if self._is_form_submit():
+            self._send_memory_page(
+                recall=results, query=query,
+                notice="Here is what the assistant would recall, best match first.")
+            return
+        # A fetch client (the SPA's maintenance tile) gets the same ranked
+        # list as one document instead of the rendered page (037-4).
+        self._send_json(200, {
+            "query": query,
+            "results": [
+                {"score": score, "fact": _fact_json(fact)}
+                for score, fact in results
+            ],
+        })
 
     def _memory_encrypt_page(self) -> None:
         """The dry run: the memory page with the conversion form and the
