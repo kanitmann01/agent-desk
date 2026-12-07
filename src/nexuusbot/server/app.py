@@ -7149,6 +7149,12 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         if inbox is None:
             return
         body = self._read_json_body() or {}
+        # 038-11: a dismissal may carry the reason the interface offered.
+        # Only a short string is read here; the builder keeps the known
+        # codes and drops anything else, so an unknown word is never
+        # recorded as if the user had chosen it.
+        raw_reason = body.get("reason")
+        reason = raw_reason.strip()[:40] if isinstance(raw_reason, str) else None
         try:
             current = inbox.get(card_id)
         except UnknownCard as exc:
@@ -7210,7 +7216,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         recommender = getattr(self.server, "recommender", None)
         if recommender is not None:
             try:
-                recommender.record_decision(card, decision)
+                recommender.record_decision(card, decision, reason)
             except Exception:  # noqa: BLE001 - the decision itself already stands
                 LOG.exception("the %s decision on card %s was not recorded",
                               decision, card.id)
@@ -7401,6 +7407,15 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 card = inbox.edit_draft(card_id, draft)
                 self._audit("inbox.edited", target=card.id,
                             detail=plain_preview(draft) or "Edited the draft")
+                # 038-11: editing is its own signal, never an accept. The
+                # builder records it only for a recommendation card, so a
+                # memory draft edits nothing here.
+                recommender = getattr(self.server, "recommender", None)  # type: ignore[attr-defined]
+                if recommender is not None and card.status == STATUS_WAITING:
+                    try:
+                        recommender.record_decision(card, "edit")
+                    except Exception:  # noqa: BLE001 - the edit itself already stands
+                        LOG.exception("the edit on card %s was not recorded", card.id)
         except UnknownCard as exc:
             self._inbox_card_missing(exc)
             return

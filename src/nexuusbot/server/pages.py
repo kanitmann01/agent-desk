@@ -1277,7 +1277,7 @@ document.querySelectorAll('[data-dismiss]').forEach(function (btn) {
     var card = btn.closest('article.widget');
     var id = btn.getAttribute('data-dismiss');
     beginControl(btn);
-    postResult('/inbox/cards/' + id + '/dismiss')
+    postResult('/inbox/cards/' + id + '/dismiss', {reason: 'not-now'})
       .then(function (res) {
         setButtonBusy(btn, false);
         if (!res.ok || res.data.error) {
@@ -2159,6 +2159,7 @@ def render_decisions_widget(recommendations: list[dict], now, setup: list[dict] 
             '<span class="decision-actions">'
             f'<a class="btn btn-secondary btn-sm" href="{href}">{label}</a>'
             f'<form method="post" action="/inbox/cards/{card_id}/dismiss">'
+            '<input type="hidden" name="reason" value="not-now">'
             '<button class="btn btn-secondary btn-sm" type="submit">Not now</button>'
             "</form></span></li>"
         )

@@ -5,6 +5,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { postJson } from '../api';
 import Button from '../components/Button';
+import DismissReasonSelect, {
+  DEFAULT_DISMISS_REASON,
+  type DismissReasonCode,
+} from '../components/DismissReason';
 import {
   ageText, dismissedText, draftPreview, hasDraftEditor, hasDraftReply,
   instruction, isRecord, isSample, kindLabel, primaryAction, sourceHref,
@@ -60,6 +64,8 @@ export default function InboxCardView({ card, onChanged }: InboxCardProps) {
     setDraft((current) => (current === previous ? card.draft : current));
   }, [card.draft]);
   const [choice, setChoice] = useState('1h');
+  const [dismissReason, setDismissReason] = useState<DismissReasonCode>(DEFAULT_DISMISS_REASON);
+  const isRecommendation = isRecord(card.meta.recommendation);
   const [ask, setAsk] = useState('');
   const [forPlugin, setForPlugin] = useState(false);
   const field = useId();
@@ -101,7 +107,8 @@ export default function InboxCardView({ card, onChanged }: InboxCardProps) {
   };
   const dismiss = (event: FormEvent) => {
     event.preventDefault();
-    void act('dismiss', `/inbox/cards/${card.id}/dismiss`, {},
+    void act('dismiss', `/inbox/cards/${card.id}/dismiss`,
+      isRecommendation ? { reason: dismissReason } : {},
       () => ({
         text: 'The card moved to Dismissed at the bottom of the inbox. '
           + 'Restore it there for 30 days.',
@@ -200,6 +207,15 @@ export default function InboxCardView({ card, onChanged }: InboxCardProps) {
         <summary>More actions</summary>
         <div className="cardrow cardforms">
           <form onSubmit={dismiss}>
+            {isRecommendation
+              ? (
+                <DismissReasonSelect
+                  value={dismissReason}
+                  onChange={setDismissReason}
+                  disabled={pending !== ''}
+                />
+              )
+              : null}
             <Button
               type="submit"
               pending={pending === 'dismiss'}

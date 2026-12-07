@@ -166,6 +166,35 @@ describe('each action posts its endpoint', () => {
     expect(screen.getByRole('button', { name: 'Restore' })).toBeInTheDocument();
   });
 
+  it('dismisses a recommendation with the reason the reader chose', async () => {
+    const user = userEvent.setup();
+    let doc = inboxDocument({
+      waiting: [card({ meta: { recommendation: { href: '/assistant' } } })],
+    });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/inbox/cards/card-1/dismiss') {
+        doc = inboxDocument({
+          waiting: [],
+          dismissed: [card({ status: 'dismissed' })],
+          counts: { waiting: 0, notified: 0, dismissed: 1 },
+        });
+        return response({});
+      }
+      return response(doc);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<InboxApp />);
+    await screen.findByRole('heading', { level: 1, name: 'Inbox' });
+
+    const article = document.getElementById('card-card-1') as HTMLElement;
+    await user.selectOptions(within(article).getByLabelText('Why not?'), 'not-relevant');
+    await user.click(within(article).getByRole('button', { name: 'Dismiss' }));
+
+    expect(posts(fetchMock)).toEqual([
+      ['/inbox/cards/card-1/dismiss', { reason: 'not-relevant' }],
+    ]);
+  });
+
   it('saves an edited draft', async () => {
     const user = userEvent.setup();
     let doc = inboxDocument({ waiting: [card({ kind: 'memory_draft', draft: 'first' })] });

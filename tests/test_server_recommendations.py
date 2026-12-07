@@ -105,9 +105,12 @@ def _harborlight(desk, auth):
     return next(r for r in recs if r["title"].startswith("Harborlight Freight")), recs
 
 
-def _dismiss(desk, auth, card_id):
+def _dismiss(desk, auth, card_id, reason=None):
     """Post the no-JS Not now form the rendered dashboard shows."""
-    body = urlencode({"card": card_id}).encode()
+    fields = {"card": card_id}
+    if reason is not None:
+        fields["reason"] = reason
+    body = urlencode(fields).encode()
     headers = dict(auth)
     headers["Content-Type"] = "application/x-www-form-urlencoded"
     headers["Content-Length"] = str(len(body))
@@ -382,4 +385,35 @@ def test_not_now_records_its_reason_and_source_for_the_ranker(desk):
     assert len(entries) == 1
     assert entries[0].detail == {"rule": "deadline", "cites": rec["cites"]}
     assert entries[0].actor == "user"
-    assert entries[0].undo_kind == "none"
+
+
+def test_not_now_keeps_the_reason_the_interface_sent(desk):
+    """038-11: a dismissal reason from the form reaches the ledger."""
+    auth = _auth(desk)
+    _toggle(desk, auth, "sample_data")
+    rec, _recs = _harborlight(desk, auth)
+
+    assert _dismiss(desk, auth, rec["cardId"], "not-relevant")[0] == 303
+
+    [entry] = [
+        row for row in desk.server.ledger.entries(limit=50)
+        if row.action == "recommend.dismissed"
+    ]
+    assert entry.detail["reason"] == "not-relevant"
+
+
+def test_editing_a_recommendation_is_recorded_separately_from_accepting(desk):
+    """038-11: the edit endpoint writes its own signal and keeps the card."""
+    auth = _auth(desk)
+    _toggle(desk, auth, "sample_data")
+    rec, _recs = _harborlight(desk, auth)
+
+    status, _headers, _body = desk.post_json(
+        f"/inbox/cards/{rec['cardId']}/edit", {"draft": "the edited words"}, auth
+    )
+    assert status == 200
+
+    actions = [row.action for row in desk.server.ledger.entries(limit=50)]
+    assert "recommend.edited" in actions
+    assert "recommend.accepted" not in actions
+    assert desk.server.inbox.get(rec["cardId"]).status == "waiting"

@@ -32,24 +32,56 @@ PROMPT = """You rank decisions for a small business desk. Score each candidate f
 MAX_WHY = 140
 STEP_NAME = "rank"
 
-# The decision outcomes that tune the next card (row 30, #546): an accept
-# lifts its reason and a dismissal lowers it. The counts come from the
-# ledger the decisions are already recorded in, so no second store or
+# The decision outcomes that tune the next card (row 30, #546; 038-11):
+# an accept lifts its reason, an edit counts as a weaker yes, and a dismissal
+# lowers it by the weight of the reason the user gave. The counts come from
+# the ledger the decisions are already recorded in, so no second store or
 # service exists, and the tune runs with the model ranker off.
 OUTCOME_ACCEPTED = "recommend.accepted"
+OUTCOME_EDITED = "recommend.edited"
 OUTCOME_DISMISSED = "recommend.dismissed"
 OUTCOME_ACCEPT_BONUS = 1
+OUTCOME_EDIT_BONUS = 1
+# The old two-value thumbs-down path, mapped explicitly: a dismissal with no
+# reason (or one this desk does not know) keeps this weight. It is the same
+# entry the reason-bearing dismissal writes, never a parallel action.
 OUTCOME_DISMISS_PENALTY = 1
 OUTCOME_WINDOW = 500
+
+# The reasons the interface offers for a dismissal, and what each teaches.
+# A reason that means the work is done is not a verdict on the suggestion,
+# so it costs nothing; a reason that says the suggestion was off costs more
+# than the plain timing shrug. Unknown reasons never reach here.
+DISMISS_PENALTIES = {
+    "not-now": 1,
+    "not-relevant": 2,
+    "wrong-detail": 2,
+    "already-done": 0,
+}
+KNOWN_DISMISS_REASONS = frozenset(DISMISS_PENALTIES)
+
+
+def dismiss_penalty(reason: str | None) -> int:
+    """What one dismissal of this reason takes from its rule's score.
+
+    No reason keeps the old thumbs-down weight; an unknown reason is
+    treated the same way, so a typo is never silently read as a verdict.
+    """
+    if reason is None:
+        return OUTCOME_DISMISS_PENALTY
+    return DISMISS_PENALTIES.get(str(reason), OUTCOME_DISMISS_PENALTY)
 
 
 def outcome_scores(ledger) -> dict[str, int]:
     """Each reason's score from the decisions recorded in the ledger.
 
-    Accepts add one point and dismissals take one away, so two dismissals
-    put a reason at -2 and one accept at +1. A reason with no decisions
-    scores 0. A missing or unreadable ledger leaves every reason at 0, so
-    learning never hides a card or breaks the dashboard.
+    An accept adds one point, an edit adds one too (the card was worth
+    acting on, just not ready), and a dismissal takes away the weight of
+    the reason the user chose. Two "not relevant" dismissals put a rule at
+    -4 while two "already done" ones leave it at 0, so the reason changes
+    the next ordering. A reason with no decisions scores 0. A missing or
+    unreadable ledger leaves every reason at 0, so learning never hides a
+    card or breaks the dashboard.
     """
     if ledger is None:
         return {}
@@ -59,11 +91,13 @@ def outcome_scores(ledger) -> dict[str, int]:
         return {}
     scores: dict[str, int] = {}
     for entry in entries:
-        step = {
-            OUTCOME_ACCEPTED: OUTCOME_ACCEPT_BONUS,
-            OUTCOME_DISMISSED: -OUTCOME_DISMISS_PENALTY,
-        }.get(entry.action)
-        if step is None:
+        if entry.action == OUTCOME_ACCEPTED:
+            step = OUTCOME_ACCEPT_BONUS
+        elif entry.action == OUTCOME_EDITED:
+            step = OUTCOME_EDIT_BONUS
+        elif entry.action == OUTCOME_DISMISSED:
+            step = -dismiss_penalty((entry.detail or {}).get("reason"))
+        else:
             continue
         rule = str((entry.detail or {}).get("rule") or "")
         if rule:

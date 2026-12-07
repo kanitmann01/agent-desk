@@ -132,6 +132,20 @@ describe('the Decisions cell', () => {
     vi.unstubAllGlobals();
   });
 
+  it('sends the reason the reader chose with the dismissal', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => ({ ok: true, status: 200, json: async () => ({}) }));
+    vi.stubGlobal('fetch', fetchMock);
+    show({ ...BASE, recommendations: [HARBORLIGHT] });
+    fireEvent.change(screen.getByLabelText('Why not? - Harborlight Freight: December 15 (in 25 days)'), { target: { value: 'not-relevant' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const call = fetchMock.mock.calls.find(([url]) => url === '/inbox/cards/card-1/dismiss');
+    expect(call).toBeDefined();
+    const [, init] = call as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({ reason: 'not-relevant' });
+    vi.unstubAllGlobals();
+  });
+
   it('does not present a stale delta as today’s move', () => {
     show({
       ...BASE,
