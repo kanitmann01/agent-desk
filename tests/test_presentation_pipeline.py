@@ -39,7 +39,9 @@ from nexuusbot.presentations.pipeline import (
     gather,
     guard_numbers,
     outline_from_fill,
+    outline_from_plan,
     parse_plan,
+    plan_outline,
     plan_prompt,
     run_fill,
 )
@@ -228,6 +230,198 @@ def test_the_mock_returns_a_deterministic_role_shaped_fill_for_every_role():
         if role == "bars":
             for item in answer["bars"]["values"]:
                 float(item["value"])
+
+
+def test_the_story_planner_turns_a_pack_into_one_claim_per_slide():
+    """The planner is pure: a pack gives a stable outline whose every
+    slide carries exactly one claim, in pack order."""
+    recipe = {
+        "id": "briefing",
+        "sections": [{"id": "context", "title": "Context"},
+                     {"id": "next", "title": "Next"}],
+        "slides": [{"role": "title"}, {"role": "bullets", "repeat": "1-3 per section"},
+                   {"role": "metrics"}, {"role": "closing"}],
+    }
+    pack = {
+        "title": "the Q3 review",
+        "claims": {
+            "context": ["Revenue is below plan",
+                        {"claim": "The gap widened", "role": "metrics"}],
+            "next": ["Agree the price change"],
+        },
+    }
+    outline = plan_outline(recipe, pack)
+    assert outline == plan_outline(recipe, pack)
+    assert outline["title"] == "the Q3 review"
+    assert [section["id"] for section in outline["sections"]] == ["context", "next"]
+    slides = [slide for section in outline["sections"] for slide in section["slides"]]
+    assert [slide["index"] for slide in slides] == [1, 2, 3]
+    assert [slide["claim"] for slide in slides] == [
+        "Revenue is below plan", "The gap widened", "Agree the price change"]
+    assert [slide["role"] for slide in slides] == ["bullets", "metrics", "bullets"]
+    for slide in slides:
+        assert isinstance(slide["claim"], str) and slide["claim"]
+        assert "\n" not in slide["claim"]
+
+
+def test_the_story_planner_is_honest_with_an_empty_pack():
+    """No data is not invented data: each section keeps one slide whose
+    claim says the claim is still missing."""
+    recipe = {"id": "briefing", "sections": [{"id": "context", "title": "Context"}],
+              "slides": [{"role": "bullets", "repeat": "1-4 per section"}]}
+    outline = plan_outline(recipe, {})
+    slides = outline["sections"][0]["slides"]
+    assert len(slides) == 1
+    assert slides[0]["claim"] == "No claim yet for Context: the data pack is empty."
+    assert not any(char.isdigit() for char in slides[0]["claim"])
+
+
+def test_a_fill_for_an_index_outside_the_outline_is_refused_with_a_reason():
+    """The filler answers the outline, never a slide the outline does not
+    carry; an out-of-outline index costs no model call."""
+    recipe = {"id": "form", "slides": [{"role": "table"}]}
+    outline = plan_outline(
+        {"sections": [{"id": "context", "title": "Context"}],
+         "slides": [{"role": "table"}]},
+        {"claims": {"context": ["The quarter in one table"]}},
+    )
+    calls = []
+
+    def llm(prompt, timeout=30):
+        calls.append(prompt)
+        return GOOD_TABLE_REPLY
+
+    slide, reason = _fill_one(
+        {"index": 2, "role": "table", "title": "The quarter in one table"},
+        [], "the Q3 review", recipe, llm, 30, outline=outline,
+    )
+    assert slide is None
+    assert reason == "slide 2 is not in the outline"
+    assert calls == []
+
+
+def test_the_fill_prompt_names_the_outline_entry_it_fills():
+    prompt = fill_prompt({"index": 2, "total": 5, "claim": "The gap widened",
+                          "role": "metrics", "title": "The gap widened"},
+                         [], "the Q3 review")
+    assert "Outline: slide 2 of 5" in prompt
+    assert "Claim: The gap widened" in prompt
+
+
+def test_the_story_planner_keeps_one_entry_per_planned_slide_and_unique_ids():
+    """A dropped empty claim cannot shift a later index onto another claim,
+    and two planned sections with the same id stay two sections."""
+    recipe = {"id": "briefing", "slides": [{"role": "content"}]}
+    planned = [
+        {"id": "a", "title": "First", "slides": [
+            {"role": "content", "title": "One"},
+            {"role": "content", "title": ""},
+            {"role": "content", "title": "Three"},
+        ]},
+        {"id": "a", "title": "Second"},
+    ]
+    outline = outline_from_plan(planned, recipe)
+    assert [section["id"] for section in outline["sections"]] == ["a", "a-2"]
+    entries = [slide for section in outline["sections"] for slide in section["slides"]]
+    assert [entry["index"] for entry in entries] == [1, 2, 3, 4]
+    assert [entry["claim"] for entry in entries] == ["One", "First", "Three", "Second"]
+
+
+def test_a_redo_never_reuses_a_fill_for_an_index_outside_the_outline():
+    """The outline guard runs before the kept-fill branch, so a redo can
+    not resurrect a previous fill the outline does not carry."""
+    def runner(_argv, _timeout):
+        return SimpleNamespace(returncode=1)
+
+    with tempfile.TemporaryDirectory(prefix="agentdesk-redo-outline-") as root:
+        empty_user = Path(root) / "templates"
+        empty_user.mkdir()
+        deck_dir = Path(root) / "decks"
+        pack = next(item for item in load_packs(registry_root=ROOT / "registry", user_dir=empty_user)
+                    if item.id == "starter")
+        recipe = pack.recipe("briefing")
+        planned = [{"id": "context", "title": "Context", "slides": [
+            {"role": "content", "title": "One"},
+            {"role": "content", "title": "Two"},
+        ]}]
+        outline = {"title": "Q3 Review", "sections": [{
+            "id": "context", "title": "Context", "slides": [
+                {"index": 1, "role": "content", "claim": "One"},
+            ],
+        }]}
+        previous = [[{"role": "content", "title": "kept one", "bullets": ["One"],
+                     "citations": []},
+                    {"role": "content", "title": "kept two", "bullets": ["Two"],
+                     "citations": []}]]
+
+        def llm(prompt, timeout=30):
+            return json.dumps({"role": "content", "title": "One",
+                               "bullets": ["One"], "citations": []})
+
+        delivered, cause = run_fill(
+            pack, "dark", recipe, planned, [], "the Q3 review",
+            "Q3 Review", llm, 30, deck_dir, runner=runner,
+            previous=previous, redo={1}, outline=outline,
+        )
+        assert cause == ""
+        assert isinstance(delivered["fills"][0][0], dict)
+        assert delivered["fills"][0][1] is None
+        assert delivered["failures"] == [{
+            "index": 2, "role": "content", "title": "Two",
+            "reason": "slide 2 is not in the outline",
+        }]
+
+
+def test_a_resumed_empty_section_fills_the_role_the_pause_stored():
+    """A plan section with no slides is paused with the recipe's content
+    role, and the resume fills that role instead of a bullets role the
+    recipe does not carry."""
+    fills = []
+
+    def llm(prompt, timeout=30):
+        if "Presentation plan" in prompt:
+            return json.dumps({"title": "Q3 Review", "sections": [
+                {"id": "context", "title": "Context"},
+                {"id": "findings", "title": "Findings", "slides": [
+                    {"role": "content", "title": "The gap is the decision"},
+                    {"role": "content", "title": "Margin is the constraint"},
+                ]},
+                {"id": "next", "title": "What we do next"},
+            ]})
+        if "Shorten this" in prompt:
+            return prompt.split("\n", 1)[1]
+        fills.append(prompt)
+        return json.dumps({"role": "content", "title": "Noted",
+                           "bullets": ["No figure was supplied."], "citations": []})
+
+    booted = server_harness.Booted(llm=llm)
+    booted.server.llm_endpoint = "http://127.0.0.1:9/v1"
+    booted.server.research_fetch = lambda topic, sections: []
+    try:
+        auth = booted.exchange()
+        body = json.loads(booted.post_json(
+            "/agents/run",
+            {"agent": "presentation", "brief": "the Q3 review",
+             "template": "starter", "variant": "dark", "recipe": "briefing",
+             "use_research": "1", "use_memory": "0", "use_workbook": "0",
+             "use_watch": "0"},
+            auth,
+        )[2])
+        assert body["status"] == "awaiting-review"
+        paused = {section["id"]: [slide["role"] for slide in section["slides"]]
+                  for section in body["artifact"]["outline"]["sections"]}
+        assert paused["context"] == ["content"]
+        assert paused["next"] == ["content"]
+
+        status, _headers, confirmed = booted.post_json(
+            f"/agents/runs/{body['id']}/sources", {"keep": []}, auth)
+        payload = json.loads(confirmed)
+        assert status == 200 and payload["status"] == "ok"
+        assert payload["artifact"]["failures"] == []
+        assert sum("Role: content" in prompt for prompt in fills) == 4
+        assert not any("Role: bullets" in prompt for prompt in fills)
+    finally:
+        booted.close()
 
 
 def test_parse_plan_keeps_each_chosen_role_and_enforces_the_section_limit():

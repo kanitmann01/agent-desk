@@ -340,6 +340,143 @@ def _number_key(token: str) -> str:
         return cleaned
 
 
+def plan_outline(deck_kind: dict, data_pack: dict | None = None) -> dict:
+    """Turn a deck kind and a data pack into a deterministic outline.
+
+    `deck_kind` is the recipe mapping: its sections decide the outline's
+    sections and order, and its roles bound what a slide may be. The data
+    pack is a small plain mapping, so a later ticket can fill it from the
+    workbook without changing this function:
+
+        {"title": "Q3 review",
+         "claims": {"snapshot": ["Revenue is below plan",
+                                {"claim": "The gap widened", "role": "bars"}]}}
+
+    Each claim becomes one slide carrying exactly that claim. A section
+    with no claim gets one honest slide that says the claim is missing;
+    nothing is invented. Same input, same outline: no clock, no random.
+    """
+    kind = deck_kind if isinstance(deck_kind, dict) else {}
+    pack = data_pack if isinstance(data_pack, dict) else {}
+    claims = pack.get("claims") if isinstance(pack.get("claims"), dict) else {}
+    roles = [str(row.get("role")) for row in kind.get("slides") or []
+             if isinstance(row, dict) and row.get("role")]
+    content_roles = [role for role in roles
+                     if role not in ("title", "section", "closing")] or ["bullets"]
+    _low, high = _repeat_bounds(kind)
+    title = _one_line(pack.get("title") or kind.get("name") or kind.get("id") or "Presentation")
+    sections = []
+    index = 0
+    used_ids: set[str] = set()
+    for section in kind.get("sections") or []:
+        if not isinstance(section, dict):
+            continue
+        claim_id = str(section.get("id") or "")
+        section_id = _unique_section_id(claim_id, used_ids)
+        section_title = _one_line(section.get("title") or claim_id or "Section")
+        rows = claims.get(claim_id) or []
+        if isinstance(rows, (str, dict)):
+            rows = [rows]
+        entries = []
+        for row in rows if isinstance(rows, list) else []:
+            if isinstance(row, str):
+                claim, role = row, ""
+            elif isinstance(row, dict):
+                claim, role = row.get("claim") or "", str(row.get("role") or "")
+            else:
+                continue
+            claim = _one_line(claim)
+            if not claim:
+                continue
+            if not role or (roles and role not in roles):
+                role = content_roles[0]
+            entries.append({"claim": claim, "role": role})
+        entries = entries[:high]
+        if not entries:
+            entries = [{
+                "claim": f"No claim yet for {section_title}: the data pack is empty.",
+                "role": content_roles[0],
+            }]
+        slides = []
+        for entry in entries:
+            index += 1
+            slides.append({"index": index, "role": entry["role"], "claim": entry["claim"]})
+        sections.append({"id": section_id, "title": section_title, "slides": slides})
+    return {"title": title, "sections": sections}
+
+
+def outline_from_plan(planned: list[dict], recipe: dict | None = None,
+                      title: str = "") -> dict:
+    """The outline for a model-planned deck: one entry per planned slide.
+
+    The plan already chose one role and one conclusion title per slide, so
+    the plan is the outline's source: entries keep the plan's order and the
+    fill loop's 1-based index. A section the plan left without slides gets
+    the same one slide the fill would synthesize. An empty title falls back
+    to the section title, so no claim is dropped and no later index shifts
+    onto another claim. Section ids are made unique without changing which
+    section a claim came from.
+    """
+    rules = {row.get("role") for row in (recipe or {}).get("slides") or []
+             if isinstance(row, dict)}
+    default_role = "content" if "content" in rules else "bullets"
+    sections = []
+    index = 0
+    used_ids: set[str] = set()
+    for section in planned or []:
+        if not isinstance(section, dict):
+            continue
+        claim_id = str(section.get("id") or "")
+        section_id = _unique_section_id(claim_id, used_ids)
+        section_title = _one_line(section.get("title") or claim_id or "Section")
+        rows = [slide for slide in section.get("slides") or []
+                if isinstance(slide, dict)]
+        if not rows:
+            rows = [{"role": default_role, "title": section_title}]
+        slides = []
+        for row in rows:
+            index += 1
+            slides.append({
+                "index": index,
+                "role": str(row.get("role") or default_role),
+                "claim": _one_line(row.get("title") or section_title),
+            })
+        sections.append({"id": section_id, "title": section_title, "slides": slides})
+    return {"title": _one_line(title), "sections": sections}
+
+
+def _unique_section_id(raw_id: str, used: set[str]) -> str:
+    """The section id, suffixed only when an earlier section already used it."""
+    base = raw_id or "section"
+    candidate = base
+    suffix = 2
+    while candidate in used:
+        candidate = f"{base}-{suffix}"
+        suffix += 1
+    used.add(candidate)
+    return candidate
+
+def _outline_entries(outline: dict | None) -> list[dict]:
+    """Every outline slide, in outline order."""
+    if not isinstance(outline, dict):
+        return []
+    return [slide for section in outline.get("sections") or [] if isinstance(section, dict)
+            for slide in section.get("slides") or [] if isinstance(slide, dict)]
+
+
+def _outline_entry(outline: dict | None, index) -> dict | None:
+    """One outline slide by its 1-based index, or None when it is not there."""
+    for entry in _outline_entries(outline):
+        if entry.get("index") == index:
+            return entry
+    return None
+
+
+def _one_line(text) -> str:
+    """The text as one trimmed line, so a claim stays one claim."""
+    return " ".join(str(text or "").split())
+
+
 def plan_prompt(brief: str, recipe: dict) -> str:
     """The one plan call: sections, a role for each slide, JSON only."""
     sections = [
@@ -429,6 +566,13 @@ def fill_prompt(slide: dict, sources: list[dict], brief: str,
     section = str(slide.get("section") or slide.get("title") or "This section")
     example = json.dumps(_ROLE_EXAMPLES.get(role) or _ROLE_EXAMPLES["content"])
     reason = f"The last reply was refused: {refused}. Answer again.\n" if refused else ""
+    outline = ""
+    if slide.get("index") is not None:
+        outline = f"Outline: slide {slide['index']}"
+        if slide.get("total"):
+            outline += f" of {slide['total']}"
+        outline += "\n"
+    claim = f"Claim: {slide['claim']}\n" if slide.get("claim") else ""
     return (
         "Presentation fill. Reply with JSON only: one slide object with its role, "
         "the body for that role, and citations. "
@@ -440,6 +584,8 @@ def fill_prompt(slide: dict, sources: list[dict], brief: str,
         f"Topic: {brief}\n"
         f"Section: {section}\n"
         f"Role: {role}\n"
+        f"{outline}"
+        f"{claim}"
         f"Slide: {slide.get('title') or section}\n"
         f"Example for {role}:\n{example}\n"
         f"{reason}"
@@ -698,14 +844,30 @@ def outline_from_fill(brief: str, recipe: dict, planned: list[dict],
 
 
 def _fill_one(planned_slide: dict, sources: list[dict], brief: str, recipe: dict,
-              llm, timeout: float) -> tuple[dict | None, str]:
+              llm, timeout: float, outline: dict | None = None) -> tuple[dict | None, str]:
     """Fill one planned slide, repairing a refused shape up to the bound.
 
     Each repair asks the same role with the exact validation reason
     quoted, so a shape the model can fix is asked for, not repeated. The
     loop stops at FILL_MAX_ATTEMPTS: a reply still refused comes back as
     None plus its reason, and nothing is invented for it.
+
+    With an `outline`, the planned slide's index must name an outline
+    entry. The entry, not the raw request, is what the prompt asks for and
+    what the answer is validated against; an index outside the outline is
+    refused with its reason and no model call.
     """
+    entry = None
+    if outline is not None:
+        entry = _outline_entry(outline, planned_slide.get("index"))
+        if entry is None:
+            return None, f"slide {planned_slide.get('index')} is not in the outline"
+        planned_slide = {
+            **planned_slide,
+            "role": entry["role"],
+            "claim": entry["claim"],
+            "total": len(_outline_entries(outline)),
+        }
     reason = ""
     for _attempt in range(FILL_MAX_ATTEMPTS):
         prompt = fill_prompt(planned_slide, sources, brief, refused=reason)
@@ -739,7 +901,7 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
              sources: list[dict], brief: str, title: str, llm, timeout: float,
              deck_dir: Path, runner=None, previous=None,
              redo=None, folder_name: str = "",
-             on_phase=None) -> tuple[dict | None, str]:
+             on_phase=None, outline: dict | None = None) -> tuple[dict | None, str]:
     """Fill every planned section, outline them, and write the deck.
 
     The one fill pipeline entry: the fresh run, the research resume and
@@ -761,6 +923,12 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
     Every declared shell variant is written from the one fitted outline:
     the delivery's `looks` names the other variants' files and previews,
     so two looks cost no second model call.
+
+    `outline` is the story the fill answers: one entry per slide, one claim
+    each. The caller may build it with `plan_outline` when a data pack is
+    ready; without one it is built from the plan's own titles. A planned
+    slide with no outline entry is never asked for: it is recorded as a
+    failure with "not in the outline" as its reason.
     """
     try:
         # The fit step imports this module's digit guard, so the deliver
@@ -769,6 +937,8 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
 
         if on_phase is not None:
             on_phase(PHASE_FILLING)
+        outline = outline if outline is not None else outline_from_plan(planned, recipe)
+        outline_indexes = {entry.get("index") for entry in _outline_entries(outline)}
         filled = []
         failures = []
         index = 0
@@ -781,6 +951,15 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
             section_fills = []
             for slide_index, planned_slide in enumerate(planned_slides):
                 index += 1
+                if index not in outline_indexes:
+                    failures.append({
+                        "index": index,
+                        "role": planned_slide["role"],
+                        "title": planned_slide["title"],
+                        "reason": f"slide {index} is not in the outline",
+                    })
+                    section_fills.append(None)
+                    continue
                 kept = None
                 if redo is not None and index not in redo:
                     kept = _previous_fill(previous, section_index, slide_index)
@@ -788,7 +967,8 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
                     section_fills.append(kept)
                     continue
                 slide, reason = _fill_one(
-                    planned_slide, sources, brief, recipe, llm, timeout)
+                    {**planned_slide, "index": index}, sources, brief, recipe, llm,
+                    timeout, outline=outline)
                 if slide is None:
                     failures.append({
                         "index": index,
@@ -806,8 +986,7 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
             # write. The failures still ride back, and the page names them
             # with the same redo the written deck carries.
             return {"failures": failures, "fills": filled, "fit": []}, ""
-        outline = outline_from_fill(brief, recipe, planned, filled, sources, title=title)
-
+        deck_outline = outline_from_fill(brief, recipe, planned, filled, sources, title=title)
         def shorten(text, limit, call_timeout):
             """One shorten call, on the presentation timeout."""
             reply = call_model(
@@ -821,7 +1000,7 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
         if on_phase is not None:
             on_phase(PHASE_WRITING)
         delivered = deliver_deck(
-            shell_path.read_bytes(), recipe, outline, sources, folder,
+            shell_path.read_bytes(), recipe, deck_outline, sources, folder,
             shorten, timeout, runner=runner, looks=_other_looks(pack, variant, recipe),
         )
     except (OSError, ValueError, LlmUnavailable) as exc:
@@ -829,6 +1008,7 @@ def run_fill(pack, variant: str, recipe: dict, planned: list[dict],
     delivered["folder"] = folder.name
     delivered["failures"] = failures
     delivered["fills"] = filled
+    delivered["outline"] = outline
     return delivered, ""
 
 

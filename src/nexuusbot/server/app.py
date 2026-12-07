@@ -201,6 +201,7 @@ from nexuusbot.presentations.pipeline import (
     fill_cause,
     gather,
     DEFAULT_TIMEOUT_S,
+    outline_from_plan,
     parse_plan,
     plan_prompt,
     presentation_timeout,
@@ -4783,11 +4784,13 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             if not parsed:
                 raise ValueError("malformed plan")
             deck_title, planned = parsed
-            base = {**base, "plan": planned, "title": deck_title}
+            outline = outline_from_plan(planned, recipe_doc, deck_title)
+            base = {**base, "plan": planned, "outline": outline, "title": deck_title}
             if use_research:
                 self._pause_for_research(
                     server, brief, pack, variant, recipe, planned, sources, timeout,
                     deck_title, topic=topic, ideas=ideas, run_id=run_id,
+                    outline=outline,
                 )
                 return
 
@@ -4800,7 +4803,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 pack, variant, recipe_doc, planned, sources, brief, deck_title,
                 llm, timeout, self._presentation_dir(),
                 runner=getattr(server, "presentation_runner", None),
-                on_phase=on_phase,
+                on_phase=on_phase, outline=outline,
             )
         except (OSError, ValueError, LlmUnavailable) as exc:
             cause = fill_cause(exc)
@@ -4821,7 +4824,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 pack, variant, recipe, phase="fill-failed",
                 sources=receipt_lines(sources), fit=[],
                 failures=delivered["failures"], fills=delivered["fills"],
-                plan=planned, timeout=timeout, title=deck_title,
+                plan=planned, outline=outline, timeout=timeout, title=deck_title,
                 topic=topic, ideas=ideas,
             )
             server.agents.update_outcome(run_id, "degraded", failed, cause)
@@ -4834,7 +4837,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             looks=delivered.get("looks") or [],
             sources=receipt_lines(sources), fit=delivered["fit"],
             failures=delivered["failures"], fills=delivered["fills"],
-            plan=planned, timeout=timeout, title=deck_title,
+            plan=planned, outline=outline, timeout=timeout, title=deck_title,
             topic=topic, ideas=ideas,
         )
         server.agents.update_outcome(run_id, "ok", artifact, "")
@@ -4861,7 +4864,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
 
     def _pause_for_research(self, server, brief, pack, variant, recipe, planned, sources, timeout,
                             deck_title: str = "", topic: str = "", ideas: str = "",
-                            run_id: int | None = None) -> None:
+                            run_id: int | None = None, outline: dict | None = None) -> None:
         """Store the gathered web sources and wait. The request is not held.
 
         The provider rides the research-web job's resolution (spec 018):
@@ -4888,6 +4891,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         titles = [section["title"] for section in planned]
         base = deck_artifact(
             pack, variant, recipe, plan=planned, title=deck_title,
+            outline=outline if outline is not None else outline_from_plan(
+                planned, None, deck_title),
             deskSources=sources, timeout=timeout, topic=topic, ideas=ideas,
         )
         if fetch is None and not url:
@@ -5011,6 +5016,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 sources, brief, str(artifact.get("title") or ""),
                 llm, timeout, self._presentation_dir(),
                 runner=getattr(server, "presentation_runner", None),
+                outline=artifact.get("outline") or outline_from_plan(
+                    artifact.get("plan") or [], recipe_doc,
+                    str(artifact.get("title") or "")),
             )
         except (OSError, ValueError, LlmUnavailable) as exc:
             # The fresh run's ladder catches its whole pipeline, folder
@@ -5025,7 +5033,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         # The paused card's research fields ride along; its unkept web
         # sources do not.
         carried = {key: artifact[key] for key in
-                   ("title", "deskSources", "timeout", "plan", "topic", "ideas")
+                   ("title", "deskSources", "timeout", "plan", "outline", "topic", "ideas")
                    if key in artifact}
         if not delivered.get("folder"):
             cause = "No planned slide could be filled, so no deck was written."
@@ -5108,6 +5116,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 previous=artifact.get("fills"),
                 redo={row.get("index") for row in failures if isinstance(row, dict)},
                 folder_name=folder_name,
+                outline=artifact.get("outline") or outline_from_plan(
+                    artifact.get("plan") or [], recipe_doc,
+                    str(artifact.get("title") or "")),
             )
         except (OSError, ValueError, LlmUnavailable) as exc:
             delivered, cause = None, fill_cause(exc)
@@ -5121,7 +5132,7 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         rendered = delivered["rendered"]
         carried = {key: artifact[key] for key in
-                   ("title", "deskSources", "research", "kept", "plan", "topic", "ideas")
+                   ("title", "deskSources", "research", "kept", "plan", "outline", "topic", "ideas")
                    if key in artifact}
         updated = deck_artifact(
             pack, artifact.get("variant"), artifact.get("recipe"),
