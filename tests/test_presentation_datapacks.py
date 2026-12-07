@@ -432,6 +432,58 @@ def test_two_untitled_id_rows_with_one_title_stay_apart_by_their_time():
     assert len(claims) == 2
 
 
+def test_the_sample_day_view_is_one_claim_per_meeting():
+    """A real day view names the same meeting three ways: the key event
+    carries an id, the next fortnight an ISO instant, the today rows only
+    an hour. Identity crosses those shapes, so three meetings stay three
+    claims instead of seven."""
+    pack = calendar_pack(_sample_calendar_view(), RECIPE["sections"])
+    claims = [claim for rows in pack["claims"].values() for claim in rows]
+    subjects = sorted(claim["claim"].split(": ", 1)[0] for claim in claims)
+    assert subjects == ["Care plan check-in",
+                        "Harborlight Freight renewal call",
+                        "Q4 pipeline review"]
+
+
+def test_same_title_meetings_at_different_hours_stay_separate_across_lists():
+    """Two stand-ups on one day are two events even when each appears in
+    the key event, the next fortnight and the today rows: the hour tells
+    them apart while the repeated rows collapse."""
+    payload = {
+        "state": "healthy",
+        "path": "C:/desk/calendar_sync.json",
+        "keyEvent": {
+            "id": "e1", "subject": "Standup",
+            "start": "2026-12-07T09:00:00+00:00",
+            "end": "2026-12-07T09:15:00+00:00",
+        },
+        "upcoming": [
+            {"time": "2026-12-07T09:00:00+00:00", "title": "Standup"},
+            {"time": "2026-12-07T15:00:00+00:00", "title": "Standup"},
+        ],
+        "todayRows": [
+            {"primary": "Standup", "secondary": "09:00"},
+            {"primary": "Standup", "secondary": "15:00"},
+        ],
+    }
+    claims = [claim for rows in
+              calendar_pack(payload, RECIPE["sections"])["claims"].values()
+              for claim in rows]
+    assert len(claims) == 2
+
+
+def test_an_unreadable_start_still_collapses_a_repeated_event():
+    """When a start cannot be read, the subject is all there is: the same
+    event listed again, with or without a time, stays one claim."""
+    payload = {"state": "healthy", "events": [
+        {"subject": "All hands", "start": "TBD"},
+        {"subject": "All hands", "start": "TBD"},
+        {"subject": "All hands", "start": "2026-12-07T09:00:00+00:00"},
+    ]}
+    claims = calendar_pack(payload, [{"id": "a"}])["claims"]["a"]
+    assert len(claims) == 1
+
+
 def test_an_event_without_a_subject_gets_no_invented_subject_receipt():
     """A row that names no subject is not called Busy: the receipts carry
     only fields the source really has."""

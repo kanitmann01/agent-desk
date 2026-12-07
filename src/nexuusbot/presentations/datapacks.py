@@ -217,34 +217,64 @@ def _calendar_records(payload: dict) -> list[dict]:
         if isinstance(value, list):
             rows.extend(value)
     records = []
-    seen = set()
     for row in rows:
         record = _calendar_record(row)
         if not record:
             continue
-        identity = _calendar_identity(record)
-        if identity in seen:
+        if any(_same_calendar_event(record, other) for other in records):
             continue
-        seen.add(identity)
         records.append(record)
     return records
 
 
-def _calendar_identity(record: dict) -> tuple:
-    """What makes two calendar rows the same event.
+def _same_calendar_event(record: dict, other: dict) -> bool:
+    """Whether two calendar rows name the same event.
 
-    The source's own id wins. Without one, a titled slot is the subject plus
-    its normalized start, so two stand-ups or two lunches on one day stay
-    two events. A row with no time at all falls back to its subject alone.
+    The source's own id wins when both rows carry one. Otherwise a row is
+    matched on its subject and start: the same subject at the same clock
+    time is one event even when one list gives a full instant and another
+    gives only an hour, and two stand-ups or two lunches at different
+    hours stay two events. A row with no readable time falls back to its
+    subject, so an untimed repeat still collapses.
     """
-    event_id = record.get("id")
-    if event_id:
-        return ("id", event_id)
+    record_id = record.get("id")
+    other_id = other.get("id")
+    if record_id and other_id:
+        return record_id == other_id
     subject = record.get("subject", "").strip().casefold()
-    start = " ".join(str(record.get("start", "")).split()).casefold()
-    if start:
-        return ("event", subject, start)
-    return ("event", subject)
+    if other.get("subject", "").strip().casefold() != subject:
+        return False
+    date, clock = _calendar_start(record.get("start", ""))
+    other_date, other_clock = _calendar_start(other.get("start", ""))
+    if date and other_date and date != other_date:
+        return False
+    if clock and other_clock:
+        return clock == other_clock
+    return True
+
+
+def _calendar_start(start: str) -> tuple[str | None, str | None]:
+    """A start string as (date, HH:MM), either part possibly absent.
+
+    A full ISO instant carries both; the day view's today rows carry only
+    a clock time; anything else is unreadable and carries neither.
+    """
+    text = " ".join(str(start).split())
+    if not text:
+        return (None, None)
+    try:
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        moment = None
+    if moment is not None:
+        return (moment.date().isoformat(), moment.strftime("%H:%M"))
+    for pattern in ("%H:%M", "%H:%M:%S"):
+        try:
+            clock = datetime.strptime(text, pattern)
+        except ValueError:
+            continue
+        return (None, clock.strftime("%H:%M"))
+    return (None, None)
 
 
 def _calendar_record(item) -> dict:
