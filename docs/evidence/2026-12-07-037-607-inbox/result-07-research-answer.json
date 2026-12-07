@@ -1,0 +1,13 @@
+{
+  "step": "07-research-answer",
+  "status": "passed",
+  "assertions": [
+    "source chips: 0",
+    "the mock endpoint returns a plain answer with no citations"
+  ],
+  "error": "",
+  "artifacts": [
+    "D:\\20-projects\\Personal Agents\\.scratch\\defluff-hermes-2026-11-28\\proof\\walk\\07-research-answer\\before.png",
+    "D:\\20-projects\\Personal Agents\\.scratch\\defluff-hermes-2026-11-28\\proof\\walk\\07-research-answer\\after.png"
+  ]
+}

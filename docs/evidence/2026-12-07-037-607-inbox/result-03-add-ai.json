@@ -1,0 +1,12 @@
+{
+  "step": "03-add-ai",
+  "status": "passed",
+  "assertions": [
+    "Settings says the AI answers everything"
+  ],
+  "error": "",
+  "artifacts": [
+    "D:\\20-projects\\Personal Agents\\.scratch\\defluff-hermes-2026-11-28\\proof\\walk\\03-add-ai\\before.png",
+    "D:\\20-projects\\Personal Agents\\.scratch\\defluff-hermes-2026-11-28\\proof\\walk\\03-add-ai\\after.png"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "step": "04-connect-workbook",
+  "status": "passed",
+  "assertions": [
+    "workbook connect buttons: 1, in strip: 1",
+    "the unavailable dialog showed the server sentence, upload and path",
+    "the upload connected the workbook and took its first snapshot",
+    "the picker variant connected a changed workbook through Change workbook"
+  ],
+  "error": "",
+  "artifacts": [
+    "D:\\20-projects\\Personal Agents\\.scratch\\defluff-hermes-2026-11-28\\proof\\walk\\04-connect-workbook\\before.png",
+    "D:\\20-projects\\Personal Agents\\.scratch\\defluff-hermes-2026-11-28\\proof\\walk\\04-connect-workbook\\after.png"
+  ]
+}

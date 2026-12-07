@@ -1,0 +1,15 @@
+{
+  "step": "06-commitment",
+  "status": "passed",
+  "assertions": [
+    "today: 'TODAY\\n2 more in inbox\\nSAMPLE DATA\\nPrep for Harborlight Freight renewal call: 3 things you know about Harborlight FreightSAMPLE DATA\\nThe meeting starts Dec 07, 21:47, and you saved 3 things about Harbo'",
+    "today digest sources: ['CAL']",
+    "learned footnote: Learned from 2 interactions.",
+    "the Today card is read-only; no subtask control is exposed"
+  ],
+  "error": "",
+  "artifacts": [
+    "D:\\20-projects\\Personal Agents\\.scratch\\defluff-hermes-2026-11-28\\proof\\walk\\06-commitment\\before.png",
+    "D:\\20-projects\\Personal Agents\\.scratch\\defluff-hermes-2026-11-28\\proof\\walk\\06-commitment\\after.png"
+  ]
+}
