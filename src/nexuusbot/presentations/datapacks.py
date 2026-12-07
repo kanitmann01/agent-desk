@@ -18,10 +18,19 @@ the grid, so a first read still has something true to say.
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
+
+from nexuusbot.excel.watcher import ROLE_COLUMNS
 
 WORKBOOK_SOURCE = "excel-report"
 DEFAULT_SECTION = "data"
+# A reading the pack may speak for: the workbook as it is now.
+LIVE_STATES = ("healthy", "first_snapshot")
+# Every other state the watch reports means the grid on hand is the last good
+# one, not the current sheet, so the pack says nothing rather than presenting
+# yesterday's rows as today's.
+DEAD_STATES = ("stale", "locked", "unreadable", "not_configured")
 
 
 def workbook_pack(excel: dict | None, sections: list[dict] | None = None) -> dict:
@@ -36,6 +45,9 @@ def workbook_pack(excel: dict | None, sections: list[dict] | None = None) -> dic
     never an invented one.
     """
     status = excel if isinstance(excel, dict) else {}
+    state = str(status.get("state") or "").strip().lower()
+    if state in DEAD_STATES:
+        return {}
     grid = status.get("grid")
     if not isinstance(grid, dict):
         return {}
@@ -45,6 +57,12 @@ def workbook_pack(excel: dict | None, sections: list[dict] | None = None) -> dic
     added = delta.get("added") if isinstance(delta, dict) else None
     if isinstance(added, list) and added:
         rows = [row for row in added if isinstance(row, list)]
+        # The watch reads its delta over the projected layout (ROLE_COLUMNS)
+        # but keeps the grid's raw sheet header, so under a saved mapping the
+        # delta's columns are the roles, not the sheet's names. Naming the
+        # roles is what keeps a value under the field it was read from.
+        if isinstance(status.get("mapping"), dict):
+            headers = list(ROLE_COLUMNS)
     if not headers or not rows:
         return {}
     workbook = Path(str(status.get("path") or "")).name or "workbook"
@@ -60,6 +78,10 @@ def workbook_pack(excel: dict | None, sections: list[dict] | None = None) -> dic
         for index, header in enumerate(headers):
             if index >= len(row):
                 break
+            # A blank header names no field, so a receipt for it would cite
+            # a column the workbook does not label.
+            if not header:
+                continue
             value = _cell_text(row[index])
             if not value:
                 continue
@@ -95,20 +117,37 @@ def _row_label(row: list) -> str:
 def _number(value) -> float | None:
     """A cell as a number, or None. Currency marks, commas and a trailing
     percent are the workbook's formatting, not a different value."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        number = float(value)
+        return number if math.isfinite(number) else None
     text = str(value).replace(",", "").replace("$", "").strip()
     if text.endswith("%"):
         text = text[:-1].strip()
+    # "nan", "inf" and "1_000" all parse as floats; none is a figure a
+    # workbook shows.
+    if "_" in text:
+        return None
     try:
-        return float(text)
+        number = float(text)
     except (TypeError, ValueError):
         return None
+    return number if math.isfinite(number) else None
 
 
 def _cell_text(value) -> str:
-    """A cell the way the workbook shows it: a percent keeps its sign and a
-    whole number loses the .0; text stays as written."""
-    text = str(value).strip()
-    number = _number(text)
-    if number is None or text.endswith("%"):
-        return text
-    return str(int(number)) if number.is_integer() else str(number)
+    """A cell the way the workbook shows it: text is returned exactly as
+    written (a leading zero and a currency mark are the workbook's, and a
+    receipt must quote a value the sheet really holds), and a real number
+    loses only its trailing .0."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return str(value)
+    if isinstance(value, (int, float)):
+        number = float(value)
+        if not math.isfinite(number):
+            return ""
+        return str(int(number)) if number.is_integer() else str(number)
+    return str(value).strip()

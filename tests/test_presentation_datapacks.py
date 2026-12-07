@@ -16,6 +16,7 @@ from nexuusbot.presentations.pipeline import (
     fill_prompt,
     gather,
     outline_from_fill,
+    outline_from_plan,
     plan_outline,
 )
 from nexuusbot.presentations.writer import slide_texts, write_deck
@@ -142,3 +143,145 @@ def test_every_data_slide_of_a_workbook_deck_names_its_source_and_field(tmp_path
     assert len(notes) == len(content)
     for note in notes:
         assert "sample-sales.xlsx field" in note
+
+
+def _filled_from(outline: dict) -> list:
+    """What the model answers, one fill per planned slide."""
+    return [
+        [{"role": slide["role"], "title": slide["claim"],
+          "bullets": ["The quarter held."], "citations": [1]}
+         for slide in section["slides"]]
+        for section in outline["sections"]
+    ]
+
+
+def _content_slides(deck: dict) -> list[dict]:
+    return [slide for slide in deck["slides"]
+            if slide["role"] not in ("title", "section", "closing")]
+
+
+def test_the_fill_names_the_outline_entrys_fields_when_the_plan_has_none(tmp_path):
+    """The server's shape: the plan comes from the model and carries no
+    receipts while the outline built from the pack does. The prompt names the
+    field, and the filled slide and its notes must name it too."""
+    status = _sample_status(tmp_path)
+    pack = workbook_pack(status, RECIPE["sections"])
+    outline = plan_outline(RECIPE, pack)
+    sources = gather([], status, None, {"excel-report"})
+    # parse_plan's shape: a role and a title, no receipts.
+    planned = [
+        {"id": section["id"], "title": section["title"],
+         "slides": [{"role": slide["role"], "title": slide["claim"]}
+                    for slide in section["slides"]]}
+        for section in outline["sections"]
+    ]
+    assert not any("receipts" in slide
+                   for section in planned for slide in section["slides"])
+
+    entry = outline["sections"][0]["slides"][0]
+    prompt = fill_prompt(
+        {"index": entry["index"], "total": 3, "role": entry["role"],
+         "claim": entry["claim"], "receipts": entry["receipts"]},
+        [], "the Q3 review",
+    )
+    assert "sample-sales.xlsx field" in prompt
+
+    deck = outline_from_fill("the Q3 review", RECIPE, planned,
+                             _filled_from(outline), sources, outline=outline)
+    content = _content_slides(deck)
+    assert content
+    for slide in content:
+        assert slide["receipts"], slide
+        assert "sample-sales.xlsx field" in slide["notes"]
+
+
+def test_a_plan_that_carries_receipts_keeps_them_through_outline_from_plan(tmp_path):
+    """The other server shape: receipts ride on the plan, and the conversion
+    to planned slides must not drop them before the fill ever sees them."""
+    status = _sample_status(tmp_path)
+    pack = workbook_pack(status, RECIPE["sections"])
+    planned = [
+        {"id": section["id"], "title": section["title"],
+         "slides": [{"role": slide["role"], "title": slide["claim"],
+                     "receipts": slide["receipts"]}
+                    for slide in section["slides"]]}
+        for section in plan_outline(RECIPE, pack)["sections"]
+    ]
+    outline = outline_from_plan(planned, RECIPE)
+    first = outline["sections"][0]["slides"][0]
+    assert first["receipts"][0]["field"] == "Deal"
+    assert first["receipts"][0]["workbook"] == "sample-sales.xlsx"
+    # A plan made without a pack stays without receipts: no empty key.
+    bare = outline_from_plan(
+        [{"id": "one", "title": "One", "slides": [{"role": "bullets", "title": "A"}]}],
+        RECIPE,
+    )
+    assert "receipts" not in bare["sections"][0]["slides"][0]
+
+
+def test_a_mapping_delta_names_the_role_columns_not_the_sheet_header():
+    """Under a saved mapping the watch projects the rows into the five roles
+    but keeps the sheet's own header, so the delta's columns are the roles.
+    Naming the sheet header would point every value at a neighbour's field."""
+    status = {
+        "configured": True,
+        "path": "C:/desk/pipeline.xlsx",
+        "state": "healthy",
+        "mapping": {"sheet": "Deals", "columns": {"deal": "Opportunity"}},
+        "grid": {"columns": ["Owner", "Area"], "rows": [["Avery", "EMEA"]]},
+        "delta": {"added": [["Harborlight renewal", "AMER", "Prospect",
+                             19920.0, "2026-01-15"]],
+                  "removed": [], "unchanged": 2},
+    }
+    pack = workbook_pack(status, [{"id": "a"}])
+    receipts = pack["claims"]["a"][0]["receipts"]
+    assert [receipt["field"] for receipt in receipts] == [
+        "deal", "region", "stage", "amount", "close"]
+    assert [receipt["value"] for receipt in receipts] == [
+        "Harborlight renewal", "AMER", "Prospect", "19920", "2026-01-15"]
+
+
+def test_a_reading_that_is_not_current_makes_an_empty_pack():
+    """A locked, unreadable or stale watch keeps its last good grid; the pack
+    must not present it as the workbook. A live reading still speaks."""
+    grid = {"columns": ["Region"], "rows": [["North"]]}
+    for state in ("stale", "locked", "unreadable", "not_configured"):
+        assert workbook_pack({"state": state, "grid": grid}) == {}, state
+    for state in ("healthy", "first_snapshot"):
+        assert workbook_pack({"state": state, "grid": grid}) != {}, state
+
+
+def test_a_receipt_quotes_the_workbook_not_a_normalized_value():
+    """The currency mark, the comma and the leading zero are the workbook's
+    formatting: a receipt cites a value the sheet really holds."""
+    status = {"state": "healthy",
+              "grid": {"columns": ["Deal", "Amount", "Code"],
+                       "rows": [["Harborlight", "$1,234", "007"]]}}
+    pack = workbook_pack(status, [{"id": "a"}])
+    claim = pack["claims"]["a"][0]
+    assert [receipt["value"] for receipt in claim["receipts"]] == [
+        "Harborlight", "$1,234", "007"]
+    assert "Amount $1,234" in claim["claim"]
+
+
+def test_a_blank_header_names_no_field_and_a_short_row_is_not_padded():
+    """An unlabelled column cannot cite a field, and a row shorter than the
+    header row ends where it ends."""
+    status = {"state": "healthy",
+              "grid": {"columns": ["Deal", "", "Amount"],
+                       "rows": [["Harborlight"], ["Second", "junk", 500.0]]}}
+    pack = workbook_pack(status, [{"id": "a"}])
+    rows = pack["claims"]["a"]
+    assert [receipt["field"] for receipt in rows[0]["receipts"]] == ["Deal"]
+    assert [receipt["field"] for receipt in rows[1]["receipts"]] == [
+        "Deal", "Amount"]
+
+
+def test_a_missing_cell_says_nothing():
+    """A cell with nothing in it is not the word None."""
+    status = {"state": "healthy",
+              "grid": {"columns": ["Deal", "Amount", "Code"],
+                       "rows": [["Harborlight", None, ""]]}}
+    pack = workbook_pack(status, [{"id": "a"}])
+    receipts = pack["claims"]["a"][0]["receipts"]
+    assert [receipt["field"] for receipt in receipts] == ["Deal"]
