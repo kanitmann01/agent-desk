@@ -297,17 +297,32 @@ def step_delta(page, desk, data_dir: Path):
 
 
 def step_commitment(page, desk):
-    """6. Today's commitment is on the dashboard."""
+    """6. Today's commitment, mail rows and learned state share one Today card."""
     def run(assertions: list[str]) -> None:
         page.goto(desk.base + "/", wait_until="domcontentloaded")
         page.wait_for_selector(".app", timeout=30000)
-        digest = page.locator(".cell-digest")
-        assert digest.count() >= 1, "no digest cell on the dashboard"
-        text = digest.first.inner_text().strip()
-        assertions.append(f"digest: {text[:200]!r}")
-        assert text, "the digest is empty"
-        assert "DIGEST" in text or "items" in text.lower()
-        assertions.append("the Brief digest is read-only; no subtask control is exposed")
+        today = page.locator(".cell-today")
+        assert today.count() == 1, "no Today card on the dashboard"
+        text = today.inner_text().strip()
+        assertions.append(f"today: {text[:200]!r}")
+        assert text, "the Today card is empty"
+        # One job per card: a single heading, never a second one.
+        assert today.get_by_role("heading", name="TODAY").count() == 1
+        assert today.locator("h2, h3").count() == 1, "the Today card has a second heading"
+        # The next calendar item and the mail digest rows read as digest rows.
+        rows = today.locator("ol.digest li")
+        assert rows.count() >= 1, "the Today card lists no calendar or mail row"
+        sources = [src.inner_text().strip() for src in today.locator(".digest-src").all()]
+        assertions.append(f"today digest sources: {sources}")
+        assert any(src in ("CAL", "MAIL") for src in sources), sources
+        # The learned state is the card's footnote, not a second block; an
+        # empty source adds no line at all.
+        learned = re.search(r"Learned from \d+ interactions\.", text)
+        if learned:
+            assertions.append(f"learned footnote: {learned.group(0)}")
+        else:
+            assertions.append("no learned footnote yet; an empty source adds no line")
+        assertions.append("the Today card is read-only; no subtask control is exposed")
     _step(page, "06-commitment", run)
 
 

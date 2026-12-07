@@ -19,7 +19,6 @@ import TrackerCard from './TrackerCard';
 import PluginCardView from './PluginCardView';
 import SkillsCard from './SkillsCard';
 import SetupStrip from './SetupStrip';
-import OutlookConnect from './OutlookConnect';
 import WorkbookFallback from '../components/WorkbookFallback';
 import { pluginKind, kindTag } from './pluginKind';
 import { useWorkbookConnect } from './useWorkbookConnect';
@@ -48,9 +47,8 @@ import {
   WireState,
   clock,
 } from './cells';
-import { SAMPLE_TRACKER, sampleDigest, sampleWatch } from './sampleDesk';
+import { SAMPLE_TRACKER, sampleDigest, sampleWatch, type DigestItem } from './sampleDesk';
 
-const WALKTHROUGH = '/walkthrough/calendar';
 const SAMPLE_FILE = /(^|[\\/])sample[\\/]sample-[^\\/]+$/;
 // The one sentence the Page watch placeholder uses when this desk cannot
 // read the web: the bare line above it no longer invites a page.
@@ -216,6 +214,46 @@ interface LearnedLine {
   id: string;
   text: string;
   ts?: number;
+}
+
+// The mail digest tile families, as the backend names them
+// (src/nexuusbot/insight/snapshots.py: _DIGEST_FAMILIES). Their rows are the
+// mail half of Today; with none of these cards installed the helper below
+// returns nothing and Today simply has no mail rows.
+const MAIL_DIGEST_IDS = new Set(['outlook-digest', 'waiting-on-you']);
+const MAIL_DIGEST_ROWS = 3;
+
+/** The mail digest rows a plugin card carries, as Today's digest items. */
+function mailDigestRows(cards: PluginCard[], now: Date): DigestItem[] {
+  const rows: DigestItem[] = [];
+  for (const card of cards) {
+    if (!MAIL_DIGEST_IDS.has(card.id.split('~')[0])) continue;
+    const at = card.checkedAt ? new Date(card.checkedAt) : now;
+    for (const element of card.payload?.elements ?? []) {
+      if (element.kind === 'list') {
+        for (const row of element.rows ?? []) {
+          if (Array.isArray(row) || !row.primary) continue;
+          rows.push({
+            at,
+            source: 'MAIL',
+            title: row.primary,
+            detail: [row.secondary, row.meta].filter(Boolean).join(', '),
+          });
+        }
+      } else if (element.kind === 'timeline') {
+        for (const item of element.items ?? []) {
+          if (!('title' in item) || !item.title) continue;
+          rows.push({
+            at,
+            source: 'MAIL',
+            title: item.title,
+            detail: [item.time, item.meta].filter(Boolean).join(', '),
+          });
+        }
+      }
+    }
+  }
+  return rows.slice(0, MAIL_DIGEST_ROWS);
 }
 
 /**
@@ -537,17 +575,23 @@ export default function Brief({
   }));
   const decisions = recommendationDecisions.length > 0 ? recommendationDecisions : setupDecisions;
   const decisionsEmpty = decisions.length === 0 ? decisionsEmptyText(data.agentLoop) : null;
-  const decisionsMeta = recommendationDecisions.length > 0
-    ? (recommendations.more > 0 ? <a className="mono" href="/inbox">{recommendations.more} more in inbox</a> : undefined)
-    : (decisions.length > 0 ? <span className="mono">{decisions.length} open</span> : undefined);
-  const connected = data.sources.connected;
-  const total = data.sources.total;
+  const decisionsMeta = recommendations.more > 0
+    ? <a className="mono" href="/inbox">{recommendations.more} more in inbox</a>
+    : undefined;
 
   // ---- digest ---------------------------------------------------------
   const event = data.commitments.status?.keyEvent;
-  const digestItems = event
+  const calendarItems: DigestItem[] = event
     ? [{ at: new Date(event.start), source: 'CAL' as const, title: event.subject, detail: [event.location, event.attendees ? `${event.attendees} people` : ''].filter(Boolean).join(', ') }]
-    : sample ? sampleDigest(now) : [];
+    : [];
+  // Mail rows join the calendar item in Today, calendar first. The sample
+  // world fills them when no meeting does; a mail digest plugin fills them
+  // when the Outlook family is installed.
+  const mailItems: DigestItem[] = [
+    ...(!event && sample ? sampleDigest(now) : []),
+    ...mailDigestRows(pluginCards, now),
+  ];
+  const digestItems = [...calendarItems, ...mailItems];
   // The digest is sample content whether the sample world fills it or a
   // seeded sample calendar event does: the tag follows the source, not
   // the empty case.
@@ -909,50 +953,29 @@ export default function Brief({
   ) : null;
   const sideColumn = commitmentsShown ? (
     <div className={columnClass('brief-side')} key="commitments">
-        {decisions.length > 0 || decisionsEmpty ? (
-          <section className="cell cell-decisions" aria-label="Needs a decision">
-            <CellHead tag="DECISIONS" label={layoutTitleFor('commitments')} meta={decisionsMeta} />
-            <div className="setup-meter" role="img" aria-label={`${connected} of ${total} sources connected`}>
-              {Array.from({ length: total }, (_, i) => <span key={i} className={i < connected ? 'on' : ''} />)}
-              <span className="setup-meter-label mono">{connected}/{total} sources</span>
-            </div>
-            {decisions.length > 0 ? (
-              <ul className="decisions">
-                {decisions.map((d) => (
-                  <li key={d.key}>
-                    <div className="decision-text">
-                      <span className="decision-title">{d.title}{d.sample ? <span className="sample-tag">SAMPLE DATA</span> : null}</span>
-                      <span className="decision-why">{d.why}</span>
-                    </div>
-                    <span className="decision-actions">{d.action}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="empty">{decisionsEmpty}</p>
-            )}
-            <p className="cell-foot">
-              Learned from {data.learned?.interactions ?? 0} interactions.
-            </p>
-            <LearnedStrip />
-          </section>
-        ) : null}
-        <article className={digestItems.length > 0 ? 'cell cell-digest' : 'cell cell-digest is-empty'} aria-labelledby="cell-digest">
-          <CellHead id="cell-digest" tag="DIGEST" label={layoutTitleFor('commitments')} sample={digestIsSample} meta={digestItems.length > 0 ? <span className="mono">{digestItems.length} {digestItems.length === 1 ? 'item' : 'items'}</span> : undefined} />
-          {digestItems.length > 0 ? <DigestList items={digestItems} /> : (
-            <div className="digest-empty">
-              <p>Nothing on the calendar yet.</p>
-              {/* The Get started strip asks for the calendar one row above;
-                  the cell keeps its own way in only while the strip is out
-                  of the way. */}
-              {!showSetup ? (
-                data.setup?.outlook
-                  ? <OutlookConnect status={data.setup.outlook} />
-                  : <Button tone="secondary" className="btn-sm" href={WALKTHROUGH}>Set up</Button>
-              ) : null}
-            </div>
-          )}
-        </article>
+        <section className="cell cell-today" aria-label="Today">
+          <CellHead tag="TODAY" label={layoutTitleFor('commitments')} sample={digestIsSample} meta={decisionsMeta} />
+          {decisions.length > 0 ? (
+            <ul className="decisions">
+              {decisions.map((d) => (
+                <li key={d.key}>
+                  <div className="decision-text">
+                    <span className="decision-title">{d.title}{d.sample ? <span className="sample-tag">SAMPLE DATA</span> : null}</span>
+                    <span className="decision-why">{d.why}</span>
+                  </div>
+                  <span className="decision-actions">{d.action}</span>
+                </li>
+              ))}
+            </ul>
+          ) : decisionsEmpty ? (
+            <p className="empty">{decisionsEmpty}</p>
+          ) : null}
+          {digestItems.length > 0 ? <DigestList items={digestItems} /> : null}
+          {(data.learned?.interactions ?? 0) > 0 ? (
+            <p className="cell-foot">Learned from {data.learned?.interactions ?? 0} interactions.</p>
+          ) : null}
+          <LearnedStrip />
+        </section>
       </div>
   ) : null;
   const columns = [

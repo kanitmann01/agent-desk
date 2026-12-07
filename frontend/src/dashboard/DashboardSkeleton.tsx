@@ -66,10 +66,8 @@ export default function DashboardSkeleton() {
             </div>
           </div>
           <div className="brief-col brief-side">
-            <div className="cell cell-decisions skeleton-cell">
+            <div className="cell cell-today skeleton-cell">
               <WireLines widths={[40, 86, 70]} />
-            </div>
-            <div className="cell cell-digest skeleton-cell">
               <WireLines widths={[36, 80, 62]} />
             </div>
           </div>

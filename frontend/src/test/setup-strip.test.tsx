@@ -112,7 +112,7 @@ describe('the Get started strip (R24)', () => {
     expect(hero).not.toBeNull();
     expect(strip.compareDocumentPosition(hero as Element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The Decisions cell does not repeat what the strip already asks.
-    const decisions = screen.getByRole('region', { name: 'Needs a decision' });
+    const decisions = screen.getByRole('region', { name: 'Today' });
     expect(within(decisions).queryByText('Add your AI key')).toBeNull();
     expect(within(decisions).queryByText('Ask your first question')).toBeNull();
   });
