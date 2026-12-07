@@ -500,18 +500,21 @@ def test_every_bundled_dto_carries_a_capabilities_block(registry_desk):
         assert detail_payload["plugin"]["capabilities"]["network"] == []
 
 
-# -- S11: a plugin that cannot run here gets no dashboard card -----------
+# -- S11: a plugin that cannot run here is a source row, not a tile ------
 
 
 REGISTRY_PLUGINS = ROOT / "registry" / "plugins"
 
 
-def test_a_network_plugin_without_a_transport_gets_no_dashboard_card(booted):
+def test_a_network_plugin_without_a_transport_stays_a_source_row(booted):
     installed = booted.server.plugins.install(
         REGISTRY_PLUGINS / "competitor-watch", source="dir")
     assert installed["ok"] is True
     cards = _dashboard_payload(booted)["plugins"]["cards"]
-    assert [card["id"] for card in cards] == []
+    # The host cards own it: its cause rides a What changed row instead of
+    # a permanent amber tile, and the plugin is never silently invisible.
+    card = next(item for item in cards if item["id"] == "competitor-watch")
+    assert card["cause"] == "This desk cannot read web pages yet."
     # The marketplace still lists it, with the honest cause and its Remove.
     headers = booted.exchange()
     status, _headers, body = booted.request(
@@ -531,7 +534,7 @@ def test_a_tracker_in_setup_keeps_its_dashboard_card(booted):
     assert tracker["freshness"] == "setup"
 
 
-def test_the_card_filter_drops_the_no_transport_identity_not_its_wording():
+def test_the_card_filter_keeps_an_unrunnable_source_row():
     from nexuusbot.server.dashboard_state import dashboard_plugin_cards
 
     unrunnable = {
@@ -552,12 +555,12 @@ def test_the_card_filter_drops_the_no_transport_identity_not_its_wording():
         "cause": "",
         "payload": {"setup": {"step": "columns"}},
     }
+    # A source that cannot run here is still a row with its honest cause;
+    # only a plugin that contributes no widget has nothing to draw.
     assert dashboard_plugin_cards(
-        [unrunnable, other_attention, setup]) == [other_attention, setup]
-    # The decision is the code, not the sentence: new reader wording keeps
-    # the same internal identity and is still filtered.
-    unrunnable["cause"] = "The web is out of reach on this desk."
-    assert dashboard_plugin_cards([unrunnable]) == []
+        [unrunnable, other_attention, setup]) == [unrunnable, other_attention, setup]
+    assert dashboard_plugin_cards(
+        [{"id": "empty", "cause": "This plugin adds no card to your dashboard."}]) == []
 
 
 # -- S8: a truncated rail label still offers its full text ---------------

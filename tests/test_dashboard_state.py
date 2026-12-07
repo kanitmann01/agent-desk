@@ -381,18 +381,17 @@ def test_each_surface_reads_the_audit_once(booted, auth, monkeypatch):
     assert calls["count"] == 1
 
 
-def test_plugin_cards_agree_between_payload_and_rendered_articles(
+def test_plugin_cards_are_payload_data_with_no_standalone_tile(
         booted, auth, tmp_path):
     install_plugin(booted, auth, tmp_path)
     payload = get_payload(booted, auth)
     page = get_page(booted, auth)
     cards = payload["plugins"]["cards"]
     assert [card["id"] for card in cards] == ["sales-delta-widget"]
+    # The card reaches the host surfaces as data; nothing draws it as its
+    # own tile on the home screen.
     rendered = [w for w in scan_page(page) if str(w["id"]).startswith("plugin-")]
-    assert [w["id"] for w in rendered] == [f"plugin-{card['id']}" for card in cards]
-    assert [w["title"] for w in rendered] == [card["title"] for card in cards]
-    expected = "fresh" if cards[0]["freshness"] == "fresh" else "attention"
-    assert rendered[0]["status"] == expected
+    assert rendered == []
 
 
 def test_gets_are_pure_and_the_view_report_spends(booted, auth, tmp_path):

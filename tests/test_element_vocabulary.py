@@ -20,7 +20,6 @@ for _p in (str(ROOT / "src"),):
 
 from nexuusbot.plugins import html as element_html  # noqa: E402
 from nexuusbot.plugins import render, vocabulary  # noqa: E402
-from nexuusbot.server import app  # noqa: E402
 from nexuusbot.validator import lint  # noqa: E402
 
 # One representative element per kind, in the contract's order. Each carries
@@ -92,12 +91,6 @@ def test_a_malformed_element_draws_nothing():
     assert element_html.element_html({"kind": "hologram"}) == ""
     assert element_html.element_html({"kind": "sparkline", "points": [1]}) == ""
     assert element_html.element_html("not a dict") == ""
-
-
-def test_the_dashboard_html_delegates_to_the_one_renderer():
-    for kind in vocabulary.ELEMENT_KINDS:
-        assert app._plugin_element_html(SAMPLES[kind]) == element_html.element_html(SAMPLES[kind])
-    assert app._plugin_element_html({"kind": "hologram"}) == ""
 
 
 def test_the_spa_imports_the_generated_vocabulary():
