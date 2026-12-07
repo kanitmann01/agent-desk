@@ -465,6 +465,59 @@ def _esc(value: str) -> str:
     return html.escape(str(value), quote=True)
 
 
+def deck_form_state(runs, typed_agent: str = "", typed_brief: str = "",
+                    typed_ideas: str = "") -> dict:
+    """The deck form's memory: topic, ideas, template, recipe, variant.
+
+    The newest deck run supplies each value, and a refusal's typed words
+    win over the stored ones, so a second run starts where the first
+    ended. One derivation for the rendered page and the JSON document.
+    """
+    last = next((run for run in runs if run.get("agentId") == "presentation"), None)
+    artifact = (last or {}).get("artifact")
+    artifact = artifact if isinstance(artifact, dict) else {}
+    topic = (typed_brief if typed_agent == "presentation" and typed_brief
+             else str(artifact.get("topic") or "").strip())
+    if not topic and last is not None:
+        topic = str(last.get("brief") or "").split("\nDirection: ", 1)[0]
+    ideas = (typed_ideas if typed_agent == "presentation" and typed_ideas
+             else str(artifact.get("ideas") or "").strip())
+    return {
+        "topic": topic,
+        "ideas": ideas,
+        "template": str(artifact.get("templateId") or ""),
+        "recipe": str(artifact.get("recipe") or ""),
+        "variant": str(artifact.get("variant") or ""),
+    }
+
+
+def pack_rows(packs) -> list[dict]:
+    """The picker's packs as plain rows: name, variants, previews, recipes.
+
+    Only what the picker reads: a variant with a preview image is listed in
+    `thumbs` (the client builds its URL), and each recipe is its id, the
+    same ids the run accepts.
+    """
+    rows = []
+    for pack in packs:
+        recipes: list[str] = []
+        for path in pack.recipes:
+            recipe_id = path.rsplit("/", 1)[-1].removesuffix(".json")
+            if recipe_id not in recipes:
+                recipes.append(recipe_id)
+        rows.append({
+            "id": pack.id,
+            "name": pack.name,
+            "variants": list(pack.variants),
+            "thumbs": [
+                variant for variant in pack.variants
+                if pack.thumb_path(variant) is not None
+            ],
+            "recipes": recipes,
+        })
+    return rows
+
+
 def render_agents_page(agents, runs, version: str, inbox_count: int = 0,
                        history_available: bool = True, packs=(),
                        endpoint_ready: bool = False, endpoint_sentence: str = "",
@@ -486,22 +539,11 @@ def render_agents_page(agents, runs, version: str, inbox_count: int = 0,
     # The newest deck run is the form's memory: its typed topic and its
     # pick survive the run, so a second run starts where it did. A
     # refusal's typed words win over the stored topic.
-    last = next((run for run in runs if run.get("agentId") == "presentation"), None)
-    artifact = (last or {}).get("artifact")
-    artifact = artifact if isinstance(artifact, dict) else {}
-    deck_topic = (typed_brief if typed_agent == "presentation" and typed_brief
-                  else str(artifact.get("topic") or "").strip())
-    if not deck_topic and last is not None:
-        deck_topic = str(last.get("brief") or "").split("\nDirection: ", 1)[0]
-    deck_ideas = (typed_ideas if typed_agent == "presentation" and typed_ideas
-                  else str(artifact.get("ideas") or "").strip())
-    deck_template = str(artifact.get("templateId") or "")
-    deck_recipe = str(artifact.get("recipe") or "")
-    deck_variant = str(artifact.get("variant") or "")
+    deck = deck_form_state(runs, typed_agent, typed_brief, typed_ideas)
     roster = _presentation_card(
         packs, endpoint_ready, endpoint_sentence, research_ready, research_sentence,
-        brief=deck_topic, ideas=deck_ideas,
-        template=deck_template, recipe=deck_recipe, variant=deck_variant,
+        brief=deck["topic"], ideas=deck["ideas"],
+        template=deck["template"], recipe=deck["recipe"], variant=deck["variant"],
     )
     roster += "".join(
         _brief_form(agent, typed_brief if typed_agent == agent.id else "")
