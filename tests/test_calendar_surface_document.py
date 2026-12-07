@@ -86,7 +86,7 @@ def _document(booted, path: str = "/calendar", accept: str = "application/json")
 
 # The keys the document promises by name: the page's whole view, then the
 # page state around it.
-VIEW_KEYS = ["configured", "state", "cause", "generatedAt", "today", "week"]
+VIEW_KEYS = ["configured", "state", "cause", "path", "generatedAt", "today", "week"]
 PAGE_KEYS = ["notice", "noticeKind", "offline"]
 
 
@@ -118,6 +118,7 @@ def test_calendar_json_read_carries_the_page_view(booted, auth):
     assert document["configured"] is True
     assert document["state"] == "healthy"
     assert document["cause"] == ""
+    assert document["path"].endswith("calendar_sync.json")
     assert document["offline"] is False
     assert document["generatedAt"] == NOW.isoformat()
     # Today's meetings, soonest first, each with its prep list and the
