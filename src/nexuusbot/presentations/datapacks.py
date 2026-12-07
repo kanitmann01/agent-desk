@@ -222,23 +222,40 @@ def _calendar_records(payload: dict) -> list[dict]:
         record = _calendar_record(row)
         if not record:
             continue
-        name = record.get("subject", "").lower()
-        # A named meeting is one claim even when the day view lists it
-        # twice; two anonymous busy slots are told apart by their time.
-        if name == "busy":
-            name = f"busy|{record.get('start', '')}"
-        if name in seen:
+        identity = _calendar_identity(record)
+        if identity in seen:
             continue
-        seen.add(name)
+        seen.add(identity)
         records.append(record)
     return records
 
 
+def _calendar_identity(record: dict) -> tuple:
+    """What makes two calendar rows the same event.
+
+    The source's own id wins. Without one, a titled slot is the subject plus
+    its normalized start, so two stand-ups or two lunches on one day stay
+    two events. A row with no time at all falls back to its subject alone.
+    """
+    event_id = record.get("id")
+    if event_id:
+        return ("id", event_id)
+    subject = record.get("subject", "").strip().casefold()
+    start = " ".join(str(record.get("start", "")).split()).casefold()
+    if start:
+        return ("event", subject, start)
+    return ("event", subject)
+
+
 def _calendar_record(item) -> dict:
     """One event's non-empty fields, under the names a receipt cites."""
-    subject = (_text(_get(item, "subject", "title", "primary"))
-               or "Busy")
-    record = {"subject": subject}
+    record = {}
+    subject = _text(_get(item, "subject", "title", "primary"))
+    if subject:
+        record["subject"] = subject
+    event_id = _text(_get(item, "id", "uid"))
+    if event_id:
+        record["id"] = event_id
     start = _text(_get(item, "start", "time", "secondary"))
     if start:
         record["start"] = start
@@ -262,7 +279,8 @@ def _calendar_record(item) -> dict:
 
 def _calendar_claim(event: dict, file_name: str) -> dict | None:
     """One event as a claim, with a receipt for every field it carries."""
-    subject = event["subject"]
+    subject = event.get("subject", "")
+    label = subject or event.get("start", "") or file_name
     receipts = []
     parts = []
     for field in ("subject", "start", "end", "location", "attendees",
@@ -275,12 +293,13 @@ def _calendar_claim(event: dict, file_name: str) -> dict | None:
             "calendar": file_name,
             "field": field,
             "value": value,
-            "event": subject,
+            "event": label,
         })
         parts.append(f"{field} {value}")
     if not receipts:
         return None
-    return {"claim": f"{subject}: " + ", ".join(parts), "receipts": receipts}
+    prefix = f"{subject}: " if subject else ""
+    return {"claim": prefix + ", ".join(parts), "receipts": receipts}
 
 
 def _inbox_threads(payload: dict) -> list[dict]:
@@ -304,7 +323,9 @@ def _inbox_threads(payload: dict) -> list[dict]:
         return threads[name]
 
     digest = payload.get("digest")
-    has_digest = isinstance(digest, list)
+    # An empty digest is no digest: it must not suppress the message
+    # threads, which are then the only list of threads the read has.
+    has_digest = isinstance(digest, list) and bool(digest)
     for row in digest or []:
         if not isinstance(row, dict):
             continue

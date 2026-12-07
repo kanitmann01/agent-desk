@@ -317,9 +317,9 @@ def _sample_calendar_view() -> dict:
         adapters, llm=lambda _prompt: "",
     )
     bridge.poll(breakdown=False)
-    # day_view is the render payload and drops the path; the status keeps
-    # it, so the pack can name the file a receipt cites.
-    return {**bridge.status(), **bridge.day_view()}
+    # The day view is the render payload a caller actually holds; it keeps
+    # the calendar path so a receipt can name the file it came from.
+    return bridge.day_view()
 
 
 def _sample_mail_view(tmp_path) -> dict:
@@ -396,6 +396,66 @@ def test_calendar_and_inbox_entries_reach_the_planner_with_their_receipts():
     assert receipt["source"] == "mail"
     assert receipt["field"] == "thread"
     assert receipt["value"] == "Sample: Q4 plan"
+
+
+def test_two_events_with_one_title_are_two_claims_and_a_repeat_is_one():
+    """Identity is the event, not its title: a second stand-up is a second
+    claim, while the same event listed twice stays one claim."""
+    payload = {
+        "state": "healthy",
+        "path": "C:/desk/calendar_sync.json",
+        "events": [
+            {"id": "a", "subject": "Standup",
+             "start": "2026-12-07T09:00:00+00:00",
+             "end": "2026-12-07T09:15:00+00:00"},
+            {"id": "b", "subject": "Standup",
+             "start": "2026-12-07T15:00:00+00:00",
+             "end": "2026-12-07T15:15:00+00:00"},
+            {"id": "a", "subject": "Standup",
+             "start": "2026-12-07T09:00:00+00:00",
+             "end": "2026-12-07T09:15:00+00:00"},
+        ],
+    }
+    claims = calendar_pack(payload, [{"id": "a"}])["claims"]["a"]
+    assert len(claims) == 2
+
+
+def test_two_untitled_id_rows_with_one_title_stay_apart_by_their_time():
+    """Without an id, the subject and start are the identity: two lunches
+    at different hours are two claims, the same slot twice is one."""
+    payload = {"state": "healthy", "events": [
+        {"subject": "Lunch", "start": "12:00"},
+        {"subject": "Lunch", "start": "13:00"},
+        {"subject": "Lunch", "start": "12:00"},
+    ]}
+    claims = calendar_pack(payload, [{"id": "a"}])["claims"]["a"]
+    assert len(claims) == 2
+
+
+def test_an_event_without_a_subject_gets_no_invented_subject_receipt():
+    """A row that names no subject is not called Busy: the receipts carry
+    only fields the source really has."""
+    payload = {"state": "healthy", "path": "cal.json", "events": [
+        {"id": "a", "start": "2026-12-07T09:00:00+00:00",
+         "end": "2026-12-07T09:30:00+00:00"},
+    ]}
+    claim = calendar_pack(payload, [{"id": "a"}])["claims"]["a"][0]
+    fields = [receipt["field"] for receipt in claim["receipts"]]
+    assert "subject" not in fields
+    assert fields == ["start", "end"]
+
+
+def test_an_empty_digest_does_not_suppress_message_threads():
+    """The digest decides which threads exist only when it has rows; an
+    empty one leaves the messages as the read's thread list."""
+    payload = {
+        "state": "watching", "folder": "C:/desk/inbox", "digest": [],
+        "messages": [{"thread": "Sample: Q4 plan",
+                      "sender": "sender@example.com",
+                      "date_ts": 1_700_000_000.0}],
+    }
+    claim = inbox_pack(payload, [{"id": "a"}])["claims"]["a"][0]
+    assert claim["receipts"][0]["thread"] == "Sample: Q4 plan"
 
 
 def test_a_thread_from_a_follow_up_is_claimed_once_with_its_wait():
