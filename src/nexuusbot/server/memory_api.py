@@ -266,6 +266,17 @@ class MemoryApiMixin:
         memory = self._require_store(self.server.memory, "memory store")
         if memory is None:
             return
+        wants_json = (
+            self.path.partition("?")[0] == "/memory"
+            and "application/json" in (self.headers.get("Accept") or "").lower()
+        )
+        if wants_json:
+            if memory.locked_cause is not None:
+                self._send_json(423, {"status": "locked", "error": memory.locked_cause})
+                return
+            self._send_json(200, self._memory_document(
+                memory, encrypt, confirm_forget_all))
+            return
         if memory.locked_cause is not None:
             page = render_memory_page(
                 [], nexuusbot.__version__, locked=memory.locked_cause,
@@ -290,6 +301,33 @@ class MemoryApiMixin:
                 edit_counts=self._memory_edit_counts(),
             )
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
+
+    def _memory_document(
+        self, memory, encrypt: dict | None, confirm_forget_all: bool,
+    ) -> dict:
+        """GET /memory for a JSON client: the loop payload plus the page's
+        encryption, embeddings and forget-all state (ticket 037-3).
+
+        The loop payload is the same document /api/memory/loop answers, built
+        from the store and the inbox. Encryption is the sealed state (with the
+        preview's per-table counts when one was asked for), embeddings are the
+        live vector counts, and the flag says whether the page is asking before
+        forgetting everything. Nothing is invented: every value is read from
+        the same stores the server page renders.
+        """
+        server = self.server  # type: ignore[attr-defined]
+        settings = memory_loop.capture_settings(server.settings)
+        document = build_loop_state(
+            memory, server.inbox, settings.to_json(), self._extractor_status(),
+            server.memory_last_capture, server.memory_undo.window_s,
+        )
+        document["encryption"] = {
+            "sealed": memory.is_sealed,
+            "counts": (encrypt or {}).get("counts"),
+        }
+        document["embeddings"] = memory.embedding_counts()
+        document["confirmForgetAll"] = bool(confirm_forget_all)
+        return document
 
     def _memory_forget_all(self) -> None:
         """Forget everything (ticket #283): one form, two submits.
