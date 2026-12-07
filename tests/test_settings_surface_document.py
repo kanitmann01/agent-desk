@@ -11,7 +11,6 @@ endpoints the surface calls answer a JSON client in place (data, not a
 import json
 import re
 import sys
-from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -24,47 +23,8 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
 import server_harness
 from nexuusbot.assistant import audit as audit_store
 from nexuusbot.ledger import ASK_FIRST, ASK_FIRST_WORDS, ask_first_lines
-from nexuusbot.server import app as server_app
 from nexuusbot.server import settings_view
 from nexuusbot.server.dashboard_state import setup_payload
-
-# What Vite emits for the shell: one external module script, one external
-# stylesheet, nothing inline (the same synthetic shell the SPA tests use).
-SYNTHETIC_INDEX = """<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>Nexuus Bot</title>
-<script type="module" crossorigin src="/static/spa/assets/index-deadbeef.js"></script>
-<link rel="stylesheet" href="/static/spa/assets/index-deadbeef.css">
-</head>
-<body><div id="root"></div></body>
-</html>
-"""
-
-
-class ShellScan(HTMLParser):
-    """Collect script tags, counting inline script bodies."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.scripts: list[dict] = []
-        self.inline_script_chars = 0
-        self._in_script = False
-
-    def handle_starttag(self, tag, attrs):
-        a = dict(attrs)
-        if tag == "script":
-            self.scripts.append(a)
-            self._in_script = "src" not in a
-
-    def handle_data(self, data):
-        if self._in_script:
-            self.inline_script_chars += len(data.strip())
-
-    def handle_endtag(self, tag):
-        if tag == "script":
-            self._in_script = False
 
 
 @pytest.fixture()
@@ -74,13 +34,6 @@ def booted():
         yield server
     finally:
         server.close()
-
-
-def _install_spa(monkeypatch, tmp_path) -> None:
-    spa = tmp_path / "spa"
-    (spa / "assets").mkdir(parents=True, exist_ok=True)
-    (spa / "index.html").write_text(SYNTHETIC_INDEX, encoding="utf-8")
-    monkeypatch.setattr(server_app, "SPA_DIR", spa)
 
 
 def _get(booted, path: str, accept: str = ""):
@@ -106,42 +59,22 @@ def _post_form(booted, path: str, fields: dict):
     return booted.request("POST", path, headers, body)
 
 
-# -- the shell ------------------------------------------------------------
+# -- the shell, the document and the fallback -------------------------------
 
 
-def test_settings_and_activity_serve_the_spa_shell_when_the_build_exists(
-        booted, monkeypatch, tmp_path):
-    _install_spa(monkeypatch, tmp_path)
-    for path in ("/settings", "/settings/activity",
-                 "/settings/activity?kind=Decision", "/settings?notice=Saved."):
-        status, resp_headers, body = _get(booted, path)
-        assert status == 200, path
-        assert resp_headers["Content-Type"].startswith("text/html"), path
-        page = body.decode("utf-8").replace("\r\n", "\n")
-        assert page == SYNTHETIC_INDEX, path
-        scan = ShellScan()
-        scan.feed(page)
-        # CSP-safe shell: the one external module script, nothing inline.
-        assert len(scan.scripts) == 1, path
-        assert scan.scripts[0].get("type") == "module", path
-        assert scan.inline_script_chars == 0, path
+def test_settings_surface_answers_the_tab_contract(booted, spa_build):
+    server_harness.assert_tab_contract(
+        booted, "/settings",
+        ["sections", "connections", "preferences", "deskCheck",
+         "agentLoop", "asks", "skills", "presets", "auditEntries"],
+        spa=spa_build, server_marker="<h1>Settings</h1>")
 
 
-def test_settings_still_serves_the_server_page_without_a_build(booted):
-    status, resp_headers, body = _get(booted, "/settings")
-    assert status == 200
-    page = body.decode("utf-8")
-    assert "<h1>Settings</h1>" in page
-    assert "data-settings-bar" in page
-    assert "/static/spa/index.html" not in page
-
-
-def test_activity_still_serves_the_server_page_without_a_build(booted):
-    status, _h, body = _get(booted, "/settings/activity")
-    assert status == 200
-    page = body.decode("utf-8")
-    assert "<h1>Activity</h1>" in page
-    assert "data-settings-bar" in page
+def test_activity_surface_answers_the_tab_contract(booted, spa_build):
+    server_harness.assert_tab_contract(
+        booted, "/settings/activity",
+        ["kind", "entries", "kindChips", "ledger", "asks", "notice"],
+        spa=spa_build, server_marker="<h1>Activity</h1>")
 
 
 # -- the read documents ---------------------------------------------------

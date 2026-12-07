@@ -21,6 +21,8 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
 from nexuusbot.server import app as server_app
 from nexuusbot.server import memory_api as server_memory_api
 
+import server_harness
+
 
 @pytest.fixture(autouse=True)
 def no_spa_build(monkeypatch, tmp_path):
@@ -30,6 +32,17 @@ def no_spa_build(monkeypatch, tmp_path):
     namespaces are repointed."""
     monkeypatch.setattr(server_app, "SPA_DIR", tmp_path / "no-spa-build")
     monkeypatch.setattr(server_memory_api, "SPA_DIR", tmp_path / "no-spa-build")
+
+
+@pytest.fixture()
+def spa_build(monkeypatch, tmp_path):
+    """Serve a synthetic SPA build for one test, then the posture returns.
+
+    no_spa_build points SPA_DIR nowhere for every test; a tab contract test
+    asks for this one instead, which puts a tiny Vite-shaped build in front
+    of the server and can take it away again mid-test to check the rendered
+    fallback. monkeypatch restores the real path afterwards."""
+    return server_harness.install_spa(monkeypatch, tmp_path)
 
 
 @pytest.fixture(autouse=True)

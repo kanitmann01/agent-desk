@@ -47,6 +47,7 @@ from nexuusbot.probe.core import UNKNOWN, GateResult
 from nexuusbot.repetition.activity import ActivityLog
 from nexuusbot.repetition.skills import SkillStore
 from nexuusbot.server import app as server_app
+from nexuusbot.server import memory_api as server_memory_api
 from nexuusbot.settings import SettingsStore
 from nexuusbot.wizard.core import WizardStore
 
@@ -410,3 +411,118 @@ class Booted:
         templates_root = getattr(self, "_templates_root", None)
         if templates_root is not None:
             templates_root.cleanup()
+
+
+# -- the tab contract -----------------------------------------------------
+#
+# Every tab migration proves the same three answers for its address: the
+# SPA shell when the bundle exists, a JSON document for a fetch client, and
+# the server-rendered page when it does not. This is that contract in one
+# place, built from the Settings surface's own tests (ticket 037-2).
+
+# What Vite emits for the shell: one external module script, one external
+# stylesheet, nothing inline, nothing remote.
+SYNTHETIC_SPA_INDEX = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nexuus Bot</title>
+<script type="module" crossorigin src="/static/spa/assets/index-deadbeef.js"></script>
+<link rel="stylesheet" href="/static/spa/assets/index-deadbeef.css">
+</head>
+<body><div id="root"></div></body>
+</html>
+"""
+
+
+class SpaBuild:
+    """A synthetic SPA build a test can serve or hide, restored at teardown.
+
+    The committed bundle decides what GET serves, and a contract test needs
+    both postures in one run: the shell in front of the server, then the
+    bundle gone for the rendered fallback. The monkeypatch that put it there
+    is held here so it can take it away again, and puts the real path back
+    when the test ends.
+    """
+
+    def __init__(self, monkeypatch, root: Path) -> None:
+        """Point at a written build; call serve() to put it in front."""
+        self._monkeypatch = monkeypatch
+        self.root = root
+
+    @property
+    def index(self) -> Path:
+        """The shell file Vite would have emitted."""
+        return self.root / "index.html"
+
+    @property
+    def shell(self) -> str:
+        """The shell as written, with the platform's line endings settled."""
+        return self.index.read_text(encoding="utf-8").replace("\r\n", "\n")
+
+    def serve(self) -> None:
+        """Answer GETs with the shell, in both SPA module namespaces."""
+        self._point(self.root)
+
+    def hide(self) -> None:
+        """Answer GETs with the server-rendered page, as no build would."""
+        self._point(self.root.parent / "no-spa-build")
+
+    def _point(self, path: Path) -> None:
+        # The memory api mixin reads its own SPA_DIR import, so both module
+        # namespaces move together, exactly as conftest's no-build posture
+        # does it.
+        self._monkeypatch.setattr(server_app, "SPA_DIR", path)
+        self._monkeypatch.setattr(server_memory_api, "SPA_DIR", path)
+
+
+def install_spa(monkeypatch, tmp_path: Path) -> SpaBuild:
+    """Write the synthetic build under tmp_path and serve it."""
+    root = tmp_path / "spa"
+    (root / "assets").mkdir(parents=True, exist_ok=True)
+    (root / "index.html").write_text(SYNTHETIC_SPA_INDEX, encoding="utf-8")
+    build = SpaBuild(monkeypatch, root)
+    build.serve()
+    return build
+
+
+def _get(booted, path: str, accept: str = ""):
+    """One authenticated GET, optionally asking for a document."""
+    headers = booted.exchange()
+    if accept:
+        headers["Accept"] = accept
+    return booted.request("GET", path, headers)
+
+
+def assert_tab_contract(
+        booted, path: str, json_keys: list[str], *,
+        spa: SpaBuild, server_marker: str) -> None:
+    """Assert the three answers every migrated tab owes its address.
+
+    With the bundle the GET is the SPA shell, no server page beside it. A
+    fetch client (Accept: application/json) gets one JSON document that
+    carries every named key. Without the bundle the GET is the server's own
+    page, known by server_marker and never the SPA index.
+    """
+    spa.serve()
+    status, headers, body = _get(booted, path)
+    assert status == 200, path
+    assert headers["Content-Type"].startswith("text/html"), path
+    page = body.decode("utf-8").replace("\r\n", "\n")
+    assert page == spa.shell, path
+    assert "<main" not in page, path
+
+    status, headers, body = _get(booted, path, "application/json")
+    assert status == 200, path
+    assert headers["Content-Type"].startswith("application/json"), path
+    document = json.loads(body)
+    for key in json_keys:
+        assert key in document, f"{path} JSON is missing {key!r}"
+
+    spa.hide()
+    status, headers, body = _get(booted, path)
+    assert status == 200, path
+    assert headers["Content-Type"].startswith("text/html"), path
+    page = body.decode("utf-8")
+    assert server_marker in page, path
+    assert "/static/spa/index.html" not in page, path
