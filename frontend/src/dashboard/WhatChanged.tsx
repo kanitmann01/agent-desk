@@ -11,12 +11,13 @@
 // but the product's own words (the glossary rule).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getJson, postJson } from '../api';
-import type { DeckRun, LedgerEntry } from '../types';
+import type { DeckRun, LedgerEntry, PluginCard } from '../types';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import WidgetCard from '../components/WidgetCard';
 import { clock } from './cells';
 import { DeckRow } from './DeckRows';
+import { drawableElements, ElementView } from './PluginCardView';
 
 // The read the card makes: the same clamp the ledger API applies, small
 // enough to stay a glance, big enough to cover a day of desk activity.
@@ -36,6 +37,10 @@ interface WhatChangedProps {
   week?: string;
   /** The payload's recent decks, newest first; a running deck has no file yet. */
   decks?: DeckRun[];
+  /** The installed plugins' readings the home screen shows here: page-watch
+   *  diffs and generic plugin outputs, filtered to visible, non-tracker
+   *  cards by the caller. */
+  outputs?: PluginCard[];
 }
 
 interface LedgerRead {
@@ -50,7 +55,7 @@ interface LedgerRead {
  * count), so a poll refresh is not needed for an undo to land: the card
  * re-reads after one.
  */
-export default function WhatChanged({ onRefetch, onExpired, count, week, decks = [] }: WhatChangedProps) {
+export default function WhatChanged({ onRefetch, onExpired, count, week, decks = [], outputs = [] }: WhatChangedProps) {
   const [entries, setEntries] = useState<LedgerEntry[] | null>(null);
   const [note, setNote] = useState('');
   const [undoingId, setUndoingId] = useState<string | null>(null);
@@ -143,8 +148,8 @@ export default function WhatChanged({ onRefetch, onExpired, count, week, decks =
   }
 
   const rows = entries ?? [];
-  const recent = rows.length + decks.length;
-  const stampCount = (count ?? rows.length) + decks.length;
+  const recent = rows.length + decks.length + outputs.length;
+  const stampCount = (count ?? rows.length) + decks.length + outputs.length;
 
   return (
     <section className="brief brief-what-changed" aria-label="What changed">
@@ -158,7 +163,7 @@ export default function WhatChanged({ onRefetch, onExpired, count, week, decks =
           { label: 'Open Activity', href: '/settings/activity' },
           { label: 'Open Agents', href: '/agents' },
         ]}
-        foot="Changes the desk makes on its own and the decks it builds land here. Undo reverses one change; the undo itself is recorded."
+        foot="Changes the desk makes on its own, the decks it builds and the plugin readings it took land here. Undo reverses one change; the undo itself is recorded."
       >
         {week ? (
           <div className="wc-week">
@@ -175,6 +180,7 @@ export default function WhatChanged({ onRefetch, onExpired, count, week, decks =
         {recent > 0 ? (
           <ul className="wc-list">
             {decks.map((deck) => <DeckRow key={`deck-${deck.id}`} deck={deck} />)}
+            {outputs.map((card) => <PluginOutputRow key={`output-${card.id}`} card={card} />)}
             {rows.map((entry) => {
               const undone = Boolean(entry.undoneBy);
               return (
@@ -217,6 +223,38 @@ export default function WhatChanged({ onRefetch, onExpired, count, week, decks =
         {note ? <p className="wc-note" role="status">{note}</p> : null}
       </WidgetCard>
     </section>
+  );
+}
+
+/**
+ * One plugin output as a row in What changed: its title, when it last read,
+ * and its bound elements drawn by the manifest renderer. A card that is not
+ * fresh keeps its honest cause instead of an old figure; a setup card offers
+ * the one next step it has.
+ */
+function PluginOutputRow({ card }: { card: PluginCard }) {
+  const fresh = card.freshness === 'fresh';
+  const elements = fresh ? drawableElements(card.payload?.elements) : [];
+  const when = card.checkedAt && Number.isFinite(new Date(card.checkedAt).getTime())
+    ? clock(new Date(card.checkedAt))
+    : '-';
+  const state = fresh ? '' : card.cause || 'No reading yet; re-test when the source is back.';
+  const setup = card.payload?.setup;
+  return (
+    <li className="wc-row wc-output" data-plugin-id={card.id}>
+      <span className="wc-when mono">{when}</span>
+      <div className="wc-body">
+        <span className="wc-action">{card.title}</span>
+        {state ? <span className="wc-why">{state}</span> : null}
+        {setup ? (
+          <a className="wc-why" href={`/marketplace/plugin/${encodeURIComponent(setup.pluginId)}`}>
+            Finish setting it up
+          </a>
+        ) : null}
+        {elements.map((element, index) => <ElementView key={index} element={element} />)}
+        {fresh && elements.length === 0 ? <span className="wc-why">No reading yet.</span> : null}
+      </div>
+    </li>
   );
 }
 

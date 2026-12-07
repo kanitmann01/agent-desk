@@ -17,10 +17,8 @@ import { getJson, postJson } from '../api';
 import { PhaseLine } from '../components/feedback';
 import { useBusy } from '../components/useBusy';
 import { TrackerMetric } from './TrackerCard';
-import PluginCardView from './PluginCardView';
 import SetupStrip from './SetupStrip';
 import WorkbookFallback from '../components/WorkbookFallback';
-import { pluginKind, kindTag } from './pluginKind';
 import { useWorkbookConnect } from './useWorkbookConnect';
 import { workbookPhase } from './useWorkbookConnect';
 import {
@@ -41,17 +39,14 @@ import {
   CellHead,
   DigestList,
   StageChart,
-  WatchDiff,
+
   WireChart,
   WireState,
   clock,
 } from './cells';
-import { sampleDigest, sampleWatch, type DigestItem } from './sampleDesk';
+import { sampleDigest, type DigestItem } from './sampleDesk';
 
 const SAMPLE_FILE = /(^|[\\/])sample[\\/]sample-[^\\/]+$/;
-// The one sentence the Page watch placeholder uses when this desk cannot
-// read the web: the bare line above it no longer invites a page.
-const NO_WEB_WATCH_NOTE = 'This desk cannot read web pages yet, so no page can be watched.';
 
 interface BriefProps {
   data: DashboardData;
@@ -390,11 +385,6 @@ export default function Brief({
   const pluginCards = data.plugins.cards
     .filter((card) => layoutOrder.has(card.id) && !cannotRunHere(card))
     .sort((a, b) => (layoutOrder.get(a.id) ?? 0) - (layoutOrder.get(b.id) ?? 0));
-  // A structural no-transport reason from any card is the same desk fact
-  // the deskNetwork flag names, so an older payload still gets the honest
-  // Page watch placeholder instead of an Add link that cannot work.
-  const noWebTransport = data.deskNetwork === false
-    || data.plugins.cards.some((card) => sourceReason(card) === 'no-transport');
   const trackerCards = pluginCards.filter(isTracker);
   // One metric per workbook: tracker instances that read the same file are
   // the same reading, so only the first of them contributes a row.
@@ -612,57 +602,6 @@ export default function Brief({
 
   // ---- the lower row ----------------------------------------------------
   const lower: Lower[] = [];
-  // A watch card that cannot run here is not on the home screen, so its
-  // absence must explain itself where the tile would have been.
-  const anyWatch = pluginCards.some((card) => !isTracker(card) && pluginKind(card.id) === 'watch');
-  if (!anyWatch) {
-    lower.push({
-      key: 'watch',
-      kind: 'watch',
-      // A sample diff is only shown where the desk could really read a
-      // page: a watch the desk says it cannot read must not carry one.
-      node: sample && !noWebTransport ? (
-        <>
-          <CellHead tag="PAGE WATCH" sample />
-          <WatchDiff view={sampleWatch(now)} />
-        </>
-      ) : (
-        <>
-          <CellHead tag="PAGE WATCH" />
-          <h3 className="cell-title">Page watch</h3>
-          <WireState
-            shape="lines"
-            line={noWebTransport
-              ? 'No page is being watched.'
-              : 'No page is being watched. Name one page and see what changed on it.'}
-            action={noWebTransport
-              ? <p className="w-note">{NO_WEB_WATCH_NOTE}</p>
-              : <Button tone="secondary" className="btn-sm" href="/marketplace/plugin/competitor-watch">Add a page</Button>}
-          />
-        </>
-      ),
-    });
-  }
-  // The saved asks live as chips in the ask bar, so they have no card here.
-  const lowerCards: Array<{ key: string; kind: string; order: number; node: ReactNode }> = [];
-  for (const card of pluginCards.filter((c) => !isTracker(c))) {
-    const kind = pluginKind(card.id);
-    lowerCards.push({
-      key: card.id,
-      kind,
-      order: layoutOrder.get(card.id) ?? 0,
-      node: (
-        <>
-          <CellHead tag={kindTag(kind)} />
-          <PluginCardView card={card} onRefetch={onRefetch} onExpired={onExpired} />
-        </>
-      ),
-    });
-  }
-  lowerCards.sort((a, b) => a.order - b.order);
-  for (const cell of lowerCards) {
-    lower.push({ key: cell.key, kind: cell.kind, node: cell.node });
-  }
   // Every remaining cell is a plugin cell: they pair up, and an odd last one
   // takes the full row.
   const spans = lowerSpans(lower.length);

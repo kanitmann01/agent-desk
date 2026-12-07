@@ -789,25 +789,6 @@ table.rows td.neg{color:var(--text-2)}
 .pace-note{margin:0;font-size:12.5px;color:var(--text-2);display:flex;flex-wrap:wrap;gap:4px 10px}
 .pace-extra{color:var(--muted)}
 
-/* Page watch: the diff is the card. */
-.watch{display:flex;flex-direction:column;gap:10px;min-width:0;flex:1}
-.watch-title{display:flex;flex-direction:column;gap:2px}
-.watch-title h3{margin:0;font-family:var(--font-heading);font-weight:var(--heading-weight);font-size:15px;color:var(--heading)}
-.watch-url{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.diff{border:1px solid var(--rule);border-radius:var(--r-control);background:var(--surface-2);padding:6px 0;font-family:var(--font-mono);font-size:12.5px}
-.diff-line{margin:0;display:grid;grid-template-columns:22px minmax(0,1fr);padding:2px 10px 2px 0;color:var(--text-2)}
-.diff-mark{text-align:center;color:var(--muted)}
-.diff-line.removed del{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--faint)}
-.diff-line.added{background:var(--accent-tint)}
-.diff-line.added ins{color:var(--accent-text);text-decoration:none}
-.diff-line.added .diff-mark{color:var(--accent-text)}
-.watch-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:auto}
-.watch-week{display:flex;align-items:flex-end;gap:3px;height:24px;padding-bottom:1px;border-bottom:1px solid var(--rule)}
-.watch-week-wrap{display:flex;flex-direction:column;gap:4px}
-.watch-week-label{font-family:var(--font-mono);font-size:12px;color:var(--text-2)}
-.watch-week span{width:6px;background:var(--surface-3);border-radius:1px}
-.watch-week span.on{background:var(--accent)}
-
 /* A plugin card from the generic renderer sits in a cell flat. */
 .cell .card{border:none;background:transparent;padding:0}
 .cell .card:hover{box-shadow:none}
@@ -941,7 +922,6 @@ table.rows td.neg{color:var(--text-2)}
   .brief .cell{order:7}
   .brief .cell-hero{order:1}
   .brief .cell-today{order:2}
-  .brief .cell-watch{order:6}
   .brief .cell-health{order:8}
   .wire-wide,.is-wide .plugin-unset{flex-direction:column;align-items:stretch}
   .wire-wide > .wire-chart,.wire-wide > .wire-lines,.wire-wide > .wire-rows{flex:none}
@@ -1117,6 +1097,13 @@ table.rows td.neg{color:var(--text-2)}
 .wc-undo{flex:none}
 .wc-done{flex:none;font-size:12px;color:var(--muted);min-width:52px;text-align:right}
 .wc-note{margin:8px 0 0;color:var(--text-2);font-size:12.5px}
+/* A plugin output row stacks its reading under the title, so the clock
+   stays on the first line and the elements keep their own spacing. */
+.wc-output{align-items:flex-start}
+.wc-output .wc-body{gap:7px}
+.wc-output .wc-action{white-space:normal}
+.wc-output .wc-why{white-space:normal}
+.wc-output .w-element{margin-top:1px}
 
 /* ---- The assistant chat surface (035-19) -------------------------------
    One bounded grid: the chat rail and scrolling conversation share the
