@@ -1,0 +1,37 @@
+/* The Inbox surface's own rules (037-8): the pieces the server page styles
+   that the SPA stylesheet did not yet carry. Everything reads the SPA
+   tokens; the shared card chrome, buttons and forms come from index.css. */
+
+.card-stack{display:flex;flex-direction:column;gap:16px}
+.card-stack > .widget{height:auto}
+
+.origin-line{font-size:12px;font-weight:700;color:var(--accent-text);letter-spacing:.06em}
+.origin-line.nowrap{overflow-x:auto}
+.origin-why{color:var(--text-2);font-size:13px;border-top:1px solid var(--rule);padding-top:8px}
+.card-instruction{margin:0;font-size:13.5px}
+.draft-preview{
+  white-space:pre-wrap;background:var(--surface-2);border-left:3px solid var(--rule);
+  border-radius:var(--r-control);padding:8px 10px;margin:8px 0;font-family:inherit;
+  font-size:13px;color:var(--text)
+}
+.tag-sample{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.08em}
+
+.card-secondary{margin-top:4px;border-top:1px solid var(--rule);padding-top:4px}
+.card-secondary summary{display:flex;align-items:center;min-height:44px;cursor:pointer;color:var(--text-2);font-weight:600}
+.cardforms.cardrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:12px 0 0;align-items:start}
+.cardforms .cardform{margin:0;max-width:none;display:flex;flex-direction:column;gap:8px}
+.cardforms .cardform-wide{grid-column:1/-1}
+.cardforms input,.cardforms textarea,.cardforms select{width:100%}
+.cardforms input[type="checkbox"]{width:18px;height:18px;min-height:0;margin:0 4px 0 0;vertical-align:middle}
+.cardforms .btn{width:100%;justify-content:center}
+.card-source{display:inline-flex;align-items:center;min-height:44px;color:var(--text-2);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+
+.inbox-count{color:var(--text-2);font-weight:600}
+.inbox-error{color:var(--accent-text);font-size:13.5px}
+.inbox-error p{margin:0 0 4px}
+
+.dismissed-pile{margin-top:24px;border-top:1px solid var(--rule);padding-top:12px}
+.dismissed-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.dismissed-head h2{margin:0}
+.dismissed-pile .ask{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--rule)}
+.dismissed-pile .ask form{margin:0}

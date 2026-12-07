@@ -11,6 +11,7 @@ import MarketplaceApp from './marketplace/MarketplaceApp';
 import AssistantApp from './assistant/AssistantApp';
 import AgentsApp, { isAgentsPath } from './agents/AgentsApp';
 import CalendarApp, { isCalendarPath } from './calendar/CalendarApp';
+import InboxApp, { isInboxPath } from './inbox/InboxApp';
 import SettingsApp from './settings/SettingsApp';
 import MemoryApp, { isMemoryPath } from './memory/MemoryApp';
 import { isSettingsPath } from './settings/router';
@@ -248,6 +249,7 @@ export default function App() {
   if (isAssistantPath(pathname)) return <AssistantApp />;
   if (isAgentsPath(pathname)) return <AgentsApp />;
   if (isCalendarPath(pathname)) return <CalendarApp />;
+  if (isInboxPath(pathname)) return <InboxApp />;
   if (isSettingsPath(pathname)) return <SettingsApp />;
   if (isMemoryPath(pathname)) return <MemoryApp />;
   return isMarketplacePath(pathname) ? <MarketplaceApp /> : <DashboardApp />;
