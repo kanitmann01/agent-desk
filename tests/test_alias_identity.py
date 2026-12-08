@@ -312,7 +312,7 @@ def test_the_installed_distribution_shares_module_objects_and_metadata(
     )
     assert metadata.returncode == 0, metadata.stderr
     document = json.loads(metadata.stdout.strip())
-    assert document == {"name": "nexuus-bot", "version": "0.1.1"}
+    assert document == {"name": "nexuus-bot", "version": "0.1.2"}
 
 
 # --- no document promises the old distribution name as an install alias ---

@@ -1,6 +1,6 @@
 """Nexuus Bot: no-code personal agent for a locked-down corporate laptop."""
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 # The one approved server constant (Spec 032, issue 356): every
 # server-rendered surface renders the product name and the avatar
