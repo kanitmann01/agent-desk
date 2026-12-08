@@ -33,11 +33,11 @@ ALLOWLIST = ROOT / "tools" / "naming" / "allowlist.json"
 # The three README screenshots, pinned by the guard's retained-media data.
 SCREENSHOT_HASHES = {
     "docs/readme/dashboard.png":
-        "ba3c908a1ef55347854ba4843fcda756d362b84b36b0eee0a5a4512573073440",
+        "881489360b74ef731727e3309c647fe52f8df779e75fedc57a7b7ba8c30bc2ce",
     "docs/readme/memory.png":
-        "8e1b34c1826162d5f382a2cdae0bc66a75ea3a07856a63fe2b0d9f486859b7ca",
+        "d7d5c6be79408cfe3116019935b0d65408412520461d733617d564cd10674485",
     "docs/readme/marketplace.png":
-        "abe2ee5a3df5d5acd33d2309d8cd2c51f821ee3bc98004843075b22064885739",
+        "bf6daf9272fd986224e07a7b7a1ded7d22a5c1e8c5b1c750ea75b3cd4d66d294",
 }
 
 # The exact alt text of the three images, byte for byte through this spec.
@@ -56,8 +56,8 @@ ALT_TEXTS = (
 PROVENANCE_SOURCE_BLOCK = """## Source
 
 - Repository: `kanitmann01/agent-desk`
-- Source commit: `37515e9643c60857263c65b376e8c54f51dcc04a`
-- Capture date: 2026-11-25
+- Source commit: `c43c4c0fae3512f13ebc385ed93ad7fbdc1f9e3f`
+- Capture date: 2026-12-08
 - Theme: Unkey
 - Viewport: 1280\u00d7800
 """
