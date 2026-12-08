@@ -263,7 +263,6 @@ from nexuusbot.server.audit_view import render_audit_page
 from nexuusbot.server.agents_view import (
     deck_form_state,
     pack_rows,
-    render_agents_page,
     run_is_live,
 )
 from nexuusbot.server import pages
@@ -280,8 +279,6 @@ from nexuusbot.server.commitments import (
     render_commitments_widget,
 )
 from nexuusbot.server.dashboard_state import build_dashboard_state, dashboard_plugin_cards
-from nexuusbot.server.inbox_view import CLEAR_DISMISSED_ID, render_inbox_page
-from nexuusbot.server.mail_view import render_mail_page
 from nexuusbot.server.research import (
     render_assistant_page,
     render_research_disabled,
@@ -400,6 +397,8 @@ SESSION_RECOVERY = (
 )
 
 MAX_BODY_BYTES = 1024 * 1024
+# The dismissed restore route that clears every dismissed card.
+CLEAR_DISMISSED_ID = "__clear_all__"
 
 # The skill feedback queue (spec 016 section 6.6): each skillfb:<id> latch
 # holds at most 5 items, each 1000 characters or fewer.
@@ -1986,22 +1985,22 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         Three answers, like the other migrated tabs (spec 037): a fetch
         client reading Accept: application/json gets the same view as one
         JSON document, a browser gets the SPA shell when the interface is
-        built, and the rendered page below stays the fallback for a
-        checkout without one. The route table dispatches this tab by its
-        exact path, so the shell needs no path test of its own.
+        built, and the plain fallback below is the answer for a checkout
+        without one. The route table dispatches this tab by its exact
+        path, so the shell needs no path test of its own.
         """
-        calendar = self.server.calendar  # type: ignore[attr-defined]
-        reading = (calendar is not None
-                   and self._source_allowed("calendar_enabled"))
-        if calendar is not None and not reading:
-            view = {"configured": True, "state": "disabled", "cause": "",
-                    "path": None, "today": [], "week": []}
-        else:
-            view = calendar.calendar_days() if calendar is not None else None
         query = parse_qs(self.path.partition("?")[2])
         notice = query.get("notice", [""])[0]
         notice_kind = query.get("notice_kind", ["status"])[0]
         if "application/json" in (self.headers.get("Accept") or "").lower():
+            calendar = self.server.calendar  # type: ignore[attr-defined]
+            reading = (calendar is not None
+                       and self._source_allowed("calendar_enabled"))
+            if calendar is not None and not reading:
+                view = {"configured": True, "state": "disabled", "cause": "",
+                        "path": None, "today": [], "week": []}
+            else:
+                view = calendar.calendar_days() if calendar is not None else None
             self._send_json(200, self._calendar_document(
                 view, offline=not reading, notice=notice,
                 notice_kind=notice_kind))
@@ -2011,12 +2010,10 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             self._send_bytes(
                 200, index.read_bytes(), "text/html; charset=utf-8")
             return
-        page = pages.render_calendar_page(
-            view,
-            nexuusbot.__version__,
+        page = pages.render_plain_fallback(
+            "Calendar", "/calendar", nexuusbot.__version__,
             inbox_count=self._inbox_waiting_count(),
-            notice=notice,
-            notice_kind=notice_kind,
+            notice=notice, notice_kind=notice_kind,
         )
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
@@ -4274,6 +4271,14 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 "aiConnected": _server_resolution(self.server, "assistant") is not None,
             })
             return
+        index = spa_index_path()
+        if index.is_file():
+            # The shell owns the script-off answer now: one global sentence
+            # in index.html, never a second copy of this page. Scripted
+            # readers mount only the SPA. The index is checked before the
+            # desk's activity passes, so a shell load never runs them.
+            self._send_bytes(200, index.read_bytes(), "text/html; charset=utf-8")
+            return
         # The desk's own activity (ticket 035-16): the waiting suggestion
         # cards (at most three; accept and dismiss stay in the inbox), the
         # latest digest line, and the honest engine-absence sentence.
@@ -4294,27 +4299,25 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             notice=notice, notice_kind=notice_kind, question=question,
             chats=rows, active_chat=active, suggestions=suggestions,
             digest=latest_digest, engine_installed=bool(engine_available()))
-        index = spa_index_path()
-        if index.is_file():
-            # The shell owns the script-off answer now: one global sentence
-            # in index.html, never a second copy of this page. Scripted
-            # readers mount only the SPA.
-            self._send_bytes(200, index.read_bytes(), "text/html; charset=utf-8")
-            return
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def _send_agents_page(self, notice: str = "", notice_kind: str = "status",
                           typed_agent: str = "", typed_brief: str = "",
                           typed_ideas: str = "") -> None:
-        """Render the agents page: the roster with a run form per agent,
-        and the run history with each run's receipt.
+        """The agents surface: one JSON document, or the plain fallback.
+
+        A fetch client reading Accept: application/json gets the roster,
+        the run history with each run's receipt, the picker's packs and
+        both readiness flags as one document (spec 037); a browser gets
+        the SPA shell when the interface is built, and the plain fallback
+        below is the answer for a checkout without one.
 
         The history reads the store's newest-first rows; a store that
-        could not open renders the roster with the honest absent-history
-        note rather than an empty history that would claim no run ever
-        happened. A form post's outcome rides the query as `notice`, and
-        a refusal keeps the typed brief through `agent` and `brief`, the
-        typed deck direction through `ideas`.
+        could not open carries the honest absent-history flag rather than
+        an empty history that would claim no run ever happened. A form
+        post's outcome rides the query as `notice`, and a refusal keeps
+        the typed brief through `agent` and `brief`, the typed deck
+        direction through `ideas`.
         """
         query = parse_qs(self.path.partition("?")[2])
         notice = notice or query.get("notice", [""])[0]
@@ -4322,32 +4325,32 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         typed_agent = typed_agent or query.get("agent", [""])[0]
         typed_brief = typed_brief or query.get("brief", [""])[0]
         typed_ideas = typed_ideas or query.get("ideas", [""])[0]
-        server = self.server  # type: ignore[attr-defined]
-        runs = (
-            server.agents.recent() if server.agents is not None else []
-        )
-        ready, sentence = self._presentation_endpoint()
-        research_url = ""
-        if server.settings is not None:
-            research_url = server.settings.get("research_provider_url") or ""
-        resolved = self._job_resolution("research-web")
-        connection_serves = resolved is not None and resolved.connection is not None
-        research_ready = (
-            bool(research_url)
-            or getattr(server, "research_fetch", None) is not None
-            or connection_serves
-        )
-        research_sentence = ("" if research_ready
-                             else "Web research needs a provider URL in settings.")
-        packs = self._presentation_packs()
-        history_available = server.agents is not None
-        live = any(run_is_live(run) for run in runs)
         accept = self.headers.get("Accept", "")
         if "application/json" in accept.lower():
-            # The SPA renders the same page from this one document: the
-            # roster, the runs (an in-flight run is a row with its status,
-            # and `live` says to keep following), the picker's packs and
-            # form memory, and both readiness flags with their sentences.
+            # The SPA renders this surface from one document: the roster,
+            # the runs (an in-flight run is a row with its status, and
+            # `live` says to keep following), the picker's packs and form
+            # memory, and both readiness flags with their sentences.
+            server = self.server  # type: ignore[attr-defined]
+            runs = (
+                server.agents.recent() if server.agents is not None else []
+            )
+            ready, sentence = self._presentation_endpoint()
+            research_url = ""
+            if server.settings is not None:
+                research_url = server.settings.get("research_provider_url") or ""
+            resolved = self._job_resolution("research-web")
+            connection_serves = resolved is not None and resolved.connection is not None
+            research_ready = (
+                bool(research_url)
+                or getattr(server, "research_fetch", None) is not None
+                or connection_serves
+            )
+            research_sentence = ("" if research_ready
+                                 else "Web research needs a provider URL in settings.")
+            packs = self._presentation_packs()
+            history_available = server.agents is not None
+            live = any(run_is_live(run) for run in runs)
             self._send_json(200, {
                 "version": nexuusbot.__version__,
                 "roster": [
@@ -4373,23 +4376,15 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
             return
         index = spa_index_path()
         if index.is_file():
-            # The SPA owns this tab (spec 037); the rendered page below
-            # stays the answer for a checkout without a built interface.
+            # The SPA owns this tab (spec 037); the plain fallback below
+            # is the answer for a checkout without a built interface.
             self._send_bytes(
                 200, index.read_bytes(), "text/html; charset=utf-8")
             return
-        page = render_agents_page(
-            ROSTER, runs, nexuusbot.__version__,
+        page = pages.render_plain_fallback(
+            "Agents", "/agents", nexuusbot.__version__,
             inbox_count=self._inbox_waiting_count(),
-            history_available=history_available,
-            packs=packs,
-            endpoint_ready=ready,
-            endpoint_sentence="" if ready else sentence,
-            research_ready=research_ready,
-            research_sentence=research_sentence,
             notice=notice, notice_kind=notice_kind,
-            typed_agent=typed_agent, typed_brief=typed_brief,
-            typed_ideas=typed_ideas,
         )
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
@@ -6989,8 +6984,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
 
         A fetch client reading Accept: application/json gets the same lists as
         one document (ticket 037-7); a browser gets the SPA shell when the
-        committed interface exists (ticket 037-8), and this rendered page is
-        the no-bundle answer.
+        committed interface exists (ticket 037-8), and the plain fallback
+        below is the no-bundle answer.
 
         Two passes run first, briefs then the evaluator, so a card whose window opened
         while the page was away is already waiting. The clock is the store's own, like
@@ -7019,13 +7014,14 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 self._send_bytes(200, index.read_bytes(),
                                  "text/html; charset=utf-8")
                 return
-        page = render_inbox_page(inbox.waiting(), inbox.dismissed(),
-                                 nexuusbot.__version__, now_ts,
-                                 sample_data_on=sample_on,
-                                 notice=query.get("notice", [""])[0],
-                                 notice_kind=query.get("notice_kind", ["status"])[0],
-                                 notice_href=query.get("notice_href", [""])[0],
-                                 notice_label=query.get("notice_label", [""])[0])
+        page = pages.render_plain_fallback(
+            "Inbox", "/inbox", nexuusbot.__version__,
+            inbox_count=self._inbox_waiting_count(),
+            notice=query.get("notice", [""])[0],
+            notice_kind=query.get("notice_kind", ["status"])[0],
+            notice_href=query.get("notice_href", [""])[0],
+            notice_label=query.get("notice_label", [""])[0],
+        )
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def _inbox_document(self, inbox, now_ts: float, *,
@@ -7869,8 +7865,8 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         Two clients, like the other migrated tabs (spec 037): a fetch client
         reading Accept: application/json gets the same content as one JSON
         document, while a browser gets the SPA shell when the committed
-        interface exists (ticket 037-11), and this rendered page is the
-        no-bundle answer.
+        interface exists (ticket 037-11), and the plain fallback below is
+        the no-bundle answer.
         """
         query = parse_qs(self.path.partition("?")[2])
         notice = notice or query.get("notice", [""])[0]
@@ -7897,16 +7893,20 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
                 self._send_bytes(200, index.read_bytes(),
                                  "text/html; charset=utf-8")
                 return
-        view = mail.view() if (mail is not None and not off_reason) else None
         if is_json:
+            view = mail.view() if (mail is not None and not off_reason) else None
             self._send_json(200, self._mail_document(
                 view, off_reason=off_reason, notice=notice,
                 notice_kind=notice_kind))
             return
-        page = render_mail_page(
-            nexuusbot.__version__, view, off_reason=off_reason,
+        # `drafts` kept the typed reply on the deleted server page; the
+        # plain fallback carries the notice only (spec 036: no per-surface
+        # no-script markup).
+        page = pages.render_plain_fallback(
+            "Mail", "/mail", nexuusbot.__version__,
             inbox_count=self._inbox_waiting_count(),
-            notice=notice, notice_kind=notice_kind, drafts=drafts)
+            notice=notice, notice_kind=notice_kind,
+        )
         self._send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def _mail_document(self, view: dict | None, *, off_reason: str,

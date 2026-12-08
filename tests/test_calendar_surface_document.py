@@ -7,7 +7,6 @@ page's notice and the offline flag. Without the header the server page is
 unchanged, and no new route is added.
 """
 
-import html
 import json
 import sqlite3
 import sys
@@ -163,8 +162,7 @@ def test_calendar_disabled_state_is_representable(booted):
     assert document["state"] == "disabled"
     assert document["offline"] is True
     assert document["today"] == [] and document["week"] == []
-    page = _get(booted, "/calendar")[2].decode("utf-8")
-    assert "Calendar reading is turned off in settings" in page
+    # The server view is deleted (037-16); the document above is the contract.
 
 
 def test_calendar_off_state_is_representable(booted):
@@ -174,8 +172,7 @@ def test_calendar_off_state_is_representable(booted):
     assert document["state"] == "off"
     assert document["offline"] is True
     assert document["today"] == [] and document["week"] == []
-    page = _get(booted, "/calendar")[2].decode("utf-8")
-    assert "Calendar reading is not available" in page
+    # The server view is deleted (037-16); the document above is the contract.
 
 
 def test_calendar_unreadable_state_is_representable(booted, auth):
@@ -186,8 +183,7 @@ def test_calendar_unreadable_state_is_representable(booted, auth):
     assert document["offline"] is False
     assert document["cause"].startswith("Can't read the calendar file")
     assert document["today"] == [] and document["week"] == []
-    page = _get(booted, "/calendar")[2].decode("utf-8")
-    assert html.escape(document["cause"]) in page
+    # The server view is deleted (037-16); the document above is the contract.
 
 
 def test_calendar_stale_state_is_representable(booted, auth):
@@ -203,16 +199,18 @@ def test_calendar_stale_state_is_representable(booted, auth):
     assert document["today"]
 
 
-def test_calendar_page_without_the_header_is_unchanged(booted, auth):
+def test_calendar_page_without_the_header_is_the_plain_fallback(booted, auth):
+    """037-16: the rendered calendar view is gone; no build answers the one
+    plain page, while the JSON document keeps the day's content."""
     booted.post_json("/sources/calendar-bridge/retest", {}, auth)
     status, headers, body = _get(booted, "/calendar")
     assert status == 200
     assert headers["Content-Type"].startswith("text/html")
     page = body.decode("utf-8")
     assert "<h1>Calendar</h1>" in page
-    assert "Q4 pipeline review" in page
-    assert "Overlaps another meeting" in page
-    assert "offline" not in page
+    assert "The interface files are not built in this checkout" in page
+    document = _document(booted)
+    assert document["today"]
 
 
 def test_calendar_tab_serves_the_spa_shell_the_document_and_the_fallback(

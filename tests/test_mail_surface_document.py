@@ -193,17 +193,42 @@ def test_mail_missing_folder_is_an_honest_error(watching, tmp_path):
     assert document["digest"] == [] and document["followUps"] == []
 
 
-def test_mail_page_without_the_header_is_unchanged(watching):
+def test_mail_page_without_the_header_is_the_plain_fallback(watching):
+    """037-16: the rendered mail view is gone; no build answers the one plain
+    page, and the document keeps the threads the page listed."""
     status, headers, body = _get(watching, "/mail")
     assert status == 200
     assert headers["Content-Type"].startswith("text/html")
     page = body.decode("utf-8")
     assert "<h1>Mail</h1>" in page
-    assert "Active thread" in page
-    assert "Old thread" in page
-    assert "Handled thread" in page
-    assert "/mail/retest" in page
-    assert "Draft reply" in page
+    assert "The interface files are not built in this checkout" in page
+    subjects = {message["subject"] for message in _document(watching)["messages"]}
+    assert {"Active thread", "Old thread", "Handled thread"} <= subjects
+
+
+@pytest.mark.parametrize("unparsed", [0, 1, 2, 3])
+def test_mail_document_carries_the_unparsed_file_count(unparsed):
+    """The count the deleted server page printed is the document's own key
+    (037-16); the SPA writes the sentence from it."""
+    from nexuusbot.server.app import DashboardHandler
+
+    view = {
+        "state": "watching",
+        "cause": "",
+        "folder": "/Users/alice/Mail",
+        "messages": [],
+        "unparsedFiles": unparsed,
+        "digest": [],
+        "followUps": [],
+        "selfDetection": True,
+        "handled": [],
+        "followUpDays": 2,
+        "lastSuccessfulReadTs": None,
+        "lastSuccessfulFolder": "/Users/alice/Mail",
+    }
+    document = DashboardHandler._mail_document(
+        None, view, off_reason="", notice="", notice_kind="status")
+    assert document["unparsedFiles"] == unparsed
 
 
 def test_mail_surface_answers_the_tab_contract(booted, spa_build):

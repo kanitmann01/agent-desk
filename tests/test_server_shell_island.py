@@ -17,9 +17,9 @@ from nexuusbot.server import pages
 
 GOLDEN = ROOT / "tests" / "fixtures" / "server-shell-rail.json"
 PAGES = [
-    "/", "/agents", "/inbox", "/calendar", "/assistant", "/memory",
+    "/", "/assistant",
     "/memory/graph", "/memory/sweep", "/memory/encrypt",
-    "/mail", "/settings", "/settings/activity",
+    "/settings", "/settings/activity",
     "/capabilities", "/walkthrough/calendar", "/what-this-touches",
 ]
 
@@ -165,9 +165,10 @@ def test_fallback_toggle_flips_its_arrow_toward_the_next_action():
     assert "collapsed ? 'Expand navigation' : 'Collapse navigation'" in pages.APP_JS
 
 
-def test_rail_swap_full_loads_an_spa_document_instead_of_adopting_its_noscript_main():
-    # /assistant is the SPA shell with the legacy page in noscript; DOMParser
-    # still sees that legacy #main, so the rail must not adopt it (ticket 037-1).
+def test_rail_swap_full_loads_an_spa_document_instead_of_adopting_its_main():
+    # /assistant answers the SPA shell, whose document carries #root and no
+    # legacy main region; a fetched SPA document must still be loaded whole,
+    # never adopted into the current page (ticket 037-1).
     source = pages.APP_JS
     guard = "if (parsed.getElementById('root')) {"
     assert guard in source

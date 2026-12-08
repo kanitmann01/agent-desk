@@ -189,16 +189,17 @@ def test_a_request_and_a_definition_are_not_staged_by_retain(boot, auth):
     assert json.loads(body)["cards"][0]["draft"] == MAYA.text
 
 
-def test_the_inbox_page_renders_memory_cards_as_editable_drafts(boot, auth):
+def test_the_inbox_document_renders_memory_cards_as_editable_drafts(boot, auth):
+    """The draft box is the SPA's (037-16); the card carries its draft."""
     _inject(boot, FakeExtractor([MAYA]))
     _retain(boot, auth)
-    status, _h, body = boot.request("GET", "/inbox", auth)
-    page = body.decode("utf-8")
+    status, _h, body = boot.request(
+        "GET", "/inbox", {**auth, "Accept": "application/json"})
     assert status == 200
-    assert "Save to memory" in page
-    assert "Maya lives in Pune" in page
-    card_id = boot.server.inbox.waiting()[0].id
-    assert f"id='draft-{card_id}' name='draft'" in page
+    card = json.loads(body)["waiting"][0]
+    assert card["kind"] == "memory_draft"
+    assert card["draft"] == "Maya lives in Pune"
+    assert card["id"] == boot.server.inbox.waiting()[0].id
 
 
 def test_the_extract_call_is_audited_as_llm_retain(boot, auth):

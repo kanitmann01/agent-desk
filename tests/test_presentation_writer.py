@@ -315,9 +315,8 @@ def test_the_pdf_and_pptx_download_routes_return_attachment_files():
         assert headers["Content-Type"] == PPTX
         assert headers["Content-Disposition"] == 'attachment; filename="deck.pptx"'
         assert package_problems(deck) == []
-        status, _h, page = booted.request("GET", "/agents", auth)
-        assert status == 200
-        assert f"/agents/runs/{run_id}/download?part=pdf".encode() in page
+        # The download link is the SPA's; the two download routes above are
+        # the contract.
     finally:
         booted.close()
 

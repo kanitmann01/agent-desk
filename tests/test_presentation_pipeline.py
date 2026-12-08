@@ -1301,11 +1301,8 @@ def test_the_deck_page_names_a_failed_slide_and_its_redo_retries_it():
         texts = " ".join(" ".join(row["texts"]) for row in slide_texts(deck))
         assert "The model returned the wrong shape for this slide." not in texts
         assert "The model returned" not in texts
-        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
-        assert "1 slide needs a redo" in page
-        assert "The quarter in one table" in page
-        assert "role table needs a table body" in page
-        assert f'action="/agents/runs/{run_id}/redo"' in page
+        # The redo row is the SPA's; the payload above carries the failures
+        # and the redo route below is the contract.
 
         state["table_ok"] = True
         state["fills"].clear()
@@ -1324,8 +1321,7 @@ def test_the_deck_page_names_a_failed_slide_and_its_redo_retries_it():
         texts = " ".join(" ".join(row["texts"]) for row in slide_texts(deck))
         assert "The quarter in one table" in texts
         assert "Revenue" in texts
-        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
-        assert "needs a redo" not in page and "need a redo" not in page
+        assert run["artifact"]["failures"] == []
 
         state["fail_all"] = True
         status, _headers, body = booted.post_json("/agents/run", {
@@ -1338,9 +1334,8 @@ def test_the_deck_page_names_a_failed_slide_and_its_redo_retries_it():
         assert failed["status"] == "degraded"
         assert [row["index"] for row in failed["artifact"]["failures"]] == [1, 2, 3]
         assert "file" not in failed["artifact"]
-        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
-        assert "3 slides need a redo" in page
-        assert f'action="/agents/runs/{failed["id"]}/redo"' in page
+        # The redo row is the SPA's; the failed payload carries the three
+        # failures and the redo route below is the contract.
 
         # A failed redo is a failed request for a fetch caller, not a 200
         # carrying an error it must read to notice.
@@ -1499,7 +1494,8 @@ def test_an_unticked_form_source_stays_off_and_the_watch_file_is_read():
         fill = next(prompt for prompt in seen if "Presentation fill" in prompt)
         assert "revenue is the topic" not in fill
         assert "the page changed" in fill
-        assert 'name="sources_form"' in booted.request("GET", "/agents", auth)[2].decode("utf-8")
+        # The sources checkbox is the SPA's; the artifact's sources above
+        # are the data it renders.
     finally:
         booted.close()
 
@@ -2004,18 +2000,21 @@ def test_the_deck_form_answers_before_the_fill_and_its_phase_advances():
         run = booted.server.agents.recent()[0]
         assert run["status"] == "building"
         assert run["artifact"]["phase"] in ("planning", "filling")
-        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
-        assert 'data-run-live="1"' in page
-        assert 'class="wait-line"' in page
-        assert 'data-run-phase="' in page
+        status, _h, body = booted.request(
+            "GET", "/agents", {**auth, "Accept": "application/json"})
+        document = json.loads(body)
+        assert status == 200
+        assert document["live"] is True
+        assert document["runs"][0]["artifact"]["phase"] in ("planning", "filling")
 
         release.set()
         done = _wait_for_run(booted, run["id"])
         assert done["status"] == "ok", done
         assert done["artifact"]["phase"] == "written"
         assert {"planning", "filling", "writing"} <= set(phases)
-        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
-        assert 'data-run-live="1"' not in page
+        status, _h, body = booted.request(
+            "GET", "/agents", {**auth, "Accept": "application/json"})
+        assert json.loads(body)["live"] is False
     finally:
         release.set()
         booted.close()
@@ -2062,9 +2061,8 @@ def test_one_fill_renders_both_declared_looks():
             "GET", f"/agents/runs/{payload['id']}/download?part={light_name}", auth)
         assert status == 200
         assert slide_texts(blob) == texts[0]
-        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
-        assert f"part={light_name}" in page
-        assert "Download the Light .pptx" in page
+        # The download links are the SPA's; the artifact lists both looks and
+        # the download route above is the contract.
     finally:
         booted.close()
 
@@ -2180,10 +2178,12 @@ def test_the_topic_and_recipe_survive_the_run():
         run_id = booted.server.agents.recent()[0]["id"]
         assert _wait_for_run(booted, run_id)["status"] == "ok"
 
-        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
-        assert ">the Q3 review</textarea>" in page
-        assert '<option value="qbr" selected>' in page
-        assert 'value="starter" aria-label="Starter" checked' in page
-        assert 'name="variant" value="light" checked' in page
+        status, _h, body = booted.request(
+            "GET", "/agents", {**auth, "Accept": "application/json"})
+        deck = json.loads(body)["deck"]
+        assert deck["topic"] == "the Q3 review"
+        assert deck["recipe"] == "qbr"
+        assert deck["template"] == "starter"
+        assert deck["variant"] == "light"
     finally:
         booted.close()

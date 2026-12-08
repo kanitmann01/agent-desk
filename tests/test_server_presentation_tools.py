@@ -107,13 +107,14 @@ def test_the_run_and_the_audit_name_the_declaring_plugin():
                 os.environ["AGENTDESK_TEMPLATES"] = prev
 
 
-def test_the_agents_page_names_the_deck_tools(env, auth):
-    status, _headers, body = env.request("GET", "/agents", auth)
+def test_the_tools_endpoint_names_the_deck_tools(env, auth):
+    """The agents page's deck-tools disclosure is the SPA's (037-16); the
+    catalog it lists is this endpoint's."""
+    status, _headers, body = env.request("GET", "/api/presentation/tools", auth)
     assert status == 200
-    page = body.decode("utf-8")
-    assert "Deck tools (for agents and scripts)" in page
-    assert "presentation_create" in page
-    assert "nexuusbot.presentations.cli" in page
+    names = {tool["name"] for tool in json.loads(body)["tools"]}
+    assert {"presentation_outline", "presentation_create",
+            "presentation_inspect", "presentation_render"} <= names
 
 
 def test_create_writes_a_deck_and_the_url_downloads_it(env, auth):

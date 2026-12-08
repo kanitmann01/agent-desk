@@ -2302,6 +2302,42 @@ def render_not_found_page(message: str, version: str) -> str:
     return page_shell("Nothing here", "", content, version)
 
 
+def render_plain_fallback(
+    title: str,
+    active: str,
+    version: str,
+    inbox_count: int = 0,
+    notice: str = "",
+    notice_kind: str = "status",
+    notice_href: str = "",
+    notice_label: str = "",
+) -> str:
+    """The one plain page a migrated address answers with no interface build.
+
+    Spec 036: a fallback only when the committed bundle is absent, with no
+    per-surface no-script markup to maintain. The page keeps the rail (so
+    every tab is reachable), the address's own title as its heading, and one
+    sentence saying why the content is not here; it mounts no island and
+    loads no page script. `notice` is a form post's outcome, shown when the
+    post lands back on the address.
+    """
+    esc_title = html.escape(title)
+    line = status_line(notice, notice_kind, notice_href, notice_label)
+    return f"""{document_head(f"{title}, {PRODUCT_NAME}")}
+<div class="app">{_rail(active, inbox_count)}
+<main id="main"><div class="doc">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">{PRODUCT_NAME}</a><span class="crumb-sep" aria-hidden="true">/</span><span aria-current="page">{esc_title}</span></nav>
+<h1>{esc_title}</h1>
+{line}
+<p class="empty">The interface files are not built in this checkout, so this page cannot show its content. Build the interface to use it.</p>
+{page_footer(version)}
+</div></main>
+</div>
+</body>
+</html>
+"""
+
+
 def render_press_page(
     label: str,
     disclosure: list[str],
@@ -2492,98 +2528,3 @@ aria-label="Calendar file to upload">
 {flow_note}
 """
     return page_shell("Connect Outlook", "", content, version, inbox_count=inbox_count)
-
-
-def _calendar_event_html(row: dict) -> str:
-    """One meeting on the Calendar page: when, where, Prep and a flag."""
-    where = html.escape(str(row.get("location") or ""))
-    attendees = row.get("attendees") or 0
-    if attendees:
-        plural = "s" if attendees != 1 else ""
-        where += (", " if where else "") + f"{attendees} attendee{plural}"
-    conflict = (
-        '<span class="follow" data-calendar-conflict>Overlaps another meeting</span>'
-        if row.get("conflict") else ""
-    )
-    prep = "".join(
-        f"<li>{html.escape(str(item))}</li>"
-        for item in row.get("prep") or []
-    )
-    prep_html = (
-        '<div class="cal-prep"><div class="subhead subhead-tight">Prep</div>'
-        f"<ul>{prep}</ul></div>"
-        if prep else ""
-    )
-    where_html = f"<small>{where}</small>" if where else ""
-    return (
-        '<div class="event cal-event" data-calendar-event>'
-        f'<span class="when">{html.escape(str(row.get("time") or ""))}</span>'
-        f'<div><b>{html.escape(str(row.get("subject") or "Busy"))}</b>'
-        f"{where_html}{conflict}{prep_html}</div></div>"
-    )
-
-
-def render_calendar_page(view: dict | None, version: str, inbox_count: int = 0,
-                         notice: str = "", notice_kind: str = "status") -> str:
-    """The Calendar page: today, this week, and Prep for every meeting."""
-    line = status_line(notice, notice_kind)
-    if view is None:
-        content = f"""<h1>Calendar</h1>
-{line}
-<div class="well"><p class="q">Calendar reading is not available on this
-machine, so the calendar cannot be read. Restarting {PRODUCT_NAME} usually
-brings it back.</p></div>
-<a class="btn btn-primary btn-start" href="/settings">Open settings</a>"""
-        return page_shell("Calendar", "/calendar", content, version,
-                          inbox_count=inbox_count)
-    state = view.get("state")
-    cause = html.escape(str(view.get("cause") or ""))
-    path = str(view.get("path") or "").replace("\\", "/").rsplit("/", 1)[-1]
-    source = (f'<p class="empty">Reading <b>{html.escape(path)}</b>.</p>'
-              if path else "")
-    if state == "empty":
-        content = f"""<h1>Calendar</h1>
-{line}
-<div class="well"><p class="q">No calendar is connected yet. Upload the .ics
-file your calendar app exports, or follow the setup guide.</p></div>
-<a class="btn btn-primary btn-start" href="/walkthrough/calendar">Connect your calendar</a>"""
-        return page_shell("Calendar", "/calendar", content, version,
-                          inbox_count=inbox_count)
-    if state == "disabled":
-        content = f"""<h1>Calendar</h1>
-{line}
-<div class="well"><p class="q">Calendar reading is turned off in settings.
-Your day is not being read right now.</p></div>
-<a class="btn btn-primary btn-start" href="/settings#tools">Turn it back on</a>"""
-        return page_shell("Calendar", "/calendar", content, version,
-                          inbox_count=inbox_count)
-    if state == "unreadable":
-        content = f"""<h1>Calendar</h1>
-{line}
-<div class="alert"><span>{cause or "The calendar file could not be read."}</span></div>
-<a class="btn btn-primary btn-start" href="/walkthrough/calendar">Choose another file</a>"""
-        return page_shell("Calendar", "/calendar", content, version,
-                          inbox_count=inbox_count)
-    stale = (
-        f'<div class="alert"><span>{cause}</span></div>' if cause else ""
-    )
-    today_rows = view.get("today") or []
-    today_html = "".join(_calendar_event_html(row) for row in today_rows) or (
-        '<p class="empty">Nothing on your calendar today.</p>')
-    week = view.get("week") or []
-    week_html = "".join(
-        '<div class="cal-day">'
-        f'<h3>{html.escape(str(day.get("label") or ""))}</h3>'
-        + "".join(_calendar_event_html(row) for row in day.get("events") or [])
-        + "</div>"
-        for day in week
-    ) or '<p class="empty">No meetings in the next seven days.</p>'
-    content = f"""<h1>Calendar</h1>
-{line}
-{source}{stale}
-<section class="cal-section"><h2>Today</h2>{today_html}</section>
-<section class="cal-section"><h2>This week</h2>{week_html}</section>
-<p class="empty"><a href="/walkthrough/calendar">Choose a different calendar file</a>.</p>
-"""
-    return page_shell("Calendar", "/calendar", content, version,
-                      inbox_count=inbox_count)

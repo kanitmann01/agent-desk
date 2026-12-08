@@ -47,9 +47,12 @@ def test_research_is_off_by_default_and_disabled_without_a_provider():
     booted = _boot()
     try:
         auth = booted.exchange()
-        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
-        assert "Web research needs a provider URL in settings." in page
-        assert 'name="use_research"' in page and "disabled" in page
+        status, _h, body = booted.request(
+            "GET", "/agents", {**auth, "Accept": "application/json"})
+        document = json.loads(body)
+        assert document["researchReady"] is False
+        assert document["researchSentence"] == (
+            "Web research needs a provider URL in settings.")
         called = []
 
         def fetch(topic, sections):
@@ -100,9 +103,6 @@ def test_a_deselected_source_never_appears_and_the_query_is_only_the_topic():
         assert calls[0]["topic"] == "the Q3 review"
         assert "secret-memory-fact" not in json.dumps(calls[0])
         assert calls[0]["sections"] == ["Context", "Findings", "What we do next"]
-        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
-        assert "kept-snippet" in page and "dropped-snippet" in page
-        assert "Build the deck" in page
         web = body["artifact"]["webSources"]
         assert len(web) == RESULT_LIMIT
         kept_id = str(web[0]["id"])
@@ -237,8 +237,7 @@ def test_cancel_stops_the_run_and_a_second_submit_does_not_fill_again():
              "use_research": "1"},
             auth,
         )[2])
-        page = booted.request("GET", "/agents", auth)[2].decode("utf-8")
-        assert ">Cancel<" in page
+        # The Cancel control is the SPA's; the cancel POST below is the contract.
         cancelled = json.loads(booted.post_json(
             f"/agents/runs/{paused['id']}/sources", {"continue": "cancel"}, auth,
         )[2])

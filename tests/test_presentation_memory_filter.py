@@ -121,8 +121,7 @@ def test_an_unrelated_bank_yields_no_facts_and_an_empty_receipt():
             assert "(no sources)" in prompt
         stored = booted.server.agents.recent()
         assert stored[0]["facts"] == []
-        status, _h, page = booted.request("GET", "/agents", auth)
-        assert b"used nothing" in page
+        # The receipt copy is the SPA's; the stored row above is the data.
     finally:
         booted.close()
 
@@ -151,8 +150,7 @@ def test_a_fact_sharing_a_meaningful_token_survives_and_the_rest_stay_out():
                 "1. (memory) the launch date moved to Monday"]
         stored = booted.server.agents.recent()
         assert stored[0]["facts"] == kept
-        status, _h, page = booted.request("GET", "/agents", auth)
-        assert b"the launch date moved to Monday" in page
+        # The receipt copy is the SPA's; the stored row above is the data.
         assert booted.server.memory.queries == [
             "the board deck for the launch review this week"]
     finally:

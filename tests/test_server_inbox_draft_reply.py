@@ -22,7 +22,6 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
         sys.path.insert(0, _p)
 
 from nexuusbot.inbox.store import InboxStore
-from nexuusbot.server.inbox_view import card_html
 
 MODEL_REPLY = "Hi Ada, the numbers land on Thursday; I will flag the two risks."
 
@@ -65,27 +64,19 @@ def _post(booted, auth, card_id, form=False):
         "POST", f"/inbox/cards/{card_id}/draft-reply", headers=headers, body=data)
 
 
-# -- the card's markup ------------------------------------------------------
+# -- the card's data -------------------------------------------------------
+# The rendered control (its wait label and busy state) is the SPA's, covered
+# by frontend/src/test/inbox-surface.test.tsx; the document carries the kind
+# and the draft the control works on.
 
 
-def test_a_waiting_card_draws_the_draft_reply_control():
+def test_a_mail_card_carries_its_kind_and_draft_for_the_reply_control():
     inbox = InboxStore(sqlite3.connect(":memory:", check_same_thread=False), time.time)
-    card = inbox.add("mail_follow_up", "origin", "Overnight sales update")
-    markup = card_html(card, time.time())
-    assert "Draft a reply" in markup
-    assert "action='/inbox/cards/" in markup
-    assert "/draft-reply'" in markup
-
-
-def test_the_draft_control_carries_the_wait_the_walk_reads():
-    inbox = InboxStore(sqlite3.connect(":memory:", check_same_thread=False), time.time)
-    card = inbox.add("mail_follow_up", "origin", "Overnight sales update")
-    markup = card_html(card, time.time())
-    assert "data-wait='#card-" in markup
-    assert "data-wait-shape='answer'" in markup
-    assert "data-wait-label='Drafting the reply...'" in markup
-    assert "data-busy='Drafting...'" in markup
-    assert "data-draft-reply='" in markup
+    card = inbox.add("mail_follow_up", "origin", "Overnight sales update",
+                     draft="Walk me through last night's changes.")
+    payload = card.to_json(time.time())
+    assert payload["kind"] == "mail_follow_up"
+    assert payload["draft"] == "Walk me through last night's changes."
 
 
 # -- the route: the mock-model wiring ---------------------------------------

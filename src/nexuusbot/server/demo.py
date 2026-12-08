@@ -1,7 +1,7 @@
 """The shared widget type for dashboard cards.
 
-pages.py renders it; sales.py, commitments.py, research.py and
-inbox_view.py build it. Every renderer states the real state of its
+pages.py renders it; sales.py, commitments.py and research.py
+build it. Every renderer states the real state of its
 source; nothing here (or anywhere in the shell) fabricates values, so
 there is no sample data to label anymore.
 """

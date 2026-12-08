@@ -185,9 +185,12 @@ def test_briefs_flow_through_the_running_server(tmp_path):
         # The retest generates the brief (the breakdown exists from the poll).
         payload = json.loads(booted.request("GET", "/widgets/inbox", auth)[2])
         assert payload["waiting"] >= 1
-        page = booted.request("GET", "/inbox", auth)[2].decode("utf-8")
-        assert "Q4 pipeline review" in page
-        assert "Before your 10:00" in page
+        status, _h, body = booted.request(
+            "GET", "/inbox", {**auth, "Accept": "application/json"})
+        assert status == 200
+        cards = json.loads(body)["waiting"]
+        assert any(card["title"] == "Q4 pipeline review" for card in cards)
+        assert any("Before your 10:00" in card["origin"] for card in cards)
     finally:
         bridge.stop_polling()
         booted.close()

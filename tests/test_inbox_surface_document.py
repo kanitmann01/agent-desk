@@ -159,7 +159,9 @@ def test_inbox_json_read_without_a_store_is_503(booted):
     assert json.loads(body) == {"error": "the inbox is not available"}
 
 
-def test_inbox_page_without_the_header_is_unchanged(booted, auth):
+def test_inbox_page_without_the_header_is_the_plain_fallback(booted, auth):
+    """037-16: the rendered inbox view is gone; no build answers the one
+    plain page, and the document keeps the card."""
     status, _h, _b = booted.post_json("/inbox/cards", NEW_CARD, auth)
     assert status == 201
     status, headers, body = _get(booted, "/inbox")
@@ -167,8 +169,9 @@ def test_inbox_page_without_the_header_is_unchanged(booted, auth):
     assert headers["Content-Type"].startswith("text/html")
     page = body.decode("utf-8")
     assert "<h1>Inbox</h1>" in page
-    assert "Save it as one click?" in page
-    assert "Nothing needs your attention" not in page
+    assert "The interface files are not built in this checkout" in page
+    document = _document(booted)
+    assert any(card["title"] == "Save it as one click?" for card in document["waiting"])
 
 
 def test_inbox_surface_answers_the_tab_contract(booted, spa_build):

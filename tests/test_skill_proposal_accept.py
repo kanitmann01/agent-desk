@@ -17,7 +17,6 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
 
 import server_harness
 from nexuusbot.repetition.skills import SkillError
-from nexuusbot.server.inbox_view import card_html
 
 NOW = 1763650000.0
 PROMPT = "what changed at acme this week"
@@ -103,9 +102,11 @@ def test_a_refusal_is_visible_and_keeps_the_card_waiting():
         booted.close()
 
 
-def test_a_skill_proposal_with_a_page_still_renders_the_accept_form():
+def test_a_skill_proposal_with_a_page_carries_both_the_page_and_the_accept_label():
     # A proposal that also carries a recommendation page must not become
-    # an inert link: "Accept skill" promises acceptance, not a page.
+    # an inert link: "Accept skill" promises acceptance, not a page. The
+    # SPA keeps both fields and picks the accept control for this kind;
+    # frontend/src/test/inbox-surface.test.tsx pins the rendered choice.
     from nexuusbot.inbox.core import KIND_SKILL_PROPOSAL
     from nexuusbot.inbox.store import InboxStore
 
@@ -118,6 +119,7 @@ def test_a_skill_proposal_with_a_page_still_renders_the_accept_form():
         action_label="Accept skill",
         meta={**CARD["meta"], "recommendation": {"href": "/inbox"}},
     )
-    markup = card_html(card, NOW)
-    assert f"data-accept='{card.id}'" in markup
-    assert "<a class='btn btn-primary'" not in markup
+    payload = card.to_json(NOW)
+    assert payload["kind"] == KIND_SKILL_PROPOSAL
+    assert payload["actionLabel"] == "Accept skill"
+    assert payload["meta"]["recommendation"]["href"] == "/inbox"

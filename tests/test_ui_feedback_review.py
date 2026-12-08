@@ -633,14 +633,21 @@ def test_a_run_that_delivered_nothing_shows_no_feedback_form(booted):
     booted.server.agents.record(
         "worksheet-brief", "the Q3 review", "degraded",
         cause="The AI connection is switched off.")
-    page = _get(booted, "/agents")
-    assert "The AI connection is switched off." in page
-    assert "How did it land?" not in page
+    headers = booted.exchange()
+    status, _h, body = booted.request(
+        "GET", "/agents", {**headers, "Accept": "application/json"})
+    assert status == 200
+    run = json.loads(body)["runs"][0]
+    assert run["cause"] == "The AI connection is switched off."
+    assert run["artifact"] is None
     booted.server.agents.record(
         "worksheet-brief", "the Q3 review", "ok",
         artifact={"kind": "text", "text": "A short briefing."})
-    page = _get(booted, "/agents")
-    assert "How did it land?" in page
+    status, _h, body = booted.request(
+        "GET", "/agents", {**headers, "Accept": "application/json"})
+    assert status == 200
+    run = json.loads(body)["runs"][0]
+    assert run["artifact"]["text"] == "A short briefing."
 
 
 def test_the_memory_add_redirect_names_the_outcome(booted):

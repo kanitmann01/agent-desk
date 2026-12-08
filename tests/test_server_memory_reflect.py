@@ -581,11 +581,12 @@ def test_the_inbox_renders_reflection_cards_under_the_save_observation_label(
         _draft("Maya moved on from Acme", 0.9, (facts[0].id, facts[1].id)),
     ]))
     _reflect(boot, auth)
-    status, _h, page = boot.request("GET", "/inbox", auth)
-    text = page.decode("utf-8")
+    status, _h, body = boot.request(
+        "GET", "/inbox", {**auth, "Accept": "application/json"})
     assert status == 200
-    assert "Save observation" in text
-    assert "Maya moved on from Acme" in text
+    [card] = json.loads(body)["waiting"]
+    assert card["kind"] == "memory_reflection"
+    assert card["draft"] == "Maya moved on from Acme"
 
 
 # -- the same flow over a sealed bank ------------------------------------------

@@ -361,28 +361,28 @@ def test_accept_and_dismiss_are_audited_with_the_decision_vocabulary(env, auth):
 # -- inbox page forms ----------------------------------------------------
 
 def test_inbox_page_renders_the_three_new_forms(env, auth):
-    card = _add(env, auth, kind="mail_follow_up")
-    page = env.request("GET", "/inbox", auth)[2].decode("utf-8")
-    assert f"action='/inbox/cards/{card['id']}/edit'" in page
-    assert f"action='/inbox/cards/{card['id']}/snooze'" in page
-    assert f"action='/inbox/cards/{card['id']}/more-info'" in page
-    assert "the draft lives here" in page or "name='draft'" in page
-    assert "name='choice'" in page
-    assert "<option value='1h'>" in page
-    assert "<option value='tomorrow'>" in page
-    assert "name='instruction'" in page
+    """The edit, snooze and more-info controls are the SPA's (037-16); the
+    card document carries the fields those forms work on."""
+    card = _add(env, auth, kind="mail_follow_up", draft="the draft lives here")
+    status, _h, body = env.request(
+        "GET", "/inbox", {**auth, "Accept": "application/json"})
+    assert status == 200
+    row = next(c for c in json.loads(body)["waiting"] if c["id"] == card["id"])
+    assert row["draft"] == "the draft lives here"
+    assert row["kind"] == "mail_follow_up"
+    assert row["snoozedUntil"] is None
 
 
 def test_every_card_kind_renders_its_own_label(env, auth):
-    for kind, label in (
-        ("update_consent", "Update needs your OK"),
-        ("brief", "Before your meeting"),
-        ("feature_request", "Feature request"),
-    ):
+    """The label is the SPA's map (037-16); the document carries the kind."""
+    for kind in ("update_consent", "brief", "feature_request"):
         card = _add(env, auth, kind=kind, title=f"the {kind} card")
-        page = env.request("GET", "/inbox", auth)[2].decode("utf-8")
-        assert label in page
-        assert f"the {kind} card" in page
+        status, _h, body = env.request(
+            "GET", "/inbox", {**auth, "Accept": "application/json"})
+        assert status == 200
+        row = next(c for c in json.loads(body)["waiting"] if c["id"] == card["id"])
+        assert row["kind"] == kind
+        assert row["title"] == f"the {kind} card"
 
 
 def test_snoozed_cards_are_hidden_from_the_inbox_page(env, auth):
@@ -398,8 +398,10 @@ def test_inbox_page_ages_cards_by_the_store_clock_not_the_wall_clock(env, auth):
     # wall time but passed by the (advanced) store clock.
     _add(env, auth, kind="brief", windowHours=24 * 400)
     env.clock.advance(24 * 401 * 3600)
-    page = env.request("GET", "/inbox", auth)[2].decode("utf-8")
-    assert "window passed" in page
+    status, _h, body = env.request(
+        "GET", "/inbox", {**auth, "Accept": "application/json"})
+    assert status == 200
+    assert all(card["expired"] for card in json.loads(body)["waiting"])
 
 
 # -- the assistant proposes a send (038-2, ticket #531) --------------------
@@ -485,11 +487,13 @@ def test_accepting_a_proposed_send_stages_it_once_and_dismissing_stages_nothing(
         card = cards[0]
         assert card.draft == "The deck is ready for Monday."
         assert "priya@example.com" in card.body
-        # The inbox page names the recipient and shows the exact draft.
-        page = booted.request("GET", "/inbox", auth)[2].decode("utf-8")
-        assert "Send email to priya@example.com" in page
-        assert "The deck is ready for Monday." in page
-        assert f"action='/inbox/cards/{card.id}/edit'" in page
+        # The card document names the recipient and carries the exact draft.
+        status, _h, body = booted.request(
+            "GET", "/inbox", {**auth, "Accept": "application/json"})
+        assert status == 200
+        row = next(c for c in json.loads(body)["waiting"] if c["id"] == card.id)
+        assert "priya@example.com" in row["body"]
+        assert row["draft"] == "The deck is ready for Monday."
         # Nothing has left the desk yet.
         assert list(outbox.glob("*.eml")) == []
 

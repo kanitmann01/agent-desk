@@ -87,11 +87,12 @@ def _sample_inbox_page(booted) -> str:
 
 # -- The inbox card stack -------------------------------------------------
 
-def test_waiting_inbox_cards_sit_in_a_spaced_stack(booted):
-    page = _sample_inbox_page(booted)
-    assert "<div class='card-stack'>" in page, "the waiting cards have no stack wrapper"
-    stack = page.split("<div class='card-stack'>")[1].split("</div>\n")[0]
-    assert "<article" in stack, "no card inside the stack wrapper"
+def test_waiting_inbox_cards_sit_in_a_spaced_stack():
+    """The inbox is the SPA's now (037-16); the stack is its component."""
+    app_tsx = (ROOT / "frontend/src/inbox/InboxApp.tsx").read_text(encoding="utf-8")
+    assert '<div className="card-stack">' in app_tsx
+    css = (ROOT / "frontend/src/inbox/inbox.css").read_text(encoding="utf-8")
+    assert ".card-stack{display:flex;flex-direction:column;gap:16px}" in css
 
 
 def test_the_stylesheet_spaces_the_card_stack_at_a_grid_step(booted):
@@ -151,9 +152,10 @@ def test_the_consent_checkbox_keeps_its_system_size(booted):
     assert "width:18px" in rule.group(0) and "min-height:0" in rule.group(0), rule.group(0)
 
 
-def test_the_quick_actions_carry_a_grouping_head(booted):
-    page = _sample_inbox_page(booted)
-    assert "More actions" in page, "the secondary actions have no disclosure head"
+def test_the_quick_actions_carry_a_grouping_head():
+    """The secondary actions' disclosure is the SPA's (037-16)."""
+    card = (ROOT / "frontend/src/inbox/InboxCard.tsx").read_text(encoding="utf-8")
+    assert "<summary>More actions</summary>" in card
 
 
 # -- The wizard's description field ---------------------------------------

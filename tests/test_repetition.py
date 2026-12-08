@@ -116,12 +116,16 @@ def test_three_similar_asks_propose_from_normal_use_without_the_endpoint(tmp_pat
             booted.post_json("/research", {"question": text}, auth)
         # No read has happened yet, so no consolidation has run either.
         assert [c for c in inbox.waiting() if c.kind == "skill_proposal"] == []
-        page = booted.request("GET", "/inbox", auth)[2].decode("utf-8")
-        assert "Turn this into one click? (3 times)" in page
-        assert "Pattern noticed, 3rd time" in page
-        assert SIMILAR_ASKS[0] in page
+        status, _h, body = booted.request(
+            "GET", "/inbox", {**auth, "Accept": "application/json"})
+        assert status == 200
         cards = [c for c in inbox.waiting() if c.kind == "skill_proposal"]
         assert len(cards) == 1
+        [row] = [c for c in json.loads(body)["waiting"]
+                 if c["kind"] == "skill_proposal"]
+        assert row["title"] == "Turn this into one click? (3 times)"
+        assert "3rd time" in row["origin"]
+        assert SIMILAR_ASKS[0] in row["body"] or SIMILAR_ASKS[0] in row["origin"]
     finally:
         booted.close()
 
