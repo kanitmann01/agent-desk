@@ -23,7 +23,7 @@ import time
 from datetime import datetime
 
 from nexuusbot.inbox.core import KIND_SUGGESTION
-from nexuusbot.recommend.rank import outcome_scores
+from nexuusbot.recommend.rank import KNOWN_DISMISS_REASONS, outcome_scores
 from nexuusbot.recommend.rules import (
     NOTICED_KINDS,
     Candidate,
@@ -111,24 +111,40 @@ class RecommendationBuilder:
         ))
         return cards
 
-    def record_decision(self, card, decision: str):
-        """Record one accept or dismiss with the card's reason and source.
+    def record_decision(self, card, decision: str, reason: str | None = None):
+        """Record one accept, edit or dismiss with the card's reason and source.
 
-        The entry names the rule and the cited fact ids, never their text,
-        so the next rank can weigh that reason without Activity repeating
-        memory. A card that is not a recommendation, or a decision this
-        desk does not know, records nothing.
+        The three signals are distinct ledger actions: accept, edit and
+        dismiss. An edit is the user keeping the card but changing its words,
+        so it is never recorded as an accept. A dismissal carries the reason
+        the interface offered (one of KNOWN_DISMISS_REASONS); a reason this
+        desk does not know is dropped rather than invented. The entry names
+        the rule, the cited fact ids and, for a dismissal, the reason code -
+        never their text - so the next rank can weigh that reason without
+        Activity repeating memory. A card that is not a recommendation, or a
+        decision this desk does not know, records nothing.
         """
         recommendation = _recommendation(card)
         if recommendation is None or self._ledger is None:
             return None
         action = {
             "accept": "recommend.accepted",
+            "edit": "recommend.edited",
             "dismiss": "recommend.dismissed",
         }.get(decision)
         if action is None:
             return None
-        word = "accepted" if decision == "accept" else "dismissed"
+        detail = {
+            "rule": str(recommendation.get("rule") or ""),
+            "cites": [
+                cite for cite in recommendation.get("cites") or []
+                if isinstance(cite, int)
+            ],
+        }
+        if decision == "dismiss" and isinstance(reason, str) and reason in KNOWN_DISMISS_REASONS:
+            detail["reason"] = reason
+        word = {"accept": "accepted", "edit": "edited", "dismiss": "dismissed"}[decision]
+        direction = "fewer" if decision == "dismiss" else "more"
         key = str(recommendation.get("key") or card.id)
         return self._ledger.record(
             actor="user",
@@ -136,16 +152,10 @@ class RecommendationBuilder:
             subject=f"recommendation/{key}",
             why=(
                 f"You {word} a decision with this reason; the desk will suggest "
-                f"{'more' if decision == 'accept' else 'fewer'} of the same reason."
+                f"{direction} of the same reason."
             ),
             undo_kind="none",
-            detail={
-                "rule": str(recommendation.get("rule") or ""),
-                "cites": [
-                    cite for cite in recommendation.get("cites") or []
-                    if isinstance(cite, int)
-                ],
-            },
+            detail=detail,
         )
 
     @staticmethod

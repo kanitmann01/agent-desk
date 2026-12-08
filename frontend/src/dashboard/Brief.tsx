@@ -9,6 +9,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { DashboardData, PluginCard, SalesStatus } from '../types';
 import Button from '../components/Button';
+import DismissReasonSelect, {
+  DEFAULT_DISMISS_REASON,
+  type DismissReasonCode,
+} from '../components/DismissReason';
 import ModalSheet from '../components/ModalSheet';
 import SalesMappingSheet from '../components/SalesMappingSheet';
 import { getJson, postJson } from '../api';
@@ -471,6 +475,9 @@ export default function Brief({
   const recommendations = recommendationRows(data);
   const [dismissing, setDismissing] = useState<string | null>(null);
   const [dismissError, setDismissError] = useState<{ cardId: string; text: string } | null>(null);
+  // Each row remembers the reason the reader picked; the default is the old
+  // Not now meaning, so one click still dismisses and always teaches one.
+  const [dismissReason, setDismissReason] = useState<Record<string, DismissReasonCode>>({});
   // The row that started the dismiss shows it after 100 ms; every other
   // row refuses a second press until it settles. The button itself carries
   // the face (its failure holds blocked), so the gate stays quiet (spec 030).
@@ -480,7 +487,9 @@ export default function Brief({
     setDismissing(cardId);
     setDismissError(null);
     try {
-      const res = await postJson(`/inbox/cards/${cardId}/dismiss`);
+      const res = await postJson(`/inbox/cards/${cardId}/dismiss`, {
+        reason: dismissReason[cardId] ?? DEFAULT_DISMISS_REASON,
+      });
       if (!res.ok) {
         setDismissError({ cardId, text: 'Could not dismiss that decision. Try again.' });
         return;
@@ -506,6 +515,12 @@ export default function Brief({
     action: (
       <>
         <Button tone="secondary" className="btn-sm" href={row.href}>{row.actionLabel}</Button>
+        <DismissReasonSelect
+          value={dismissReason[row.cardId] ?? DEFAULT_DISMISS_REASON}
+          onChange={(code) => setDismissReason((current) => ({ ...current, [row.cardId]: code }))}
+          disabled={dismissing !== null}
+          label={`Why not? - ${row.title}`}
+        />
         <Button
           tone="secondary"
           className="btn-sm"

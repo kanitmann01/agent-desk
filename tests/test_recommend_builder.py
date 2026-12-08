@@ -75,13 +75,15 @@ def _recommendations(cards) -> list[dict]:
     return [card.meta["recommendation"] for card in cards]
 
 
-def _decide(desk, card, decision: str):
+def _decide(desk, card, decision: str, reason: str | None = None):
     """Decide one recommendation card, then record what the user chose."""
     if decision == "accept":
         desk.inbox.accept(card.id)
+    elif decision == "edit":
+        desk.inbox.edit_draft(card.id, "the edited words")
     else:
         desk.inbox.dismiss(card.id)
-    return desk.builder.record_decision(desk.inbox.get(card.id), decision)
+    return desk.builder.record_decision(desk.inbox.get(card.id), decision, reason)
 
 
 def _add_recommendation(desk, *, rule: str, key: str, title: str, due: datetime):
@@ -402,6 +404,74 @@ def test_a_decision_is_recorded_with_its_reason_and_source():
     assert "December 15" not in entry.why
     plain = desk.inbox.add("suggestion", "A plain reason.", "A plain title.")
     assert desk.builder.record_decision(plain, "dismiss") is None
+
+
+def test_a_dismissal_reason_is_recorded_and_an_unknown_one_is_not():
+    """038-11: the reason the interface offered is kept, a made-up one is not."""
+    desk = Desk()
+    desk.memory.add("Sign the renewal before December 15.")
+    desk.builder.refresh()
+    [card] = desk.builder.waiting()
+
+    entry = _decide(desk, card, "dismiss", "not-relevant")
+
+    assert entry.action == "recommend.dismissed"
+    assert entry.detail["reason"] == "not-relevant"
+
+    desk.memory.add("Send the pricing sheet before December 18.")
+    desk.builder.refresh()
+    [second] = desk.builder.waiting()
+    unknown = _decide(desk, second, "dismiss", "because i said so")
+    assert unknown.action == "recommend.dismissed"
+    assert "reason" not in unknown.detail
+
+
+def test_an_edit_is_recorded_as_its_own_signal_not_an_accept():
+    """038-11: editing keeps the card waiting and is never stamped an accept."""
+    desk = Desk()
+    desk.memory.add("Sign the renewal before December 15.")
+    desk.builder.refresh()
+    [card] = desk.builder.waiting()
+
+    entry = _decide(desk, card, "edit")
+
+    assert entry.action == "recommend.edited"
+    assert entry.detail == {"rule": "deadline", "cites": card.meta["recommendation"]["cites"]}
+    assert desk.inbox.get(card.id).status == "waiting"
+    actions = [row.action for row in desk.ledger.entries(limit=50)]
+    assert "recommend.accepted" not in actions
+    assert "recommend.dismissed" not in actions
+
+
+def _order_after_two_dismissals(reason: str) -> list[str]:
+    """Two dismissals of one rule with a reason, then that rule and a new one."""
+    desk = Desk(settings={"recommend_model_rank": False})
+    for day in (1, 2):
+        desk.memory.add(f"Renewal number {day} is due December {day}.")
+        desk.builder.refresh()
+        [card] = desk.builder.waiting()
+        _decide(desk, card, "dismiss", reason)
+    desk.memory.add("Renewal number 3 is due December 3.")
+    desk.builder.refresh()
+    _add_recommendation(
+        desk,
+        rule="meeting-prep",
+        key="meeting-prep:evt-1:2026-12-20",
+        title="Prep for Harborlight Freight: December 20",
+        due=datetime(2026, 12, 20),
+    )
+    return [(card.meta["recommendation"])["rule"] for card in desk.builder.waiting()]
+
+
+def test_a_dismissal_reason_changes_the_next_ordering():
+    """038-11: the same two dismissals order differently by their reason.
+
+    "Not relevant" twice puts the rule below an untouched one; "already
+    done" twice is not a verdict on the suggestion, so the sooner card keeps
+    first place. The model ranker is off, so only the reasons can do this.
+    """
+    assert _order_after_two_dismissals("not-relevant") == ["meeting-prep", "deadline"]
+    assert _order_after_two_dismissals("already-done") == ["deadline", "meeting-prep"]
 
 
 # -- the notice of what the person did (rows 50, 52, 55, #548) ----------------
