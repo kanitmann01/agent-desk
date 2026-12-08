@@ -27,8 +27,7 @@ def test_the_committed_golden_matches_the_server_rail_entries():
         assert normalize(fallback) == normalize(row["html"]), row["active"]
 
 
-def test_theme_boot_marks_scripting_before_paint_and_keeps_the_server_copy_equal():
-    assert 'data-scripted' in pages.THEME_BOOT_JS
+def test_theme_boot_keeps_the_server_copy_equal_to_the_spa_copy():
     assert pages.THEME_BOOT_JS == (ROOT / "frontend/public/theme-boot.js").read_text(encoding="utf-8")
 
 

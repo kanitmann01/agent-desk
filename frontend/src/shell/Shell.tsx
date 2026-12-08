@@ -304,7 +304,8 @@ export default function Shell({
   const current = RAIL_ENTRIES.find((entry) => isCurrentPath(entry.href, active));
   const sectionName = current?.label ?? AGENT_NAME;
   // The class lands on the .app shell, exactly where the stylesheet's
-  // collapsed rules read it; the server pages do the same in app.js.
+  // collapsed rules read it; theme-boot.js restores the same state on
+  // documentElement before paint.
   useEffect(() => {
     const app = document.querySelector('.app');
     if (app) app.classList.toggle('rail-collapsed', collapsed);

@@ -169,9 +169,9 @@ _THEMES = (
 
 
 def _theme_tiles() -> str:
-    """The Appearance picker. A radiogroup of three tiles; app.js marks
-    the stored theme as checked and keeps keyboard focus roving. Each
-    swatch takes its colours from its own data-theme-preview scope."""
+    """The Appearance picker. A radiogroup of three tiles; each tile
+    carries its theme id and each swatch takes its colours from its own
+    data-theme-preview scope."""
     tiles = "".join(
         f"<button type='button' class='theme-tile' role='radio' aria-checked='false' "
         f"tabindex='-1' data-theme-option='{tid}'>"
