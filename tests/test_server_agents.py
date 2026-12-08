@@ -459,7 +459,7 @@ def test_an_oversize_brief_is_refused(env, auth):
 
 # -- the deck form: the picker refusal answers like its siblings -----------
 
-def _presentation_form(env, auth, **fields):
+def _presentation_form(env, auth, accept: str | None = None, **fields):
     """A browser-shaped deck post: urlencoded, no JavaScript."""
     body = urlencode(
         {"agent": "presentation", "brief": "the Q3 review", **fields}
@@ -469,17 +469,22 @@ def _presentation_form(env, auth, **fields):
         "Content-Length": str(len(body)),
         **auth,
     }
+    if accept is not None:
+        headers["Accept"] = accept
     return env.request("POST", "/agents/run", headers, body)
 
 
 def test_a_form_post_with_an_unknown_template_lands_back_with_a_notice(env, auth):
     env.server.llm_endpoint = "http://127.0.0.1:9/v1"
     status, headers_out, body = _presentation_form(
-        env, auth, template="nope", variant="dark", recipe="briefing")
+        env, auth, template="nope", variant="dark", recipe="briefing",
+        accept="application/json")
     assert status == 200
-    assert "text/html" in headers_out.get("Content-Type", "")
-    page = body.decode("utf-8")
-    assert "Choose a template, a variant and a slide outline" in page
+    assert "application/json" in headers_out.get("Content-Type", "")
+    document = json.loads(body)
+    assert "Choose a template, a variant and a slide outline" in document["notice"]
+    assert document["noticeKind"] == "alert"
+    assert document["typedBrief"] == "the Q3 review"
     assert _runs(env) == []
 
 
@@ -502,10 +507,14 @@ def test_a_refusal_round_trips_the_typed_ideas_beside_the_brief(env, auth):
     env.server.llm_endpoint = "http://127.0.0.1:9/v1"
     status, _h, body = _presentation_form(
         env, auth, template="nope", variant="dark", recipe="briefing",
-        ideas="keep it to five slides")
+        ideas="keep it to five slides", accept="application/json")
     assert status == 200
-    page = body.decode("utf-8")
-    assert "Choose a template, a variant and a slide outline" in page
+    document = json.loads(body)
+    assert "Choose a template, a variant and a slide outline" in document["notice"]
+    assert document["typedBrief"] == "the Q3 review"
+    assert document["typedIdeas"] == "keep it to five slides"
+    assert document["deck"]["topic"] == "the Q3 review"
+    assert document["deck"]["ideas"] == "keep it to five slides"
     assert _runs(env) == []
 
 
