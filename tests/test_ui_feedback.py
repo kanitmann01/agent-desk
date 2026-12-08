@@ -51,7 +51,6 @@ PAGES = [
     "/wizard",
 ]
 
-
 class CaptureLlm:
     """The stub endpoint every model-backed form here talks to."""
 
@@ -65,7 +64,6 @@ class CaptureLlm:
         self.prompts.append(prompt)
         return self.reply
 
-
 @pytest.fixture()
 def booted():
     """One booted desk with every store and watcher faked in memory."""
@@ -74,7 +72,6 @@ def booted():
         yield server
     finally:
         server.close()
-
 
 def _get(booted, path):
     """Fetch one page through the real HTTP seam, requiring 200.
@@ -87,12 +84,10 @@ def _get(booted, path):
     assert status == 200, (status, path)
     return body.decode("utf-8")
 
-
 def _attr(markup, name, value):
     """Whether one attribute carries one value, in either quote style."""
     return re.search(
         name + r"=[\"']" + re.escape(value) + r"[\"']", markup) is not None
-
 
 def _post_form(booted, path, fields, follow=False):
     """A browser-shaped POST: form-urlencoded fields, no JavaScript."""
@@ -112,7 +107,6 @@ def _post_form(booted, path, fields, follow=False):
         return status, out, page.decode("utf-8")
     return status, out, page
 
-
 def _form(page, action):
     """The first form posting to one action, as its own markup block."""
     match = re.search(
@@ -123,9 +117,7 @@ def _form(page, action):
     assert match is not None, action
     return match.group(0)
 
-
 # -- the shell: skip link, main, focus and the one script ------------------
-
 
 @pytest.mark.parametrize("path", PAGES)
 def test_every_page_opens_with_a_skip_link_to_main(booted, path):
@@ -134,99 +126,13 @@ def test_every_page_opens_with_a_skip_link_to_main(booted, path):
     assert body.startswith('<a class="skip-link" href="#main">'), path
     assert 'id="main"' in page, path
 
-
-# The migrated addresses answer the plain fallback when no build exists
-# (037-16): it deliberately mounts no page script and no rail island.
-NO_PAGE_SCRIPT = {"/inbox", "/calendar", "/agents", "/mail"}
-
-
-@pytest.mark.parametrize("path", [p for p in PAGES if p not in NO_PAGE_SCRIPT])
-def test_every_server_page_serves_the_one_page_script(booted, path):
-    page = _get(booted, path)
-    assert '<script src="/static/app.js"></script>' in page, path
-
-
-@pytest.mark.parametrize("path", sorted(NO_PAGE_SCRIPT))
-def test_a_migrated_address_serves_the_plain_fallback_without_a_script(booted, path):
+@pytest.mark.parametrize("path", PAGES)
+def test_no_server_page_mounts_an_island_or_a_page_script(booted, path):
+    """The no-bundle page is plain server HTML: one static rail, no island,
+    no page script (spec 036, ticket #615)."""
     page = _get(booted, path)
     assert '<script src="/static/app.js"></script>' not in page, path
     assert "server-shell-root" not in page, path
-
-
-def test_the_script_has_one_delegated_capture_listener_and_a_back_restore():
-    source = pages.APP_JS
-    # S1: one listener at capture phase, no per-form listener.
-    assert "document.addEventListener('submit', onSubmit, true)" in source
-    # The double-submit guard and the busy markers.
-    for marker in ("data-busy-form", "aria-busy", "aria-disabled",
-                   "btn-label-busy", "btn-stack"):
-        assert marker in source, marker
-    # A back-navigation restores every button and drops the placeholder.
-    assert "window.addEventListener('pageshow', restoreAfterBack)" in source
-    assert "data-wait-ph" in source
-    # F1: nothing shows under 100 milliseconds.
-    assert "BUSY_DELAY_MS = 100" in source
-    # F4: the thirty second line.
-    assert "TAKING_LONGER_MS = 30000" in source
-    assert "taking longer than usual" in source
-
-
-def test_the_script_reloads_only_after_a_success_for_every_fetch_handler():
-    source = pages.APP_JS
-
-    def decision(ok):
-        """The pure reload decision the script embeds, mirrored here."""
-        return ok is True
-
-    assert "function shouldReloadAfterPost(ok) {" in source
-    assert "return ok === true;" in source
-    assert decision(True) and not decision(False) and not decision(None)
-    # The seven former unconditional reloads now funnel through the two
-    # helpers that ask the decision first: the re-tests, accept, dismiss,
-    # restore, the settings toggle and the skill undo.
-    assert source.count("shouldReloadAfterPost(") >= 3
-    for helper in ("function finishFetch(", "function inboxDecision(",
-                   "document.querySelectorAll('[data-setting]')"):
-        block = source[source.index(helper):]
-        block = block[:block.index("\n}")]
-        assert "shouldReloadAfterPost(res.ok)" in block, helper
-
-
-def test_the_sheet_carries_the_busy_dot_the_label_stack_and_the_shapes():
-    css = pages.STYLES
-    assert ".btn-stack{" in css
-    assert ".btn-label-busy{" in css
-    assert "animation:busy-dot" in css
-    assert "@keyframes busy-dot" in css
-    assert ".wait-ph{" in css
-    for shape in ("answer", "list", "card", "panel", "widget"):
-        assert f".wait-ph.{shape}" in css, shape
-    # The card sketch: a figure, five bars and two text lines, all dashed.
-    for part in ("wait-figure", "wait-chart", "wait-bar", "wait-text"):
-        assert f".wait-ph.widget .{part}" in css, part
-    assert ".wait-ph.widget .wait-bar:nth-child(5)" in css
-    # The motion freezes when reduced motion is asked for.
-    reduced = css.split("@media (prefers-reduced-motion:reduce)", 1)[1]
-    assert "busy-dot" in reduced and "animation:none" in reduced
-
-
-def test_the_widget_sketch_keeps_the_older_shapes_rows():
-    source = pages.APP_JS
-    assert "function placeholderRows(shape)" in source
-    assert "if (shape === 'answer') return 3;" in source
-    assert "if (shape === 'list') return 4;" in source
-    assert "if (shape === 'card') return 2;" in source
-    assert "if (shape === 'widget') {" in source
-    assert "wait-figure" in source
-    assert "wait-chart" in source
-    assert "wait-bar" in source
-    assert "wait-text wait-text-a" in source
-    assert "wait-text wait-text-b" in source
-    assert "wire.setAttribute('aria-hidden', 'true')" in source
-
-
-# -- S2: every model-backed form names a region that exists --------------
-
 
 def test_the_assistant_ask_form_names_the_thread_region(booted):
     page = _get(booted, "/assistant")
@@ -235,7 +141,6 @@ def test_the_assistant_ask_form_names_the_thread_region(booted):
     assert _attr(form, "data-wait-label", "Asking your AI...")
     assert _attr(form, "data-wait-shape", "answer")
     assert _attr(page, "id", "assistant-thread")
-
 
 def test_the_agents_document_carries_the_deck_form_state(booted):
     """The waits and the ideas disclosure are the SPA's (037-16); the
@@ -248,7 +153,6 @@ def test_the_agents_document_carries_the_deck_form_state(booted):
     assert set(document["deck"]) == {
         "topic", "ideas", "template", "recipe", "variant"}
     assert document["packs"]
-
 
 def test_the_memory_model_forms_wait_where_their_results_land(booted):
     fact = booted.server.memory.add("Priya Shah owns the Acme renewal.", source="page")
@@ -268,7 +172,6 @@ def test_the_memory_model_forms_wait_where_their_results_land(booted):
     assert _attr(encrypt, "data-wait", "#memory-maintenance")
     assert _attr(encrypt_page, "id", "memory-maintenance")
 
-
 def test_the_capabilities_retest_waits_on_its_gate_card(booted):
     page = _get(booted, "/capabilities")
     forms = re.findall(
@@ -280,7 +183,6 @@ def test_the_capabilities_retest_waits_on_its_gate_card(booted):
     for key in re.findall(r"id=[\"']gate-([^\"']+)[\"']", page):
         assert _attr(page, "data-wait", f"#gate-{key}")
 
-
 def test_the_settings_model_forms_wait_on_their_cards(booted):
     page = _get(booted, "/settings")
     save = _form(page, "/api/connections")
@@ -289,7 +191,6 @@ def test_the_settings_model_forms_wait_on_their_cards(booted):
     update = _form(page, "/api/update/check")
     assert _attr(update, "data-wait", "#updates")
     assert _attr(page, "id", "updates")
-
 
 @pytest.mark.parametrize("path", ("/memory", "/settings"))
 def test_every_declared_wait_on_memory_inbox_and_settings_names_a_result_region(
@@ -312,7 +213,6 @@ def test_every_declared_wait_on_memory_inbox_and_settings_names_a_result_region(
         target = selector.group(1)[1:]
         assert re.search(r"\bid=[\"']" + re.escape(target) + r"[\"']", page), opening
         assert _attr(opening, "method", "post"), opening
-
 
 def test_the_wizard_model_steps_wait_on_its_progress(booted):
     page = _get(booted, "/wizard")
@@ -339,7 +239,6 @@ def test_the_wizard_model_steps_wait_on_its_progress(booted):
     assert _attr(answer_form, "data-wait-shape", "panel")
     assert _attr(answer_form, "data-wait-label", wizard_view.QUESTION_WAIT_LABEL)
     assert _attr(answered, "id", "wizard-progress")
-
 
 def test_a_wizard_answer_that_builds_the_card_draws_the_widget_sketch():
     """The walk renders one question per page (spec 035-11): the
@@ -370,9 +269,7 @@ def test_a_wizard_answer_that_builds_the_card_draws_the_widget_sketch():
     assert _attr(show, "data-wait-shape", "panel")
     assert _attr(show, "data-wait-label", wizard_view.QUESTION_WAIT_LABEL)
 
-
 # -- F5: the result page says the outcome and holds the heading ----------
-
 
 def test_the_assistant_result_page_has_a_status_line_and_a_focusable_heading(booted):
     status, out, page = _post_form(
@@ -387,8 +284,6 @@ def test_the_assistant_result_page_has_a_status_line_and_a_focusable_heading(boo
     # The heading is reachable through the skip link, and the page does
     # not move focus to it on load: DESIGN says focus is always visible,
     # so a landing focus would either draw a ring or need it hidden.
-    assert "heading.focus()" not in pages.APP_JS
-
 
 def test_a_heading_focused_on_load_has_no_ring_while_keyboard_focus_keeps_one():
     """A page never focuses its heading on load, so nothing draws a ring
@@ -401,11 +296,7 @@ def test_a_heading_focused_on_load_has_no_ring_while_keyboard_focus_keeps_one():
     moved.
     """
     assert "data-quiet-focus" not in pages.STYLES
-    assert "data-quiet-focus" not in pages.APP_JS
-    assert "heading.setAttribute('tabindex', '-1')" not in pages.APP_JS
-    assert "heading.focus()" not in pages.APP_JS
     assert ":focus-visible{outline:2px solid var(--focus)" in pages.STYLES
-
 
 def test_the_agents_result_page_has_a_status_line_and_a_focusable_heading(booted):
     status, out, page = _post_form(
@@ -415,7 +306,6 @@ def test_the_agents_result_page_has_a_status_line_and_a_focusable_heading(booted
     assert ('<p class="page-status" role="status" data-outcome="success">Ran Worksheet brief. '
             "Its receipt is at the top of the run history.</p>") in page
     assert "<h1>" in page or "<h1 " in page
-
 
 def test_the_memory_result_page_has_a_status_line_and_a_focusable_heading(booted):
     booted.server.memory.add("Priya Shah owns the Acme renewal.", source="page")
@@ -430,9 +320,7 @@ def test_the_memory_result_page_has_a_status_line_and_a_focusable_heading(booted
     ), page
     assert "<h1>" in page or "<h1 " in page
 
-
 # -- F5: dead ends keep the typed words and name the cause ---------------
-
 
 def test_a_blank_fact_re_renders_the_memory_form_with_the_cause(booted):
     status, _headers, body = _post_form(booted, "/memory/add", {"text": "  "})
@@ -442,7 +330,6 @@ def test_a_blank_fact_re_renders_the_memory_form_with_the_cause(booted):
     assert "Type a fact first" in page
     assert 'action="/memory/add"' in page
     assert not page.lstrip().startswith("{")
-
 
 def test_a_blank_agent_brief_re_renders_the_form_with_the_typed_agent(booted):
     status, _headers, body = _post_form(
@@ -454,7 +341,6 @@ def test_a_blank_agent_brief_re_renders_the_form_with_the_typed_agent(booted):
     assert not page.lstrip().startswith("{")
     assert booted.server.agents.recent() == []
 
-
 def test_an_invalid_timeout_keeps_the_typed_value_and_names_the_cause(booted):
     status, headers, _body = _post_form(
         booted, "/settings/endpoint/save", {"presentationTimeout": "999"})
@@ -463,7 +349,6 @@ def test_an_invalid_timeout_keeps_the_typed_value_and_names_the_cause(booted):
     page = _get(booted, headers["Location"])
     assert 'value=\'999\'' in page or 'value="999"' in page
     assert "from 5 to 300" in page
-
 
 def test_the_escalated_wizard_page_keeps_the_answers():
     page = wizard_view.render_wizard_page({
@@ -477,9 +362,7 @@ def test_the_escalated_wizard_page_keeps_the_answers():
     assert "An Excel workbook" in page
     assert "One status line" in page
 
-
 # -- the toggles work with the script off --------------------------------
-
 
 def test_every_settings_toggle_is_its_own_form(booted):
     page = _get(booted, "/settings")
@@ -496,7 +379,6 @@ def test_every_settings_toggle_is_its_own_form(booted):
     # The inbox empty state's offer is the SPA's now (037-16); the
     # sample-data toggle above still proves the route is a form.
 
-
 def test_the_toggle_form_posts_back_to_its_section_without_script(booted):
     page = _get(booted, "/settings")
     form = next(
@@ -511,7 +393,6 @@ def test_the_toggle_form_posts_back_to_its_section_without_script(booted):
     assert status == 303, status
     assert headers["Location"] == "/settings#memory"
     assert booted.server.settings.get("memory_auto_approve") is not None
-
 
 def test_a_settings_toggle_flip_still_works_without_script(booted, monkeypatch,
                                                            tmp_path):
@@ -528,16 +409,13 @@ def test_a_settings_toggle_flip_still_works_without_script(booted, monkeypatch,
     assert headers["Location"] == "/settings#tools"
     assert booted.server.settings.get("mail_enabled") != before
 
-
 # -- the primary actions keep working with the script off (P4-01) ----------
-
 
 def _seed_card(booted, kind="suggestion", meta=None):
     """One waiting card the inbox page can act on."""
     return booted.server.inbox.add(
         kind, "A meeting is coming.", "Prep the Q3 review",
         action_label="Accept", meta=meta or {})
-
 
 def test_an_inbox_accept_works_without_script(booted):
     card = _seed_card(booted)
@@ -548,16 +426,6 @@ def test_an_inbox_accept_works_without_script(booted):
     assert "The card was accepted." in page
     assert booted.server.inbox.get(card.id).status != STATUS_WAITING
 
-
-def test_the_script_repeats_the_servers_accept_notice():
-    """A fetch accept shows the server's own outcome, not a generic sentence."""
-    source = pages.APP_JS
-    block = source[source.index("function inboxDecision("):]
-    block = block[:block.index("\n}\n")]
-    assert "res.data.notice" in block
-    assert "encodeURIComponent(said)" in block
-
-
 def test_an_inbox_dismiss_works_without_script(booted):
     card = _seed_card(booted)
     status, headers, _body = _post_form(
@@ -566,7 +434,6 @@ def test_an_inbox_dismiss_works_without_script(booted):
     page = _get(booted, headers["Location"])
     assert "The card moved to Dismissed" in page
     assert booted.server.inbox.get(card.id).status == STATUS_DISMISSED
-
 
 def test_a_dismissed_card_restores_without_script(booted):
     card = _seed_card(booted)
@@ -579,7 +446,6 @@ def test_a_dismissed_card_restores_without_script(booted):
     page = _get(booted, headers["Location"])
     assert "The card is back in your inbox." in page
     assert booted.server.inbox.get(card.id).status == STATUS_WAITING
-
 
 def test_an_update_consent_accept_keeps_its_form_and_records_the_allow(booted):
     card = _seed_card(booted, kind="update_consent",
@@ -594,7 +460,6 @@ def test_an_update_consent_accept_keeps_its_form_and_records_the_allow(booted):
     assert booted.server.consents.allowed(
         "ar-aging", "filesystem.read: ${workspace}/sales/**")
 
-
 def test_a_snooze_says_when_the_card_returns_without_script(booted):
     card = _seed_card(booted)
     status, headers, _body = _post_form(
@@ -604,7 +469,6 @@ def test_a_snooze_says_when_the_card_returns_without_script(booted):
     assert ('<p class="page-status" role="status" data-outcome="success">'
             "Snoozed until tomorrow morning, 08:00.</p>") in page
     assert booted.server.inbox.get(card.id).snoozed_until is not None
-
 
 def test_a_one_hour_snooze_names_its_return_time_without_script(booted):
     card = _seed_card(booted)
@@ -616,7 +480,6 @@ def test_a_one_hour_snooze_names_its_return_time_without_script(booted):
     page = _get(booted, headers["Location"])
     assert f"Snoozed until {when}." in page
 
-
 def test_an_unknown_snooze_choice_is_refused_inline_without_script(booted):
     card = _seed_card(booted)
     status, headers, _body = _post_form(
@@ -626,7 +489,6 @@ def test_an_unknown_snooze_choice_is_refused_inline_without_script(booted):
     assert ('<p class="page-status" role="alert" data-outcome="failure">'
             "Choose one hour or tomorrow morning; nothing was snoozed.</p>") in page
     assert booted.server.inbox.get(card.id).snoozed_until is None
-
 
 def test_an_empty_more_info_is_refused_inline_without_script(booted):
     card = _seed_card(booted)
@@ -638,7 +500,6 @@ def test_an_empty_more_info_is_refused_inline_without_script(booted):
             "Type the clarification first: the box was empty, so nothing "
             "was sent.</p>") in page
     assert "instruction" not in booted.server.inbox.get(card.id).meta
-
 
 def test_more_info_with_text_confirms_and_shows_it_on_the_card_without_script(booted):
     card = _seed_card(booted)
@@ -656,7 +517,6 @@ def test_more_info_with_text_confirms_and_shows_it_on_the_card_without_script(bo
     row = next(c for c in json.loads(body)["waiting"] if c["id"] == card.id)
     assert row["meta"]["instruction"] == instruction
 
-
 def test_drafting_a_reply_without_an_ai_key_names_the_key_and_links_it(booted):
     card = booted.server.inbox.add(
         "mail_follow_up", "A reply is waiting.", "Q4 numbers",
@@ -668,7 +528,6 @@ def test_drafting_a_reply_without_an_ai_key_names_the_key_and_links_it(booted):
     assert ('<p class="page-status" role="alert" data-outcome="failure">'
             "Drafting a reply needs your AI key. Add one in Settings, then "
             'try again. <a href="/settings#ai">Add your AI key</a></p>') in page
-
 
 def test_the_calendar_fetch_now_button_confirms_without_script(booted):
     booted.close()
@@ -707,7 +566,6 @@ def test_the_calendar_fetch_now_button_confirms_without_script(booted):
     finally:
         wired.close()
 
-
 def _stale_excel():
     """An excel watch whose one good poll went stale, so the dashboard
     shows the amber widget with its Re-test action."""
@@ -723,7 +581,6 @@ def _stale_excel():
     clock["t"] += 4.0 * 24 * 3600.0
     assert excel.status()["state"] == "stale"
     return excel
-
 
 def test_the_sales_retest_works_without_script(booted):
     booted.close()
@@ -742,7 +599,6 @@ def test_the_sales_retest_works_without_script(booted):
     finally:
         amber.close()
 
-
 def test_a_skill_run_works_without_script(booted):
     skills = booted.server.skills
     created = skills.activate("Weekly numbers", "The weekly ask",
@@ -757,14 +613,12 @@ def test_a_skill_run_works_without_script(booted):
             "The saved ask ran.</p>") in page
     assert skills.get(created["id"])["use_count"] == 1
 
-
 def test_a_blank_agents_feedback_is_refused_inline_without_script(booted):
     status, headers, body = _post_form(
         booted, "/agents/runs/1/feedback", {"feedback": "   "})
     assert status == 303, body
     page = _get(booted, headers["Location"])
     assert "the feedback is blank" in page
-
 
 def test_a_skill_feedback_refusal_is_shown_inline_without_script(booted):
     created = booted.server.skills.activate(
@@ -775,7 +629,6 @@ def test_a_skill_feedback_refusal_is_shown_inline_without_script(booted):
     assert status == 303, body
     page = _get(booted, headers["Location"])
     assert "only skills the desk made take feedback" in page
-
 
 def test_the_calendar_retest_works_without_script(booted):
     booted.close()
@@ -797,7 +650,6 @@ def test_the_calendar_retest_works_without_script(booted):
         assert healthy["keyEvent"]["subject"] == "Q4 pipeline review"
     finally:
         wired.close()
-
 
 def _fresh_calendar():
     """A calendar bridge pointed at a current document, never polled."""
@@ -827,7 +679,6 @@ def _fresh_calendar():
     )
     return CalendarBridge(sqlite3.connect(":memory:", check_same_thread=False),
                           adapters)
-
 
 def test_a_failed_restore_says_why_without_script(booted):
     status, headers, _body = _post_form(

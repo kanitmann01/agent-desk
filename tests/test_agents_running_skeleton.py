@@ -3,7 +3,6 @@
 import json
 
 import server_harness
-from nexuusbot.server import pages
 
 
 def _history(booted, auth):
@@ -46,10 +45,3 @@ def test_a_finished_row_is_not_a_skeleton():
         assert history["live"] is False
     finally:
         booted.close()
-
-
-def test_the_history_reload_script_is_in_the_shared_app_script():
-    """The Agents page loads /static/app.js, which serves pages.APP_JS."""
-    assert "fetch('/agents'" in pages.APP_JS
-    assert "data-run-live" in pages.APP_JS
-    assert "__nexuusDeckPoll" in pages.APP_JS

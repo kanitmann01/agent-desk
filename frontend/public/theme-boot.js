@@ -11,7 +11,6 @@
     // Storage unavailable: the default theme.
   }
   document.documentElement.setAttribute('data-theme', id);
-  document.documentElement.setAttribute('data-scripted', '');
   try {
     document.documentElement.classList.toggle('rail-collapsed',
       window.localStorage.getItem('agentdesk.railCollapsed') === '1');

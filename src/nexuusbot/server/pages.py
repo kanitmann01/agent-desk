@@ -113,23 +113,20 @@ textarea{scrollbar-width:none}
 textarea::-webkit-scrollbar{display:none}
 button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
 button:disabled{opacity:.55;cursor:default}
+fieldset:disabled{opacity:.55}
 a{color:var(--primary);text-decoration:none}
 a:hover{text-decoration:underline}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
 svg{display:block;flex:none}
 .mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
 .app{display:grid;grid-template-columns:200px 1fr;min-height:calc(100vh - 32px);margin:16px;background:var(--bg);border:1px solid var(--hairline);border-radius:var(--r-card);box-shadow:none}
-.server-shell-mount{min-width:0}
-:root[data-scripted] [data-server-shell-fallback]{display:none}
-:root[data-scripted] .server-shell-mount{display:block}
-:root:not([data-scripted]) .server-shell-mount{display:none}
 .rail{border-right:1px solid var(--hairline);background:transparent;padding:20px 16px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100%;min-width:0}
 .brand{display:flex;align-items:center;gap:10px;padding:2px 8px 18px;min-width:0}
 .brand .mark{display:none}
 .brand b,.brand-name{font-family:var(--font-display);font-size:20px;font-weight:560;letter-spacing:-.02em;min-width:0}
 .sh-rail-icon{display:none;width:16px;height:16px;flex:none}
 .phone-bar{display:none}
-.rail a,.rail .nav-off{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 10px;border-radius:var(--r-control);color:var(--ink-2);text-decoration:none;font-weight:600;transition:background var(--dur) ease,color var(--dur) ease;min-width:0}
+.rail a{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 10px;border-radius:var(--r-control);color:var(--ink-2);text-decoration:none;font-weight:600;transition:background var(--dur) ease,color var(--dur) ease;min-width:0}
 /* A rail entry's name is an identifier a person matches exactly, so it
    keeps one line and gives way inside the rail rather than breaking; the
    link's own aria-label is the reachable full name, and the waiting
@@ -137,22 +134,13 @@ svg{display:block;flex:none}
 .rail .sh-rail-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rail a:hover{background:var(--surface-2);color:var(--ink-1);text-decoration:none}
 .rail a[aria-current="page"]{background:var(--surface-2);color:var(--heading);box-shadow:inset 2px 0 0 var(--accent);border-radius:0 var(--r-control) var(--r-control) 0}
-.rail .nav-off{opacity:.45}
 .rail .sh-count{margin-left:8px;flex:none;white-space:nowrap;font-family:var(--font-mono);font-size:14px;font-weight:500;background:transparent;color:var(--ink-1);border-radius:0;padding:0}
-.origin-line{font-size:12px;font-weight:700;color:var(--primary);letter-spacing:.06em}
-.origin-why{color:var(--ink-2);font-size:13px;border-top:1px solid var(--hairline);padding-top:8px}
-.draft-preview{white-space:pre-wrap;background:var(--surface-2);border-left:3px solid var(--hairline);border-radius:var(--r-control);padding:8px 10px;margin:8px 0;font-family:inherit;font-size:13px;color:var(--ink-1)}
 .widget h3{font-size:16px;font-weight:800;letter-spacing:-.01em}
 .cardrow{display:flex;gap:10px;margin-top:4px;flex-wrap:wrap}
-.addplugin-form{display:inline-flex;margin:0}
 .w-big{font-family:var(--font-mono);font-size:16px;font-weight:600;color:var(--ink-1)}
 .w-note{font-size:12px;color:var(--ink-3)}
 /* The tile's change line opens it in the quiet voice, and the receipts'
    Why drilldown stays a native disclosure so it works with no script. */
-.w-delta{font-size:12px;color:var(--ink-3)}
-.w-why summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--ink-3)}
-.w-why ul{margin:4px 0 0;padding-left:16px}
-.w-why li{font-size:12px;color:var(--ink-3);overflow-wrap:anywhere}
 /* A plugin's timeline (plugins/html.py): an unmarked list whose rows are a
    nowrap time column and a wrapping title/meta column, the same grid the
    SPA sheet uses. The meta rule stays scoped to the timeline. */
@@ -168,15 +156,6 @@ svg{display:block;flex:none}
 .skills-strip .skill-btn:hover{background:var(--surface-2)}
 .settings-block{display:flex;flex-direction:column;gap:8px;max-width:460px}
 .cardform{display:flex;flex-direction:column;gap:8px;margin:8px 0;max-width:460px}
-.presentation-form{max-width:none}
-.template-tiles{display:flex;flex-wrap:wrap;gap:12px;border:0;padding:0;margin:0}
-.template-tile{display:flex;flex-direction:column;gap:6px;width:220px;max-width:100%;padding:8px;border:1px solid var(--hairline);border-radius:var(--r-card);background:var(--surface)}
-.template-tile .thumbs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.template-tile img{width:100%;height:auto;aspect-ratio:16/9;background:var(--bg);border-radius:2px}
-.template-tile select{width:100%}
-.variant-row{display:flex;gap:16px;border:0;padding:0;margin:0}
-fieldset:disabled,.presentation-form :disabled{opacity:.55}
-@media (max-width:560px){.template-tile{width:100%}}
 .cardform .btn{align-self:flex-start}
 .cardform label{font-size:12px;font-weight:700;color:var(--ink-3);letter-spacing:.06em}
 .cardform input,.cardform select,.cardform textarea{font:inherit;font-size:14px;color:var(--ink-1);background:var(--surface);border:1px solid var(--hairline);border-radius:var(--r-inner);padding:8px 10px;min-height:36px}
@@ -187,25 +166,8 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
 .cardform input:focus,.cardform select:focus,.cardform textarea:focus{outline:2px solid var(--focus);outline-offset:1px}
 /* Inbox follow-up actions stay in a native disclosure. The forms wrap
    into readable columns and keep their own labels, fields and buttons. */
-.card-secondary{margin-top:4px;border-top:1px solid var(--hairline);padding-top:4px}
-.card-secondary summary{display:flex;align-items:center;min-height:44px;cursor:pointer;color:var(--ink-2);font-weight:600}
-.doc .cardrow.cardforms{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:12px 0 0;align-items:start}
-.cardforms .cardform{margin:0;max-width:none;display:flex;flex-direction:column;gap:8px}
-.cardforms .cardform-wide{grid-column:1/-1}
-.cardforms input,.cardforms textarea,.cardforms select{width:100%}
-.cardforms input[type="checkbox"]{width:18px;height:18px;min-height:0;accent-color:var(--primary);margin:0 4px 0 0;vertical-align:middle}
-.cardforms textarea{field-sizing:content;min-height:60px}
-.cardforms .btn{width:100%;justify-content:center}
-.card-source{display:inline-flex;align-items:center;min-height:44px;color:var(--ink-2);font-weight:600;text-decoration:underline;text-underline-offset:3px}
-.inbox-count{color:var(--ink-2);font-weight:600}
-.dismissed-pile{margin-top:24px;border-top:1px solid var(--hairline);padding-top:12px}
-.dismissed-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.dismissed-head h2{margin:0}
-.dismissed-pile .ask{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--hairline)}
-.dismissed-pile .ask form{margin:0}
 /* Waiting inbox cards rest in a spaced stack: the audit measured 0px
    between consecutive cards, so they read as one merged block. */
-.card-stack{display:flex;flex-direction:column;gap:16px}
 /* The plugin and peer entry cards. `article.card` shipped with no rule
    at all: transparent ground, no shadow, loose text on paper (the audit
    measured backgroundColor rgba(0,0,0,0) and box-shadow none). One
@@ -229,7 +191,6 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
    flex gap instead of collapsing. */
 .doc .widget p{margin:0}
 .doc .widget .cardform{margin:0}
-.reg-origin{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:12px;color:var(--ink-3);margin:4px 0 0}
 .crumbs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;font-size:12px;font-weight:600;color:var(--ink-3);margin-bottom:12px}
 .crumbs a,.crumbs span{min-width:0;overflow-wrap:anywhere}
 .crumbs a{color:var(--ink-3);font-weight:600}
@@ -265,36 +226,6 @@ fieldset:disabled,.presentation-form :disabled{opacity:.55}
 .rail .user .user-name{font-size:13px}
 /* The toggle's word stays on one line and ellipsizes inside the control
    if it cannot fit, so a button label never breaks across lines. */
-.rail-toggle{display:inline-flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--r-control);color:var(--ink-3);font-weight:600;font-size:12px;margin-top:8px;min-width:0;max-width:100%;transition:background var(--dur) ease,color var(--dur) ease}
-.rail-toggle svg{transition:transform var(--dur) ease}
-.rail-toggle-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rail-toggle:hover{background:var(--surface-2);color:var(--ink-1)}
-/* Collapsed: the rail keeps its icons (stroke icons, count badge, avatar)
-   and drops its text; the column narrows to the icon width. Scoped to the
-   wide rail: below 981px the strip shows every entry and hides the
-   toggle, so a collapsed state must not leak into it (the toggle that
-   could undo it is not there). */
-@media (min-width:981px){
-.app.rail-collapsed{grid-template-columns:68px 1fr}
-:root.rail-collapsed .app{grid-template-columns:68px 1fr}
-.rail-collapsed .rail{padding:20px 10px}
-.rail-collapsed .rail a{position:relative;justify-content:center;padding:8px 0;gap:0}
-.rail-collapsed .rail .sh-rail-label{display:none}
-.rail-collapsed .rail .sh-rail-icon{display:block}
-.rail-collapsed .rail .sh-count{position:absolute;top:4px;right:4px;margin-left:0;padding:0 5px;font-size:12px}
-.rail-collapsed .rail .rail-toggle{justify-content:center;gap:0}
-.rail-collapsed .rail-toggle svg{transform:rotate(180deg)}
-.rail-collapsed .rail-toggle .rail-toggle-label{display:none}
-.rail-collapsed .brand b,.rail-collapsed .brand-name{display:none}
-.rail-collapsed .rail .user{justify-content:center;padding:10px 0}
-.rail-collapsed .rail .user > div{display:none}
-.rail-collapsed .rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}
-.rail-collapsed .rail-theme-label{display:none}
-.rail-collapsed .rail .theme-strip{flex-direction:column;align-items:center;gap:8px}
-.rail-collapsed .sh-rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}
-.rail-collapsed .sh-rail-theme-label{display:none}
-.rail-collapsed .sh-rail .theme-strip{flex-direction:column;align-items:center;gap:8px}
-}
 main{padding:28px 36px 60px;max-width:1200px;width:100%;min-width:0;margin:0 auto}
 .topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
 .topbar h1{font-family:var(--font-display);font-size:40px;font-weight:560;letter-spacing:-.03em;min-width:0;overflow-wrap:anywhere}
@@ -303,51 +234,6 @@ main{padding:28px 36px 60px;max-width:1200px;width:100%;min-width:0;margin:0 aut
 .dot.amber{background:var(--attention-ink)}
 .dot.sample{background:var(--ink-4)}
 .btn{display:inline-flex;align-items:center;gap:8px;border-radius:var(--r-control);padding:8px 14px;font-weight:700;white-space:nowrap;max-width:100%;overflow-x:auto;transition:background var(--dur) ease,box-shadow var(--dur) ease,color var(--dur) ease;min-height:44px}
-/* F1, the server pages: a pressed submit button keeps its box and says
-   what it is doing. The idle and busy labels sit in one grid cell, and
-   the busy label is in the layout from load, so the box is the same
-   before and during the wait. The dot pulses in colour only; the
-   reduced-motion rule freezes it. */
-.btn-stack{display:inline-grid;align-items:center;justify-items:center}
-.btn-stack .btn-label{grid-area:1/1;white-space:nowrap;min-width:0}
-.btn-label-busy{visibility:hidden}
-.btn-stack.is-busy .btn-label-idle{visibility:hidden}
-.btn-stack.is-busy .btn-label-busy{visibility:visible}
-.btn-label-busy::before{content:"";display:inline-block;width:8px;height:8px;border-radius:999px;background:var(--accent-text);opacity:.35;margin-right:8px;vertical-align:middle}
-.btn-stack.is-busy .btn-label-busy::before{animation:busy-dot .9s ease-in-out infinite}
-@keyframes busy-dot{0%,100%{background:var(--ink-4);opacity:.55}50%{background:var(--accent-text);opacity:1}}
-/* F2: the region that will receive the result shows a dotted wireframe
-   with the incoming shape and one plain phase line. No spinner, no
-   shadow, no gradient: a dashed rule and the surface token. */
-.wait-ph{display:flex;flex-direction:column;gap:10px;margin-top:16px;padding:12px;border:1px dashed var(--hairline);border-radius:var(--r-card);background:var(--surface)}
-.wait-line{margin:0;font-size:13px;line-height:1.5;color:var(--ink-2)}
-.wait-ph[data-long="1"] .wait-line{color:var(--attention-ink)}
-.wait-wire{display:flex;flex-direction:column;gap:8px}
-.wait-row{display:block;height:12px;border:1px dashed var(--ink-4);border-radius:var(--r-inner);background:transparent}
-.wait-ph.answer .wait-row:nth-child(1){width:60%}
-.wait-ph.answer .wait-row:nth-child(2){width:100%;height:44px}
-.wait-ph.answer .wait-row:nth-child(3){width:80%}
-.wait-ph.list .wait-row:nth-child(odd){width:88%}
-.wait-ph.list .wait-row:nth-child(even){width:64%;margin-left:24px}
-.wait-ph.card .wait-row:nth-child(1){width:48%;height:16px}
-.wait-ph.card .wait-row:nth-child(2){width:100%;height:56px}
-.wait-ph.panel .wait-row:nth-child(1){width:36%;height:14px}
-.wait-ph.panel .wait-row:nth-child(2){width:100%;height:36px}
-.wait-ph.panel .wait-row:nth-child(3){width:72%}
-/* The card being decided: a wide short figure, five bars of different
-   heights and two text lines, all dashed on the 4px grid. */
-.wait-ph.widget .wait-wire{gap:8px}
-.wait-ph.widget .wait-figure{display:block;height:24px;border:1px dashed var(--ink-4);border-radius:var(--r-inner);background:transparent}
-.wait-ph.widget .wait-chart{display:flex;align-items:flex-end;gap:8px;height:40px}
-.wait-ph.widget .wait-bar{flex:1;border:1px dashed var(--ink-4);border-radius:var(--r-inner);background:transparent}
-.wait-ph.widget .wait-bar:nth-child(1){height:12px}
-.wait-ph.widget .wait-bar:nth-child(2){height:24px}
-.wait-ph.widget .wait-bar:nth-child(3){height:16px}
-.wait-ph.widget .wait-bar:nth-child(4){height:32px}
-.wait-ph.widget .wait-bar:nth-child(5){height:20px}
-.wait-ph.widget .wait-text{display:block;height:12px;border:1px dashed var(--ink-4);border-radius:var(--r-inner);background:transparent}
-.wait-ph.widget .wait-text-a{width:88%}
-.wait-ph.widget .wait-text-b{width:64%}
 /* One skip link, first in the body, off screen until it takes focus. */
 .skip-link{position:absolute;left:8px;top:-56px;z-index:30;background:var(--accent);color:var(--on-accent);padding:10px 14px;border-radius:var(--r-control);font-weight:700;transition:top var(--dur) ease}
 .skip-link:focus{top:8px}
@@ -370,8 +256,6 @@ main{padding:28px 36px 60px;max-width:1200px;width:100%;min-width:0;margin:0 aut
 /* The thread name in a mail card is the header's text beside its stamp,
    so it takes the title's flexible column. The inbox kind label keeps
    its one line inside its own scroller instead of widening the header. */
-.w-head .origin-line{flex:1 1 120px;min-width:0;overflow-wrap:anywhere}
-.origin-line.nowrap{overflow-x:auto}
 .stamp{margin-left:auto;display:flex;align-items:center;gap:7px;flex:none;max-width:100%;overflow-x:auto;white-space:nowrap;font-size:13px;color:var(--ink-2);font-weight:600}
 .w-head .badge-pilot,.w-head .icon-btn{flex:none;max-width:100%}
 .w-foot{display:flex;align-items:flex-start;gap:10px;border-top:1px solid var(--hairline);padding-top:12px;font-size:12px;line-height:1.5;color:var(--ink-3)}
@@ -379,8 +263,6 @@ main{padding:28px 36px 60px;max-width:1200px;width:100%;min-width:0;margin:0 aut
 .kpi .label{font-size:12px;font-weight:700;color:var(--ink-3);letter-spacing:.06em}
 .kpi .value{font-family:var(--font-mono);font-size:64px;font-weight:500;letter-spacing:-.03em;color:var(--good);margin-top:2px;white-space:nowrap}
 .kpi .sub{font-size:12px;color:var(--ink-3);margin-top:2px}
-.spark{margin-left:auto;text-align:right}
-.spark figcaption{font-size:12px;color:var(--ink-4);margin-top:4px}
 table.rows{width:100%;border-collapse:collapse;font-size:13px}
 table.rows th{text-align:left;font-size:12px;font-weight:700;color:var(--ink-3);letter-spacing:.06em;padding:4px 8px 8px 0;border-bottom:1px solid var(--hairline);overflow-wrap:break-word}
 /* A cell breaks only a word that cannot fit its column. The floor stays
@@ -409,13 +291,6 @@ table.rows td.neg{color:var(--bad)}
 .check[aria-checked="true"] .box{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
 .check[aria-checked="true"] span:not(.box){text-decoration:line-through;color:var(--ink-3)}
 .follow{display:inline-flex;align-items:center;gap:8px;max-width:100%;background:var(--attention-bg);color:var(--attention-ink);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600}
-.cal-event{margin-bottom:8px}
-.cal-prep{margin-top:8px}
-.cal-prep ul{list-style:none;display:grid;gap:4px}
-.cal-prep li{font-size:13px;color:var(--ink-2)}
-.cal-section{margin-top:24px}
-.cal-day{margin-top:14px}
-.cal-day h3{font-size:13px;font-weight:700;color:var(--ink-3);letter-spacing:.06em;margin-bottom:8px}
 .well{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;background:var(--surface-2);border:1px solid var(--hairline);border-radius:var(--r-control);padding:12px}
 .well .q{flex:1 1 220px;min-width:0;color:var(--ink-3)}
 .well-input{flex:1 1 220px;min-width:0;font:inherit;color:var(--ink-1);background:var(--surface);border:1px solid var(--hairline);border-radius:var(--r-inner);padding:8px 10px;resize:vertical}
@@ -476,11 +351,8 @@ table.rows td.neg{color:var(--bad)}
   /* The strip stays pinned while the page scrolls and its entries wrap
      instead of clipping, matching the dashboard SPA's behavior. */
   .phone-bar{display:flex;align-items:center;gap:12px;width:100%}
-  .phone-menu{margin-left:auto;border:1px solid var(--hairline);border-radius:var(--r-control);background:var(--surface);min-height:44px;padding:0 12px;font-weight:700}
   .rail{position:sticky;top:0;height:auto;z-index:20;flex-direction:row;flex-wrap:wrap;align-items:center;border-right:none;border-bottom:1px solid var(--hairline);padding:8px 12px}
   .rail > a,.rail .brand,.rail .user{display:none}
-  .rail.rail-open{position:fixed;inset:0;height:100vh;flex-direction:column;align-items:stretch;background:var(--bg);padding:16px;overflow:auto}
-  .rail.rail-open > a,.rail.rail-open .brand{display:flex}
   .rail a{min-height:44px}
   html{scroll-padding-top:64px}
   .topbar h1{font-size:32px}
@@ -489,12 +361,10 @@ table.rows td.neg{color:var(--bad)}
   main{padding:20px 16px 40px}
   /* The strip already carries every entry; collapse is a tall-rail
      control and does nothing on the wrapping strip. */
-  .rail-toggle{display:none}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-duration:0.01ms!important}
   /* The busy-dot pulse and every placeholder freeze to a still state. */
-  .btn-stack.is-busy .btn-label-busy::before{animation:none;background:var(--accent-text);opacity:1}
 }
 
 /* Appearance: three theme tiles. Each swatch is drawn from the tile's
@@ -536,7 +406,6 @@ input[type="radio"]:checked::after{content:"";width:8px;height:8px;border-radius
 .settings-section{display:flex;flex-direction:column;gap:16px}
 .settings-section[hidden]{display:none}
 .settings-section-title{margin:8px 0 0;font-size:12px;font-weight:700;color:var(--ink-3);letter-spacing:.06em;text-transform:uppercase}
-.js-settings .settings-section-title{display:none}
 .settings-status{margin:0 0 -8px;font-size:15px}
 .app:has(.settings-stack) .rail a{min-height:44px}
 .doc .settings-card .btn{min-height:44px}
@@ -545,7 +414,6 @@ input[type="radio"]:checked::after{content:"";width:8px;height:8px;border-radius
 .settings-run-alert{border:1px solid var(--hairline);border-left:3px solid var(--bad);border-radius:var(--r-control);background:var(--surface);color:var(--ink-1);padding:10px 14px}
 .doc .settings-card .settings-run-alert p{margin:0}
 .needs-script{display:none}
-.js-settings .needs-script{display:inline-flex}
 .settings-disclosure{margin-top:4px}
 .settings-disclosure>summary{cursor:pointer;font-weight:600;color:var(--ink-2);width:fit-content}
 .settings-disclosure>summary:hover{color:var(--ink-1)}
@@ -619,1311 +487,12 @@ THEME_BOOT_JS = """\
     // Storage unavailable: the default theme.
   }
   document.documentElement.setAttribute('data-theme', id);
-  document.documentElement.setAttribute('data-scripted', '');
   try {
     document.documentElement.classList.toggle('rail-collapsed',
       window.localStorage.getItem('agentdesk.railCollapsed') === '1');
   } catch (e) {
     // Storage unavailable: the expanded rail.
   }
-})();
-"""
-
-APP_JS = """\
-// Same-origin POST helper: every call here stays on 127.0.0.1.
-function post(url, body) {
-  return fetch(url, {method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: body ? JSON.stringify(body) : '{}'});
-}
-
-// F1 to F5 on the server pages, one set of helpers. Nothing shows under
-// 100 ms. A busy control keeps its box (both labels share one grid cell)
-// and cannot be pressed again. A model-backed form writes a same-shape
-// placeholder into the region that will receive the result. A fetch that
-// then reloads reloads only after a success; a failure is said in the
-// page's own note.
-var BUSY_DELAY_MS = 100;
-var TAKING_LONGER_MS = 30000;
-var BUSY_WATCHDOG_MS = 180000;
-var STUCK_NOTE = 'This is taking too long. Check that the desk is still running, then try again.';
-
-// A notice is said once. Once the page has drawn the sentence, take it out
-// of the address bar, so a later fetch-driven reload does not say it again.
-function clearNoticeFromAddress() {
-  try {
-    var url = new URL(window.location.href);
-    if (!url.searchParams.has('notice') && !url.searchParams.has('notice_kind')) return;
-    url.searchParams.delete('notice');
-    url.searchParams.delete('notice_kind');
-    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
-  } catch (e) {
-    // An address the parser cannot read keeps its words; nothing else changes.
-  }
-}
-clearNoticeFromAddress();
-
-// A swapped page runs this same script again. Only its window-level
-// Settings listeners need removing; listeners on the old main region leave
-// with that region.
-if (window.__nexuusUnbindPage) window.__nexuusUnbindPage();
-
-function shouldReloadAfterPost(ok) {
-  return ok === true;
-}
-
-function stackButton(btn) {
-  if (!btn || btn.getAttribute('data-stacked') === '1') return;
-  var idle = document.createElement('span');
-  idle.className = 'btn-label btn-label-idle';
-  while (btn.firstChild) idle.appendChild(btn.firstChild);
-  var busy = document.createElement('span');
-  busy.className = 'btn-label btn-label-busy';
-  busy.textContent = controlLabel(btn);
-  btn.appendChild(idle);
-  btn.appendChild(busy);
-  btn.classList.add('btn-stack');
-  btn.setAttribute('data-stacked', '1');
-}
-
-function setButtonBusy(btn, on, label) {
-  if (!btn) return;
-  if (!on) {
-    // A resting control cancels the delayed busy mark and its watchdog: a
-    // fast answer must not be followed by a timer that locks it after it
-    // is done, and the synchronous press flag goes with them.
-    if (btn._busyTimer) {
-      window.clearTimeout(btn._busyTimer);
-      btn._busyTimer = null;
-    }
-    if (btn._busyWatchdog) {
-      window.clearTimeout(btn._busyWatchdog);
-      btn._busyWatchdog = null;
-    }
-    if (btn._busyVisibility) {
-      document.removeEventListener('visibilitychange', btn._busyVisibility);
-      btn._busyVisibility = null;
-    }
-    btn.removeAttribute('data-press-busy');
-  }
-  stackButton(btn);
-  var busy = btn.querySelector('.btn-label-busy');
-  if (on && label && busy) busy.textContent = label;
-  if (on) {
-    btn.classList.add('is-busy');
-    btn.setAttribute('aria-busy', 'true');
-    btn.setAttribute('aria-disabled', 'true');
-  } else {
-    btn.classList.remove('is-busy');
-    btn.removeAttribute('aria-busy');
-    btn.removeAttribute('aria-disabled');
-  }
-}
-
-function controlLabel(btn) {
-  if (!btn) return 'Working...';
-  return btn.getAttribute('data-busy')
-    || (btn.form && btn.form.getAttribute('data-busy'))
-    || (btn.form && btn.form.getAttribute('data-wait-label'))
-    || 'Working...';
-}
-
-function beginControl(btn) {
-  if (!btn) return;
-  // Flag the press now: the visual busy state waits 100 ms, but a second
-  // click inside that window must not run the handler again.
-  btn.setAttribute('data-press-busy', '1');
-  if (btn._busyTimer) window.clearTimeout(btn._busyTimer);
-  if (btn._busyWatchdog) window.clearTimeout(btn._busyWatchdog);
-  if (btn._busyVisibility) {
-    document.removeEventListener('visibilitychange', btn._busyVisibility);
-    btn._busyVisibility = null;
-  }
-  // The timer lives on the element, so setButtonBusy(false) can cancel
-  // it from anywhere: no caller has to keep the returned cancel.
-  btn._busyTimer = window.setTimeout(function () {
-    btn._busyTimer = null;
-    setButtonBusy(btn, true, controlLabel(btn));
-  }, BUSY_DELAY_MS);
-  // A fetch that never settles must not keep the control disabled. After
-  // the same generous limit as a form, a visible page unlocks it.
-  btn._busyDeadline = Date.now() + BUSY_WATCHDOG_MS;
-  btn._busyWatchdog = window.setTimeout(function () {
-    btn._busyWatchdog = null;
-    if (document.visibilityState === 'visible') {
-      unlockStuckControl(btn);
-      return;
-    }
-    btn._busyVisibility = function () {
-      if (document.visibilityState !== 'visible') return;
-      if (Date.now() < btn._busyDeadline) return;
-      unlockStuckControl(btn);
-    };
-    document.addEventListener('visibilitychange', btn._busyVisibility);
-  }, BUSY_WATCHDOG_MS);
-}
-
-function announceWaitEnd(label) {
-  document.dispatchEvent(new CustomEvent('nexuusbot:wait-end', {detail: {label: label}}));
-}
-
-function showStuckNote() {
-  showNote(STUCK_NOTE);
-  announceWaitEnd(STUCK_NOTE);
-}
-
-function unlockStuckControl(btn) {
-  if (!btn) return;
-  setButtonBusy(btn, false);
-  if (btn.form) removeWaitPlaceholder(btn.form.getAttribute('data-wait'));
-  showStuckNote();
-}
-
-// One click guard for every click control: the synchronous flag above
-// stops the second click, and a form already posting stops its controls.
-function onControlClick(event) {
-  var target = event.target;
-  if (!target || !target.closest) return;
-  if (!target.closest('[data-press-busy="1"]')
-      && !target.closest("form[data-busy-form='1']")) return;
-  event.preventDefault();
-  event.stopPropagation();
-}
-
-function noteRegion() {
-  return document.getElementById('page-note')
-    || document.getElementById('pick-note')
-    || document.getElementById('calendar-note')
-    || document.getElementById('inbox-note')
-    || document.getElementById('memory-notice');
-}
-
-function showNote(text) {
-  var note = noteRegion();
-  if (!note) return;
-  note.hidden = false;
-  note.textContent = text;
-  note.setAttribute('role', 'alert');
-  note.setAttribute('data-outcome', 'failure');
-}
-
-function clearNote() {
-  var note = noteRegion();
-  if (!note) return;
-  note.textContent = '';
-  note.hidden = true;
-  note.removeAttribute('data-outcome');
-}
-
-function causeOf(res) {
-  var data = res && res.data ? res.data : {};
-  return data.error || data.cause || data.message
-    || 'That did not work; nothing changed.';
-}
-
-function postResult(url, body) {
-  return post(url, body).then(function (r) {
-    return r.json().catch(function () { return {}; }).then(function (d) {
-      return {ok: r.ok, data: d};
-    });
-  });
-}
-
-function finishFetch(btn, res, reloadLabel) {
-  setButtonBusy(btn, false);
-  if (!shouldReloadAfterPost(res.ok) || (res.data && res.data.error)) {
-    showNote(causeOf(res));
-    return false;
-  }
-  location.assign(reloadLabel || location.href);
-  return true;
-}
-
-function placeholderRows(shape) {
-  if (shape === 'answer') return 3;
-  if (shape === 'list') return 4;
-  if (shape === 'card') return 2;
-  return 3;
-}
-
-function showWaitPlaceholder(form, selector) {
-  var region = document.querySelector(selector);
-  if (!region || region.querySelector('[data-wait-ph]')) return null;
-  var shape = form.getAttribute('data-wait-shape') || 'panel';
-  var label = form.getAttribute('data-wait-label') || 'Working...';
-  var box = document.createElement('div');
-  box.className = 'wait-ph ' + shape;
-  box.setAttribute('data-wait-ph', '1');
-  var line = document.createElement('p');
-  line.className = 'wait-line';
-  line.textContent = label;
-  var wire = document.createElement('div');
-  wire.className = 'wait-wire';
-  wire.setAttribute('aria-hidden', 'true');
-  if (shape === 'widget') {
-    // The card being decided: a figure, five bars and two text lines,
-    // all dashed outlines, no invented numbers or words.
-    var figure = document.createElement('span');
-    figure.className = 'wait-figure';
-    wire.appendChild(figure);
-    var chart = document.createElement('span');
-    chart.className = 'wait-chart';
-    for (var barIndex = 0; barIndex < 5; barIndex += 1) {
-      var bar = document.createElement('span');
-      bar.className = 'wait-bar';
-      chart.appendChild(bar);
-    }
-    wire.appendChild(chart);
-    var first = document.createElement('span');
-    first.className = 'wait-text wait-text-a';
-    wire.appendChild(first);
-    var second = document.createElement('span');
-    second.className = 'wait-text wait-text-b';
-    wire.appendChild(second);
-  } else {
-    for (var i = 0; i < placeholderRows(shape); i += 1) {
-      var row = document.createElement('span');
-      row.className = 'wait-row';
-      wire.appendChild(row);
-    }
-  }
-  box.appendChild(line);
-  box.appendChild(wire);
-  region.appendChild(box);
-  region.setAttribute('aria-busy', 'true');
-  window.setTimeout(function () {
-    if (box.parentNode && !box.getAttribute('data-long')) {
-      box.setAttribute('data-long', '1');
-      line.textContent = label + ' This is taking longer than usual; you may leave this page.';
-    }
-  }, TAKING_LONGER_MS);
-  return box;
-}
-
-function onSubmit(event) {
-  var form = event.target;
-  if (!form || form.tagName !== 'FORM') return;
-  if ((form.getAttribute('method') || '').toLowerCase() !== 'post') return;
-  if (form.getAttribute('data-busy-form') === '1') {
-    // A duplicate submit must reach no listener at all: the fetch-backed
-    // forms would post twice, because aria-disabled arrives 100 ms late.
-    event.preventDefault();
-    event.stopPropagation();
-    return;
-  }
-  form.setAttribute('data-busy-form', '1');
-  var btn = event.submitter
-    || form.querySelector('button[type="submit"], button:not([type]), input[type="submit"]');
-  if (btn) stackButton(btn);
-  var wait = form.getAttribute('data-wait');
-  form._busyTimer = window.setTimeout(function () {
-    var label = controlLabel(btn);
-    setButtonBusy(btn, true, label);
-    var placeholder = wait ? showWaitPlaceholder(form, wait) : null;
-    if (placeholder) {
-      var rect = placeholder.getBoundingClientRect();
-      document.dispatchEvent(new CustomEvent('nexuusbot:wait-start', {
-        detail: {label: label, point: {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2}}
-      }));
-    }
-  }, BUSY_DELAY_MS);
-  // A native post can lose its navigation (Escape stops the load) and
-  // leave the form flagged busy forever. After a generous limit, while
-  // the page is still visible, the form unlocks itself and says so.
-  form._busyDeadline = Date.now() + BUSY_WATCHDOG_MS;
-  form._busyWatchdog = window.setTimeout(function () {
-    form._busyWatchdog = null;
-    if (document.visibilityState === 'visible') {
-      unlockStuckForm(form);
-      return;
-    }
-    form._busyVisibility = function () {
-      if (document.visibilityState !== 'visible') return;
-      if (Date.now() < form._busyDeadline) return;
-      unlockStuckForm(form);
-    };
-    document.addEventListener('visibilitychange', form._busyVisibility);
-  }, BUSY_WATCHDOG_MS);
-}
-
-function unlockStuckForm(form) {
-  if (!form || form.getAttribute('data-busy-form') !== '1') return;
-  cancelFormBusy(form);
-  Array.prototype.forEach.call(
-    form.querySelectorAll('[data-stacked="1"]'), function (btn) {
-      setButtonBusy(btn, false);
-    });
-  removeWaitPlaceholder(form.getAttribute('data-wait'));
-  showStuckNote();
-}
-
-function removeWaitPlaceholder(selector) {
-  if (!selector) return;
-  var region = document.querySelector(selector);
-  if (!region) return;
-  var placeholder = region.querySelector('[data-wait-ph]');
-  if (placeholder) placeholder.remove();
-  region.removeAttribute('aria-busy');
-}
-
-function cancelFormBusy(form) {
-  if (form && form._busyTimer) {
-    window.clearTimeout(form._busyTimer);
-    form._busyTimer = null;
-  }
-  if (form && form._busyWatchdog) {
-    window.clearTimeout(form._busyWatchdog);
-    form._busyWatchdog = null;
-  }
-  if (form && form._busyVisibility) {
-    document.removeEventListener('visibilitychange', form._busyVisibility);
-    form._busyVisibility = null;
-  }
-  if (form) form.removeAttribute('data-busy-form');
-}
-
-function restoreAfterBack() {
-  Array.prototype.forEach.call(document.querySelectorAll('form[data-busy-form]'), function (form) {
-    cancelFormBusy(form);
-  });
-  Array.prototype.forEach.call(document.querySelectorAll('[data-stacked="1"]'), function (btn) {
-    setButtonBusy(btn, false);
-  });
-  Array.prototype.forEach.call(document.querySelectorAll('[data-wait]'), function (form) {
-    removeWaitPlaceholder(form.getAttribute('data-wait'));
-  });
-}
-
-// S1: one delegated listener covers every form post on every server page.
-// The rail keeps this document alive, so these document/window listeners
-// are installed once, not once per swapped page.
-if (!window.__nexuusAppEventsBound) {
-  window.__nexuusAppEventsBound = true;
-  document.addEventListener('click', onControlClick, true);
-  document.addEventListener('submit', onSubmit, true);
-  window.addEventListener('pageshow', restoreAfterBack);
-}
-
-// Reserve every submit button's busy label at load, so the box is the
-// same before the press and during the wait.
-Array.prototype.forEach.call(
-  document.querySelectorAll('form button[type="submit"]'), stackButton);
-
-// Workbook connect: the app opens the native file dialog, the chosen
-// path registers the watch, and the dashboard reloads with real data.
-// The picker is the only connect path (never a typed one); a cancelled
-// or invisible dialog is never silent, the amber note says so and every
-// failed call is reported in the same place instead of reloading
-// nothing.
-(function () {
-  var btn = document.querySelector('[data-pick]');
-  if (!btn) return;
-  var note = document.getElementById('pick-note');
-  var show = function (text) {
-    if (note) { note.hidden = false; note.textContent = text; }
-  };
-  var connect = function (path) {
-    fetch('/sources/excel-watch', {method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({path: path})})
-      .then(function (r) {
-        return r.json().catch(function () { return {}; })
-          .then(function (d) { return {ok: r.ok, data: d}; });
-      })
-      .then(function (res) {
-        if (!shouldReloadAfterPost(res.ok) || (res.data && res.data.error)) {
-          setButtonBusy(btn, false);
-          show(causeOf(res));
-          return;
-        }
-        location.reload();
-      })
-      .catch(function () {
-        setButtonBusy(btn, false);
-        show('The dashboard could not reach its own server; nothing was connected.');
-      });
-  };
-  btn.addEventListener('click', function () {
-    if (btn.getAttribute('aria-disabled') === 'true') return;
-    beginControl(btn);
-    post('/sources/excel-watch/pick').then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!d.path) {
-          setButtonBusy(btn, false);
-          show('The file dialog did not open. Try Connect a workbook again; if it keeps failing, restart the app.');
-          return;
-        }
-        connect(d.path);
-      })
-      .catch(function () {
-        setButtonBusy(btn, false);
-        show('The dashboard could not reach its own server; the file dialog was not opened.');
-      });
-  });
-})();
-
-// Live Re-test: one poll right now, then the fresh state renders. A
-// refused poll says why on the page and changes nothing.
-document.querySelectorAll('[data-retest]').forEach(function (btn) {
-  btn.addEventListener('click', function (event) {
-    // The button rides in its own no-script form; the script path keeps
-    // its fetch and its refusal note, so the native submit never fires.
-    event.preventDefault();
-    if (btn.getAttribute('aria-disabled') === 'true') return;
-    beginControl(btn);
-    postResult('/sources/excel-watch/retest')
-      .then(function (res) { finishFetch(btn, res); })
-      .catch(function () {
-        setButtonBusy(btn, false);
-        showNote('The dashboard could not reach its own server; nothing changed.');
-      });
-  });
-});
-
-// Calendar Re-test: re-read the OneDrive file right now.
-document.querySelectorAll('[data-calendar-retest]').forEach(function (btn) {
-  btn.addEventListener('click', function (event) {
-    // The button rides in its own no-script form; the script path keeps
-    // its fetch and its refusal note, so the native submit never fires.
-    event.preventDefault();
-    if (btn.getAttribute('aria-disabled') === 'true') return;
-    beginControl(btn);
-    postResult('/sources/calendar-bridge/retest')
-      .then(function (res) { finishFetch(btn, res); })
-      .catch(function () {
-        setButtonBusy(btn, false);
-        showNote('The dashboard could not reach its own server; nothing changed.');
-      });
-  });
-});
-
-// Calendar source: pick a file (.ics or JSON), paste a path, upload the
-// file by hand, or go back to automatic discovery. Nothing fails
-// silently: the note on the page carries every refusal from the server.
-(function () {
-  var note = document.getElementById('calendar-note');
-  if (!note) return;
-  var show = function (text) { note.hidden = false; note.textContent = text; };
-  var couldNotReach = 'The dashboard could not reach its own server; nothing changed.';
-  var apply = function (url, body, btn) {
-    post(url, body).then(function (r) {
-        return r.json().catch(function () { return {}; })
-          .then(function (d) { return {ok: r.ok, data: d}; });
-      })
-      .then(function (res) {
-        if (!shouldReloadAfterPost(res.ok) || (res.data && res.data.error)) {
-          setButtonBusy(btn, false);
-          show(causeOf(res));
-          return;
-        }
-        location.reload();
-      })
-      .catch(function () {
-        setButtonBusy(btn, false);
-        show(couldNotReach);
-      });
-  };
-  var pick = document.querySelector('[data-calendar-pick]');
-  if (pick) pick.addEventListener('click', function (event) {
-    event.preventDefault();
-    if (pick.getAttribute('aria-disabled') === 'true') return;
-    beginControl(pick);
-    post('/sources/calendar-bridge/pick').then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!d.path) {
-          setButtonBusy(pick, false);
-          show('The file dialog did not open. Paste the path below instead.');
-          return;
-        }
-        apply('/sources/calendar-bridge/path', {path: d.path}, pick);
-      })
-      .catch(function () {
-        setButtonBusy(pick, false);
-        show(couldNotReach);
-      });
-  });
-  var usePath = document.querySelector('[data-calendar-path]');
-  if (usePath) usePath.addEventListener('click', function (event) {
-    event.preventDefault();
-    if (usePath.getAttribute('aria-disabled') === 'true') return;
-    var input = document.getElementById('calendar-path');
-    var path = input ? input.value.trim() : '';
-    if (!path) { show('Paste the full path to the calendar file first.'); return; }
-    beginControl(usePath);
-    apply('/sources/calendar-bridge/path', {path: path}, usePath);
-  });
-  var upload = document.querySelector('[data-calendar-upload]');
-  if (upload) upload.addEventListener('click', function (event) {
-    event.preventDefault();
-    if (upload.getAttribute('aria-disabled') === 'true') return;
-    var input = document.getElementById('calendar-file');
-    var file = input && input.files && input.files[0];
-    if (!file) { show('Choose the calendar file first.'); return; }
-    beginControl(upload);
-    var reader = new FileReader();
-    reader.onload = function () {
-      fetch('/sources/calendar-bridge/upload', {method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: reader.result})
-        .then(function (r) {
-          return r.json().catch(function () { return {}; })
-            .then(function (d) { return {ok: r.ok, data: d}; });
-        })
-        .then(function (res) {
-          if (!shouldReloadAfterPost(res.ok) || (res.data && res.data.error)) {
-            setButtonBusy(upload, false);
-            show(causeOf(res));
-            return;
-          }
-          location.reload();
-        })
-        .catch(function () {
-          setButtonBusy(upload, false);
-          show('The dashboard could not reach its own server; nothing was uploaded.');
-        });
-    };
-    reader.onerror = function () {
-      setButtonBusy(upload, false);
-      show('The browser could not read that file.');
-    };
-    reader.readAsText(file);
-  });
-  var reset = document.querySelector('[data-calendar-reset]');
-  if (reset) reset.addEventListener('click', function (event) {
-    event.preventDefault();
-    if (reset.getAttribute('aria-disabled') === 'true') return;
-    beginControl(reset);
-    apply('/sources/calendar-bridge/reset', null, reset);
-  });
-})();
-
-// Inbox decisions: dismiss is immediate and reversible, accept consumes.
-// A success lands on the inbox with the outcome in its status line; a
-// refusal keeps the page and says why.
-function inboxDecision(btn, url, message) {
-  btn.addEventListener('click', function (event) {
-    // The button rides in its own no-script form; the script path keeps
-    // its fetch and its refusal note, so the native submit never fires.
-    event.preventDefault();
-    if (btn.getAttribute('aria-disabled') === 'true') return;
-    beginControl(btn);
-    postResult(url)
-      .then(function (res) {
-        setButtonBusy(btn, false);
-        if (!shouldReloadAfterPost(res.ok) || res.data.error) {
-          showNote(causeOf(res));
-          return;
-        }
-        // An accept names its own outcome (the outbox file for a mail
-        // draft); dismiss keeps the sentence the caller passed.
-        var said = typeof res.data.notice === 'string' && res.data.notice
-          ? res.data.notice : message;
-        location.assign('/inbox?notice=' + encodeURIComponent(said));
-      })
-      .catch(function () {
-        setButtonBusy(btn, false);
-        showNote('The dashboard could not reach its own server; nothing changed.');
-      });
-  });
-}
-document.querySelectorAll('[data-accept]').forEach(function (btn) {
-  inboxDecision(btn, '/inbox/cards/' + btn.dataset.accept + '/accept',
-    'The card was accepted.');
-});
-function syncInboxCount() {
-  var cards = document.querySelectorAll('.card-stack > article.widget');
-  var count = cards.length;
-  document.querySelectorAll('[data-inbox-count]').forEach(function (line) {
-    line.textContent = count + ' waiting ' + (count === 1 ? 'card' : 'cards');
-  });
-  document.querySelectorAll('.sh-rail a[href="/inbox"],.rail a[href="/inbox"]').forEach(function (link) {
-    link.setAttribute('aria-label', count ? 'Inbox, ' + count + ' waiting' : 'Inbox');
-    link.querySelectorAll('.sh-count').forEach(function (badge) {
-      badge.textContent = String(count);
-      badge.hidden = count === 0;
-    });
-  });
-}
-function inboxNotice(message, undoId) {
-  document.querySelectorAll('[data-inbox-undo-note]').forEach(function (note) { note.remove(); });
-  var note = document.createElement('div');
-  note.className = 'page-status';
-  note.setAttribute('data-inbox-undo-note', '1');
-  note.setAttribute('role', 'status');
-  note.appendChild(document.createTextNode(message + ' '));
-  if (undoId) {
-    var undo = document.createElement('button');
-    undo.type = 'button';
-    undo.className = 'btn btn-secondary';
-    undo.setAttribute('data-undo-dismiss', undoId);
-    undo.textContent = 'Undo';
-    note.appendChild(undo);
-  }
-  var heading = document.querySelector('.doc > h1');
-  if (heading) heading.insertAdjacentElement('afterend', note);
-}
-document.querySelectorAll('[data-inbox-time]').forEach(function (time) {
-  var at = new Date(Number(time.getAttribute('data-created-ts')) * 1000);
-  if (!Number.isFinite(at.getTime())) return;
-  var hh = String(at.getHours()).padStart(2, '0');
-  var mm = String(at.getMinutes()).padStart(2, '0');
-  var expired = time.closest('article') && time.closest('article').classList.contains('amber');
-  time.textContent = 'Waiting since ' + hh + ':' + mm + (expired ? ', window passed' : '');
-});
-document.querySelectorAll('[data-dismiss]').forEach(function (btn) {
-  btn.addEventListener('click', function (event) {
-    event.preventDefault();
-    if (btn.getAttribute('aria-disabled') === 'true') return;
-    var card = btn.closest('article.widget');
-    var id = btn.getAttribute('data-dismiss');
-    beginControl(btn);
-    postResult('/inbox/cards/' + id + '/dismiss', {reason: 'not-now'})
-      .then(function (res) {
-        setButtonBusy(btn, false);
-        if (!res.ok || res.data.error) {
-          showNote(causeOf(res));
-          return;
-        }
-        if (card) card.remove();
-        syncInboxCount();
-        inboxNotice('Card dismissed.', id);
-      })
-      .catch(function () {
-        setButtonBusy(btn, false);
-        showNote('The dashboard could not reach its own server; nothing changed.');
-      });
-  });
-});
-document.addEventListener('click', function (event) {
-  var undo = event.target.closest && event.target.closest('[data-undo-dismiss]');
-  if (!undo) return;
-  event.preventDefault();
-  var id = undo.getAttribute('data-undo-dismiss');
-  beginControl(undo);
-  postResult('/inbox/dismissed/' + id + '/restore')
-    .then(function (res) {
-      setButtonBusy(undo, false);
-      if (!res.ok || res.data.error) {
-        showNote(causeOf(res));
-        return;
-      }
-      location.assign('/inbox?notice=' + encodeURIComponent('The card is back in your inbox.'));
-    })
-    .catch(function () {
-      setButtonBusy(undo, false);
-      showNote('The dashboard could not reach its own server; nothing changed.');
-    });
-});
-document.querySelectorAll('[data-clear-dismissed]').forEach(function (btn) {
-  btn.addEventListener('click', function (event) {
-    event.preventDefault();
-    if (!window.confirm('Permanently delete all dismissed cards? Waiting cards are not affected.')) return;
-    if (btn.getAttribute('aria-disabled') === 'true') return;
-    beginControl(btn);
-    postResult(btn.form.action)
-      .then(function (res) {
-        setButtonBusy(btn, false);
-        if (!res.ok || res.data.error) {
-          showNote(causeOf(res));
-          return;
-        }
-        location.assign('/inbox?notice=' + encodeURIComponent('Dismissed cards cleared.'));
-      })
-      .catch(function () {
-        setButtonBusy(btn, false);
-        showNote('The dashboard could not reach its own server; nothing changed.');
-      });
-  });
-});
-document.querySelectorAll('[data-restore]').forEach(function (btn) {
-  inboxDecision(btn, '/inbox/dismissed/' + btn.dataset.restore + '/restore',
-    'The card is back in your inbox.');
-});
-
-// The waiting card's reply draft (audit 3f): the form stays on the page and
-// the drafted reply lands on the card itself, so the wait and the answer
-// are read in the place that asked for them. A refusal keeps the page and
-// says why. Without script the same form posts and the redirect says it.
-function showCardDraft(form, data) {
-  var card = form.closest('article.widget');
-  if (!card || !data.text) return;
-  var note = document.createElement('div');
-  note.className = 'w-body-inner';
-  var reply = document.createElement('p');
-  reply.className = 'w-note';
-  reply.textContent = data.text;
-  note.appendChild(reply);
-  var said = document.createElement('p');
-  said.className = 'w-note empty';
-  said.textContent = 'Source: ' + (data.source || 'none')
-    + (data.staged ? '; the draft is in the card draft box.'
-                   : '; the card draft you typed was kept.');
-  note.appendChild(said);
-  card.insertBefore(note, form.closest('.cardforms') || form);
-  if (data.staged) {
-    var box = card.querySelector('textarea[name="draft"]');
-    if (box) box.value = data.text;
-  }
-}
-document.querySelectorAll('form[data-draft-reply]').forEach(function (form) {
-  form.addEventListener('submit', function (event) {
-    event.preventDefault();
-    var btn = form.querySelector('button[type="submit"]');
-    if (btn && btn.getAttribute('aria-disabled') === 'true') return;
-    beginControl(btn);
-    postResult('/inbox/cards/' + form.getAttribute('data-draft-reply') + '/draft-reply', {})
-      .then(function (res) {
-        cancelFormBusy(form);
-        setButtonBusy(btn, false);
-        removeWaitPlaceholder(form.getAttribute('data-wait'));
-        if (!res.ok || res.data.error) {
-          showNote(causeOf(res));
-          return;
-        }
-        showCardDraft(form, res.data);
-      })
-      .catch(function () {
-        cancelFormBusy(form);
-        setButtonBusy(btn, false);
-        removeWaitPlaceholder(form.getAttribute('data-wait'));
-        showNote('The dashboard could not reach its own server; nothing changed.');
-      });
-  });
-});
-
-// Settings switches are forms (so they work with no script). With script
-// the same form stays on the page: the flip posts, a success reloads onto
-// the section it came from, and a refusal is said in the page's note.
-document.querySelectorAll('[data-setting]').forEach(function (btn) {
-  var form = btn.form;
-  if (!form) return;
-  form.className += ' setting-form';
-  form.addEventListener('submit', function (event) {
-    event.preventDefault();
-    if (btn.getAttribute('aria-disabled') === 'true') return;
-    beginControl(btn);
-    var fields = {key: btn.dataset.setting};
-    var back = form.querySelector("input[name='return_to']");
-    if (back) fields.return_to = back.value;
-    postResult('/settings/toggle', fields)
-      .then(function (res) {
-        cancelFormBusy(form);
-        setButtonBusy(btn, false);
-        if (!shouldReloadAfterPost(res.ok) || res.data.error) {
-          showNote(causeOf(res));
-          return;
-        }
-        location.reload();
-      })
-      .catch(function () {
-        cancelFormBusy(form);
-        setButtonBusy(btn, false);
-        showNote('The dashboard could not reach its own server; nothing changed.');
-      });
-  });
-});
-
-// Settings sections (spec 022): the page is rendered whole, so with no
-// script it works as an index of six titled groups. With script the bar
-// shows one section at a time, and an address that names a card (a form's
-// return_to, a saved link) opens the section that holds it. A reload
-// keeps the address, so a switched toggle lands back on its section.
-(function () {
-  var bar = document.querySelector('[data-settings-bar]');
-  if (!bar) return;
-  var groups = Array.prototype.slice.call(document.querySelectorAll('[data-settings-section]'));
-  if (!groups.length) return;
-  document.documentElement.classList.add('js-settings');
-  var links = Array.prototype.slice.call(bar.querySelectorAll('a[href^="#"]'));
-  var owner = {};
-  groups.forEach(function (group) {
-    owner[group.getAttribute('data-settings-section')] = group;
-    Array.prototype.forEach.call(group.querySelectorAll('[id]'), function (el) {
-      owner[el.id] = group;
-    });
-  });
-  function show(group) {
-    groups.forEach(function (g) { g.hidden = g !== group; });
-    links.forEach(function (a) {
-      if (a.getAttribute('href') === '#' + group.getAttribute('data-settings-section')) {
-        a.setAttribute('aria-current', 'page');
-      } else {
-        a.removeAttribute('aria-current');
-      }
-    });
-  }
-  function sync() {
-    var id = (window.location.hash || '').slice(1);
-    var group = owner[id] || groups[0];
-    show(group);
-    // A section's own address shows the page from its top, so the bar that
-    // just changed stays in reach; a card's address brings that card into
-    // view inside the section that holds it.
-    if (id && group.getAttribute('data-settings-section') !== id) {
-      var target = document.getElementById(id);
-      if (target && target.scrollIntoView) target.scrollIntoView();
-    } else {
-      // The browser's own jump to the fragment runs after this script, so
-      // the return to the top waits one frame.
-      window.requestAnimationFrame(function () { window.scrollTo(0, 0); });
-    }
-  }
-  // history.pushState and replaceState change the address without emitting
-  // hashchange. Keep those deep links on the same path as ordinary fragment
-  // navigation, and restore the native methods when a swapped page unbinds.
-  var nativePushState = window.history.pushState;
-  var nativeReplaceState = window.history.replaceState;
-  var syncTimer = null;
-  function scheduleSync() {
-    if (syncTimer !== null) window.clearTimeout(syncTimer);
-    syncTimer = window.setTimeout(function () {
-      syncTimer = null;
-      sync();
-    }, 0);
-  }
-  function historyWrite(method) {
-    return function () {
-      var before = window.location.hash;
-      var result = method.apply(window.history, arguments);
-      if (window.location.hash !== before) scheduleSync();
-      return result;
-    };
-  }
-  var settingsPushState = historyWrite(nativePushState);
-  var settingsReplaceState = historyWrite(nativeReplaceState);
-  window.history.pushState = settingsPushState;
-  window.history.replaceState = settingsReplaceState;
-  function syncClick() { scheduleSync(); }
-  links.forEach(function (a) {
-    a.addEventListener('click', syncClick);
-  });
-  window.addEventListener('hashchange', sync);
-  window.addEventListener('popstate', sync);
-  // The browser jumps to the fragment once more when the page finishes
-  // loading, so the same address is settled again then.
-  window.addEventListener('load', sync);
-  window.__nexuusUnbindPage = function () {
-    if (syncTimer !== null) {
-      window.clearTimeout(syncTimer);
-      syncTimer = null;
-    }
-    links.forEach(function (a) {
-      a.removeEventListener('click', syncClick);
-    });
-    window.removeEventListener('hashchange', sync);
-    window.removeEventListener('popstate', sync);
-    window.removeEventListener('load', sync);
-    if (window.history.pushState === settingsPushState) {
-      window.history.pushState = nativePushState;
-    }
-    if (window.history.replaceState === settingsReplaceState) {
-      window.history.replaceState = nativeReplaceState;
-    }
-    window.__nexuusUnbindPage = null;
-  };
-  sync();
-})();
-
-// The endpoint fields retired to the Connections card (spec 018 #234);
-// the presentation timeout is a plain form post and needs no script.
-
-// Connections (spec 018): the key field reveals only while the box is
-// checked (the full value is visible exactly once, in the form), and
-// picking a provider fills its default base URL and its default model,
-// both editable afterwards. On a new connection the model field starts
-// with the selected provider's default (spec 022). All are enhancements:
-// a new connection saves without any script just as well, because the
-// server fills both defaults when they arrive empty.
-(function () {
-  var reveal = document.querySelector('[data-key-reveal]');
-  var key = document.getElementById('conn-key');
-  if (reveal && key) reveal.addEventListener('change', function () {
-    key.type = reveal.checked ? 'text' : 'password';
-  });
-  var base = document.getElementById('conn-base');
-  var provider = document.getElementById('conn-provider');
-  if (base && provider) provider.addEventListener('change', function () {
-    var chosen = provider.selectedOptions[0];
-    if (chosen && chosen.dataset.base) base.value = chosen.dataset.base;
-  });
-  // A provider without an address of its own (Custom) needs one, and the
-  // address sits under "More options" (spec 022): choosing it opens them.
-  var more = document.getElementById('conn-more');
-  if (more && provider) provider.addEventListener('change', function () {
-    var picked = provider.selectedOptions[0];
-    if (picked && !picked.dataset.base) more.open = true;
-  });
-  var model = document.getElementById('conn-model');
-  if (model && provider) {
-    var fillModel = function () {
-      var chosen = provider.selectedOptions[0];
-      if (!chosen) return;
-      if (model.tagName === 'SELECT') {
-        // A listed model belongs to the provider it was listed for, so a
-        // text field takes the list's place. The id moves with it, so the
-        // label keeps naming the field.
-        var field = document.createElement('input');
-        field.type = 'text';
-        field.id = 'conn-model';
-        field.name = 'model';
-        field.placeholder = 'default';
-        field.autocomplete = 'off';
-        model.parentNode.replaceChild(field, model);
-        model = field;
-      }
-      model.value = chosen.dataset.model || '';
-    };
-    provider.addEventListener('change', fillModel);
-    // Only the add form starts with the default; a saved connection
-    // shows the model it already has.
-    if (provider.form && provider.form.getAttribute('action') === '/api/connections') {
-      fillModel();
-    }
-  }
-})();
-
-// Skills: one click re-runs the saved ask; undo is on the settings page.
-document.querySelectorAll('[data-skill-run]').forEach(function (btn) {
-  btn.addEventListener('click', function (event) {
-    // The button rides in its own no-script form; the script path keeps
-    // its fetch and its answer region, so the native submit never fires.
-    event.preventDefault();
-    if (btn.getAttribute('aria-disabled') === 'true') return;
-    var answerBox = document.getElementById('research-answer');
-    var status = document.getElementById('research-status');
-    beginControl(btn);
-    if (status) status.textContent = 'Running the saved ask';
-    post('/skills/' + btn.dataset.skillRun + '/run').then(function (r) { return r.json(); })
-      .then(function (d) {
-        setButtonBusy(btn, false);
-        if (status) status.textContent = '';
-        var failed = d.status === 'degraded' || d.error;
-        if (!answerBox) {
-          if (failed) showNote(d.cause || d.error || 'The saved ask could not run.');
-          return;
-        }
-        answerBox.hidden = false;
-        answerBox.innerHTML = '';
-        var head = document.createElement('div');
-        head.className = 'aq';
-        head.textContent = d.status === 'ok' ? 'Skill result' : 'Skill unavailable';
-        answerBox.appendChild(head);
-        answerBox.appendChild(document.createTextNode(
-          d.status === 'ok' ? (d.summary || d.reply || '') : (d.cause || d.error || '')));
-      })
-      .catch(function () {
-        setButtonBusy(btn, false);
-        if (status) status.textContent = '';
-        showNote('The dashboard could not reach its own server; nothing was sent.');
-      });
-  });
-});
-document.querySelectorAll('[data-skill-undo]').forEach(function (btn) {
-  btn.addEventListener('click', function () {
-    if (btn.getAttribute('aria-disabled') === 'true') return;
-    beginControl(btn);
-    postResult('/skills/' + btn.dataset.skillUndo + '/undo')
-      .then(function (res) { finishFetch(btn, res); })
-      .catch(function () {
-        setButtonBusy(btn, false);
-        showNote('The dashboard could not reach its own server; nothing changed.');
-      });
-  });
-});
-
-// Commitment subtasks: the click is the truth; the app persists it.
-document.querySelectorAll('[data-check]').forEach(function (el) {
-  var flip = function () {
-    var on = el.getAttribute('aria-checked') === 'true';
-    el.setAttribute('aria-checked', on ? 'false' : 'true');
-    post('/widgets/commitments/check', {
-      eventId: el.dataset.event,
-      idx: Number(el.dataset.idx),
-      checked: !on
-    });
-  };
-  el.addEventListener('click', flip);
-  el.addEventListener('keydown', function (e) {
-    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip(); }
-  });
-});
-
-// Research: the label stays put while the status line tells you exactly
-// what is happening; answers arrive with their sources as chips.
-(function () {
-  var btn = document.getElementById('research-ask');
-  var input = document.getElementById('research-question');
-  var answerBox = document.getElementById('research-answer');
-  var status = document.getElementById('research-status');
-  if (!btn || !input) return;
-  btn.addEventListener('click', function () {
-    var question = input.value.trim();
-    if (!question) { input.focus(); return; }
-    if (btn.getAttribute('aria-disabled') === 'true') return;
-    beginControl(btn);
-    status.textContent = status.dataset.busyText;
-    post('/research', {question: question}).then(function (r) { return r.json(); })
-      .then(function (d) {
-        setButtonBusy(btn, false);
-        if (d.status === 'degraded') {
-          answerBox.hidden = true;
-          status.textContent = d.cause;
-          return;
-        }
-        status.textContent = '';
-        answerBox.hidden = false;
-        answerBox.innerHTML = '';
-        var head = document.createElement('div');
-        head.className = 'aq';
-        head.textContent = question;
-        answerBox.appendChild(head);
-        answerBox.appendChild(document.createTextNode(d.summary));
-        var chips = document.createElement('div');
-        (d.sources || []).forEach(function (name) {
-          var chip = document.createElement('span');
-          chip.className = 'src';
-          chip.textContent = name;
-          chips.appendChild(chip);
-        });
-        answerBox.appendChild(chips);
-      })
-      .catch(function () {
-        setButtonBusy(btn, false);
-        status.textContent = 'The dashboard could not reach its own server; nothing was sent.';
-      });
-  });
-  input.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); btn.click(); }
-  });
-})();
-
-// The rail stays mounted while the server-rendered main region changes.
-// Dashboard, marketplace, and pages carrying scripts keep their full-document
-// boundary; every other rail link fetches HTML, adopts only main, then runs
-// this same page script again so the existing controls bind to the new region.
-(function () {
-  if (window.__nexuusRailBound) return;
-  window.__nexuusRailBound = true;
-  var requestId = 0;
-
-  function fullLoad(url) {
-    window.location.assign(url.href);
-  }
-
-  function focusPage(hash) {
-    var main = document.getElementById('main');
-    if (!main) return;
-    var target = null;
-    if (hash) {
-      try { target = document.getElementById(decodeURIComponent(hash.slice(1))); }
-      catch (e) { target = null; }
-    }
-    if (!target || !main.contains(target)) target = main.querySelector('h1');
-    if (!target) return;
-    if (target.tagName === 'H1') target.setAttribute('tabindex', '-1');
-    target.focus({preventScroll: true});
-    if (hash && target.scrollIntoView) target.scrollIntoView();
-    else window.scrollTo(0, 0);
-  }
-
-  function markCurrent(nextRail) {
-    var rail = document.getElementById('main-rail');
-    if (!rail || !nextRail) return;
-    var next = nextRail.querySelector('a[aria-current="page"]');
-    var href = next && next.getAttribute('href');
-    Array.prototype.forEach.call(rail.querySelectorAll('a[aria-current]'), function (link) {
-      link.removeAttribute('aria-current');
-    });
-    Array.prototype.forEach.call(rail.querySelectorAll('a[href]'), function (link) {
-      if (href && link.getAttribute('href') === href) link.setAttribute('aria-current', 'page');
-    });
-    var phone = nextRail.querySelector('.phone-current');
-    var current = rail.querySelector('.phone-current');
-    if (phone && current) current.textContent = phone.textContent;
-  }
-
-  function bindPage(url) {
-    var previous = document.querySelector('script[data-rail-page]');
-    if (previous) previous.remove();
-    var script = document.createElement('script');
-    script.src = '/static/app.js';
-    script.setAttribute('data-rail-page', '1');
-    script.onload = function () { script.setAttribute('data-rail-bound', '1'); };
-    script.onerror = function () {
-      if (window.location.href === url.href) fullLoad(url);
-    };
-    document.body.appendChild(script);
-  }
-
-  function load(url, push) {
-    var id = ++requestId;
-    fetch(url.pathname + url.search, {
-      credentials: 'same-origin', headers: {'Accept': 'text/html'}
-    }).then(function (response) {
-      if (!response.ok) throw new Error('page unavailable');
-      return response.text();
-    }).then(function (html) {
-      if (id !== requestId) return;
-      var parsed = new DOMParser().parseFromString(html, 'text/html');
-      // An SPA document mounts at #root; it has no main region to adopt.
-      if (parsed.getElementById('root')) {
-        fullLoad(url);
-        return;
-      }
-      var nextMain = parsed.getElementById('main');
-      var nextRail = parsed.getElementById('main-rail')
-        || parsed.getElementById('main-rail-fallback');
-      if (!nextMain || !nextRail) throw new Error('not a desk page');
-      if (nextMain.querySelector('script')) {
-        fullLoad(url);
-        return;
-      }
-      if (push) window.history.pushState({nexuusRail: true}, '',
-        url.pathname + url.search + url.hash);
-      document.title = parsed.title;
-      markCurrent(nextRail);
-      document.getElementById('main').replaceWith(document.importNode(nextMain, true));
-      focusPage(url.hash);
-      bindPage(url);
-      var shellMenu = document.querySelector('.sh-phone-menu');
-      if (shellMenu && shellMenu.getAttribute('aria-expanded') === 'true') {
-        shellMenu.click();
-      }
-      var rail = document.querySelector('.rail');
-      var menu = document.querySelector('.phone-menu');
-      if (rail) rail.classList.remove('rail-open');
-      if (menu) menu.setAttribute('aria-expanded', 'false');
-    }).catch(function () {
-      if (id === requestId) fullLoad(url);
-    });
-  }
-
-  document.addEventListener('click', function (event) {
-    if (event.defaultPrevented || event.button !== 0
-        || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    var link = event.target.closest && event.target.closest('#main-rail a[href]');
-    if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
-    var url = new URL(link.href, window.location.href);
-    if (url.origin !== window.location.origin) return;
-    if (url.pathname === '/' || url.pathname === '/marketplace'
-        || url.pathname.indexOf('/marketplace/') === 0) return;
-    if (url.href === window.location.href) return;
-    event.preventDefault();
-    load(url, true);
-  });
-  window.addEventListener('popstate', function () {
-    load(new URL(window.location.href), false);
-  });
-})();
-
-// The rail collapse: one control, persisted, applied as the script
-// loads. The class narrows the column and keeps the icons (stroke icons,
-// the inbox count, the avatar) and flips the arrow toward expanding;
-// the label span text stays for the wide rail. The button expands the
-// nav, so its aria-expanded reads the rail's state: expanded true,
-// collapsed false.
-(function () {
-  var KEY = 'agentdesk.railCollapsed';
-  var app = document.querySelector('.app');
-  var btn = document.querySelector('.rail-toggle');
-  if (!app || !btn || app.__nexuusRailBound) return;
-  app.__nexuusRailBound = true;
-  var apply = function (collapsed) {
-    app.classList.toggle('rail-collapsed', collapsed);
-    document.documentElement.classList.toggle('rail-collapsed', collapsed);
-    btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-    btn.setAttribute('aria-label', collapsed ? 'Expand navigation' : 'Collapse navigation');
-    btn.setAttribute('title', collapsed ? 'Expand navigation' : 'Collapse navigation');
-    var label = btn.querySelector('.rail-toggle-label');
-    if (label) label.textContent = collapsed ? 'Expand' : 'Collapse';
-  };
-  var stored = null;
-  try { stored = localStorage.getItem(KEY); } catch (e) { stored = null; }
-  apply(stored === '1');
-  btn.addEventListener('click', function () {
-    var next = !app.classList.contains('rail-collapsed');
-    try { localStorage.setItem(KEY, next ? '1' : '0'); } catch (e) {}
-    apply(next);
-  });
-})();
-(function () {
-  var rail = document.querySelector('.rail');
-  var menu = document.querySelector('.phone-menu');
-  if (!rail || !menu || rail.__nexuusPhoneBound) return;
-  rail.__nexuusPhoneBound = true;
-  menu.addEventListener('click', function () {
-    var open = rail.classList.toggle('rail-open');
-    menu.setAttribute('aria-expanded', open ? 'true' : 'false');
-    menu.textContent = open ? 'Close' : 'Menu';
-  });
-})();
-
-// Appearance: the three theme tiles on Settings. Same key and the same
-// attribute as the desk, so the choice holds on every page.
-(function () {
-  var tiles = Array.prototype.slice.call(document.querySelectorAll('[data-theme-option]'));
-  if (!tiles.length) return;
-  var KEY = 'agentdesk.theme';
-  function mark(id) {
-    tiles.forEach(function (t) {
-      var on = t.getAttribute('data-theme-option') === id;
-      t.setAttribute('aria-checked', on ? 'true' : 'false');
-      t.tabIndex = on ? 0 : -1;
-    });
-  }
-  function choose(id, focus) {
-    document.documentElement.setAttribute('data-theme', id);
-    try { window.localStorage.setItem(KEY, id); } catch (e) { /* storage off: this page only */ }
-    mark(id);
-    if (focus) tiles.filter(function (t) { return t.getAttribute('data-theme-option') === id; })[0].focus();
-  }
-  mark(document.documentElement.getAttribute('data-theme') || 'unkey');
-  tiles.forEach(function (t, i) {
-    t.addEventListener('click', function () { choose(t.getAttribute('data-theme-option'), false); });
-    t.addEventListener('keydown', function (e) {
-      var step = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1
-        : (e.key === 'ArrowLeft' || e.key === 'ArrowUp') ? -1 : 0;
-      if (!step) return;
-      e.preventDefault();
-      var next = tiles[(i + step + tiles.length) % tiles.length];
-      choose(next.getAttribute('data-theme-option'), true);
-    });
-  });
-})();
-
-// A deck building on the Agents page: the run row's phase line follows
-// the run's own record, and this poll keeps it current until no run is
-// live. Only the history region is replaced, so a form half-typed
-// beside it survives every tick.
-(function () {
-  var region = document.getElementById('agents-history');
-  if (!region || !region.getAttribute('data-run-live')) return;
-  if (window.__nexuusDeckPoll) window.clearTimeout(window.__nexuusDeckPoll);
-  var DELAY_MS = 2000;
-  function tick() {
-    window.__nexuusDeckPoll = null;
-    var current = document.getElementById('agents-history');
-    if (!current || !current.getAttribute('data-run-live')) return;
-    fetch('/agents', {credentials: 'same-origin', headers: {'Accept': 'text/html'}})
-      .then(function (response) {
-        if (!response.ok) throw new Error('page unavailable');
-        return response.text();
-      })
-      .then(function (html) {
-        var parsed = new DOMParser().parseFromString(html, 'text/html');
-        var next = parsed.getElementById('agents-history');
-        var now = document.getElementById('agents-history');
-        if (!next || !now) return;
-        now.replaceWith(document.importNode(next, true));
-        if (next.getAttribute('data-run-live')) {
-          window.__nexuusDeckPoll = window.setTimeout(tick, DELAY_MS);
-        }
-      })
-      .catch(function () {
-        window.__nexuusDeckPoll = window.setTimeout(tick, 5000);
-      });
-  }
-  window.__nexuusDeckPoll = window.setTimeout(tick, DELAY_MS);
 })();
 """
 
@@ -1993,28 +562,19 @@ def _rail_entries(active: str, inbox_count: int) -> str:
 
 
 def _rail(active: str = "/", inbox_count: int = 0) -> str:
-    """The no-script rail, drawn from the same navigation definition as the shell."""
-    toggle = (
-        '<button type="button" class="rail-toggle" aria-expanded="true" '
-        'aria-label="Collapse navigation" title="Collapse navigation">'
-        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-        'stroke-width="1.7" stroke-linecap="round" aria-hidden="true">'
-        '<path d="M14.5 6.5 8 12l6.5 5.5"/></svg>'
-        '<span class="rail-toggle-label">Collapse</span></button>'
-    )
+    """The rail every server-rendered page carries, drawn from the one
+    navigation definition."""
     current = next((item["label"] for item in _NAVIGATION
                     if _is_current_path(item["href"], active)), PRODUCT_NAME)
     phone = (
         '<div class="phone-bar">'
         f'<b class="brand-name">{PRODUCT_NAME}</b>'
-        f'<span class="phone-current">{current}</span>'
-        '<button type="button" class="phone-menu" aria-expanded="false" '
-        'aria-controls="main-rail-fallback">Menu</button></div>'
+        f'<span class="phone-current">{current}</span></div>'
     )
     return (
-        f'<nav class="rail" data-server-shell-fallback id="main-rail-fallback" aria-label="Main">{phone}'
+        f'<nav class="rail" id="main-rail" aria-label="Main">{phone}'
         f'<div class="brand"><b class="brand-name">{PRODUCT_NAME}</b></div>'
-        f'{_rail_entries(active, inbox_count)}{toggle}'
+        f'{_rail_entries(active, inbox_count)}'
         f'<div class="user"><span class="avatar" aria-hidden="true" title="{PRODUCT_NAME}">{PRODUCT_INITIALS}</span>'
         f'<div><b class="user-name">{PRODUCT_NAME}</b><small>local only</small></div></div>'
         "</nav>"
@@ -2106,26 +666,18 @@ def page_shell(
     carries a dangling back-link.
 
     `content_html` is authored by the caller (each view escapes its own
-    dynamic values) and sits inside the .doc column; the app.js actions
-    script ships with every page. `wide` widens the column for a page
-    laid out as a grid of tiles (the Memory page). The page script makes
-    the first h1 in the main region the focus target after a navigation,
-    so the reader lands at the result without a jump in the markup.
+    dynamic values) and sits inside the .doc column. `wide` widens the
+    column for a page laid out as a grid of tiles (the Memory page).
     """
     esc_title = html.escape(title)
-    esc_active = html.escape(active, quote=True)
     return f"""{document_head(f"{title}, {PRODUCT_NAME}")}
 <div class="app">{_rail(active, inbox_count)}
-<link rel="stylesheet" href="/static/spa/assets/server-shell.css">
-<div id="server-shell-root" class="server-shell-mount" data-active="{esc_active}" data-inbox-waiting="{inbox_count}"></div>
 <main id="main"><p class="page-status" id="page-note" role="status" hidden></p><div class="{'doc doc-wide' if wide else 'doc'}">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">{PRODUCT_NAME}</a><span class="crumb-sep" aria-hidden="true">/</span><span aria-current="page">{esc_title}</span></nav>
 {content_html}
 {page_footer(version)}
 </div>
 </main>
-<script type="module" src="/static/spa/assets/server-shell.js"></script>
-<script src="/static/app.js"></script>
 </body>
 </html>
 """
@@ -2215,9 +767,8 @@ def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, dat
     cards = "".join(_widget_html(w) for w in widgets)
     strip = ""
     if skills:
-        # Each button rides in its own no-script form: with script the click
-        # handler runs and the submit never fires; without it the plain post
-        # answers with the same notice redirect.
+        # Each button rides in its own form: the plain post answers with
+        # the notice redirect.
         buttons = "".join(
             f"<form method='post' action='/skills/{html.escape(str(s['id']))}/run'>"
             f"<button class='skill-btn' data-skill-run='{html.escape(str(s['id']))}'>"
@@ -2238,8 +789,6 @@ def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, dat
     return f"""{document_head(PRODUCT_NAME)}
 <div class="app">
 {_rail("/", inbox_count)}
-<link rel="stylesheet" href="/static/spa/assets/server-shell.css">
-<div id="server-shell-root" class="server-shell-mount" data-active="/" data-inbox-waiting="{inbox_count}"></div>
 <main id="main">
 <p class="page-status" id="page-note" role="status" hidden></p>
 {status_line(notice, notice_kind)}
@@ -2257,8 +806,6 @@ def render_dashboard(widgets: Iterable[Widget], version: str, greeting: str, dat
 {page_footer(version, note="Cards show only what their connected sources report.")}
 </main>
 </div>
-<script type="module" src="/static/spa/assets/server-shell.js"></script>
-<script src="/static/app.js"></script>
 </body>
 </html>
 """

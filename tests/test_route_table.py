@@ -74,7 +74,6 @@ EXPECTED_GET_ROUTES = (
     ("GET", "/audit/export.csv", "_send_audit_csv", False, "none", ""),
     ("GET", "/what-this-touches", "_send_touches_page", False, "none", ""),
     ("GET", "/static/app.css", "_send_styles_asset", False, "none", ""),
-    ("GET", "/static/app.js", "_send_app_js_asset", False, "none", ""),
     ("GET", "/static/theme-boot.js", "_send_theme_boot_asset", False, "none", ""),
     ("GET", "/static/spa/", "_send_spa_asset", True, "rest", ""),
     ("GET", "/marketplace", "_send_marketplace_shell_request", False, "none", ""),
@@ -227,7 +226,6 @@ EXPECTED_GET_STATUS = {
     # (configured false, no sheets, the blank grid).
     "/sources/excel-watch/mapping": 200,
     "/static/app.css": 200,
-    "/static/app.js": 200,
     "/static/theme-boot.js": 200,
     "/walkthrough/calendar": 200,
     "/sources/calendar-bridge/microsoft/connect": 302,

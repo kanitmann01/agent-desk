@@ -24,6 +24,7 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
 
 import server_harness
 from nexuusbot.server import app as server_app
+from nexuusbot.server import routes
 
 COMMITTED_SPA_DIR = ROOT / "src" / "nexuusbot" / "server" / "static" / "spa"
 
@@ -108,13 +109,76 @@ def test_slash_falls_back_to_the_rendered_dashboard_without_a_build(booted, monk
     status, _h, body = booted.request("GET", "/", headers)
     assert status == 200
     page = body.decode("utf-8")
-    # The rendered dashboard, not the SPA document: widget articles and
-    # the server shell island, with no reference to the SPA index.
+    # The rendered dashboard, not the SPA document: widget articles, the
+    # one static rail, and no island or page script.
     assert 'data-widget-id="sales-24h"' in page
-    assert 'id="server-shell-root"' in page
-    assert "/static/spa/assets/server-shell.js" in page
-    assert "/static/app.js" in page
+    assert '<nav class="rail" id="main-rail"' in page
+    assert 'id="server-shell-root"' not in page
+    assert "/static/spa/assets/server-shell.js" not in page
+    assert "/static/app.js" not in page
     assert "/static/spa/index.html" not in page
+
+
+def _representative_path(route) -> str:
+    """One concrete request path for a route row.
+
+    Exact rows are their own path; a prefix gets a sample remainder (and its
+    suffix, where it has one); a pattern gets "sample" for each wildcard.
+    """
+    if "*" in route.path:
+        return route.path.replace("**", "sample").replace("*", "sample")
+    if route.prefix:
+        return route.path + "sample" + route.suffix
+    return route.path
+
+
+def _product_paths(booted, headers) -> list[str]:
+    """Every GET row that serves both a document and a JSON client.
+
+    That pair is the migrated-surface contract (spec 036): a browser gets
+    the page, a fetch client gets the surface's JSON document. Rows that
+    answer only one of them are APIs, assets or server-only tool pages,
+    not product URLs -- so a newly migrated surface joins this set from the
+    route table itself, with no list to maintain here.
+    """
+    json_headers = {**headers, "Accept": "application/json"}
+    paths = []
+    for route in routes.GET_ROUTES:
+        path = _representative_path(route)
+        _status, page_headers, _body = booted.request("GET", path, headers)
+        if not page_headers.get("Content-Type", "").startswith("text/html"):
+            continue
+        _status, json_out, _body = booted.request("GET", path, json_headers)
+        if json_out.get("Content-Type", "").startswith("application/json"):
+            paths.append(path)
+    return paths
+
+
+def test_no_product_url_ships_server_markup_when_the_bundle_exists(booted, monkeypatch, tmp_path):
+    """The guard: with a built interface, every product URL is the SPA shell.
+
+    The product URLs are the rail's addresses plus every route row that
+    answers both a document and a JSON client (see _product_paths), so the
+    set comes from the app's own route table rather than a hand-kept list.
+    A handler that grows a server-rendered branch in front of the shell
+    breaks this test, which is the point (spec 036, ticket #615).
+    """
+    headers = booted.exchange()
+    rail = json.loads(
+        (ROOT / "src/nexuusbot/server/static/navigation.json").read_text(encoding="utf-8")
+    )
+    product = sorted({entry["href"] for entry in rail} | set(_product_paths(booted, headers)))
+    server_harness.install_spa(monkeypatch, tmp_path)
+    for path in product:
+        status, resp_headers, body = booted.request("GET", path, headers)
+        assert status == 200, path
+        assert resp_headers["Content-Type"].startswith("text/html"), path
+        page = body.decode("utf-8")
+        assert "<div id=\"root\"></div>" in page, path
+        assert 'id="main-rail' not in page, path
+        assert "<main id=\"main\"" not in page, path
+        assert 'id="server-shell-root"' not in page, path
+        assert "/static/app.js" not in page, path
 
 
 def test_spa_assets_serve_with_correct_mime(booted, monkeypatch, tmp_path):

@@ -76,7 +76,7 @@ function fetches(mock: ReturnType<typeof vi.fn>, path: string): number {
 }
 
 /** Render the shell and let its first background read land. */
-async function mount(ui: ReactElement = <Shell serverPage inboxWaiting={0} />) {
+async function mount(ui: ReactElement = <Shell />) {
   render(ui);
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);

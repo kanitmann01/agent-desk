@@ -33,7 +33,6 @@ for _p in (str(ROOT / "src"), str(ROOT / "tests")):
 import server_harness
 from nexuusbot.server import pages
 
-
 @pytest.fixture()
 def booted():
     """One booted desk with every store and watcher faked in memory."""
@@ -43,14 +42,12 @@ def booted():
     finally:
         server.close()
 
-
 def _get(booted, path):
     """Fetch one server page through the real HTTP seam, requiring 200."""
     headers = booted.exchange()
     status, _headers, body = booted.request("GET", path, headers)
     assert status == 200, (status, path)
     return body.decode("utf-8")
-
 
 def rule(selector):
     """The declarations of the first CSS rule for one exact selector.
@@ -64,7 +61,6 @@ def rule(selector):
             return match.group(2)
     raise AssertionError(f"no {selector} rule in the server sheet")
 
-
 def sheet_rule(css, selector):
     """The declarations for one selector in any stylesheet.
 
@@ -77,7 +73,6 @@ def sheet_rule(css, selector):
             return match.group(2)
     raise AssertionError(f"no {selector} rule in the sheet")
 
-
 def css_value(declarations, prop):
     """One property's value in a declaration block, stripped."""
     for part in declarations.split(";"):
@@ -86,23 +81,19 @@ def css_value(declarations, prop):
             return value.strip()
     raise AssertionError(f"no {prop} in {declarations}")
 
-
 # -- R1: the root rule ----------------------------------------------------
 
 def test_the_body_breaks_a_word_that_would_overflow():
     assert "overflow-wrap:anywhere" in rule("body")
 
-
 def test_the_server_sheet_carries_the_nowrap_helper():
     assert ".nowrap{white-space:nowrap}" in pages.STYLES
-
 
 def test_the_doc_pre_scrolls_a_long_line_instead_of_breaking_it():
     pre = rule(".doc pre")
     assert "overflow:auto" in pre
     assert "white-space:pre" in pre
     assert "overflow-wrap:normal" in pre
-
 
 # -- R2 and R3: rows that hold text and controls --------------------------
 
@@ -118,11 +109,6 @@ def test_a_rail_entry_name_keeps_one_line_and_ellipsizes_in_the_rail():
     assert "flex:none" in count
     assert "white-space:nowrap" in count
 
-
-def test_the_inbox_card_kind_scrolls_instead_of_widening_the_header():
-    assert "overflow-x:auto" in rule(".origin-line.nowrap")
-
-
 def test_the_inbox_card_kind_keeps_one_line():
     """The card is the SPA's now (037-16); the fit contract lives in its
     own stylesheet and component."""
@@ -131,18 +117,15 @@ def test_the_inbox_card_kind_keeps_one_line():
     card = (ROOT / "frontend/src/inbox/InboxCard.tsx").read_text(encoding="utf-8")
     assert 'className="origin-line nowrap"' in card
 
-
 def test_the_content_column_can_shrink():
     # main is the app grid's 1fr item. Without min-width: 0 its content's
     # min-content width widens the track past the app (2px at 1024), and
     # the whole shell scrolls sideways under the tripled-string stress.
     assert "min-width:0" in rule("main")
 
-
 def test_the_topbar_wraps_and_its_title_can_shrink():
     assert "flex-wrap:wrap" in rule(".topbar")
     assert "min-width:0" in rule(".topbar h1")
-
 
 def test_the_widget_header_wraps_and_the_stamp_keeps_its_own_line():
     head = rule(".w-head")
@@ -155,7 +138,6 @@ def test_the_widget_header_wraps_and_the_stamp_keeps_its_own_line():
     assert "white-space:nowrap" in stamp
     assert "flex:none" in stamp
 
-
 def test_the_setting_row_wraps_its_control_below_its_text():
     row = rule(".setting-row")
     assert "flex-wrap:wrap" in row
@@ -164,13 +146,11 @@ def test_the_setting_row_wraps_its_control_below_its_text():
     assert "flex:1 1 220px" in label
     assert "min-width:0" in label
 
-
 def test_the_well_wraps_its_button_below_its_text_field():
     assert "flex-wrap:wrap" in rule(".well")
     assert "min-width:0" in rule(".well .q")
     assert "min-width:0" in rule(".well-input")
     assert "flex:none" in rule(".well > .btn")
-
 
 def test_the_decision_row_wraps_before_it_squeezes_the_text():
     row = rule(".decisions li")
@@ -179,7 +159,6 @@ def test_the_decision_row_wraps_before_it_squeezes_the_text():
     assert "flex:1 1 220px" in text
     assert "min-width:0" in text
     assert "flex:0 0 auto" in rule(".decision-actions")
-
 
 def test_the_decisions_widget_emits_the_action_wrapper():
     # The SPA's wrapping decision row puts the text in one flexible column
@@ -192,14 +171,12 @@ def test_the_decisions_widget_emits_the_action_wrapper():
     assert '<span class="decision-actions">' in widget.body_html
     assert '<div class="decision-text">' in widget.body_html
 
-
 # -- R4: chips ------------------------------------------------------------
 
 def test_the_touch_badge_keeps_its_phrase_on_one_line_inside_the_card():
     badge = rule(".touch-badge")
     assert "white-space:nowrap" in badge
     assert "max-width:100%" in badge
-
 
 # -- R6: tables and the SPA parity items (R7) -----------------------------
 
@@ -209,22 +186,18 @@ def test_the_button_label_keeps_one_line_and_a_long_one_scrolls():
     assert "max-width:100%" in button
     assert "overflow-x:auto" in button
 
-
 def test_the_numeric_cell_and_the_kpi_value_keep_one_line():
     assert "white-space:nowrap" in rule("table.rows .num")
     assert "white-space:nowrap" in rule(".kpi .value")
-
 
 def test_a_table_scrolls_inside_its_own_wrapper():
     wrapper = rule(".table-scroll")
     assert "overflow-x:auto" in wrapper
     assert "max-width:100%" in wrapper
 
-
 def test_the_action_cell_no_longer_forbids_wrapping():
     match = re.search(r"\.conn-actions\{([^}]*)\}", pages.STYLES)
     assert match is None or "white-space:nowrap" not in match.group(1)
-
 
 def test_the_table_cell_breaks_only_a_word_that_cannot_fit():
     # anywhere would let the auto layout give a column one character;
@@ -232,7 +205,6 @@ def test_the_table_cell_breaks_only_a_word_that_cannot_fit():
     # table instead of breaking every word inside it.
     assert "overflow-wrap:break-word" in rule("table.rows td")
     assert "overflow-wrap:break-word" in rule("table.rows th")
-
 
 def test_the_server_sheet_mirrors_the_spa_timeline_contract():
     spa = (ROOT / "frontend" / "src" / "index.css").read_text(encoding="utf-8")
@@ -257,7 +229,6 @@ def test_the_server_sheet_mirrors_the_spa_timeline_contract():
     assert css_value(server_secondary, "grid-column") == "2"
     assert "overflow-wrap:anywhere" in server_secondary
 
-
 def test_a_plugin_table_rides_in_a_scroller_with_breaking_cells():
     from nexuusbot.plugins.html import element_html
 
@@ -271,7 +242,6 @@ def test_a_plugin_table_rides_in_a_scroller_with_breaking_cells():
     assert "overflow-x:auto" in rule(".table-scroll")
     assert "overflow-wrap:break-word" in rule(".w-table td")
     assert "overflow-wrap:break-word" in rule(".w-table th")
-
 
 # -- The markup the probe measured ---------------------------------------
 
@@ -287,7 +257,6 @@ class _LedgerEntry:
         self.action = "settings.save"
         self.undoable = True
         self.undone_by = None
-
 
 def test_every_server_table_rides_in_a_scroll_wrapper(booted):
     from nexuusbot.server import audit_view, settings_view
@@ -319,11 +288,9 @@ def test_every_server_table_rides_in_a_scroll_wrapper(booted):
     assert "<table class='rows'>" in ledger
     assert "<div class='table-scroll'>" not in ledger
 
-
 def test_the_touches_badge_phrase_is_rendered_whole(booted):
     page = _get(booted, "/what-this-touches")
     assert '<span class="touch-badge">not observed yet</span>' in page
-
 
 # -- A1: a stamp is a scroller inside its own card ------------------------
 
@@ -332,7 +299,6 @@ def test_the_stamp_scrolls_inside_its_card_instead_of_leaving_it():
     assert "flex:none" in stamp
     assert "max-width:100%" in stamp
     assert "overflow-x:auto" in stamp
-
 
 # -- A2: every table rides in a wrapper, except the one-scroller page -------
 
@@ -345,7 +311,6 @@ TABLE_PAGES = (
 # 038-11 (audit row 78): the Activity page is the one scroller, so its
 # tables ride bare; every other page still wraps each .rows table.
 ONE_SCROLLER_PAGES = ("/settings/activity",)
-
 
 def test_every_rendered_page_wraps_every_rows_table(booted):
     headers = booted.exchange()
@@ -380,7 +345,6 @@ def test_every_rendered_page_wraps_every_rows_table(booted):
             tail = page[close: close + len("</table></div>")]
             assert tail == "</table></div>", (path, attrs, tail)
 
-
 def test_the_sales_examples_table_rides_in_a_wrapper():
     from nexuusbot.server.sales import render_sales_widget
 
@@ -394,11 +358,10 @@ def test_the_sales_examples_table_rides_in_a_wrapper():
     assert "<div class='table-scroll'><table class='rows'>" in widget.body_html
     assert "</table></div>" in widget.body_html
 
-
 # -- A4: the legacy plugin card offers a re-test only when it can work ----
 
 TWINS = (
-    (".rail a,.rail .nav-off", "min-width:0"),
+    (".rail a", "min-width:0"),
     (".brand b,.brand-name", "min-width:0"),
     (".rail .sh-count", "flex:none"),
     (".rail .user .avatar", "min-width:0"),
@@ -411,12 +374,6 @@ TWINS = (
     (".rail .sh-rail-label", "white-space:nowrap"),
     (".rail .sh-rail-label", "overflow:hidden"),
     (".rail .sh-rail-label", "text-overflow:ellipsis"),
-    (".rail-toggle", "max-width:100%"),
-    (".rail-toggle", "min-width:0"),
-    (".rail-toggle-label", "min-width:0"),
-    (".rail-toggle-label", "white-space:nowrap"),
-    (".rail-toggle-label", "overflow:hidden"),
-    (".rail-toggle-label", "text-overflow:ellipsis"),
     (".w-head", "flex-wrap:wrap"),
     (".w-head h2", "flex:1 1 120px"),
     (".w-head h2", "min-width:0"),
@@ -433,11 +390,9 @@ TWINS = (
     (".src", "max-width:100%"),
 )
 
-
 @pytest.mark.parametrize("selector,declaration", TWINS)
 def test_the_server_sheet_matches_the_spa_wrap_contract(selector, declaration):
     assert declaration in rule(selector), (selector, declaration)
-
 
 def test_the_legacy_figure_prints_in_full_without_a_scroll_well():
     # The figure's container takes the full card width (a column), and the
@@ -447,7 +402,6 @@ def test_the_legacy_figure_prints_in_full_without_a_scroll_well():
     assert "white-space:nowrap" in value
     assert "overflow" not in value
     assert "max-width" not in value
-
 
 # -- C1 and C2: the honest home screen ------------------------------------
 
@@ -477,7 +431,6 @@ def test_a_plugin_with_no_widget_keeps_no_card_but_stays_installed(booted):
     row = next(item for item in installed["plugins"] if item["id"] == "sales-delta-widget")
     assert row["status"]["cause"] == "This plugin adds no card to your dashboard."
 
-
 def test_the_card_filter_keeps_setup_cards():
     from nexuusbot.server.dashboard_state import dashboard_plugin_cards
 
@@ -494,7 +447,6 @@ def test_the_card_filter_keeps_setup_cards():
     }
     assert dashboard_plugin_cards([no_widget, setup]) == [setup]
 
-
 def test_a_runner_that_never_ran_claims_no_checked_at(tmp_path):
     from nexuusbot.plugins.execute import PluginWidgetRunner
 
@@ -502,7 +454,6 @@ def test_a_runner_that_never_ran_claims_no_checked_at(tmp_path):
     status = runner.status("never-attached")
     assert status["cause"] == "data source has not run"
     assert status["checked_at"] == ""
-
 
 # -- C3: reader language for causes ---------------------------------------
 
@@ -530,7 +481,6 @@ def test_the_no_transport_cause_speaks_reader_language(tmp_path):
     assert result.reason == "no-transport"
     assert result.human == "This desk cannot read web pages yet."
 
-
 def test_a_plugin_with_no_widget_speaks_reader_language(tmp_path):
     from nexuusbot.plugins.execute import PluginWidgetRunner
 
@@ -543,7 +493,6 @@ def test_a_plugin_with_no_widget_speaks_reader_language(tmp_path):
     )
     assert status["cause"] == "This plugin adds no card to your dashboard."
     assert status["checked_at"] == ""
-
 
 # -- C4 and C5: marketplace transport and desk health ---------------------
 
@@ -577,7 +526,6 @@ def test_the_marketplace_payloads_report_the_desk_transport(booted, tmp_path):
         runner=PluginWidgetRunner(workspace, http_transport=lambda *args: None),
     )
     assert payload("/api/marketplace/catalog")["deskNetwork"] is True
-
 
 def test_desk_health_counts_only_the_three_desk_sources(booted):
     from nexuusbot.server.core import SOURCE_IDS

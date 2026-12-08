@@ -2727,10 +2727,6 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         """Serve the dashboard stylesheet."""
         self._send_bytes(200, pages.STYLES.encode("utf-8"), "text/css; charset=utf-8")
 
-    def _send_app_js_asset(self) -> None:
-        """Serve the dashboard client script."""
-        self._send_bytes(200, pages.APP_JS.encode("utf-8"), "text/javascript; charset=utf-8")
-
     def _send_theme_boot_asset(self) -> None:
         """Serve the script that applies the saved theme before paint."""
         self._send_bytes(200, pages.THEME_BOOT_JS.encode("utf-8"), "text/javascript; charset=utf-8")
@@ -3761,8 +3757,9 @@ class DashboardHandler(MemoryApiMixin, BaseHTTPRequestHandler):
         the caller's `notice`, or the payload's own error. A page whose
         own query already carries that sentence keeps it alone, so the
         page never answers twice. A fetch client gets the JSON payload
-        at `status`. The no-JS half is an accessibility commitment,
-        never cut.
+        at `status`. The redirect is the plain fallback page's path: the
+        no-bundle page carries no script, so the server answers its form
+        posts with words instead of JSON.
         """
         if self._is_form_submit():
             sentence = notice

@@ -63,7 +63,7 @@ def test_without_a_bundle_the_address_answers_one_clear_page(booted, address, ma
     page = body.decode("utf-8")
     assert page.lstrip().startswith("<!doctype html>"), address
     # The shared page frame, the same on every address.
-    assert 'id="main-rail-fallback"' in page, address
+    assert 'id="main-rail"' in page, address
     assert "<main id=\"main\"" in page, address
     heading = re.search(r"<h1>(.*?)</h1>", page, re.S)
     assert heading and heading.group(1).strip(), address
@@ -71,6 +71,9 @@ def test_without_a_bundle_the_address_answers_one_clear_page(booted, address, ma
     assert marker in page, address
     assert '<div id="root">' not in page, address
     assert "<noscript>" not in page, address
+    # No island and no page script: the fallback is plain server HTML.
+    assert 'id="server-shell-root"' not in page, address
+    assert "/static/app.js" not in page, address
 
 
 @pytest.mark.parametrize("address", PLAIN_FALLBACK_ADDRESSES)
