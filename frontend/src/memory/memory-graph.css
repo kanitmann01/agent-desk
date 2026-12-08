@@ -10,6 +10,11 @@
    ramp, the one accent, and the --kind-* roles derived from them. No
    colour literal lives here. One bento language with the dashboard:
    1px hairlines, 8px cells, Geist for words, Geist Mono for figures. */
+/* The intro above the loop is prose, not a widget: the base card is a row
+   flex for a single widget child, so stack the heading over its paragraph
+   and give it the card's padding. */
+#how-memory-works{flex-direction:column;gap:8px;padding:18px}
+
 /* The /memory/graph page is the shell's wide document: the canvas gets a
    column that really contains it. The prose above it keeps the 720px
    measure (688px of content) centered where the text column was, so the

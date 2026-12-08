@@ -1,23 +1,26 @@
 {
-  "note": "The three README screenshots still show the pre-rename UI. The founder decided on 2026-11-25 that they stay as they are through every stage of Spec 032 and are retaken once, by the README capture command, at the wave closeout. Nothing else in the guard looks at images; their provenance note is docs/readme/README.md.",
+  "note": "The three README screenshots were retaken at the wave closeout on 2026-12-08 with the README capture command, so they now show the current UI under the Nexuus Bot name. The sha256 values pin the retaken bytes; their provenance note is docs/readme/README.md.",
   "entries": [
     {
       "path": "docs/readme/dashboard.png",
-      "captured": "2026-11-25",
-      "review_trigger": "Wave closeout: retake once with the README capture command after Specs 030 and 031 have landed.",
-      "what_it_shows": "Sample-data morning dashboard with the pre-rename wordmark."
+      "captured": "2026-12-08",
+      "sha256": "881489360b74ef731727e3309c647fe52f8df779e75fedc57a7b7ba8c30bc2ce",
+      "review_trigger": "Wave closeout retake completed; retake again when the README capture command or the UI changes.",
+      "what_it_shows": "Sample-data morning dashboard."
     },
     {
       "path": "docs/readme/memory.png",
-      "captured": "2026-11-25",
-      "review_trigger": "Wave closeout: retake once with the README capture command after Specs 030 and 031 have landed.",
-      "what_it_shows": "Memory page with the pre-rename wordmark."
+      "captured": "2026-12-08",
+      "sha256": "d7d5c6be79408cfe3116019935b0d65408412520461d733617d564cd10674485",
+      "review_trigger": "Wave closeout retake completed; retake again when the README capture command or the UI changes.",
+      "what_it_shows": "Memory page with sample facts and learning settings."
     },
     {
       "path": "docs/readme/marketplace.png",
-      "captured": "2026-11-25",
-      "review_trigger": "Wave closeout: retake once with the README capture command after Specs 030 and 031 have landed.",
-      "what_it_shows": "Marketplace Discover view with the pre-rename wordmark."
+      "captured": "2026-12-08",
+      "sha256": "bf6daf9272fd986224e07a7b7a1ded7d22a5c1e8c5b1c750ea75b3cd4d66d294",
+      "review_trigger": "Wave closeout retake completed; retake again when the README capture command or the UI changes.",
+      "what_it_shows": "Marketplace Find plugins view with the sample catalog."
     }
   ]
 }

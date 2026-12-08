@@ -11,8 +11,8 @@ These files support the root `README.md`.
 ## Source
 
 - Repository: `kanitmann01/agent-desk`
-- Source commit: `37515e9643c60857263c65b376e8c54f51dcc04a`
-- Capture date: 2026-11-25
+- Source commit: `c43c4c0fae3512f13ebc385ed93ad7fbdc1f9e3f`
+- Capture date: 2026-12-08
 - Theme: Unkey
 - Viewport: 1280×800
 

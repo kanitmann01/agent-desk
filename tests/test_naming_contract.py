@@ -302,7 +302,7 @@ def test_retained_media_names_the_three_readme_screenshots():
     for path in RETAINED_SCREENSHOTS:
         entry = by_path[path]
         assert (ROOT / path).is_file(), f"{path} does not exist"
-        assert entry.get("captured") == "2026-11-25", (
+        assert entry.get("captured") == "2026-12-08", (
             f"{path}: the captured date is missing"
         )
         trigger = entry.get("review_trigger", "").lower()

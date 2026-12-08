@@ -279,7 +279,7 @@ export default function MemoryApp() {
           </div>
         ) : doc ? (
           <>
-            <section id="how-memory-works" className="card" aria-labelledby="how-memory-works-h">
+            <section id="how-memory-works" className="card memory-intro" aria-labelledby="how-memory-works-h">
               <h2 id="how-memory-works-h">How memory works</h2>
               <p>{doc.explanation}</p>
             </section>
