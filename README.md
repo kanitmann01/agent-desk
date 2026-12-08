@@ -99,7 +99,7 @@ Updates show new permission scopes before they apply. Rollback restores the prev
 ![Nexuus Bot architecture diagram showing local sources, the loopback app, SQLite, the OS keychain, user-selected services, and plugin controls](docs/readme/architecture.svg)
 
 - Python serves the app on loopback with session, Host, and Origin guards.
-- The committed React bundle serves the dashboard and marketplace. Other pages use server rendering.
+- The committed React bundle serves every rail tab. Python keeps the data and the POST endpoints, and serves a plain fallback only when the bundle is absent.
 - SQLite stores source snapshots, memory, audit events, plugin state, and run history.
 - Where a usable OS keychain is available, model keys are stored in the OS keychain. Where there is none, no key is stored: a save is refused, and keys still reach the app as plain text through the environment or the optional `config.env` file, or through the legacy settings rows from earlier builds. SQLite keeps masked hints only.
 - OpenAI-compatible connections use the endpoint and model you choose.
