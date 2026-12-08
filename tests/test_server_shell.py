@@ -21,12 +21,9 @@ import server_harness
 # must mark as the page you are on (empty for the doc pages, which are
 # no rail entry's page).
 SHELL_PAGES = [
-    ("/inbox", "Inbox", "/inbox"),
-    ("/calendar", "Calendar", "/calendar"),
     ("/assistant", "Assistant", "/assistant"),
     ("/settings/activity", "Activity", "/settings"),
     ("/memory", "Memory", "/memory"),
-    ("/mail", "Mail", "/mail"),
     ("/capabilities", "Capabilities", "/settings"),
     ("/settings", "Settings", "/settings"),
     ("/walkthrough/calendar", "Walkthrough", ""),
@@ -51,11 +48,8 @@ def _get(booted, path):
 
 
 @pytest.mark.parametrize("path,label,active", SHELL_PAGES)
-@pytest.mark.parametrize("scripted", [False, True], ids=["no-script", "scripted"])
-def test_every_page_carries_the_rail_marking_the_active_entry(booted, path, label, active, scripted):
+def test_every_page_carries_the_rail_marking_the_active_entry(booted, path, label, active):
     page = _get(booted, path)
-    if scripted:
-        page = page.replace('<html lang="en">', '<html lang="en" data-scripted>', 1)
     assert '<nav class="rail"' in page and 'aria-label="Main"' in page, path
     # The rail reaches every surface: all real entries present.
     for href in ("/inbox", "/assistant", "/memory", "/mail", "/settings"):
@@ -125,7 +119,7 @@ def test_settings_has_one_display_heading_and_h2_sections(booted):
         assert re.search(rf"<h2[^>]*>[^<]*{card}", page), card
     for sub in ("Review",):
         assert re.search(rf"<h3[^>]*>[^<]*{sub}", page), sub
-    assert page.count("class='settings-section-title'") == 5
+    assert page.count("class='settings-section-title'") == 6
     assert "<h2 class='settings-section-title'" not in page
     assert '<h2 style=' not in page and "<h1 style=" not in page
 

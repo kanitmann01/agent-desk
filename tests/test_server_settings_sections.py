@@ -24,7 +24,7 @@ from nexuusbot.keys import health
 from nexuusbot.keys.secrets import KeychainSecrets, MemoryKeychain
 from nexuusbot.llm import LlmUnavailable
 from nexuusbot.server import app as server_app
-from nexuusbot.server import pages, settings_view
+from nexuusbot.server import settings_view
 
 SECTIONS = ["ai", "tools", "memory", "preferences", "advanced", "diagnostics"]
 BAR = ["Your AI", "Your tools", "Memory", "Preferences", "Activity", "Advanced", "Diagnostics"]
@@ -120,8 +120,6 @@ def test_your_ai_comes_first_and_the_key_form_precedes_every_switch(env, auth):
     # on/off switch sits above it anywhere on the page.
     assert page.index("data-settings-section='ai'") < page.index("id='connection-form'")
     assert page.index("id='connection-form'") < page.index("data-setting=")
-    # The page is rendered whole and the script shows one section at a time.
-    assert "[data-settings-bar]" in pages.APP_JS
 
 
 def test_the_add_form_asks_for_three_things_and_hides_the_rest(env, auth):

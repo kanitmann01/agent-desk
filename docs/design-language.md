@@ -199,11 +199,9 @@ first second; the region that will receive the result owns the rest.
 The shell is the face's one home. One component draws the navigation on
 every page, and it owns the face slot in the brand row, first on the row
 and before the wordmark. The single-page app mounts the shell directly;
-each server-rendered page mounts it as an island beside the no-script
-rail, and the page script's hiding rule shows the island once scripting
-is on. The rail entries come from one definition, so the component and
-the fallback cannot drift apart. The face is decorative and out of the
-tab order in both places.
+a server-rendered page without a built interface carries the static rail
+rendered from the same navigation definition, so the two cannot drift
+apart. The face is decorative and out of the tab order in both places.
 
 Every wait lights the face. The shared busy primitives register the wait
 after the first tenth of a second and withdraw it when it ends, with the

@@ -201,7 +201,6 @@ GET_ROUTES: tuple[Route, ...] = (
     Route("GET", "/audit/export.csv", "_send_audit_csv"),
     Route("GET", "/what-this-touches", "_send_touches_page"),
     Route("GET", "/static/app.css", "_send_styles_asset"),
-    Route("GET", "/static/app.js", "_send_app_js_asset"),
     Route("GET", "/static/theme-boot.js", "_send_theme_boot_asset"),
     Route("GET", "/static/spa/", "_send_spa_asset", prefix=True, arg="rest"),
     Route("GET", "/marketplace", "_send_marketplace_shell_request"),

@@ -108,13 +108,38 @@ def test_slash_falls_back_to_the_rendered_dashboard_without_a_build(booted, monk
     status, _h, body = booted.request("GET", "/", headers)
     assert status == 200
     page = body.decode("utf-8")
-    # The rendered dashboard, not the SPA document: widget articles and
-    # the server shell island, with no reference to the SPA index.
+    # The rendered dashboard, not the SPA document: widget articles, the
+    # one static rail, and no island or page script.
     assert 'data-widget-id="sales-24h"' in page
-    assert 'id="server-shell-root"' in page
-    assert "/static/spa/assets/server-shell.js" in page
-    assert "/static/app.js" in page
+    assert '<nav class="rail" id="main-rail"' in page
+    assert 'id="server-shell-root"' not in page
+    assert "/static/spa/assets/server-shell.js" not in page
+    assert "/static/app.js" not in page
     assert "/static/spa/index.html" not in page
+
+
+def test_no_product_url_ships_server_markup_when_the_bundle_exists(booted, monkeypatch, tmp_path):
+    """The guard: with a built interface, every rail address is the SPA shell.
+
+    A handler that grows a server-rendered branch in front of the shell
+    breaks this test, which is the point (spec 036, ticket #615).
+    """
+    server_harness.install_spa(monkeypatch, tmp_path)
+    rail = json.loads(
+        (ROOT / "src/nexuusbot/server/static/navigation.json").read_text(encoding="utf-8")
+    )
+    headers = booted.exchange()
+    for entry in rail:
+        path = entry["href"]
+        status, resp_headers, body = booted.request("GET", path, headers)
+        assert status == 200, path
+        assert resp_headers["Content-Type"].startswith("text/html"), path
+        page = body.decode("utf-8")
+        assert "<div id=\"root\"></div>" in page, path
+        assert 'id="main-rail' not in page, path
+        assert "<main id=\"main\"" not in page, path
+        assert 'id="server-shell-root"' not in page, path
+        assert "/static/app.js" not in page, path
 
 
 def test_spa_assets_serve_with_correct_mime(booted, monkeypatch, tmp_path):

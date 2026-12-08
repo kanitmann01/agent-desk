@@ -229,10 +229,9 @@ describe('the collapsed rail reads at a glance', () => {
     }
   });
 
-  it('flips the toggle glyph toward the next action in both sheets', () => {
+  it('flips the toggle glyph toward the next action in the shell sheet', () => {
     for (const [name, sheet, selector] of [
       ['the SPA shell sheet', shellSheet, '.sh-rail-toggle'],
-      ['the server sheet', serverSheet, '.rail-toggle'],
     ] as Array<[string, string, string]>) {
       expect(sheet, `${name} has no short glyph transition`).toContain(
         `${selector} svg{transition:transform var(--dur) ease}`,
@@ -260,7 +259,7 @@ describe('the collapsed rail reads at a glance', () => {
     expect(serverPages).toContain('for item in _NAVIGATION:');
   });
 
-  it('collapses the theme footer in the SPA and server sheets', () => {
+  it('collapses the theme footer in the SPA and shell sheets', () => {
     const footerRules = [
       '.rail-collapsed .sh-rail-theme{flex-direction:column;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0}',
       '.rail-collapsed .sh-rail-theme-label{display:none}',
@@ -269,21 +268,15 @@ describe('the collapsed rail reads at a glance', () => {
     for (const [name, sheet] of [
       ['the SPA sheet', spaSheet],
       ['the shell sheet', shellSheet],
-      ['the server sheet', serverSheet],
     ] as Array<[string, string]>) {
       for (const rule of footerRules) expect(sheet, `${name} misses ${rule}`).toContain(rule);
     }
   });
 
-  it('keeps the collapsed column at 68px in both sheets', () => {
-    for (const [name, sheet] of [
-      ['the SPA sheet', spaSheet],
-      ['the server sheet', serverSheet],
-    ] as Array<[string, string]>) {
-      expect(sheet, `${name} moved the collapsed width`).toContain(
-        '.app.rail-collapsed{grid-template-columns:68px 1fr}',
-      );
-    }
+  it('keeps the collapsed column at 68px in the SPA sheet', () => {
+    expect(spaSheet, 'the SPA sheet moved the collapsed width').toContain(
+      '.app.rail-collapsed{grid-template-columns:68px 1fr}',
+    );
   });
 });
 

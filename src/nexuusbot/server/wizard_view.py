@@ -606,7 +606,6 @@ def _page_shell(title: str, body: str, version: str) -> str:
 <div id="wizard-progress"></div>
 {page_footer(version, note="Local only: nothing here reaches the internet.", touches=False)}
 </main>
-<script src="/static/app.js"></script>
 </body>
 </html>
 """

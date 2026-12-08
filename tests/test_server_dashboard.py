@@ -161,17 +161,13 @@ def test_first_run_shows_honest_states_and_no_fabricated_values(page):
         assert banned not in page, banned
 
 
-def test_region_mix_is_gone_from_the_page_and_its_script(booted):
+def test_region_mix_is_gone_from_the_page(booted):
     headers = booted.exchange()
     _status, _h, body = booted.request("GET", "/", headers)
     page = body.decode("utf-8")
     scan = _scan(page)
     assert all(w["id"] != "region-mix" for w in scan.widgets)
     assert 'id="retest"' not in page
-    # The fake recovery script (invented "2 regions changed") went with it.
-    _status, _h, js = booted.request("GET", "/static/app.js", headers)
-    assert b"Recovered just now" not in js
-    assert b"widget-region-mix" not in js
 
 
 def test_page_is_offline_by_construction(page):
@@ -180,8 +176,7 @@ def test_page_is_offline_by_construction(page):
     assert "https://" not in page
 
 
-@pytest.mark.parametrize("scripted", [False, True], ids=["no-script", "scripted"])
-def test_strict_csp_scripts_stay_self_and_pages_stay_inline_free(booted, page, scripted):
+def test_strict_csp_scripts_stay_self_and_pages_stay_inline_free(booted, page):
     headers = booted.exchange()
     _status, resp_headers, _body = booted.request("GET", "/", headers)
     csp = resp_headers["Content-Security-Policy"]
@@ -195,16 +190,8 @@ def test_strict_csp_scripts_stay_self_and_pages_stay_inline_free(booted, page, s
     assert csp.count("unsafe-inline") == 1
     scan = _scan(page)
     assert scan.inline_styles == 0
-    # The theme boot runs first (before paint), then the shell module and
-    # app script; all from self, none inline.
-    if scripted:
-        page = page.replace('<html lang="en">', '<html lang="en" data-scripted>', 1)
-        scan = _scan(page)
-    assert [s.get("src") for s in scan.scripts] == [
-        "/static/theme-boot.js",
-        "/static/spa/assets/server-shell.js",
-        "/static/app.js",
-    ]
+    # Only the theme boot runs, from self, never inline.
+    assert [s.get("src") for s in scan.scripts] == ["/static/theme-boot.js"]
 
 
 def test_strict_csp_lets_bundled_fonts_load_from_self_only(booted):
@@ -239,8 +226,6 @@ def test_design_tokens_are_served_locally(booted):
     css = body.decode("utf-8")
     assert "--primary:#FBFBFB" in css
     assert "--font-ui" in css and "--font-mono" in css
-    status, _h, body = booted.request("GET", "/static/app.js", headers)
-    assert status == 200
 
 
 def test_unknown_path_returns_404(booted):

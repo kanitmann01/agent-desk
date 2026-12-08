@@ -65,8 +65,8 @@ export default defineConfig({
     // The CSP allows fonts from 'self' only, so no font may travel as a
     // data: URL (vite inlines small assets by default).
     assetsInlineLimit: 0,
-    // Three entries: the SPA shell, the Memory page, and the graph island the
-    // server-rendered memory pages load by a fixed name
+    // Two entries beside the SPA shell: the Memory page and the graph island
+    // the server-rendered memory pages load by a fixed name
     // (assets/memory-graph.js and .css), so the Python side never has
     // to read a manifest to find it.
     rollupOptions: {
@@ -76,11 +76,10 @@ export default defineConfig({
         // The Memory page itself (capture, review, knowledge, removal),
         // mounted into /memory by the same fixed-name rule.
         'memory-loop': resolve(here, 'src/memory/loop/island.tsx'),
-        'server-shell': resolve(here, 'src/shell/island.tsx'),
       },
       output: {
         entryFileNames: (chunk) =>
-          ['memory-graph', 'memory-loop', 'server-shell'].includes(chunk.name)
+          ['memory-graph', 'memory-loop'].includes(chunk.name)
             ? `assets/${chunk.name}.js`
             : 'assets/[name]-[hash].js',
         assetFileNames: (asset) => {
@@ -89,7 +88,6 @@ export default defineConfig({
           // bundle carries both names: match it first.
           if (names.includes('memory-loop.css')) return 'assets/memory-loop.css';
           if (names.includes('memory-graph.css')) return 'assets/memory-graph.css';
-          if (names.includes('Shell.css')) return 'assets/server-shell.css';
           return 'assets/[name]-[hash][extname]';
         },
       },
